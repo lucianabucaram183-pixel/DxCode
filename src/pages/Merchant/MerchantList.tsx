@@ -1,0 +1,1039 @@
+import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { Search, Download, RefreshCw, ChevronLeft, ChevronRight, ChevronDown, MoreHorizontal, AlertCircle, CheckCircle2, Info } from 'lucide-react';
+import DateRangePicker from '../../components/ui/DateRangePicker';
+import MultiSelect from '../../components/ui/MultiSelect';
+import MerchantDetailModal from '../../components/merchant/MerchantDetailModal';
+import RuleInfoModal from '../../components/ui/RuleInfoModal';
+
+interface Merchant {
+  id: string;
+  createTime: string;
+  merchantName: string;
+  operatingName: string;
+  contactPerson: string;
+  contactPhone: string;
+  aggregatedMerchantId: string;
+  merchantNature: string;
+  accountType: string;
+  duoxinbaoAccount: string;
+  channel: string;
+  auditStatus: string;
+  thirdPartyMerchantId: string;
+  merchantStatus: string;
+  transactionStatus: string;
+  onboardingTime: string;
+  wechatPush: string;
+  legalPerson?: string; 
+  merchantAbbr?: string;
+  merchantType?: string;
+  salesPerson?: string;
+  teamName?: string;
+}
+
+const MOCK_MERCHANTS: Merchant[] = [
+  // 易生
+  { id: '1', createTime: '2026-05-27 10:00:00', merchantName: '商户1', merchantAbbr: 'S1', merchantType: '企业', operatingName: '经营1', contactPerson: '人1', contactPhone: '13900000001', aggregatedMerchantId: '1001', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13900000001', channel: '易生', auditStatus: '未提交', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人1' },
+  { id: '2', createTime: '2026-05-27 10:01:00', merchantName: '商户2', merchantAbbr: 'S2', merchantType: '企业', operatingName: '经营2', contactPerson: '人2', contactPhone: '13900000002', aggregatedMerchantId: '1002', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13900000002', channel: '易生', auditStatus: '待初审', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人2' },
+  { id: '3', createTime: '2026-05-27 10:02:00', merchantName: '商户3', merchantAbbr: 'S3', merchantType: '企业', operatingName: '经营3', contactPerson: '人3', contactPhone: '13900000003', aggregatedMerchantId: '1003', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13900000003', channel: '易生', auditStatus: '初审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人3' },
+  { id: '4', createTime: '2026-05-27 10:03:00', merchantName: '商户4', merchantAbbr: 'S4', merchantType: '个体户', operatingName: '经营4', contactPerson: '人4', contactPhone: '13900000004', aggregatedMerchantId: '1004', merchantNature: '个体户', accountType: '对公', duoxinbaoAccount: '13900000004', channel: '易生', auditStatus: '初审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人4' },
+  { id: '5', createTime: '2026-05-27 10:04:00', merchantName: '商户5', merchantAbbr: 'S5', merchantType: '个体户', operatingName: '经营5', contactPerson: '人5', contactPhone: '13900000005', aggregatedMerchantId: '1005', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13900000005', channel: '易生', auditStatus: '待签约', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人5' },
+  { id: '6', createTime: '2026-05-27 10:05:00', merchantName: '商户6', merchantAbbr: 'S6', merchantType: '个体户', operatingName: '经营6', contactPerson: '人6', contactPhone: '13900000006', aggregatedMerchantId: '1006', merchantNature: '个体户', accountType: '对私非法人', duoxinbaoAccount: '13900000006', channel: '易生', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人6' },
+  { id: '7', createTime: '2026-05-27 10:06:00', merchantName: '商户7', merchantAbbr: 'S7', merchantType: '个人', operatingName: '经营7', contactPerson: '人7', contactPhone: '13900000007', aggregatedMerchantId: '1007', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13900000007', channel: '易生', auditStatus: '终审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人7' },
+  // 乐刷
+  { id: '8', createTime: '2026-05-27 10:07:00', merchantName: '商户8', merchantAbbr: 'S8', merchantType: '企业', operatingName: '经营8', contactPerson: '人8', contactPhone: '13800000008', aggregatedMerchantId: '1008', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13800000008', channel: '乐刷', auditStatus: '终审拒绝', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人8' },
+  { id: '9', createTime: '2026-05-27 10:08:00', merchantName: '商户9', merchantAbbr: 'S9', merchantType: '企业', operatingName: '经营9', contactPerson: '人9', contactPhone: '13800000009', aggregatedMerchantId: '1009', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13800000009', channel: '乐刷', auditStatus: '审核通过', thirdPartyMerchantId: '800000009', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-28 10:09:00', wechatPush: '绑定', legalPerson: '人9' },
+  { id: '10', createTime: '2026-05-27 10:09:00', merchantName: '商户10', merchantAbbr: 'S10', merchantType: '企业', operatingName: '经营10', contactPerson: '人10', contactPhone: '13800000010', aggregatedMerchantId: '1010', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13800000010', channel: '乐刷', auditStatus: '未提交', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人10' },
+  { id: '11', createTime: '2026-05-27 10:10:00', merchantName: '商户11', merchantAbbr: 'S11', merchantType: '个体户', operatingName: '经营11', contactPerson: '人11', contactPhone: '13800000011', aggregatedMerchantId: '1011', merchantNature: '个体户', accountType: '对公', duoxinbaoAccount: '13800000011', channel: '乐刷', auditStatus: '待初审', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人11' },
+  { id: '12', createTime: '2026-05-27 10:11:00', merchantName: '商户12', merchantAbbr: 'S12', merchantType: '个体户', operatingName: '经营12', contactPerson: '人12', contactPhone: '13800000012', aggregatedMerchantId: '1012', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13800000012', channel: '乐刷', auditStatus: '初审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人12' },
+  { id: '13', createTime: '2026-05-27 10:12:00', merchantName: '商户13', merchantAbbr: 'S13', merchantType: '个体户', operatingName: '经营13', contactPerson: '人13', contactPhone: '13800000013', aggregatedMerchantId: '1013', merchantNature: '个体户', accountType: '对私非法人', duoxinbaoAccount: '13800000013', channel: '乐刷', auditStatus: '初审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人13' },
+  { id: '14', createTime: '2026-05-27 10:13:00', merchantName: '商户14', merchantAbbr: 'S14', merchantType: '个人', operatingName: '经营14', contactPerson: '人14', contactPhone: '13800000014', aggregatedMerchantId: '1014', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13800000014', channel: '乐刷', auditStatus: '待签约', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人14' },
+  // 富友
+  { id: '15', createTime: '2026-05-28 10:00:00', merchantName: '商户15', merchantAbbr: 'S15', merchantType: '企业', operatingName: '经营15', contactPerson: '人15', contactPhone: '13700000015', aggregatedMerchantId: '1015', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13700000015', channel: '富友', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人15' },
+  { id: '16', createTime: '2026-05-28 10:01:00', merchantName: '商户16', merchantAbbr: 'S16', merchantType: '企业', operatingName: '经营16', contactPerson: '人16', contactPhone: '13700000016', aggregatedMerchantId: '1016', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13700000016', channel: '富友', auditStatus: '终审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人16' },
+  { id: '17', createTime: '2026-05-28 10:02:00', merchantName: '商户17', merchantAbbr: 'S17', merchantType: '企业', operatingName: '经营17', contactPerson: '人17', contactPhone: '13700000017', aggregatedMerchantId: '1017', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13700000017', channel: '富友', auditStatus: '终审拒绝', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '关闭', onboardingTime: '', wechatPush: '绑定', legalPerson: '人17' },
+  { id: '18', createTime: '2026-05-28 10:03:00', merchantName: '商户18', merchantAbbr: 'S18', merchantType: '个体户', operatingName: '经营18', contactPerson: '人18', contactPhone: '13700000018', aggregatedMerchantId: '1018', merchantNature: '个体户', accountType: '对公', duoxinbaoAccount: '13700000018', channel: '富友', auditStatus: '审核通过', thirdPartyMerchantId: '800000018', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-28 10:09:00', wechatPush: '绑定', legalPerson: '人18' },
+  { id: '19', createTime: '2026-05-28 10:04:00', merchantName: '商户19', merchantAbbr: 'S19', merchantType: '个体户', operatingName: '经营19', contactPerson: '人19', contactPhone: '13700000019', aggregatedMerchantId: '1019', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13700000019', channel: '富友', auditStatus: '未提交', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人19' },
+  { id: '20', createTime: '2026-05-28 10:05:00', merchantName: '商户20', merchantAbbr: 'S20', merchantType: '个体户', operatingName: '经营20', contactPerson: '人20', contactPhone: '13700000020', aggregatedMerchantId: '1020', merchantNature: '个体户', accountType: '对私非法人', duoxinbaoAccount: '13700000020', channel: '富友', auditStatus: '待初审', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人20' },
+  { id: '21', createTime: '2026-05-28 10:06:00', merchantName: '商户21', merchantAbbr: 'S21', merchantType: '个人', operatingName: '经营21', contactPerson: '人21', contactPhone: '13700000021', aggregatedMerchantId: '1021', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13700000021', channel: '富友', auditStatus: '初审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人21' },
+  // 银盛
+  { id: '22', createTime: '2026-05-28 10:07:00', merchantName: '商户22', merchantAbbr: 'S22', merchantType: '企业', operatingName: '经营22', contactPerson: '人22', contactPhone: '13600000022', aggregatedMerchantId: '1022', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13600000022', channel: '银盛', auditStatus: '初审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人22' },
+  { id: '23', createTime: '2026-05-28 10:08:00', merchantName: '商户23', merchantAbbr: 'S23', merchantType: '企业', operatingName: '经营23', contactPerson: '人23', contactPhone: '13600000023', aggregatedMerchantId: '1023', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13600000023', channel: '银盛', auditStatus: '待签约', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人23' },
+  { id: '24', createTime: '2026-05-28 10:09:00', merchantName: '商户24', merchantAbbr: 'S24', merchantType: '企业', operatingName: '经营24', contactPerson: '人24', contactPhone: '13600000024', aggregatedMerchantId: '1024', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13600000024', channel: '银盛', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人24' },
+  { id: '25', createTime: '2026-05-28 10:10:00', merchantName: '商户25', merchantAbbr: 'S25', merchantType: '个体户', operatingName: '经营25', contactPerson: '人25', contactPhone: '13600000025', aggregatedMerchantId: '1025', merchantNature: '个体户', accountType: '对公', duoxinbaoAccount: '13600000025', channel: '银盛', auditStatus: '终审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人25' },
+  { id: '26', createTime: '2026-05-28 10:11:00', merchantName: '商户26', merchantAbbr: 'S26', merchantType: '个体户', operatingName: '经营26', contactPerson: '人26', contactPhone: '13600000026', aggregatedMerchantId: '1026', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13600000026', channel: '银盛', auditStatus: '终审拒绝', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '关闭', onboardingTime: '', wechatPush: '绑定', legalPerson: '人26' },
+  { id: '27', createTime: '2026-05-28 10:12:00', merchantName: '商户27', merchantAbbr: 'S27', merchantType: '个体户', operatingName: '经营27', contactPerson: '人27', contactPhone: '13600000027', aggregatedMerchantId: '1027', merchantNature: '个体户', accountType: '对私非法人', duoxinbaoAccount: '13600000027', channel: '银盛', auditStatus: '审核通过', thirdPartyMerchantId: '800000027', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-29 10:09:00', wechatPush: '绑定', legalPerson: '人27' },
+  { id: '28', createTime: '2026-05-28 10:13:00', merchantName: '商户28', merchantAbbr: 'S28', merchantType: '个人', operatingName: '经营28', contactPerson: '人28', contactPhone: '13600000028', aggregatedMerchantId: '1028', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13600000028', channel: '银盛', auditStatus: '未提交', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人28' },
+  // 国通
+  { id: '29', createTime: '2026-05-29 10:00:00', merchantName: '商户29', merchantAbbr: 'S29', merchantType: '企业', operatingName: '经营29', contactPerson: '人29', contactPhone: '13500000029', aggregatedMerchantId: '1029', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000029', channel: '国通', auditStatus: '待初审', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人29' },
+  { id: '30', createTime: '2026-05-29 10:01:00', merchantName: '商户30', merchantAbbr: 'S30', merchantType: '企业', operatingName: '经营30', contactPerson: '人30', contactPhone: '13500000030', aggregatedMerchantId: '1030', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13500000030', channel: '国通', auditStatus: '初审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人30' },
+  { id: '31', createTime: '2026-05-29 10:02:00', merchantName: '商户31', merchantAbbr: 'S31', merchantType: '企业', operatingName: '经营31', contactPerson: '人31', contactPhone: '13500000031', aggregatedMerchantId: '1031', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13500000031', channel: '国通', auditStatus: '初审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人31' },
+  { id: '32', createTime: '2026-05-29 10:03:00', merchantName: '商户32', merchantAbbr: 'S32', merchantType: '个体户', operatingName: '经营32', contactPerson: '人32', contactPhone: '13500000032', aggregatedMerchantId: '1032', merchantNature: '个体户', accountType: '对公', duoxinbaoAccount: '13500000032', channel: '国通', auditStatus: '待签约', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人32' },
+  { id: '33', createTime: '2026-05-29 10:04:00', merchantName: '商户33', merchantAbbr: 'S33', merchantType: '个体户', operatingName: '经营33', contactPerson: '人33', contactPhone: '13500000033', aggregatedMerchantId: '1033', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13500000033', channel: '国通', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人33' },
+  { id: '34', createTime: '2026-05-29 10:05:00', merchantName: '商户34', merchantAbbr: 'S34', merchantType: '个体户', operatingName: '经营34', contactPerson: '人34', contactPhone: '13500000034', aggregatedMerchantId: '1034', merchantNature: '个体户', accountType: '对私非法人', duoxinbaoAccount: '13500000034', channel: '国通', auditStatus: '终审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人34' },
+  { id: '35', createTime: '2026-05-29 10:06:00', merchantName: '商户35', merchantAbbr: 'S35', merchantType: '个人', operatingName: '经营35', contactPerson: '人35', contactPhone: '13500000035', aggregatedMerchantId: '1035', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13500000035', channel: '国通', auditStatus: '终审拒绝', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '关闭', onboardingTime: '', wechatPush: '绑定', legalPerson: '人35' },
+  // 易生特殊费率
+  { id: '36', createTime: '2026-05-29 10:07:00', merchantName: '商户36', merchantAbbr: 'S36', merchantType: '企业', operatingName: '经营36', contactPerson: '人36', contactPhone: '13400000036', aggregatedMerchantId: '1036', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13400000036', channel: '易生特殊费率', auditStatus: '审核通过', thirdPartyMerchantId: '800000036', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-30 10:09:00', wechatPush: '绑定', legalPerson: '人36' },
+  { id: '37', createTime: '2026-05-29 10:08:00', merchantName: '商户37', merchantAbbr: 'S37', merchantType: '企业', operatingName: '经营37', contactPerson: '人37', contactPhone: '13400000037', aggregatedMerchantId: '1037', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13400000037', channel: '易生特殊费率', auditStatus: '未提交', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人37' },
+  { id: '38', createTime: '2026-05-29 10:09:00', merchantName: '商户38', merchantAbbr: 'S38', merchantType: '企业', operatingName: '经营38', contactPerson: '人38', contactPhone: '13400000038', aggregatedMerchantId: '1038', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13400000038', channel: '易生特殊费率', auditStatus: '待初审', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人38' },
+  { id: '39', createTime: '2026-05-29 10:10:00', merchantName: '商户39', merchantAbbr: 'S39', merchantType: '个体户', operatingName: '经营39', contactPerson: '人39', contactPhone: '13400000039', aggregatedMerchantId: '1039', merchantNature: '个体户', accountType: '对公', duoxinbaoAccount: '13400000039', channel: '易生特殊费率', auditStatus: '初审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人39' },
+  { id: '40', createTime: '2026-05-29 10:11:00', merchantName: '商户40', merchantAbbr: 'S40', merchantType: '个体户', operatingName: '经营40', contactPerson: '人40', contactPhone: '13400000040', aggregatedMerchantId: '1040', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13400000040', channel: '易生特殊费率', auditStatus: '初审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人40' },
+  { id: '41', createTime: '2026-05-29 10:12:00', merchantName: '商户41', merchantAbbr: 'S41', merchantType: '个体户', operatingName: '经营41', contactPerson: '人41', contactPhone: '13400000041', aggregatedMerchantId: '1041', merchantNature: '个体户', accountType: '对私非法人', duoxinbaoAccount: '13400000041', channel: '易生特殊费率', auditStatus: '待签约', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人41' },
+  { id: '42', createTime: '2026-05-29 10:13:00', merchantName: '商户42', merchantAbbr: 'S42', merchantType: '个人', operatingName: '经营42', contactPerson: '人42', contactPhone: '13400000042', aggregatedMerchantId: '1042', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13400000042', channel: '易生特殊费率', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人42' },
+  // 中投
+  { id: '43', createTime: '2026-05-30 10:00:00', merchantName: '商户43', merchantAbbr: 'S43', merchantType: '企业', operatingName: '经营43', contactPerson: '人43', contactPhone: '13300000043', aggregatedMerchantId: '1043', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13300000043', channel: '中投', auditStatus: '终审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人43' },
+  { id: '44', createTime: '2026-05-30 10:01:00', merchantName: '商户44', merchantAbbr: 'S44', merchantType: '企业', operatingName: '经营44', contactPerson: '人44', contactPhone: '13300000044', aggregatedMerchantId: '1044', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13300000044', channel: '中投', auditStatus: '终审拒绝', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '关闭', onboardingTime: '', wechatPush: '绑定', legalPerson: '人44' },
+  { id: '45', createTime: '2026-05-30 10:02:00', merchantName: '商户45', merchantAbbr: 'S45', merchantType: '企业', operatingName: '经营45', contactPerson: '人45', contactPhone: '13300000045', aggregatedMerchantId: '1045', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13300000045', channel: '中投', auditStatus: '审核通过', thirdPartyMerchantId: '800000045', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-30 10:09:00', wechatPush: '绑定', legalPerson: '人45' },
+  { id: '46', createTime: '2026-05-30 10:03:00', merchantName: '商户46', merchantAbbr: 'S46', merchantType: '个体户', operatingName: '经营46', contactPerson: '人46', contactPhone: '13300000046', aggregatedMerchantId: '1046', merchantNature: '个体户', accountType: '对公', duoxinbaoAccount: '13300000046', channel: '中投', auditStatus: '未提交', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人46' },
+  { id: '47', createTime: '2026-05-30 10:04:00', merchantName: '商户47', merchantAbbr: 'S47', merchantType: '个体户', operatingName: '经营47', contactPerson: '人47', contactPhone: '13300000047', aggregatedMerchantId: '1047', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13300000047', channel: '中投', auditStatus: '待初审', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人47' },
+  { id: '48', createTime: '2026-05-30 10:05:00', merchantName: '商户48', merchantAbbr: 'S48', merchantType: '个体户', operatingName: '经营48', contactPerson: '人48', contactPhone: '13300000048', aggregatedMerchantId: '1048', merchantNature: '个体户', accountType: '对私非法人', duoxinbaoAccount: '13300000048', channel: '中投', auditStatus: '初审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人48' },
+  { id: '49', createTime: '2026-05-30 10:06:00', merchantName: '商户49', merchantAbbr: 'S49', merchantType: '个人', operatingName: '经营49', contactPerson: '人49', contactPhone: '13300000049', aggregatedMerchantId: '1049', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13300000049', channel: '中投', auditStatus: '初审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人49' },
+  // 拉卡拉
+  { id: '50', createTime: '2026-05-30 10:07:00', merchantName: '商户50', merchantAbbr: 'S50', merchantType: '企业', operatingName: '经营50', contactPerson: '人50', contactPhone: '13200000050', aggregatedMerchantId: '1050', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13200000050', channel: '拉卡拉', auditStatus: '待签约', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人50' },
+  { id: '51', createTime: '2026-05-30 10:08:00', merchantName: '商户51', merchantAbbr: 'S51', merchantType: '企业', operatingName: '经营51', contactPerson: '人51', contactPhone: '13200000051', aggregatedMerchantId: '1051', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13200000051', channel: '拉卡拉', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人51' },
+  { id: '52', createTime: '2026-05-30 10:09:00', merchantName: '商户52', merchantAbbr: 'S52', merchantType: '企业', operatingName: '经营52', contactPerson: '人52', contactPhone: '13200000052', aggregatedMerchantId: '1052', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13200000052', channel: '拉卡拉', auditStatus: '终审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人52' },
+  { id: '53', createTime: '2026-05-30 10:10:00', merchantName: '商户53', merchantAbbr: 'S53', merchantType: '个体户', operatingName: '经营53', contactPerson: '人53', contactPhone: '13200000053', aggregatedMerchantId: '1053', merchantNature: '个体户', accountType: '对公', duoxinbaoAccount: '13200000053', channel: '拉卡拉', auditStatus: '终审拒绝', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '关闭', onboardingTime: '', wechatPush: '绑定', legalPerson: '人53' },
+  { id: '54', createTime: '2026-05-30 10:11:00', merchantName: '商户54', merchantAbbr: 'S54', merchantType: '个体户', operatingName: '经营54', contactPerson: '人54', contactPhone: '13200000054', aggregatedMerchantId: '1054', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13200000054', channel: '拉卡拉', auditStatus: '审核通过', thirdPartyMerchantId: '800000054', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-30 10:12:00', wechatPush: '绑定', legalPerson: '人54' },
+  { id: '55', createTime: '2026-05-30 10:13:00', merchantName: '商户55', merchantAbbr: 'S55', merchantType: '个体户', operatingName: '经营55', contactPerson: '人55', contactPhone: '13200000055', aggregatedMerchantId: '1055', merchantNature: '个体户', accountType: '对私非法人', duoxinbaoAccount: '13200000055', channel: '拉卡拉', auditStatus: '未提交', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人55' },
+  { id: '56', createTime: '2026-05-30 10:14:00', merchantName: '商户56', merchantAbbr: 'S56', merchantType: '个人', operatingName: '经营56', contactPerson: '人56', contactPhone: '13200000056', aggregatedMerchantId: '1056', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13200000056', channel: '拉卡拉', auditStatus: '待初审', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人56' },
+  // 兴业自收单（仅个体户+对私法人）
+  { id: '57', createTime: '2026-06-01 10:00:00', merchantName: '商户57', merchantAbbr: 'S57', merchantType: '个体户', operatingName: '经营57', contactPerson: '人57', contactPhone: '13100000057', aggregatedMerchantId: '1057', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13100000057', channel: '兴业自收单', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人57' },
+  // 平安自收单（仅个体户+对私法人）
+  { id: '58', createTime: '2026-06-01 10:01:00', merchantName: '商户58', merchantAbbr: 'S58', merchantType: '个体户', operatingName: '经营58', contactPerson: '人58', contactPhone: '13000000058', aggregatedMerchantId: '1058', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13000000058', channel: '平安自收单', auditStatus: '审核通过', thirdPartyMerchantId: '800000058', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-01 10:02:00', wechatPush: '绑定', legalPerson: '人58' }
+];
+
+const MOCK_DATA_VERSION = 38;
+
+const MERCHANT_TYPE_OPTIONS = [
+  { value: '全部', label: '全部' },
+  { value: '企业', label: '企业' },
+  { value: '个体户', label: '个体户' },
+  { value: '个人', label: '个人' },
+];
+
+const AUDIT_STATUS_OPTIONS = [
+  { value: '全部', label: '全部' },
+  { value: '待初审', label: '待初审' },
+  { value: '初审中', label: '初审中' },
+  { value: '初审驳回', label: '初审驳回' },
+  { value: '待签约', label: '待签约' },
+  { value: '终审中', label: '终审中' },
+  { value: '终审驳回', label: '终审驳回' },
+  { value: '终审拒绝', label: '终审拒绝' },
+  { value: '终审转人工', label: '终审转人工' },
+  { value: '审核通过', label: '审核通过' },
+  { value: '未提交', label: '未提交' },
+];
+
+const CHANNEL_OPTIONS = [
+  { value: '全部', label: '全部' },
+  { value: '易生', label: '易生' },
+  { value: '乐刷', label: '乐刷' },
+  { value: '富友', label: '富友' },
+  { value: '银盛', label: '银盛' },
+  { value: '国通', label: '国通' },
+  { value: '易生特殊费率', label: '易生特殊费率' },
+  { value: '中投', label: '中投' },
+  { value: '兴业自收单', label: '兴业自收单' },
+  { value: '拉卡拉', label: '拉卡拉' },
+  { value: '平安自收单', label: '平安自收单' },
+];
+
+
+const TEAM_OPTIONS = [
+  { value: '全部', label: '全部' },
+  ...[...new Set(MOCK_MERCHANTS.map((_, i) => `团队${Math.floor(i / 6) + 1}`))].map(t => ({ value: t, label: t })),
+];
+
+function ModifyPhoneModal({ merchant, onClose }: { merchant: Merchant, onClose: () => void }) {
+  const [newPhone, setNewPhone] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [status, setStatus] = useState<'idle' | 'changing' | 'changed' | 'refreshing' | 'refreshed'>('idle');
+  const [copied, setCopied] = useState(false);
+
+  const handleChangePhone = async () => {
+    if (!/^\d{11}$/.test(newPhone)) return;
+    setLoading(true);
+    setStatus('changing');
+    await new Promise(resolve => setTimeout(resolve, 1500));
+    setLoading(false);
+    setStatus('changed');
+    
+    // Simulate refreshing link
+    setStatus('refreshing');
+    await new Promise(resolve => setTimeout(resolve, 3000));
+    setStatus('refreshed');
+  };
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText('https://www.duoxinchuanglian.com/');
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[100]">
+      <div className="bg-white rounded-lg p-6 w-[400px]">
+        <h3 className="text-lg font-medium mb-4">修改签约手机号</h3>
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm text-gray-500 mb-1">原手机号</label>
+            <input type="text" value={merchant.contactPhone} readOnly className="w-full border border-gray-300 rounded px-3 py-2 bg-gray-50" />
+          </div>
+          <div>
+            <label className="block text-sm text-gray-500 mb-1">需变更手机号</label>
+            <input 
+              type="text" 
+              maxLength={11}
+              value={newPhone} 
+              onChange={(e) => setNewPhone(e.target.value.replace(/\D/g, ''))}
+              className="w-full border border-gray-300 rounded px-3 py-2 outline-none focus:border-primary-500" 
+              placeholder="请输入11位数字"
+            />
+          </div>
+        </div>
+
+        {status === 'changed' && <div className="text-sm text-green-600 mt-4">已变更</div>}
+        {status === 'refreshing' && <div className="text-sm text-gray-600 mt-4">正在刷新签约链接...</div>}
+        {status === 'refreshed' && (
+          <div className="mt-4 relative">
+            {copied && <div className="absolute -top-10 left-0 right-0 bg-gray-700 text-white text-xs rounded px-2 py-1 text-center">已复制签约链接</div>}
+            <div className="text-sm text-green-600">已刷新签约链接</div>
+            <div className="flex items-center justify-between border border-gray-200 p-2 mt-2 bg-gray-50 rounded">
+              <span className="text-sm text-gray-600 truncate">https://www.duoxinchuanglian.com/</span>
+              <button 
+                onClick={handleCopy}
+                className="text-xs text-primary-600 hover:text-primary-800"
+              >复制</button>
+            </div>
+          </div>
+        )}
+
+        <div className="flex justify-end space-x-2 mt-6">
+          <button onClick={onClose} className="px-4 py-2 border rounded hover:bg-gray-50 text-sm">取消</button>
+          <button 
+            onClick={handleChangePhone}
+            disabled={loading || !/^\d{11}$/.test(newPhone)}
+            className="px-4 py-2 bg-primary-600 text-white rounded hover:bg-primary-700 text-sm disabled:bg-gray-400"
+          >
+            {loading ? '变更中...' : '变更'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function MerchantList() {
+  const [merchants, setMerchants] = useState<Merchant[]>(() => {
+    const savedVersion = localStorage.getItem('MOCK_DATA_VERSION');
+    let data: Merchant[];
+    if (savedVersion && Number(savedVersion) === MOCK_DATA_VERSION) {
+      const saved = localStorage.getItem('MOCK_MERCHANTS');
+      if (saved) data = JSON.parse(saved);
+      else { localStorage.setItem('MOCK_DATA_VERSION', String(MOCK_DATA_VERSION)); data = MOCK_MERCHANTS; }
+    } else {
+      localStorage.setItem('MOCK_DATA_VERSION', String(MOCK_DATA_VERSION));
+      data = MOCK_MERCHANTS;
+    }
+    // Enrich with salesPerson and teamName if missing
+    return data.map((m, i) => ({
+      ...m,
+      salesPerson: m.salesPerson || `业务员${(i % 10) + 1}`,
+      teamName: m.teamName || `团队${Math.floor(i / 6) + 1}`,
+    }));
+  });
+  const [filters, setFilters] = useState({
+    merchantName: '',
+    operatingName: '',
+    merchantId: '',
+    aggregatedMerchantId: '',
+    thirdPartyMerchantId: '',
+    auditStatus: ['全部'],
+    merchantStatus: '全部',
+    transactionStatus: '全部',
+    legalInfo: '',
+    createDateStart: '',
+    createDateEnd: '',
+    onboardingDateStart: '',
+    onboardingDateEnd: '',
+    duoxinbaoAccount: '',
+    channel: ['全部'],
+    merchantType: ['全部'],
+    salesPerson: '',
+    teamName: ['全部'],
+  });
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [jumpPageInput, setJumpPageInput] = useState('');
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
+  const [modifyPhoneMerchant, setModifyPhoneMerchant] = useState<Merchant | null>(null);
+  const [detailMerchant, setDetailMerchant] = useState<Merchant | null>(null);
+  const [confirmModal, setConfirmModal] = useState<{
+    id: string;
+    merchantName: string;
+    action: 'open' | 'close';
+  } | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    localStorage.setItem('MOCK_MERCHANTS', JSON.stringify(merchants));
+    localStorage.setItem('MOCK_DATA_VERSION', String(MOCK_DATA_VERSION));
+  }, [merchants]);
+
+  const handleStatusChange = (id: string, newMerchantStatus: string, newTransactionStatus: string) => {
+    setMerchants(prev => {
+      const updated = prev.map(m => m.id === id ? { ...m, merchantStatus: newMerchantStatus, transactionStatus: newTransactionStatus } : m);
+      
+      const target = prev.find(m => m.id === id);
+      if (target) {
+        const savedRecords = localStorage.getItem('STATUS_UPDATE_RECORDS');
+        const records = savedRecords ? JSON.parse(savedRecords) : [];
+        const newRecord = {
+          id: Date.now().toString(),
+          merchantName: target.merchantName,
+          operatingName: target.operatingName,
+          merchantNature: target.merchantNature,
+          contactPerson: target.contactPerson,
+          contactPhone: target.contactPhone,
+          aggregatedMerchantId: target.aggregatedMerchantId,
+          channel: target.channel,
+          operationType: newTransactionStatus === '关闭' ? '关闭商户交易' : '恢复商户交易',
+          operator: 'admin',
+          operationTime: new Date().toISOString().replace('T', ' ').substring(0, 19)
+        };
+        localStorage.setItem('STATUS_UPDATE_RECORDS', JSON.stringify([newRecord, ...records]));
+      }
+      return updated;
+    });
+    setOpenMenuId(null);
+  };
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as HTMLElement;
+      if (target.closest('[data-portal-trigger]') || target.closest('[data-portal-menu]')) {
+        return;
+      }
+      setOpenMenuId(null);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const handleFilterChange = (key: string, value: any) => {
+    setFilters(prev => ({ ...prev, [key]: value }));
+    setCurrentPage(1);
+  };
+
+  const handleMultiFilterChange = (key: string, values: string[]) => {
+    let newValues = values;
+    const lastValue = values[values.length - 1];
+    
+    if (lastValue === '全部') {
+      newValues = ['全部'];
+    } else if (values.includes('全部') && values.length > 1) {
+      newValues = values.filter(v => v !== '全部');
+    }
+    
+    setFilters(prev => ({ ...prev, [key]: newValues }));
+    setCurrentPage(1);
+  };
+
+  const handleReset = () => {
+    setFilters({
+      merchantName: '',
+      operatingName: '',
+      merchantId: '',
+      aggregatedMerchantId: '',
+      thirdPartyMerchantId: '',
+      auditStatus: ['全部'],
+      merchantStatus: '全部',
+      transactionStatus: '全部',
+      legalInfo: '',
+      createDateStart: '',
+      createDateEnd: '',
+      onboardingDateStart: '',
+      onboardingDateEnd: '',
+      duoxinbaoAccount: '',
+      channel: ['全部'],
+      merchantType: ['全部'],
+      salesPerson: '',
+      teamName: ['全部'],
+    });
+    setCurrentPage(1);
+  };
+
+  const filteredData = useMemo(() => {
+    return merchants.filter(item => {
+      if (filters.merchantName && !item.merchantName.includes(filters.merchantName)) return false;
+      if (filters.operatingName && !item.operatingName.includes(filters.operatingName)) return false;
+      if (filters.merchantId && !item.id.includes(filters.merchantId)) return false;
+      if (filters.aggregatedMerchantId && !item.aggregatedMerchantId.includes(filters.aggregatedMerchantId)) return false;
+      if (filters.thirdPartyMerchantId && !item.thirdPartyMerchantId.includes(filters.thirdPartyMerchantId)) return false;
+      
+      const auditStatusFilter = Array.isArray(filters.auditStatus) ? filters.auditStatus : [filters.auditStatus];
+      if (auditStatusFilter.length > 0 && !auditStatusFilter.includes('全部')) {
+        if (!auditStatusFilter.includes(item.auditStatus)) return false;
+      }
+      
+      if (filters.merchantStatus !== '全部' && item.merchantStatus !== filters.merchantStatus) return false;
+      if (filters.transactionStatus !== '全部' && (item.transactionStatus || '关闭') !== filters.transactionStatus) return false;
+      if (filters.legalInfo && !item.legalPerson?.includes(filters.legalInfo)) return false;
+      if (filters.duoxinbaoAccount && !item.duoxinbaoAccount.includes(filters.duoxinbaoAccount)) return false;
+      
+      if (filters.salesPerson && !item.salesPerson?.includes(filters.salesPerson) && !item.duoxinbaoAccount.includes(filters.salesPerson)) return false;
+      if (filters.teamName.length > 0 && !filters.teamName.includes('全部') && !filters.teamName.includes(item.teamName || '')) return false;
+      
+      const channelFilter = Array.isArray(filters.channel) ? filters.channel : [filters.channel];
+      if (channelFilter.length > 0 && !channelFilter.includes('全部')) {
+        if (!channelFilter.includes(item.channel)) return false;
+      }
+
+      const merchantTypeFilter = Array.isArray(filters.merchantType) ? filters.merchantType : [filters.merchantType];
+      if (merchantTypeFilter.length > 0 && !merchantTypeFilter.includes('全部')) {
+        if (!merchantTypeFilter.includes(item.merchantType || '')) return false;
+      }
+      
+      if (filters.createDateStart && item.createTime < filters.createDateStart) return false;
+      if (filters.createDateEnd && item.createTime > filters.createDateEnd) return false;
+      if (filters.onboardingDateStart && item.onboardingTime < filters.onboardingDateStart) return false;
+      if (filters.onboardingDateEnd && item.onboardingTime > filters.onboardingDateEnd) return false;
+
+      return true;
+    });
+  }, [merchants, filters]);
+
+  const paginatedData = filteredData.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const totalPages = Math.ceil(filteredData.length / pageSize);
+
+  // 分页导航 - 生成显示页码
+  const getPageNumbers = () => {
+    const pages: (number | string)[] = [];
+    const maxVisible = 5;
+    if (totalPages <= maxVisible + 2) {
+      for (let i = 1; i <= totalPages; i++) pages.push(i);
+    } else {
+      if (currentPage <= 3) {
+        for (let i = 1; i <= maxVisible; i++) pages.push(i);
+        pages.push('...');
+        pages.push(totalPages);
+      } else if (currentPage >= totalPages - 2) {
+        pages.push(1);
+        pages.push('...');
+        for (let i = totalPages - maxVisible + 1; i <= totalPages; i++) pages.push(i);
+      } else {
+        pages.push(1);
+        pages.push('...');
+        for (let i = currentPage - 1; i <= currentPage + 1; i++) pages.push(i);
+        pages.push('...');
+        pages.push(totalPages);
+      }
+    }
+    return pages;
+  };
+
+  const handlePageChange = (page: number) => {
+    if (page >= 1 && page <= totalPages) setCurrentPage(page);
+  };
+
+  const handlePageSizeChange = (size: number) => {
+    setPageSize(size);
+    setCurrentPage(1);
+  };
+
+  const handleJumpPage = () => {
+    const target = parseInt(jumpPageInput, 10);
+    if (target >= 1 && target <= totalPages) {
+      setCurrentPage(target);
+      setJumpPageInput('');
+    }
+  };
+
+  const handleJumpKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') handleJumpPage();
+  };
+
+  return (
+    <div className="p-4 space-y-4 bg-gray-50 min-h-screen">
+      {/* Filters Card */}
+      <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-4">
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">商户名称:</label>
+            <input 
+              type="text" 
+              placeholder="请输入" 
+              value={filters.merchantName}
+              onChange={(e) => handleFilterChange('merchantName', e.target.value)}
+              className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500"
+            />
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">经营名称:</label>
+            <input 
+              type="text" 
+              placeholder="请输入" 
+              value={filters.operatingName}
+              onChange={(e) => handleFilterChange('operatingName', e.target.value)}
+              className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500"
+            />
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">商户ID:</label>
+            <input 
+              type="text" 
+              placeholder="请输入" 
+              value={filters.merchantId}
+              onChange={(e) => handleFilterChange('merchantId', e.target.value)}
+              className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500"
+            />
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">聚合商户号:</label>
+            <input 
+              type="text" 
+              placeholder="请输入" 
+              value={filters.aggregatedMerchantId}
+              onChange={(e) => handleFilterChange('aggregatedMerchantId', e.target.value)}
+              className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500"
+            />
+          </div>
+
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">三方商户号:</label>
+            <input 
+              type="text" 
+              placeholder="请输入" 
+              value={filters.thirdPartyMerchantId}
+              onChange={(e) => handleFilterChange('thirdPartyMerchantId', e.target.value)}
+              className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500"
+            />
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">审核状态:</label>
+            <div className="flex-1">
+              <MultiSelect 
+                options={AUDIT_STATUS_OPTIONS}
+                value={filters.auditStatus}
+                onChange={(values) => handleMultiFilterChange('auditStatus', values)}
+              />
+            </div>
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">商户状态:</label>
+            <select 
+              value={filters.merchantStatus}
+              onChange={(e) => handleFilterChange('merchantStatus', e.target.value)}
+              className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500 bg-white"
+            >
+              <option value="全部">全部</option>
+              <option value="正常">正常</option>
+              <option value="已迁移">已迁移</option>
+            </select>
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">交易状态:</label>
+            <select 
+              value={filters.transactionStatus}
+              onChange={(e) => handleFilterChange('transactionStatus', e.target.value)}
+              className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500 bg-white shadow-sm"
+              id="transaction_status_select"
+            >
+              <option value="全部">全部</option>
+              <option value="开启">开启</option>
+              <option value="关闭">关闭</option>
+            </select>
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">法人信息:</label>
+            <input 
+              type="text" 
+              placeholder="请输入" 
+              value={filters.legalInfo}
+              onChange={(e) => handleFilterChange('legalInfo', e.target.value)}
+              className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500"
+            />
+          </div>
+
+          <div className="flex items-center space-x-2 lg:col-span-1">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">创建时间:</label>
+            <div className="flex-1">
+              <DateRangePicker 
+                startDate={filters.createDateStart}
+                endDate={filters.createDateEnd}
+                onChange={(start, end) => {
+                  setFilters(prev => ({ ...prev, createDateStart: start, createDateEnd: end }));
+                }}
+              />
+            </div>
+          </div>
+          <div className="flex items-center space-x-2 lg:col-span-1">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">入网时间:</label>
+            <div className="flex-1">
+              <DateRangePicker 
+                startDate={filters.onboardingDateStart}
+                endDate={filters.onboardingDateEnd}
+                onChange={(start, end) => {
+                  setFilters(prev => ({ ...prev, onboardingDateStart: start, onboardingDateEnd: end }));
+                }}
+              />
+            </div>
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">哆鑫宝账号:</label>
+            <input 
+              type="text" 
+              placeholder="请输入" 
+              value={filters.duoxinbaoAccount}
+              onChange={(e) => handleFilterChange('duoxinbaoAccount', e.target.value)}
+              className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500"
+            />
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">所属通道:</label>
+            <div className="flex-1">
+              <MultiSelect 
+                options={CHANNEL_OPTIONS}
+                value={filters.channel}
+                onChange={(values) => handleMultiFilterChange('channel', values)}
+              />
+            </div>
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">商户类型:</label>
+            <div className="flex-1">
+              <MultiSelect 
+                options={MERCHANT_TYPE_OPTIONS}
+                value={filters.merchantType}
+                onChange={(values) => handleMultiFilterChange('merchantType', values)}
+              />
+            </div>
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">业务员信息:</label>
+            <input 
+              type="text" 
+              placeholder="请输入账号/姓名" 
+              value={filters.salesPerson}
+              onChange={(e) => handleFilterChange('salesPerson', e.target.value)}
+              className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500"
+            />
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">所属团队:</label>
+            <div className="flex-1">
+              <MultiSelect
+                options={TEAM_OPTIONS}
+                value={filters.teamName}
+                onChange={(values) => handleMultiFilterChange('teamName', values)}
+              />
+            </div>
+          </div>
+          <div className="flex items-center space-x-3 lg:col-span-2 justify-start pl-6">
+            <button 
+              className="bg-primary-500 hover:bg-primary-600 text-white px-6 py-1.5 rounded text-sm transition-colors flex items-center shadow-sm"
+            >
+              <Search size={16} className="mr-2" />
+              筛选
+            </button>
+            <button 
+              onClick={handleReset}
+              className="border border-gray-300 hover:bg-gray-50 text-gray-700 px-6 py-1.5 rounded text-sm transition-colors flex items-center shadow-sm"
+            >
+              <RefreshCw size={16} className="mr-2" />
+              重置
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Toolbar */}
+      <div className="flex space-x-3">
+        <button className="bg-white border border-gray-300 text-gray-600 px-4 py-1.5 rounded text-sm hover:bg-gray-50 transition-colors flex items-center shadow-sm">
+          <RefreshCw size={14} className="mr-2" />
+          批量同步商户信息
+        </button>
+        <RuleInfoModal title="商户列表规则说明" rules={[
+          '商户列表展示所有已创建的商户信息，支持按多种条件筛选和查看详情。',
+          '商户状态分为：正常、已迁移；交易状态分为：开启、关闭。',
+          '业务员信息显示业务员账号和姓名，支持按账号或姓名模糊搜索。',
+          '所属团队为多选项筛选，支持搜索团队名称快速定位。',
+          '点击"详情"按钮可查看商户完整信息，包括主体信息、结算信息、费率信息、附件信息和设备信息。',
+          '审核通过的商户可进行关停/开启交易、清除商户、密码重置等操作。',
+        ]} />
+      </div>
+
+      {/* Table Card */}
+      <div className="bg-white rounded-lg shadow-sm border border-gray-100">
+        <div className="overflow-x-auto min-h-[400px]">
+          <table className="min-w-full divide-y divide-gray-200 table-fixed">
+            <thead className="bg-[#f8faff]">
+              <tr>
+                <th className="w-12 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">ID</th>
+                <th className="w-40 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">创建时间</th>
+                <th className="w-64 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">商户名称</th>
+                <th className="w-64 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">经营名称</th>
+                <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">联系人</th>
+                <th className="w-32 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">联系电话</th>
+                <th className="w-48 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">聚合商户号</th>
+                <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">商户性质</th>
+                <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">商户类型</th>
+                <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">账户类型</th>
+                <th className="w-32 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">哆鑫宝账号</th>
+                <th className="w-40 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">业务员信息</th>
+                <th className="w-28 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">所属团队</th>
+                <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">所属通道</th>
+                <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">审核状态</th>
+                <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">三方商户号</th>
+                <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">交易状态</th>
+                <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">商户状态</th>
+                <th className="w-40 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">入网时间</th>
+                <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">微信推送</th>
+                <th className="w-32 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider sticky right-0 bg-[#f8faff] shadow-[-2px_0_4px_rgba(0,0,0,0.02)] whitespace-nowrap">操作</th>
+              </tr>
+            </thead>
+            <tbody className="bg-white divide-y divide-gray-200">
+              {paginatedData.length > 0 ? (
+                paginatedData.map((item) => (
+                  <tr key={item.id} className="hover:bg-blue-50/30 transition-colors">
+                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-900 border-r border-gray-50 text-center">{item.id}</td>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-500 border-r border-gray-50 text-center">{item.createTime}</td>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.merchantName}</td>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.operatingName}</td>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.contactPerson}</td>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.contactPhone}</td>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.aggregatedMerchantId}</td>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.merchantNature}</td>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.merchantType || '-'}</td>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.accountType}</td>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.duoxinbaoAccount}</td>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.salesPerson || '-'}（{item.duoxinbaoAccount}）</td>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.teamName || '-'}</td>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.channel}</td>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs border-r border-gray-50 text-gray-600 text-center">{item.auditStatus}</td>
+                    <td className="px-4 py-4 text-xs text-gray-500 border-r border-gray-50 leading-relaxed break-words text-center">
+                      {item.thirdPartyMerchantId ? (
+                        item.thirdPartyMerchantId.split('\n').map((line, idx) => (
+                          <div key={idx} className="whitespace-pre-wrap">{line}</div>
+                        ))
+                      ) : '-'}
+                    </td>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs border-r border-gray-50 text-center">
+                      <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
+                        item.transactionStatus === '开启' 
+                          ? 'bg-emerald-50 text-emerald-600' 
+                          : 'bg-rose-50 text-rose-600'
+                      }`}>
+                        {item.transactionStatus || '关闭'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs border-r border-gray-50 text-gray-600 text-center">{item.merchantStatus}</td>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-500 border-r border-gray-50 text-center">{item.onboardingTime || '-'}</td>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs border-r border-gray-50 text-center">
+                      <button className="text-primary-600 hover:text-primary-800 font-medium">绑定</button>
+                    </td>
+                    <td className="px-4 py-4 whitespace-nowrap text-center text-xs font-medium sticky right-0 bg-white shadow-[-2px_0_4px_rgba(0,0,0,0.02)] border-l border-gray-50">
+                      <div className="flex justify-center space-x-2 text-primary-600">
+                        {item.auditStatus.trim() === '审核通过' && <button className="hover:text-primary-900">变更</button>}
+                        {item.auditStatus.trim() === '终审拒绝' && <button className="hover:text-primary-900">重新进件</button>}
+                        <button onClick={() => setDetailMerchant(item)} className="hover:text-primary-900">详情</button>
+                        <div className="relative">
+                          <button 
+                            data-portal-trigger="true"
+                            onClick={(e) => {
+                              console.log('Item:', item);
+                              setAnchorEl(e.currentTarget);
+                              setOpenMenuId(openMenuId === item.id ? null : item.id);
+                            }}
+                            className="flex items-center hover:text-primary-900"
+                          >
+                            更多 <ChevronDown size={14} className="ml-0.5" />
+                          </button>
+                          
+                          {openMenuId === item.id && anchorEl && createPortal(
+                            <div 
+                              data-portal-menu="true"
+                              style={{
+                                position: 'fixed',
+                                top: anchorEl.getBoundingClientRect().bottom + 'px',
+                                left: anchorEl.getBoundingClientRect().right - 192 + 'px',
+                              }}
+                              className="w-48 bg-white border border-gray-200 rounded shadow-2xl z-[9999] py-2 text-center"
+                            >
+                              <div className="flex flex-col">
+                                {item.merchantStatus !== '热区已关停' && item.merchantStatus !== '已迁移' && (
+                                  item.transactionStatus === '开启' ? (
+                                    <button 
+                                      onClick={() => {
+                                        setConfirmModal({
+                                          id: item.id,
+                                          merchantName: item.merchantName,
+                                          action: 'close'
+                                        });
+                                        setOpenMenuId(null);
+                                      }}
+                                      className="w-full px-4 py-2 hover:bg-gray-50 text-red-600 font-semibold text-sm text-left border-b border-gray-100"
+                                    >
+                                      关停交易
+                                    </button>
+                                  ) : (
+                                    <button 
+                                      onClick={() => {
+                                        setConfirmModal({
+                                          id: item.id,
+                                          merchantName: item.merchantName,
+                                          action: 'open'
+                                        });
+                                        setOpenMenuId(null);
+                                      }}
+                                      className="w-full px-4 py-2 hover:bg-gray-50 text-green-600 font-semibold text-sm text-left border-b border-gray-100"
+                                    >
+                                      开启交易
+                                    </button>
+                                  )
+                                )}
+                                
+                                {item.auditStatus.trim() === '未提交' && (
+                                  <>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left">清除商户</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">修改账号</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">登录密码重置</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
+                                  </>
+                                )}
+                                {item.auditStatus.trim() === '待初审' && (
+                                  <>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left">清除商户</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">修改账号</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">登录密码重置</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
+                                  </>
+                                )}
+                                {item.auditStatus.trim() === '初审中' && (
+                                  <>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">修改账号</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">登录密码重置</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
+                                  </>
+                                )}
+                                {item.auditStatus.trim() === '初审驳回' && (
+                                  <>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left">清除商户</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">修改账号</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">登录密码重置</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">查看驳回原因</button>
+                                  </>
+                                )}
+                                {item.auditStatus.trim() === '终审中' && (
+                                  <>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">修改账号</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">登录密码重置</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">审核状态更新</button>
+                                  </>
+                                )}
+                                {item.auditStatus.trim() === '终审驳回' && (
+                                  <>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">查看驳回原因</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">补充驳回原因</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left">清除商户</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">修改账号</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">登录密码重置</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
+                                  </>
+                                )}
+                                {item.auditStatus.trim() === '终审拒绝' && (
+                                  <>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">查看拒绝原因</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">补充拒绝原因</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left">清除商户</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">修改账号</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">登录密码重置</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
+                                  </>
+                                )}
+                                {item.auditStatus.trim() === '待签约' && (
+                                  <>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">查询签约链接</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">签约状态查询</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left" onClick={() => { setModifyPhoneMerchant(item); setOpenMenuId(null); }}>修改签约手机号</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">查询修改状态</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left">清除商户</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">修改账号</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">登录密码重置</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
+                                  </>
+                                )}
+                                {item.auditStatus.trim() === '审核通过' && (
+                                  <>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left">清除商户</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">修改账号</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">登录密码重置</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">更新三方资料</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">发起终端绑定</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">同步终端状态</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">发起终端解绑</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">更新三方子商户号</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">刷新经纬度</button>
+                                  </>
+                                )}
+                              </div>
+                            </div>,
+                            document.body
+                          )}
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={21} className="px-4 py-10 text-center text-gray-400 text-sm">暂无数据</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pagination Wrapper */}
+        <div className="px-6 py-4 flex items-center justify-between border-t border-gray-200 bg-[#fbfcfd]">
+          <div className="flex items-center text-xs text-gray-500 space-x-1">
+            <span>{filteredData.length === 0 ? '0-0' : `${(currentPage - 1) * pageSize + 1}-${Math.min(currentPage * pageSize, filteredData.length)}`} 共 {filteredData.length.toLocaleString()}条</span>
+            <div className="flex items-center ml-4 space-x-1">
+              <button 
+                onClick={() => handlePageChange(currentPage - 1)}
+                disabled={currentPage === 1}
+                className="w-7 h-7 border border-gray-200 flex items-center justify-center rounded hover:bg-gray-50 text-gray-400 disabled:opacity-30 disabled:cursor-not-allowed"
+              ><ChevronLeft size={14}/></button>
+              {getPageNumbers().map((page, idx) =>
+                typeof page === 'string' ? (
+                  <span key={`ellipsis-${idx}`} className="px-1 text-gray-300">...</span>
+                ) : (
+                  <button
+                    key={page}
+                    onClick={() => handlePageChange(page)}
+                    className={`w-7 h-7 border border-gray-200 flex items-center justify-center rounded text-xs hover:bg-gray-50 ${
+                      page === currentPage ? 'border-primary-600 bg-primary-600 text-white shadow-sm' : 'text-gray-500'
+                    }`}
+                  >{page}</button>
+                )
+              )}
+              <button 
+                onClick={() => handlePageChange(currentPage + 1)}
+                disabled={currentPage === totalPages}
+                className="w-7 h-7 border border-gray-200 flex items-center justify-center rounded hover:bg-gray-50 text-gray-400 disabled:opacity-30 disabled:cursor-not-allowed"
+              ><ChevronRight size={14}/></button>
+            </div>
+            
+            <div className="flex items-center ml-4">
+              <select 
+                value={pageSize}
+                onChange={(e) => handlePageSizeChange(Number(e.target.value))}
+                className="border border-gray-200 rounded px-2 py-1 text-xs outline-none bg-white font-medium"
+              >
+                <option value={10}>10条/页</option>
+                <option value={20}>20条/页</option>
+                <option value={50}>50条/页</option>
+              </select>
+            </div>
+
+            <div className="flex items-center ml-4 space-x-1">
+              <span className="text-gray-400">跳至</span>
+              <input 
+                className="w-10 h-7 border border-gray-300 rounded text-center outline-none focus:border-primary-500 font-medium" 
+                value={jumpPageInput}
+                placeholder={String(currentPage)}
+                onChange={(e) => setJumpPageInput(e.target.value.replace(/\D/g, ''))}
+                onKeyDown={handleJumpKeyDown}
+                onBlur={handleJumpPage}
+              />
+              <span className="text-gray-400">页</span>
+            </div>
+          </div>
+        </div>
+        {modifyPhoneMerchant && (
+          <ModifyPhoneModal 
+            merchant={modifyPhoneMerchant} 
+            onClose={() => setModifyPhoneMerchant(null)} 
+          />
+        )}
+        {detailMerchant && (
+          <MerchantDetailModal 
+            merchant={detailMerchant} 
+            onClose={() => setDetailMerchant(null)} 
+          />
+        )}
+        {confirmModal && (
+          <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[10002] p-4 backdrop-blur-sm animate-in fade-in duration-200">
+            <div className="bg-white rounded-[28px] shadow-2xl p-6 w-[440px] max-w-full text-center md:text-left border border-gray-100 animate-in zoom-in-95 duration-200">
+              <h3 className="text-xl font-bold text-gray-900 mb-3 flex items-center justify-center md:justify-start gap-2">
+                {confirmModal.action === 'close' ? (
+                  <>
+                    <span className="w-10 h-10 rounded-full bg-rose-50 flex items-center justify-center text-rose-600 shadow-sm">
+                      <AlertCircle size={22} />
+                    </span>
+                    <span>确认关停交易？</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600 shadow-sm">
+                      <CheckCircle2 size={22} />
+                    </span>
+                    <span>确认开启交易？</span>
+                  </>
+                )}
+              </h3>
+              
+              <div className="bg-slate-50 rounded-2xl p-4 mb-5 text-sm text-left text-gray-600 space-y-1.5 border border-slate-100">
+                <div>
+                  <span className="text-gray-400 font-medium text-xs">商户名: </span>
+                  <span className="text-gray-800 font-semibold text-sm">{confirmModal.merchantName}</span>
+                </div>
+                <div>
+                  <span className="text-gray-400 font-medium text-xs">确认提示: </span>
+                  <span className="text-gray-700 text-sm">
+                    {confirmModal.action === 'close' 
+                      ? '关停后该商户将无法进行交易业务，请确认是否操作。' 
+                      : '开启后将恢复该商户的交易业务，请确认是否操作。'}
+                  </span>
+                </div>
+              </div>
+              
+              <div className="flex justify-end gap-3 font-medium">
+                <button 
+                  onClick={() => setConfirmModal(null)} 
+                  className="px-5 py-2.5 rounded-full border border-gray-300 hover:bg-slate-50 text-gray-700 text-sm font-semibold transition-all shadow-sm"
+                >
+                  取消
+                </button>
+                <button 
+                  onClick={() => {
+                    const { id, action } = confirmModal;
+                    if (action === 'close') {
+                      handleStatusChange(id, '已关停', '关闭');
+                    } else {
+                      handleStatusChange(id, '正常', '开启');
+                    }
+                    setConfirmModal(null);
+                  }}
+                  className={`px-5 py-2.5 rounded-full text-white text-sm font-semibold shadow-sm transition-all ${
+                    confirmModal.action === 'close' 
+                      ? 'bg-rose-500 hover:bg-rose-600 shadow-rose-200' 
+                      : 'bg-emerald-500 hover:bg-emerald-600 shadow-emerald-200'
+                  }`}
+                >
+                  确认
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

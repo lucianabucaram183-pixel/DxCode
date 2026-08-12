@@ -1,0 +1,189 @@
+import React from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import MainLayout from './components/layout/MainLayout';
+import Login from './pages/Login/Login';
+import Home from './pages/Home/Home';
+import DataCockpit from './pages/Dashboard/DataCockpit';
+import Placeholder from './pages/Placeholder/Placeholder';
+import ProductList from './pages/Product/ProductList';
+import ProductForm from './pages/Product/ProductForm';
+import ApplicationList from './pages/Application/ApplicationList';
+import AgentApplicationList from './pages/Application/AgentApplicationList';
+import MenuManagement from './pages/System/MenuManagement';
+import MerchantList from './pages/Merchant/MerchantList';
+import MerchantStatusUpdateRecord from './pages/Merchant/MerchantStatusUpdateRecord';
+import DepositModeConfig from './pages/Deposit/DepositModeConfig';
+import ChannelAccess from './pages/Deposit/ChannelAccess';
+import MerchantManagement from './pages/Deposit/MerchantManagement';
+import UnifiedMerchantConfig from './pages/Deposit/UnifiedMerchantConfig';
+import PollingRuleConfig from './pages/Deposit/PollingRuleConfig';
+import DepositOrderManagement from './pages/Deposit/DepositOrderManagement';
+import FenceConfig from './pages/Risk/FenceConfig';
+import InterceptionRecord from './pages/Risk/InterceptionRecord';
+import AnomalyRecord from './pages/Risk/AnomalyRecord';
+import DeviceRecord from './pages/Risk/DeviceRecord';
+import BannerManagement from './pages/ContentDelivery/BannerManagement';
+import AmapStoreList from './pages/Application/AmapStore/AmapStoreList';
+import TaobaoFlowCoinList from './pages/Application/TaobaoFlowCoin/TaobaoFlowCoinList';
+import NetworkEntryStatistics from './pages/DataAnalysis/NetworkEntryStatistics';
+import LockedCustomerStatistics from './pages/DataAnalysis/LockedCustomerStatistics';
+import DeviceActivationData from './pages/DataAnalysis/DeviceActivationData';
+import DeviceAchievementData from './pages/DataAnalysis/DeviceAchievementData';
+import DepositCashbackRecord from './pages/DataAnalysis/DepositCashbackRecord';
+import AggregateRewardPage from './pages/Finance/AggregateRewardPage';
+import ServiceRefundAudit from './pages/Finance/ServiceRefundAudit';
+import AppRefundAudit from './pages/Finance/AppRefundAudit';
+import ProductInvoiceManagement from './pages/Finance/ProductInvoiceManagement';
+import AppDeviceCenter from './pages/AppDevice/AppDeviceCenter';
+import SoftwareMarket from './pages/AppDevice/SoftwareMarket';
+import ProductArchive from './pages/Ops/ProductArchive';
+import ProductAudit from './pages/Ops/ProductAudit';
+import DeviceList from './pages/Inventory/DeviceList';
+import SoftwareList from './pages/Inventory/SoftwareList';
+import HardwareList from './pages/Inventory/HardwareList';
+import InboundAudit from './pages/Inventory/InboundAudit';
+import InboundRecords from './pages/Inventory/InboundRecords';
+import TransferRecords from './pages/Inventory/TransferRecords';
+import BindRecords from './pages/Inventory/BindRecords';
+import { useAuthStore } from './store/useAuthStore';
+
+// Protected Route Component
+const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+  return <>{children}</>;
+};
+
+export default function App() {
+  return (
+    <Router>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        
+        <Route
+          path="/"
+          element={
+            <ProtectedRoute>
+              <MainLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<Home />} />
+          <Route path="product" element={<Placeholder />} />
+          <Route path="order" element={<Placeholder />} />
+          <Route path="merchant">
+            <Route index element={<Navigate to="list" replace />} />
+            <Route path="list" element={<MerchantList />} />
+            <Route path="status-update-records" element={<MerchantStatusUpdateRecord />} />
+            <Route path="initial-review" element={<Placeholder />} />
+            <Route path="review-records" element={<Placeholder />} />
+            <Route path="clear-records" element={<Placeholder />} />
+            <Route path="info-change-review" element={<Placeholder />} />
+          </Route>
+          <Route path="report" element={<DataCockpit />} />
+          <Route path="bank-activity" element={<Placeholder />} />
+          <Route path="policy" element={<Placeholder />} />
+          <Route path="channel" element={<Placeholder />} />
+          <Route path="ops/deposit">
+            <Route index element={<Navigate to="mode" replace />} />
+            <Route path="mode" element={<DepositModeConfig />} />
+            <Route path="channel" element={<ChannelAccess />} />
+            <Route path="merchant" element={<MerchantManagement />} />
+            <Route path="unified" element={<UnifiedMerchantConfig />} />
+            <Route path="polling" element={<PollingRuleConfig />} />
+            <Route path="order" element={<DepositOrderManagement />} />
+          </Route>
+          <Route path="ops/product-archive" element={<ProductArchive />} />
+          <Route path="ops/product-audit" element={<ProductAudit />} />
+          <Route path="app-device">
+            <Route index element={<Navigate to="list" replace />} />
+            <Route path="list" element={<AppDeviceCenter initialTab="list" />} />
+            <Route path="software-market" element={<SoftwareMarket />} />
+            <Route path="rewards" element={<AppDeviceCenter initialTab="rewards" />} />
+            <Route path="records" element={<AppDeviceCenter initialTab="records" />} />
+            {/* <Route path="config" element={<AppDeviceCenter initialTab="config" />} /> */}
+          </Route>
+          <Route path="ops/app-device/*" element={<Navigate to="/app-device/list" replace />} />
+          <Route path="equipment" element={<Placeholder />} />
+          <Route path="risk">
+            <Route index element={<Navigate to="fence" replace />} />
+            <Route path="fence" element={<FenceConfig />} />
+            <Route path="interception" element={<InterceptionRecord />} />
+            <Route path="anomaly" element={<AnomalyRecord />} />
+            <Route path="device" element={<DeviceRecord />} />
+          </Route>
+          <Route path="system">
+            <Route index element={<Navigate to="menu" replace />} />
+            <Route path="menu" element={<MenuManagement />} />
+          </Route>
+
+          <Route path="qr-code">
+            <Route index element={<Navigate to="provider-auth" replace />} />
+            <Route path="provider-auth" element={<Placeholder />} />
+          </Route>
+          <Route path="team" element={<Placeholder />} />
+          <Route path="finance" element={<Navigate to="refund-service" replace />} />
+          <Route path="finance/refund-service" element={<ServiceRefundAudit />} />
+          <Route path="finance/refund-app" element={<AppRefundAudit />} />
+          <Route path="finance/product-invoice" element={<ProductInvoiceManagement />} />
+          <Route path="finance/aggregate-reward" element={<AggregateRewardPage />} />
+
+          <Route path="inventory">
+            <Route index element={<Navigate to="devices" replace />} />
+            <Route path="software" element={<SoftwareList />} />
+            <Route path="hardware" element={<HardwareList />} />
+            <Route path="devices" element={<DeviceList />} />
+            <Route path="device-transfer-records" element={<TransferRecords category="设备" />} />
+            <Route path="software-transfer-records" element={<TransferRecords category="软件" />} />
+            <Route path="hardware-transfer-records" element={<TransferRecords category="硬件" />} />
+            <Route path="device-bind-records" element={<BindRecords category="设备" />} />
+            <Route path="hardware-bind-records" element={<BindRecords category="硬件" />} />
+            <Route path="inbound-audit" element={<InboundAudit />} />
+            <Route path="inbound-records" element={<InboundRecords />} />
+          </Route>
+
+          <Route path="school" element={<Placeholder />} />
+          
+          <Route path="value-added">
+            <Route index element={<Navigate to="products" replace />} />
+            <Route path="products" element={<ProductList />} />
+            <Route path="products/add" element={<ProductForm />} />
+            <Route path="products/edit/:id" element={<ProductForm />} />
+            <Route path="applications" element={<ApplicationList />} />
+            <Route path="agent-applications" element={<AgentApplicationList />} />
+            <Route path="ads" element={<Placeholder />} />
+            <Route path="amap-store" element={<AmapStoreList />} />
+            <Route path="taobao-flowcoin" element={<TaobaoFlowCoinList />} />
+          </Route>
+          
+          <Route path="market" element={<Placeholder />} />
+          
+          <Route path="content-delivery">
+            <Route index element={<Navigate to="banner" replace />} />
+            <Route path="banner" element={<BannerManagement />} />
+          </Route>
+          
+          <Route path="data-analysis">
+            <Route index element={<Navigate to="network-entry" replace />} />
+            <Route path="network-entry" element={<NetworkEntryStatistics />} />
+            <Route path="locked-customer" element={<LockedCustomerStatistics />} />
+            <Route path="device-activation" element={<DeviceActivationData />} />
+            <Route path="device-achievement" element={<DeviceAchievementData />} />
+            <Route path="deposit-cashback" element={<DepositCashbackRecord />} />
+          </Route>
+          
+          <Route path="app-manage">
+            <Route index element={<Navigate to="banner" replace />} />
+            <Route path="banner" element={<Placeholder />} />
+            <Route path="school" element={<Placeholder />} />
+          </Route>
+        </Route>
+        
+        {/* Fallback route */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Router>
+  );
+}

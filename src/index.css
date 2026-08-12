@@ -1,0 +1,198 @@
+@import "tailwindcss";
+
+@variant dark (&:where(.dark, .dark *));
+
+:root {
+  --primary-50: #eff6ff;
+  --primary-100: #dbeafe;
+  --primary-200: #bfdbfe;
+  --primary-300: #93c5fd;
+  --primary-400: #60a5fa;
+  --primary-500: #3b82f6;
+  --primary-600: #2563eb;
+  --primary-700: #1d4ed8;
+  --primary-800: #1e40af;
+  --primary-900: #1e3a8a;
+  --primary-950: #172554;
+}
+
+@theme {
+  --color-primary-50: var(--primary-50);
+  --color-primary-100: var(--primary-100);
+  --color-primary-200: var(--primary-200);
+  --color-primary-300: var(--primary-300);
+  --color-primary-400: var(--primary-400);
+  --color-primary-500: var(--primary-500);
+  --color-primary-600: var(--primary-600);
+  --color-primary-700: var(--primary-700);
+  --color-primary-800: var(--primary-800);
+  --color-primary-900: var(--primary-900);
+  --color-primary-950: var(--primary-950);
+}
+
+@layer utilities {
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background-color: rgba(255, 255, 255, 0.1);
+    border-radius: 20px;
+  }
+  .custom-scrollbar:hover::-webkit-scrollbar-thumb {
+    background-color: rgba(255, 255, 255, 0.2);
+  }
+
+  .animate-marquee {
+    animation: marquee 20s linear infinite;
+  }
+  .animate-marquee-reverse {
+    animation: marquee-reverse 20s linear infinite;
+  }
+  .pause-marquee {
+    animation-play-state: paused;
+  }
+
+  @keyframes marquee {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+  @keyframes marquee-reverse {
+    0% { transform: translateX(-50%); }
+    100% { transform: translateX(0); }
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+
+/* Custom Global Dark Mode Overrides */
+.dark {
+  color-scheme: dark;
+  --background-fallback: #0c0d12;
+  --surface-fallback: #13141b;
+  --border-fallback: #222430;
+  --text-primary-fallback: #f3f4f6;
+  --text-secondary-fallback: #9ca3af;
+}
+
+/* Base Body Background when dark class is applied */
+.dark body,
+.dark .bg-slate-50,
+.dark .bg-slate-50\/50,
+.dark .bg-slate-100 {
+  background-color: var(--background-fallback) !important;
+  color: var(--text-primary-fallback);
+}
+
+/* Page titles and text overrides */
+.dark h1, .dark h2, .dark h3, .dark h4, .dark h5 {
+  color: var(--text-primary-fallback) !important;
+}
+
+.dark p {
+  color: var(--text-secondary-fallback) !important;
+}
+
+/* Card surfaces */
+.dark .bg-white {
+  background-color: var(--surface-fallback) !important;
+}
+
+/* Hover surfaces with custom backgrounds */
+.dark .hover\:bg-gray-50:hover,
+.dark .hover\:bg-slate-50:hover,
+.dark .hover\:bg-slate-100\/50:hover,
+.dark .hover\:bg-zinc-800:hover,
+.dark .hover\:bg-zinc-800\/50:hover {
+  background-color: #1d1e26 !important;
+}
+
+/* Border styling overrides */
+.dark .border-gray-50,
+.dark .border-gray-100,
+.dark .border-gray-200,
+.dark .border-slate-100,
+.dark .border-slate-200,
+.dark .border-slate-200\/40,
+.dark .border-slate-250 {
+  border-color: var(--border-fallback) !important;
+}
+
+/* Text gray color mapping */
+.dark .text-gray-900,
+.dark .text-gray-800,
+.dark .text-gray-700,
+.dark .text-slate-900,
+.dark .text-slate-800 {
+  color: var(--text-primary-fallback) !important;
+}
+
+.dark .text-gray-650,
+.dark .text-gray-600,
+.dark .text-gray-500,
+.dark .text-slate-600 {
+  color: var(--text-secondary-fallback) !important;
+}
+
+.dark .text-gray-400 {
+  color: #6b7280 !important;
+}
+
+/* Dynamic dark state input control overrides */
+.dark input[type="text"],
+.dark input[type="password"],
+.dark input[type="number"],
+.dark input[type="date"],
+.dark input[type="search"],
+.dark select,
+.dark textarea {
+  background-color: #181920 !important;
+  border-color: var(--border-fallback) !important;
+  color: var(--text-primary-fallback) !important;
+}
+
+.dark input[type="text"]::placeholder,
+.dark input[type="search"]::placeholder,
+.dark textarea::placeholder {
+  color: #4b5563 !important;
+}
+
+.dark select option {
+  background-color: var(--surface-fallback) !important;
+  color: var(--text-primary-fallback) !important;
+}
+
+/* Form inputs labels and hints */
+.dark label {
+  color: var(--text-secondary-fallback) !important;
+}
+
+/* Table grid overrides */
+.dark th {
+  background-color: #181920 !important;
+  color: var(--text-primary-fallback) !important;
+  border-color: var(--border-fallback) !important;
+}
+
+.dark td {
+  border-color: var(--border-fallback) !important;
+}
+
+.dark tr:hover td {
+  background-color: #1c1d25 !important;
+}
+
+/* Dropdown popups and dialog modals override */
+.dark .shadow-xl, .dark .shadow-2xl {
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.45), 0 8px 10px -6px rgba(0, 0, 0, 0.45) !important;
+}
+

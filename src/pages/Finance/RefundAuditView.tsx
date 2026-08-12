@@ -1,0 +1,735 @@
+import React, { useState, useMemo } from 'react';
+import { useRefundStore, RefundRecord } from '../../store/useRefundStore';
+import { useAppDeviceStore } from '../../store/useAppDeviceStore';
+import { useMenuStore } from '../../store/useMenuStore';
+import Pagination from '../../components/ui/Pagination';
+import {
+  Search,
+  RotateCcw,
+  Download,
+  CheckCircle,
+  XCircle,
+  AlertCircle,
+  X,
+  Eye,
+  Check,
+  HelpCircle,
+  Receipt,
+  AppWindow,
+  ChevronDown,
+  Building2,
+  CreditCard,
+  Building,
+  FileSpreadsheet
+} from 'lucide-react';
+
+interface RefundAuditViewProps {
+  type: 'service' | 'app';
+  title: string;
+}
+
+const AUDIT_STATUS_MAP = {
+  pending: { label: '待审核', color: 'bg-amber-500/10 text-amber-600 border-amber-500/20' },
+  approved: { label: '审核通过', color: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20' },
+  rejected: { label: '审核拒绝', color: 'bg-rose-500/10 text-rose-600 border-rose-500/20' },
+};
+
+const REFUND_STATUS_MAP = {
+  pending: { label: '待退款', color: 'bg-slate-500/10 text-slate-600 border-slate-500/20' },
+  refunding: { label: '退款中', color: 'bg-blue-500/10 text-blue-600 border-blue-500/20' },
+  success: { label: '退款成功', color: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20' },
+  failed: { label: '退款失败', color: 'bg-rose-500/10 text-rose-600 border-rose-500/20' },
+};
+
+const REFUND_METHOD_MAP = {
+  online: { label: '线上退款', color: 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20' },
+  offline: { label: '线下退款', color: 'bg-blue-500/10 text-blue-700 border-blue-500/20' },
+};
+
+const REFUND_TYPE_MAP = {
+  full: '全额退款',
+  partial: '部分退款',
+};
+
+export default function RefundAuditView({ type, title }: RefundAuditViewProps) {
+  const pageTitle = type === 'app' ? '智慧经营退款审核' : title;
+  const { records, approveRefund, rejectRefund, batchApproveRefund, batchRejectRefund } = useRefundStore();
+
+  // 需求 4.2: 拆分为独立的筛选项
+  const [merchantNameInput, setMerchantNameInput] = useState('');
+  const [merchantNoInput, setMerchantNoInput] = useState('');
+  const [deviceNoInput, setDeviceNoInput] = useState('');
+  const [applicantInput, setApplicantInput] = useState('');
+  const [auditStatus, setAuditStatus] = useState('all');
+  const [refundStatus, setRefundStatus] = useState('all');
+
+  // 所属团队多选 Filter
+  const [selectedTeams, setSelectedTeams] = useState<string[]>([]);
+  const [teamDropdownOpen, setTeamDropdownOpen] = useState(false);
+
+  // Selected Rows for Batch Action
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  // Toast State
+  const [toastMsg, setToastMsg] = useState<{ text: string; type: 'success' | 'error' | 'info' } | null>(null);
+  const showToast = (text: string, type: 'success' | 'error' | 'info' = 'success') => {
+    setToastMsg({ text, type });
+    setTimeout(() => setToastMsg(null), 4000);
+  };
+
+  // Modals State
+  const [auditModalItem, setAuditModalItem] = useState<RefundRecord | null>(null);
+  const [detailModalItem, setDetailModalItem] = useState<RefundRecord | null>(null);
+  const [auditOpinion, setAuditOpinion] = useState('');
+
+  // Category Filtered Records
+  const categoryRecords = useMemo(() => {
+    return records.filter((r) => r.type === type);
+  }, [records, type]);
+
+  // Extract All Available Teams for Multi-select
+  const availableTeams = useMemo(() => {
+    return Array.from(new Set(categoryRecords.map((r) => r.teamName).filter(Boolean)));
+  }, [categoryRecords]);
+
+  // Statistics
+  const statistics = useMemo(() => {
+    const pendingList = categoryRecords.filter((r) => r.auditStatus === 'pending');
+    const approvedList = categoryRecords.filter((r) => r.auditStatus === 'approved');
+
+    const pendingCount = pendingList.length;
+    const pendingAmount = pendingList.reduce((sum, r) => sum + r.amount, 0);
+    const approvedCount = approvedList.length;
+    const approvedAmount = approvedList.reduce((sum, r) => sum + r.amount, 0);
+
+    return { pendingCount, pendingAmount, approvedCount, approvedAmount };
+  }, [categoryRecords]);
+
+  // 需求 4.2: 独立拆分筛选过滤
+  const filteredRecords = useMemo(() => {
+    return categoryRecords.filter((r) => {
+      if (merchantNameInput && !r.merchantName.toLowerCase().includes(merchantNameInput.toLowerCase())) return false;
+      if (merchantNoInput && !r.merchantNo.toLowerCase().includes(merchantNoInput.toLowerCase())) return false;
+      if (deviceNoInput && !r.deviceNo.toLowerCase().includes(deviceNoInput.toLowerCase())) return false;
+      if (applicantInput && !r.applicant.toLowerCase().includes(applicantInput.toLowerCase()) && !r.merchantPhone.includes(applicantInput)) return false;
+      if (auditStatus !== 'all' && r.auditStatus !== auditStatus) return false;
+      if (refundStatus !== 'all' && r.refundStatus !== refundStatus) return false;
+      if (selectedTeams.length > 0 && (!r.teamName || !selectedTeams.includes(r.teamName))) return false;
+
+      return true;
+    });
+  }, [categoryRecords, merchantNameInput, merchantNoInput, deviceNoInput, applicantInput, auditStatus, refundStatus, selectedTeams]);
+
+  const paginatedRecords = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredRecords.slice(start, start + pageSize);
+  }, [filteredRecords, currentPage, pageSize]);
+
+  // Checkbox Handlers
+  const handleSelectAll = (checked: boolean) => {
+    if (checked) {
+      const pendingIds = paginatedRecords.filter((r) => r.auditStatus === 'pending').map((r) => r.id);
+      setSelectedIds(pendingIds);
+    } else {
+      setSelectedIds([]);
+    }
+  };
+
+  const handleSelectRow = (id: string, checked: boolean) => {
+    if (checked) {
+      setSelectedIds([...selectedIds, id]);
+    } else {
+      setSelectedIds(selectedIds.filter((i) => i !== id));
+    }
+  };
+
+  const handleReset = () => {
+    setMerchantNameInput('');
+    setMerchantNoInput('');
+    setDeviceNoInput('');
+    setApplicantInput('');
+    setAuditStatus('all');
+    setRefundStatus('all');
+    setSelectedTeams([]);
+    setSelectedIds([]);
+    setCurrentPage(1);
+  };
+
+  const toggleTeamSelect = (team: string) => {
+    if (selectedTeams.includes(team)) {
+      setSelectedTeams(selectedTeams.filter((t) => t !== team));
+    } else {
+      setSelectedTeams([...selectedTeams, team]);
+    }
+  };
+
+  // 需求 4.3: 审核通过联动【智慧经营团队利润表】增加一条扣除记录
+  const handleSingleAudit = (isApprove: boolean) => {
+    if (!auditModalItem) return;
+    const operator = localStorage.getItem('user_name') || '财务专员';
+    if (isApprove) {
+      approveRefund(auditModalItem.id, operator, auditOpinion);
+      if (type === 'app') {
+        useAppDeviceStore.getState().addDeductionRecord({
+          appName: auditModalItem.deviceType || '智慧经营商品',
+          price: auditModalItem.originalAmount || auditModalItem.amount,
+          purchaseDate: auditModalItem.applyTime?.slice(0, 10) || new Date().toISOString().slice(0, 10),
+          merchantName: auditModalItem.merchantName,
+          merchantBizName: auditModalItem.nickname || auditModalItem.merchantName,
+          merchantNo: auditModalItem.merchantNo || auditModalItem.deviceNo,
+          salesmanName: auditModalItem.partnerName || auditModalItem.applicant || '业务员',
+          salesmanAccount: auditModalItem.partnerAccount || auditModalItem.merchantPhone || '13800000000',
+          branchName: auditModalItem.branchOffice || '广东分公司',
+          opsCenterName: auditModalItem.opsCenter || '深圳运营中心',
+          teamName: auditModalItem.teamName || '华南先锋团队',
+          amount: auditModalItem.amount,
+        });
+      }
+      showToast(`退款单据 [${auditModalItem.id}] 审核通过！已自动向【智慧经营团队利润表】增加扣除记录。`, 'success');
+    } else {
+      rejectRefund(auditModalItem.id, operator, auditOpinion);
+      showToast(`退款单据 [${auditModalItem.id}] 已拒绝退款。`, 'info');
+    }
+    setAuditModalItem(null);
+  };
+
+  const handleBatchApprove = () => {
+    if (selectedIds.length === 0) return;
+    const operator = localStorage.getItem('user_name') || '财务专员';
+    const { approvedCount, skippedOfflineCount } = batchApproveRefund(selectedIds, operator);
+
+    if (type === 'app') {
+      selectedIds.forEach((id) => {
+        const item = records.find((r) => r.id === id);
+        if (item && item.refundMethod !== 'offline') {
+          useAppDeviceStore.getState().addDeductionRecord({
+            appName: item.deviceType || '智慧经营商品',
+            price: item.originalAmount || item.amount,
+            purchaseDate: item.applyTime?.slice(0, 10) || new Date().toISOString().slice(0, 10),
+            merchantName: item.merchantName,
+            merchantBizName: item.nickname || item.merchantName,
+            merchantNo: item.merchantNo || item.deviceNo,
+            salesmanName: item.partnerName || item.applicant || '业务员',
+            salesmanAccount: item.partnerAccount || item.merchantPhone || '13800000000',
+            branchName: item.branchOffice || '广东分公司',
+            opsCenterName: item.opsCenter || '深圳运营中心',
+            teamName: item.teamName || '华南先锋团队',
+            amount: item.amount,
+          });
+        }
+      });
+    }
+
+    if (skippedOfflineCount > 0) {
+      showToast(
+        `批量通过 ${approvedCount} 笔线上退款！并自动扣除对应团队利润（忽略 ${skippedOfflineCount} 笔线下退款）。`,
+        'info'
+      );
+    } else {
+      showToast(`批量通过 ${approvedCount} 笔退款成功！已同步向【智慧经营团队利润表】增加扣除记录。`, 'success');
+    }
+    setSelectedIds([]);
+  };
+
+  const handleBatchReject = () => {
+    if (selectedIds.length === 0) return;
+    const operator = localStorage.getItem('user_name') || '财务专员';
+    const { rejectedCount, skippedOfflineCount } = batchRejectRefund(selectedIds, operator);
+    showToast(`一键批量拒绝 ${rejectedCount} 笔退款！`, 'info');
+    setSelectedIds([]);
+  };
+
+  // 需求 4.1: 点击按钮后根据列表内容导出 Excel 表格
+  const handleDownload = () => {
+    const headers = [
+      '退款编号',
+      '商户名称',
+      '聚合商户号',
+      '机具/订单号',
+      '退款商品/设备',
+      '申请退款金额',
+      '退款类型',
+      '退款方式',
+      '申请人',
+      '申请时间',
+      '所属分公司',
+      '所属运营中心',
+      '所属团队',
+      '审核状态',
+      '退款状态',
+      '退款原因'
+    ];
+    const rows = filteredRecords.map((r) => [
+      r.id,
+      r.merchantName,
+      r.merchantNo,
+      r.deviceNo,
+      r.deviceType,
+      r.amount.toFixed(2),
+      r.refundType === 'full' ? '全额退款' : '部分退款',
+      r.refundMethod === 'online' ? '线上退款' : '线下退款',
+      r.applicant,
+      r.applyTime,
+      r.branchOffice || '—',
+      r.opsCenter || '—',
+      r.teamName || '—',
+      AUDIT_STATUS_MAP[r.auditStatus]?.label || r.auditStatus,
+      REFUND_STATUS_MAP[r.refundStatus]?.label || r.refundStatus,
+      r.remark || '—'
+    ]);
+
+    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `${pageTitle}_导出明细_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    showToast(`${pageTitle}明细数据导出成功！`, 'info');
+  };
+
+  return (
+    <div className="space-y-6 animate-in fade-in duration-200">
+      {/* Toast */}
+      {toastMsg && (
+        <div className="fixed top-20 right-8 z-50 animate-in fade-in slide-in-from-top-4 duration-200">
+          <div
+            className={`flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-xs font-semibold max-w-md ${
+              toastMsg.type === 'error'
+                ? 'bg-rose-50 border-rose-200 text-rose-700 dark:bg-rose-950/80 dark:border-rose-800 dark:text-rose-200'
+                : toastMsg.type === 'info'
+                ? 'bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-950/80 dark:border-amber-800 dark:text-amber-200'
+                : 'bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-950/80 dark:border-emerald-800 dark:text-emerald-200'
+            }`}
+          >
+            {toastMsg.type === 'error' ? <XCircle size={16} /> : toastMsg.type === 'info' ? <AlertCircle size={16} /> : <CheckCircle size={16} />}
+            {toastMsg.text}
+          </div>
+        </div>
+      )}
+
+      {/* 需求 4.1: 智慧经营退款审核页面的标题栏去除 */}
+      {type !== 'app' && (
+        <div className="bg-white dark:bg-zinc-900 rounded-2xl p-5 border border-slate-200/80 dark:border-zinc-800 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
+              <div className="p-2 bg-primary-500/10 text-primary-500 rounded-xl">
+                <Receipt size={22} />
+              </div>
+              {title}
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 pl-11">
+              审核商户机具押金与激活服务费退还申请
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Top Statistic Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white dark:bg-zinc-900 p-4 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-xs space-y-1">
+          <div className="text-xs text-slate-500 dark:text-zinc-400">待审核退款笔数</div>
+          <div className="text-2xl font-bold text-amber-500 font-mono">
+            {statistics.pendingCount} <span className="text-xs font-normal text-slate-400">笔</span>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-zinc-900 p-4 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-xs space-y-1">
+          <div className="text-xs text-slate-500 dark:text-zinc-400">待审核退款总金额</div>
+          <div className="text-2xl font-bold text-amber-500 font-mono">
+            ¥{statistics.pendingAmount.toFixed(2)}
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-zinc-900 p-4 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-xs space-y-1">
+          <div className="text-xs text-slate-500 dark:text-zinc-400">已审核通过笔数</div>
+          <div className="text-2xl font-bold text-emerald-600 font-mono">
+            {statistics.approvedCount} <span className="text-xs font-normal text-slate-400">笔</span>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-zinc-900 p-4 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-xs space-y-1">
+          <div className="text-xs text-slate-500 dark:text-zinc-400">已下发退款总金额</div>
+          <div className="text-2xl font-bold text-emerald-600 font-mono">
+            ¥{statistics.approvedAmount.toFixed(2)}
+          </div>
+        </div>
+      </div>
+
+      {/* 需求 4.2: 筛选区域，把合并搜索拆分为独立的筛选项 */}
+      <div className="bg-white dark:bg-zinc-900 p-5 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-xs space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 text-xs">
+          <div>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">商户名称</label>
+            <input
+              type="text"
+              value={merchantNameInput}
+              onChange={(e) => setMerchantNameInput(e.target.value)}
+              placeholder="搜索商户名称"
+              className="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-800/50 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500"
+            />
+          </div>
+
+          <div>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">聚合商户号</label>
+            <input
+              type="text"
+              value={merchantNoInput}
+              onChange={(e) => setMerchantNoInput(e.target.value)}
+              placeholder="搜索聚合商户号"
+              className="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-800/50 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 font-mono"
+            />
+          </div>
+
+          <div>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+              {type === 'app' ? '商品订单号' : '机具SN号'}
+            </label>
+            <input
+              type="text"
+              value={deviceNoInput}
+              onChange={(e) => setDeviceNoInput(e.target.value)}
+              placeholder={type === 'app' ? '搜索商品订单号' : '搜索机具SN号'}
+              className="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-800/50 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 font-mono"
+            />
+          </div>
+
+          <div>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">申请人姓名/账号</label>
+            <input
+              type="text"
+              value={applicantInput}
+              onChange={(e) => setApplicantInput(e.target.value)}
+              placeholder="搜索申请人姓名或手机号"
+              className="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-800/50 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500"
+            />
+          </div>
+
+          {/* 所属团队多选 Dropdown */}
+          <div className="relative">
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">所属团队 (多选)</label>
+            <button
+              type="button"
+              onClick={() => setTeamDropdownOpen(!teamDropdownOpen)}
+              className="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-800/50 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 flex items-center justify-between text-left"
+            >
+              <span className="truncate">
+                {selectedTeams.length === 0 ? '全部团队' : `已选择 (${selectedTeams.length}) 项`}
+              </span>
+              <ChevronDown size={14} className="text-slate-400" />
+            </button>
+
+            {teamDropdownOpen && (
+              <div className="absolute left-0 right-0 top-full mt-1 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl shadow-lg z-30 p-2 max-h-48 overflow-y-auto custom-scrollbar">
+                {availableTeams.length > 0 ? (
+                  availableTeams.map((team) => (
+                    <label
+                      key={team}
+                      onClick={() => toggleTeamSelect(team)}
+                      className="flex items-center gap-2 p-1.5 hover:bg-slate-50 dark:hover:bg-zinc-800 rounded-lg cursor-pointer text-xs"
+                    >
+                      <input type="checkbox" checked={selectedTeams.includes(team)} onChange={() => {}} className="rounded text-primary-500" />
+                      <span className="truncate">{team}</span>
+                    </label>
+                  ))
+                ) : (
+                  <div className="text-slate-400 p-2 text-center">暂无团队可选</div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">审核状态</label>
+            <select
+              value={auditStatus}
+              onChange={(e) => setAuditStatus(e.target.value)}
+              className="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-800/50 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500"
+            >
+              <option value="all">全部审核状态</option>
+              <option value="pending">待审核</option>
+              <option value="approved">审核通过</option>
+              <option value="rejected">审核拒绝</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">退款状态</label>
+            <select
+              value={refundStatus}
+              onChange={(e) => setRefundStatus(e.target.value)}
+              className="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-800/50 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500"
+            >
+              <option value="all">全部退款状态</option>
+              <option value="pending">待退款</option>
+              <option value="refunding">退款中</option>
+              <option value="success">退款成功</option>
+              <option value="failed">退款失败</option>
+            </select>
+          </div>
+        </div>
+
+        {/* 需求 4.1: 把导出退款明细按钮放到筛选区域 [重置] 按钮后方 */}
+        <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-zinc-800 text-xs">
+          <div className="text-slate-400 font-mono">共找到 {filteredRecords.length} 笔退款单据记录</div>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setCurrentPage(1)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary-500 hover:bg-primary-600 text-white rounded-xl font-semibold cursor-pointer shadow-xs"
+            >
+              <Search size={14} />
+              查询
+            </button>
+            <button
+              onClick={handleReset}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-200 rounded-xl font-semibold transition-colors cursor-pointer"
+            >
+              <RotateCcw size={14} />
+              重置
+            </button>
+            <button
+              onClick={handleDownload}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold transition-colors cursor-pointer shadow-xs"
+            >
+              <Download size={14} />
+              导出退款明细
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Batch Operations Bar */}
+      {selectedIds.length > 0 && (
+        <div className="p-3.5 bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-800/80 rounded-2xl flex items-center justify-between animate-in fade-in duration-200 text-xs">
+          <div className="flex items-center gap-2 font-semibold text-primary-700 dark:text-primary-300">
+            <Check size={16} />
+            <span>已勾选 {selectedIds.length} 项待审核的退款单据</span>
+          </div>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={handleBatchApprove}
+              className="px-3.5 py-1.5 bg-emerald-600 text-white hover:bg-emerald-700 rounded-xl font-semibold shadow-xs cursor-pointer"
+            >
+              一键批量审核通过
+            </button>
+            <button
+              onClick={handleBatchReject}
+              className="px-3.5 py-1.5 bg-rose-600 text-white hover:bg-rose-700 rounded-xl font-semibold shadow-xs cursor-pointer"
+            >
+              一键批量审核拒绝
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Table Container */}
+      <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-xs overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-50 dark:bg-zinc-800/50 text-slate-500 dark:text-zinc-400 font-semibold border-b border-slate-200/80 dark:border-zinc-800">
+              <tr>
+                <th className="px-4 py-3.5 w-10">
+                  <input
+                    type="checkbox"
+                    checked={
+                      paginatedRecords.filter((r) => r.auditStatus === 'pending').length > 0 &&
+                      paginatedRecords.filter((r) => r.auditStatus === 'pending').every((r) => selectedIds.includes(r.id))
+                    }
+                    onChange={(e) => handleSelectAll(e.target.checked)}
+                    className="rounded text-primary-500"
+                  />
+                </th>
+                <th className="px-4 py-3.5">退款流水编号</th>
+                <th className="px-4 py-3.5">商户信息</th>
+                <th className="px-4 py-3.5">{type === 'app' ? '商品名称' : '退款设备名称'}</th>
+                <th className="px-4 py-3.5">申请退款金额</th>
+                <th className="px-4 py-3.5">退款方式</th>
+                <th className="px-4 py-3.5">申请人/时间</th>
+                <th className="px-4 py-3.5">所属团队</th>
+                <th className="px-4 py-3.5">审核状态</th>
+                <th className="px-4 py-3.5">退款状态</th>
+                <th className="px-4 py-3.5 text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/60 text-slate-700 dark:text-zinc-300">
+              {paginatedRecords.map((r) => {
+                const isPending = r.auditStatus === 'pending';
+                const isSelected = selectedIds.includes(r.id);
+
+                return (
+                  <tr key={r.id} className="hover:bg-slate-50/50 dark:hover:bg-zinc-800/30 transition-colors">
+                    <td className="px-4 py-3">
+                      <input
+                        type="checkbox"
+                        disabled={!isPending}
+                        checked={isSelected}
+                        onChange={(e) => handleSelectRow(r.id, e.target.checked)}
+                        className="rounded text-primary-500 disabled:opacity-30"
+                      />
+                    </td>
+                    <td className="px-4 py-3 font-mono font-semibold text-slate-900 dark:text-white">{r.id}</td>
+                    <td className="px-4 py-3">
+                      <div className="font-bold text-slate-900 dark:text-white">{r.merchantName}</div>
+                      <div className="text-[11px] text-slate-400 font-mono">{r.merchantNo}</div>
+                    </td>
+                    <td className="px-4 py-3 font-semibold text-primary-600">{r.deviceType}</td>
+                    <td className="px-4 py-3 font-extrabold text-rose-600 dark:text-rose-400">¥{r.amount.toFixed(2)}</td>
+                    <td className="px-4 py-3">
+                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${REFUND_METHOD_MAP[r.refundMethod].color}`}>
+                        {REFUND_METHOD_MAP[r.refundMethod].label}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="font-medium">{r.applicant}</div>
+                      <div className="text-[11px] text-slate-400 font-mono">{r.applyTime}</div>
+                    </td>
+                    <td className="px-4 py-3">{r.teamName || '—'}</td>
+                    <td className="px-4 py-3">
+                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${AUDIT_STATUS_MAP[r.auditStatus].color}`}>
+                        {AUDIT_STATUS_MAP[r.auditStatus].label}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${REFUND_STATUS_MAP[r.refundStatus].color}`}>
+                        {REFUND_STATUS_MAP[r.refundStatus].label}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          onClick={() => setDetailModalItem(r)}
+                          className="px-2 py-1 bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-200 rounded-md text-[11px] font-semibold transition-colors cursor-pointer"
+                        >
+                          详情
+                        </button>
+                        {isPending && (
+                          <button
+                            onClick={() => {
+                              setAuditModalItem(r);
+                              setAuditOpinion('');
+                            }}
+                            className="px-2.5 py-1 bg-primary-500 text-white hover:bg-primary-600 rounded-md text-[11px] font-semibold transition-colors cursor-pointer shadow-2xs"
+                          >
+                            审核
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pagination */}
+        <div className="p-4 border-t border-slate-100 dark:border-zinc-800">
+          <Pagination
+            currentPage={currentPage}
+            pageSize={pageSize}
+            totalItems={filteredRecords.length}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setCurrentPage(1);
+            }}
+          />
+        </div>
+      </div>
+
+      {/* MODAL 1: 单条审核 Modal */}
+      {auditModalItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-xl max-w-lg w-full p-6 space-y-4 text-xs">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-zinc-800">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">退款申请人工审核</h3>
+              <button onClick={() => setAuditModalItem(null)} className="text-slate-400 hover:text-slate-600">
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="space-y-3 p-3.5 bg-slate-50 dark:bg-zinc-800/60 rounded-xl font-mono text-xs">
+              <div className="flex justify-between">
+                <span className="text-slate-500">退款编号:</span>
+                <span className="font-bold text-slate-900 dark:text-white">{auditModalItem.id}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">商户名称:</span>
+                <span className="font-bold">{auditModalItem.merchantName} ({auditModalItem.merchantNo})</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">申请退款金额:</span>
+                <span className="font-extrabold text-rose-600 text-sm">¥{auditModalItem.amount.toFixed(2)}</span>
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">审核意见 / 备注</label>
+              <textarea
+                rows={3}
+                value={auditOpinion}
+                onChange={(e) => setAuditOpinion(e.target.value)}
+                placeholder="请输入审核意见（选填）..."
+                className="w-full p-3 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500"
+              />
+            </div>
+
+            <div className="flex justify-end gap-3 pt-3 border-t border-slate-100 dark:border-zinc-800">
+              <button
+                type="button"
+                onClick={() => handleSingleAudit(false)}
+                className="px-4 py-2 bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 rounded-xl font-semibold cursor-pointer"
+              >
+                拒绝退款
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSingleAudit(true)}
+                className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold shadow-xs cursor-pointer"
+              >
+                审核通过
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 2: 单条详情 Modal */}
+      {detailModalItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-xl max-w-xl w-full p-6 space-y-4 text-xs">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-zinc-800">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">退款申请单据详情</h3>
+              <button onClick={() => setDetailModalItem(null)} className="text-slate-400 hover:text-slate-600">
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 p-4 bg-slate-50 dark:bg-zinc-800/60 rounded-xl font-mono text-xs leading-relaxed">
+              <div><span className="text-slate-500">退款编号：</span>{detailModalItem.id}</div>
+              <div><span className="text-slate-500">申请类型：</span>{detailModalItem.type === 'app' ? '智慧经营商品退款' : '机具/服务费退款'}</div>
+              <div><span className="text-slate-500">商户名称：</span>{detailModalItem.merchantName}</div>
+              <div><span className="text-slate-500">聚合商户号：</span>{detailModalItem.merchantNo}</div>
+              <div><span className="text-slate-500">关联商品/SN：</span>{detailModalItem.deviceType}</div>
+              <div><span className="text-slate-500">退款金额：</span><span className="font-bold text-rose-600">¥{detailModalItem.amount.toFixed(2)}</span></div>
+              <div><span className="text-slate-500">退款方式：</span>{detailModalItem.refundMethod === 'online' ? '线上退款' : '线下退款'}</div>
+              <div><span className="text-slate-500">申请人：</span>{detailModalItem.applicant}</div>
+              <div><span className="text-slate-500">所属分公司：</span>{detailModalItem.branchOffice || '—'}</div>
+              <div><span className="text-slate-500">所属团队：</span>{detailModalItem.teamName || '—'}</div>
+              <div className="col-span-2"><span className="text-slate-500">退款申请原因：</span>{detailModalItem.remark || '—'}</div>
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <button onClick={() => setDetailModalItem(null)} className="px-5 py-2 bg-primary-500 text-white rounded-xl font-semibold">
+                关闭
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,483 @@
+import { create } from 'zustand';
+
+// ─── Interfaces ─────────────────────────────────────────────────────────────
+export interface HardwareItem {
+  name: string;
+  price?: number;
+  stock?: number;
+  status?: 'included' | 'optional';
+  description?: string;
+  image?: string;
+  quantity?: number;
+}
+
+export interface SoftwareItem {
+  name: string;
+  status: 'included' | 'optional';
+}
+
+export interface ServiceItem {
+  name: string;
+  priceDesc: number;
+  stock: number;
+  status: 'optional';
+  description?: string;
+  teamProfitAmount?: number;
+  quantity?: number;
+}
+
+export interface FeatureItem {
+  title: string;
+  description: string;
+}
+
+export interface PricingItem {
+  item: string;
+  price: string;
+  cycle: string;
+}
+
+export interface FaqItem {
+  question: string;
+  answer: string;
+}
+
+export interface AppData {
+  id: string;
+  name: string;
+  type: 'all' | 'app' | 'device';
+  badge: '热销' | '推荐' | '新品';
+  subtitle: string;
+  description: string;
+  tags: string[];
+  rating: number;
+  userCount: number;
+  price: number;
+  originalPrice: number;
+  basePrice?: number;
+  priceNote?: string;
+  status: 'published' | 'draft' | 'offline';
+  hasServices: boolean;
+  hasHardware?: boolean;
+  hardware: HardwareItem[];
+  software: SoftwareItem[];
+  services: ServiceItem[];
+  features: FeatureItem[];
+  pricing: PricingItem[];
+  faq: FaqItem[];
+  createdAt: string;
+  updatedAt: string;
+  publishedAt?: string;
+  teamProfitAmount?: number;
+}
+
+export interface SalesmanReward {
+  id: string; // 变更记录编号 / 序号
+  appName: string; // 商品名称
+  price: number; // 商品金额
+  purchaseDate: string; // 购买日期 (YYYY-MM-DD)
+  merchantName: string; // 商户名称
+  merchantBizName: string; // 商户经营名称
+  merchantNo: string; // 聚合商户号
+  salesmanName: string; // 业务员姓名
+  salesmanAccount: string; // 业务员账号 (手机号)
+  branchName: string; // 所属分公司
+  opsCenterName: string; // 所属运营中心
+  teamName: string; // 所属团队
+  changeTime: string; // 变更时间 (YYYY-MM-DD HH:mm:ss)
+  amount: number; // 金额（元）
+  changeType: '发放' | '扣除'; // 变更类型
+  settleStatus?: 'settled' | 'pending' | 'allocated' | 'deducted';
+  salesmanPhone?: string;
+  rewardAmount?: number;
+  activationTime?: string;
+  orgMerchantNo?: string;
+}
+
+export interface ActivationRecord {
+  id: string; // 商品订单号
+  merchantName: string; // 商户名称
+  merchantNo: string; // 聚合商户号
+  institutionMerchantNo?: string; // 机构商户号 (新增)
+  salesmanName: string; // 业务员姓名
+  salesmanPhone: string; // 业务员账号
+  branchName: string; // 所属分公司
+  opsCenterName: string; // 所属运营中心
+  teamName: string; // 所属团队
+  payOrderNo: string; // 支付单号
+  payChannel: '国通' | '易生'; // 支付渠道
+  payMethod: '微信' | '支付宝'; // 支付方式
+  payStatus: '待支付' | '支付中' | '支付成功' | '支付失败'; // 支付状态
+  invoiceStatus: '已开票' | '未开票' | '已红冲'; // 开票状态
+  appName: string; // 商品名称
+  paidAmount: number; // 商品金额 / 实付金额
+  refundedAmount: number; // 已退款金额
+  paymentTime?: string; // 支付时间 (新增)
+  activationTime: string; // 开通时间 / 购买时间
+  expiryTime?: string;
+  status: 'normal' | 'expired' | 'cancelled';
+  refundReason?: string;
+}
+
+// ─── Initial Mock Data ───────────────────────────────────────────────────────
+const initialApps: AppData[] = [
+  {
+    id: 'APP-20260713-001',
+    name: '智能收银掌柜 Pro',
+    type: 'all',
+    badge: '推荐',
+    subtitle: '一站式智能门店收银管理系统，支持多端数据同步与自动对账',
+    description: '专为零售、餐饮、便利店设计的一站式门店收银系统。深度支持收银对账、多终端数据同步、实时进销存管理、以及数字化会员积分运营。',
+    tags: ['多鑫创联', '餐饮', '软硬件组合'],
+    rating: 4.9,
+    userCount: 100000,
+    price: 299,
+    basePrice: 299,
+    originalPrice: 599,
+    status: 'published',
+    hasServices: true,
+    hasHardware: true,
+    hardware: [
+      { name: '官方无线蓝牙热敏小票机', price: 159, stock: 99, status: 'optional', description: '蓝牙直连，58mm热敏纸', quantity: 1 },
+    ],
+    software: [{ name: '收银系统 Pro 版授权', status: 'included' }],
+    services: [{ name: '多店连锁管理插件', priceDesc: 99, stock: 128, status: 'optional', description: '多店集中管理', teamProfitAmount: 20, quantity: 1 }],
+    features: [],
+    pricing: [],
+    faq: [],
+    createdAt: '2026-07-09 10:00:00',
+    updatedAt: '2026-07-09 10:00:00',
+    publishedAt: '2026-07-09',
+    teamProfitAmount: 50
+  },
+  {
+    id: 'APP-20260713-002',
+    name: '智能扫码对账助手',
+    type: 'app',
+    badge: '热销',
+    subtitle: '流水极速对账，资金日结清算，支持异常交易自动预警',
+    description: '专为高频交易商户打造的云端智能对账助手。支持多通道流水合并对账，提供每日清算流水差异报表。',
+    tags: ['多鑫创联', '软件产品'],
+    rating: 4.8,
+    userCount: 50000,
+    price: 199,
+    basePrice: 199,
+    originalPrice: 399,
+    status: 'published',
+    hasServices: true,
+    hasHardware: false,
+    hardware: [],
+    software: [],
+    services: [{ name: '数电发票一键自动开票', priceDesc: 199, stock: 200, status: 'optional', teamProfitAmount: 40, quantity: 1 }],
+    features: [],
+    pricing: [],
+    faq: [],
+    createdAt: '2026-07-09 11:00:00',
+    updatedAt: '2026-07-09 11:00:00',
+    publishedAt: '2026-07-09',
+    teamProfitAmount: 30
+  }
+];
+
+const initialRewards: SalesmanReward[] = [
+  {
+    id: 'TRP-20260625-001',
+    appName: '智能收银掌柜 Pro',
+    price: 299.00,
+    purchaseDate: '2026-06-25',
+    merchantName: '快乐柠檬加盟店',
+    merchantBizName: '快乐柠檬（深圳南山店）',
+    merchantNo: '3732832837238328',
+    salesmanName: '张伟',
+    salesmanAccount: '13812345678',
+    branchName: '华东分公司',
+    opsCenterName: '上海运营中心',
+    teamName: '战狼队',
+    changeTime: '2026-06-25 14:20:00',
+    amount: 50.00,
+    changeType: '发放',
+    settleStatus: 'settled',
+  },
+  {
+    id: 'TRP-20260628-002',
+    appName: '智能收银掌柜 Pro',
+    price: 299.00,
+    purchaseDate: '2026-06-28',
+    merchantName: '老北京炸酱面馆',
+    merchantBizName: '老北京炸酱面（三里屯店）',
+    merchantNo: '8092468135790246',
+    salesmanName: '李娜',
+    salesmanAccount: '13987654321',
+    branchName: '华北分公司',
+    opsCenterName: '北京运营中心',
+    teamName: '雄鹰队',
+    changeTime: '2026-06-28 11:30:00',
+    amount: 50.00,
+    changeType: '发放',
+    settleStatus: 'pending',
+  },
+  {
+    id: 'TRP-20260629-003',
+    appName: '智能扫码对账助手',
+    price: 199.00,
+    purchaseDate: '2026-06-29',
+    merchantName: '华联超市便利店',
+    merchantBizName: '华联超市（中关村店）',
+    merchantNo: '8093692581470369',
+    salesmanName: '王强',
+    salesmanAccount: '13711112222',
+    branchName: '华北分公司',
+    opsCenterName: '北京运营中心',
+    teamName: '先锋队',
+    changeTime: '2026-06-29 09:15:00',
+    amount: 30.00,
+    changeType: '发放',
+    settleStatus: 'allocated',
+  },
+  {
+    id: 'TRP-20260701-004',
+    appName: '智能扫码对账助手',
+    price: 199.00,
+    purchaseDate: '2026-07-01',
+    merchantName: '红旗连锁便利店',
+    merchantBizName: '红旗连锁（广州天河店）',
+    merchantNo: '8091472583690147',
+    salesmanName: '李娜',
+    salesmanAccount: '13987654321',
+    branchName: '华南分公司',
+    opsCenterName: '广州运营中心',
+    teamName: '雄鹰队',
+    changeTime: '2026-07-01 10:10:00',
+    amount: 30.00,
+    changeType: '扣除',
+    settleStatus: 'deducted',
+  }
+];
+
+const initialRecords: ActivationRecord[] = [
+  {
+    id: 'ORD-20260625-001',
+    merchantName: '快乐柠檬加盟店',
+    merchantNo: '3732832837238328',
+    institutionMerchantNo: 'INST-MCH-88001',
+    salesmanName: '张伟',
+    salesmanPhone: '13812345678',
+    branchName: '华东分公司',
+    opsCenterName: '上海运营中心',
+    teamName: '战狼队',
+    payOrderNo: 'PAY-20260625-8801',
+    payChannel: '国通',
+    payMethod: '微信',
+    payStatus: '支付成功',
+    invoiceStatus: '已开票',
+    appName: '智能收银掌柜 Pro',
+    paidAmount: 299.00,
+    refundedAmount: 0.00,
+    paymentTime: '2026-06-25 14:18:20',
+    activationTime: '2026-06-25 14:20:00',
+    expiryTime: '2027-06-25 14:20:00',
+    status: 'normal',
+  },
+  {
+    id: 'ORD-20260629-002',
+    merchantName: '华联超市便利店',
+    merchantNo: '8093692581470369',
+    institutionMerchantNo: 'INST-MCH-88002',
+    salesmanName: '王强',
+    salesmanPhone: '13711112222',
+    branchName: '华北分公司',
+    opsCenterName: '北京运营中心',
+    teamName: '先锋队',
+    payOrderNo: 'PAY-20260629-8802',
+    payChannel: '易生',
+    payMethod: '支付宝',
+    payStatus: '支付成功',
+    invoiceStatus: '未开票',
+    appName: '智能扫码对账助手',
+    paidAmount: 199.00,
+    refundedAmount: 50.00,
+    paymentTime: '2026-06-29 09:12:05',
+    activationTime: '2026-06-29 09:15:00',
+    expiryTime: '2027-06-29 09:15:00',
+    status: 'normal',
+  },
+  {
+    id: 'ORD-20260115-003',
+    merchantName: '蜀香阁火锅店',
+    merchantNo: '8092468135790246',
+    salesmanName: '张伟',
+    salesmanPhone: '13812345678',
+    branchName: '华东分公司',
+    opsCenterName: '上海运营中心',
+    teamName: '战狼队',
+    payOrderNo: 'PAY-20260115-8803',
+    payChannel: '国通',
+    payMethod: '微信',
+    payStatus: '支付成功',
+    invoiceStatus: '已红冲',
+    appName: '智能收银掌柜 Pro',
+    paidAmount: 299.00,
+    refundedAmount: 299.00,
+    activationTime: '2026-01-15 10:00:00',
+    expiryTime: '2026-04-15 10:00:00',
+    status: 'cancelled',
+  },
+  {
+    id: 'ORD-20250601-004',
+    merchantName: '佳美便利店',
+    merchantNo: '8091472583690147',
+    salesmanName: '李娜',
+    salesmanPhone: '13987654321',
+    branchName: '华南分公司',
+    opsCenterName: '广州运营中心',
+    teamName: '雄鹰队',
+    payOrderNo: 'PAY-20250601-8804',
+    payChannel: '易生',
+    payMethod: '支付宝',
+    payStatus: '支付成功',
+    invoiceStatus: '未开票',
+    appName: '智能扫码对账助手',
+    paidAmount: 199.00,
+    refundedAmount: 0.00,
+    activationTime: '2025-06-01 09:00:00',
+    expiryTime: '2026-06-01 09:00:00',
+    status: 'expired',
+  }
+];
+
+// ─── Store Definition ────────────────────────────────────────────────────────
+interface AppDeviceState {
+  apps: AppData[];
+  rewards: SalesmanReward[];
+  records: ActivationRecord[];
+  adminPhone: string;
+  smsSignature: string;
+  smsTemplate: string;
+
+  // Actions
+  addApp: (app: AppData) => void;
+  updateApp: (id: string, app: AppData) => void;
+  deleteApp: (id: string) => void;
+  toggleAppStatus: (id: string, targetStatus?: 'published' | 'draft' | 'offline') => void;
+  settleReward: (id: string) => void;
+  cancelRecord: (id: string, reason: string) => void;
+  updateGlobalConfig: (adminPhone: string, smsSignature: string, smsTemplate: string) => void;
+  
+  // 新增：退款审核通过时自动往团队利润表增加扣除记录
+  addDeductionRecord: (record: {
+    appName: string;
+    price: number;
+    purchaseDate: string;
+    merchantName: string;
+    merchantBizName: string;
+    merchantNo: string;
+    salesmanName: string;
+    salesmanAccount: string;
+    branchName: string;
+    opsCenterName: string;
+    teamName: string;
+    amount: number;
+  }) => void;
+
+  // 新增：退款申请时更新订单退款金额
+  updateOrderRefundAmount: (orderId: string, addRefund: number) => void;
+}
+
+export const useAppDeviceStore = create<AppDeviceState>((set) => ({
+  apps: initialApps,
+  rewards: initialRewards,
+  records: initialRecords,
+  adminPhone: localStorage.getItem('global_admin_phone') || '13812345678',
+  smsSignature: localStorage.getItem('global_sms_signature') || '多鑫创联',
+  smsTemplate: localStorage.getItem('global_sms_template_publish') || '尊敬的管理员，商品“${appName}”已于${time}由操作员${operator}成功上架发布，请知悉。',
+
+  addApp: (app) => set((state) => ({ apps: [app, ...state.apps] })),
+
+  updateApp: (id, updatedApp) =>
+    set((state) => ({
+      apps: state.apps.map((a) => (a.id === id ? updatedApp : a)),
+    })),
+
+  deleteApp: (id) =>
+    set((state) => ({
+      apps: state.apps.filter((a) => a.id !== id),
+    })),
+
+  toggleAppStatus: (id, targetStatus) =>
+    set((state) => ({
+      apps: state.apps.map((a) => {
+        if (a.id === id) {
+          const nextStatus = targetStatus || (a.status === 'published' ? 'offline' : 'published');
+          return { ...a, status: nextStatus, updatedAt: new Date().toLocaleString() };
+        }
+        return a;
+      }),
+    })),
+
+  settleReward: (id) =>
+    set((state) => ({
+      rewards: state.rewards.map((r) => (r.id === id ? { ...r, settleStatus: 'settled' } : r)),
+    })),
+
+  cancelRecord: (id, reason) =>
+    set((state) => ({
+      records: state.records.map((r) =>
+        r.id === id ? { ...r, status: 'cancelled', refundReason: reason } : r
+      ),
+      rewards: state.rewards.map((r) => {
+        const targetRec = state.records.find((rec) => rec.id === id);
+        if (targetRec && r.merchantName === targetRec.merchantName && r.appName === targetRec.appName) {
+          return { ...r, settleStatus: 'deducted' };
+        }
+        return r;
+      }),
+    })),
+
+  updateGlobalConfig: (adminPhone, smsSignature, smsTemplate) => {
+    localStorage.getItem('global_admin_phone');
+    localStorage.setItem('global_admin_phone', adminPhone);
+    localStorage.setItem('global_sms_signature', smsSignature);
+    localStorage.setItem('global_sms_template_publish', smsTemplate);
+  },
+
+  addDeductionRecord: (record) =>
+    set((state) => ({
+      rewards: [
+        {
+          id: `TRP-DED-${Date.now()}`,
+          appName: record.appName,
+          price: record.price,
+          purchaseDate: record.purchaseDate || new Date().toISOString().slice(0, 10),
+          merchantName: record.merchantName,
+          merchantBizName: record.merchantBizName || record.merchantName,
+          merchantNo: record.merchantNo,
+          salesmanName: record.salesmanName,
+          salesmanAccount: record.salesmanAccount,
+          branchName: record.branchName,
+          opsCenterName: record.opsCenterName,
+          teamName: record.teamName,
+          changeTime: new Date().toLocaleString(),
+          amount: record.amount,
+          changeType: '扣除',
+          settleStatus: 'deducted',
+        },
+        ...state.rewards,
+      ],
+    })),
+
+  updateOrderRefundAmount: (orderId, addRefund) =>
+    set((state) => ({
+      records: state.records.map((rec) => {
+        if (rec.id === orderId) {
+          const newRefunded = (rec.refundedAmount || 0) + addRefund;
+          const isFull = newRefunded >= rec.paidAmount;
+          return {
+            ...rec,
+            refundedAmount: newRefunded,
+            status: isFull ? 'cancelled' : rec.status,
+          };
+        }
+        return rec;
+      }),
+    })),
+}));

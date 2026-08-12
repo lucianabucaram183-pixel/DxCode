@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>多鑫创联管理系统 — 智慧经营与库存全链路需求规格说明书</title>
+<style>
+:root{--bg:#0f172a;--panel:#1e293b;--text:#e2e8f0;--muted:#94a3b8;--accent:#38bdf8;--border:#334155;--code:#0b1120;}
+*{box-sizing:border-box;}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7;font-size:15px;}
+.wrap{max-width:1100px;margin:0 auto;padding:32px 28px 80px;}
+header.cover{background:linear-gradient(135deg,#0ea5e9,#6366f1);border-radius:18px;padding:36px 40px;margin-bottom:28px;color:#fff;}
+header.cover h1{margin:0 0 8px;font-size:26px;}
+header.cover p{margin:4px 0;opacity:.92;}
+.toc{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:18px 24px;margin:24px 0;columns:2;column-gap:36px;}
+.toc ul{list-style:none;margin:0;padding:0;}
+.toc li{margin:4px 0;}
+.toc-main{font-weight:700;}
+.toc-sub{font-weight:400;font-size:13px;padding-left:14px;}
+.toc a{color:var(--accent);text-decoration:none;}
+.toc a:hover{text-decoration:underline;}
+h1,h2,h3,h4{color:#f8fafc;scroll-margin-top:20px;}
+h2{margin-top:40px;padding-bottom:8px;border-bottom:2px solid var(--accent);font-size:21px;}
+h3{margin-top:28px;font-size:17px;color:#7dd3fc;}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px;background:var(--panel);border-radius:10px;overflow:hidden;}
+th,td{border:1px solid var(--border);padding:8px 11px;text-align:left;vertical-align:top;}
+th{background:#0b2740;color:#bae6fd;font-weight:600;}
+tr:nth-child(even) td{background:rgba(56,189,248,.05);}
+blockquote{border-left:4px solid var(--accent);margin:16px 0;padding:10px 16px;background:var(--panel);border-radius:0 10px 10px 0;color:var(--muted);}
+code{background:var(--code);padding:2px 6px;border-radius:5px;font-family:"JetBrains Mono",Consolas,monospace;font-size:13px;color:#a5f3fc;}
+pre{background:var(--code);border:1px solid var(--border);border-radius:10px;padding:14px;overflow:auto;}
+pre code{background:none;padding:0;color:#e2e8f0;}
+hr{border:none;border-top:1px solid var(--border);margin:32px 0;}
+a{color:var(--accent);}
+ul,ol{padding-left:22px;}
+.foot{margin-top:50px;padding-top:18px;border-top:1px solid var(--border);color:var(--muted);font-size:13px;}
+@media print{body{background:#fff;color:#111;}.toc{columns:1;background:#f8fafc;}.wrap{max-width:100%;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="cover">
+<h1>多鑫创联管理系统</h1>
+<p>智慧经营与库存全链路需求规格说明书</p>
+<p>版本 v2.1 · 日期 2026-08-07</p>
+<p>范围：智慧经营管理 / 库存管理 / 运维管理（产品档案·产品档案审核）/ 财务管理（智慧经营退款·商品发票管理）</p>
+</header>
+<ul class="toc"><li class="toc-main"><a href="#目录">目录</a></li><li class="toc-main"><a href="#一文档概述与范围">一、文档概述与范围</a></li><li class="toc-main"><a href="#二核心业务流程端到端">二、核心业务流程（端到端）</a></li><li class="toc-main"><a href="#三模块一智慧经营管理">三、模块一：智慧经营管理</a></li><li class="toc-sub"><a href="#31商品列表app-devicelist">3.1 商品列表（`/app-device/list`）</a></li><li class="toc-sub"><a href="#32软件市场app-devicesoftware-market">3.2 软件市场（`/app-device/software-market`）</a></li><li class="toc-sub"><a href="#33智慧经营团队利润表app-devicerewards">3.3 智慧经营团队利润表（`/app-device/rewards`）</a></li><li class="toc-sub"><a href="#34智慧经营商品订单app-devicerecords">3.4 智慧经营商品订单（`/app-device/records`）</a></li><li class="toc-main"><a href="#四模块二库存管理">四、模块二：库存管理</a></li><li class="toc-sub"><a href="#41软件列表inventorysoftware">4.1 软件列表（`/inventory/software`）</a></li><li class="toc-sub"><a href="#42硬件列表inventoryhardware">4.2 硬件列表（`/inventory/hardware`）</a></li><li class="toc-sub"><a href="#43设备列表inventorydevices">4.3 设备列表（`/inventory/devices`）</a></li><li class="toc-sub"><a href="#44划拨记录inventory-transfer-records">4.4 划拨记录（`/inventory/*-transfer-records`）</a></li><li class="toc-sub"><a href="#45绑定记录inventory-bind-records">4.5 绑定记录（`/inventory/*-bind-records`）</a></li><li class="toc-sub"><a href="#46入库审核inventoryinbound-audit">4.6 入库审核（`/inventory/inbound-audit`）</a></li><li class="toc-sub"><a href="#47入库记录inventoryinbound-records">4.7 入库记录（`/inventory/inbound-records`）</a></li><li class="toc-main"><a href="#五模块三运维管理产品档案">五、模块三：运维管理 — 产品档案</a></li><li class="toc-sub"><a href="#51产品档案opsproduct-archive">5.1 产品档案（`/ops/product-archive`）</a></li><li class="toc-sub"><a href="#52产品档案审核opsproduct-audit">5.2 产品档案审核（`/ops/product-audit`）</a></li><li class="toc-main"><a href="#六模块四财务管理">六、模块四：财务管理</a></li><li class="toc-sub"><a href="#61智慧经营退款financerefund-app">6.1 智慧经营退款（`/finance/refund-app`）</a></li><li class="toc-sub"><a href="#62商品发票管理financeproduct-invoice">6.2 商品发票管理（`/finance/product-invoice`）</a></li><li class="toc-main"><a href="#七模块间关联关系汇总">七、模块间关联关系汇总</a></li></ul>
+<h1 id="_1">多鑫创联管理系统 — 智慧经营与库存全链路需求规格说明书</h1>
+<blockquote>
+<p><strong>版本</strong>：v2.1<br />
+<strong>日期</strong>：2026-08-07<br />
+<strong>范围</strong>：智慧经营管理 / 库存管理 / 运维管理（产品档案·产品档案审核）/ 财务管理（智慧经营退款·商品发票管理）<br />
+<strong>说明</strong>：本文档依据前端源码逐文件读取生成，所有字段、按钮、状态、关联关系均以当前代码为准，作为系统功能规格基线。</p>
+</blockquote>
+<hr />
+<h2 id="_2">目录</h2>
+<ol>
+<li><a href="#一文档概述与范围">文档概述与范围</a></li>
+<li><a href="#二核心业务流程端到端">核心业务流程（端到端）</a></li>
+<li><a href="#三模块一智慧经营管理">模块一：智慧经营管理</a></li>
+<li><a href="#四模块二库存管理">模块二：库存管理</a></li>
+<li><a href="#五模块三运维管理--产品档案">模块三：运维管理 — 产品档案</a></li>
+<li><a href="#六模块四财务管理">模块四：财务管理</a></li>
+<li><a href="#七模块间关联关系汇总">模块间关联关系汇总</a></li>
+</ol>
+<hr />
+<h2 id="_3">一、文档概述与范围</h2>
+<p>本说明书覆盖多鑫创联管理系统（支付服务商 ISV 综合管理后台）中四条核心业务链路的页面与功能，共 <strong>18 个页面</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>模块</th>
+<th>页面数</th>
+<th>页面</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>智慧经营管理</td>
+<td>4</td>
+<td>商品列表、软件市场、智慧经营团队利润表、智慧经营商品订单</td>
+</tr>
+<tr>
+<td>库存管理</td>
+<td>10</td>
+<td>入库审核、入库记录、设备列表、软件列表、硬件列表、划拨记录(×3)、绑定记录(×2)</td>
+</tr>
+<tr>
+<td>运维管理（产品档案）</td>
+<td>2</td>
+<td>产品档案、产品档案审核</td>
+</tr>
+<tr>
+<td>财务管理</td>
+<td>2</td>
+<td>智慧经营退款、商品发票管理</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>注：「全局配置」Tab 路由（<code>/app-device/config</code>）已在 <code>App.tsx</code> 中注释禁用，故智慧经营管理由 5 页调整为 4 页。「业务员奖励统计表」已更名为「智慧经营团队利润表」（<code>menu.ts</code>）。</p>
+</blockquote>
+<hr />
+<h2 id="_4">二、核心业务流程（端到端）</h2>
+<pre><code>① 软件市场添加软件（软件来源档案 + 增值服务）
+        │
+② 产品档案添加（软件 / 硬件 / 设备三类）
+        │
+③ 产品档案审核（新增/编辑/上下架/删除均走审核流）
+        │
+④ 商品列表添加商品（关联软件市场预设 + 团队利润配置）
+        │
+⑤ 平台采购相关内容 → 分软件 / 硬件 / 设备入库
+        │
+⑥ 入库（软件 / 硬件 / 设备三类）
+        │
+⑦ 入库审核（通过 → 库存自动增加）
+        │
+⑧ 团队线下采购（平台划拨库存至团队）
+        │
+⑨ 平台通过库存管理划拨软件 / 硬件 / 设备给团队
+        │
+⑩ 团队业务员通过展业端 APP 替商户下单
+        │
+⑪ 商户付款 → 平台记录订单（智慧经营商品订单）
+        │
+⑫ 平台给团队发放利润（写入团队利润表 — 发放）
+        │
+⑬ 商户申请退款 → 财务审核 → 审核通过扣减利润（写入团队利润表 — 扣除）
+        │
+⑭ 商户进行绑定（设备/硬件）→ 绑定记录
+</code></pre>
+<p>下钻说明：<br />
+- <strong>②→③→⑤ 关联</strong>：产品档案审核通过后，硬件类产品（<code>type='hardware'</code>）会实时作为「硬件列表」的「硬件类型」下拉选项来源（共享 <code>useProductArchiveStore</code>）。软件类产品在商品列表表单中通过 <code>SearchableSoftwareSelect</code> 从软件市场拉取名称。<br />
+- <strong>⑪→⑬ 关联</strong>：商品订单的「退款申请」「再次退款」流转至【财务管理 → 智慧经营退款】，财务审核通过后调用 <code>addDeductionRecord</code> 向团队利润表写入「扣除」记录。<br />
+- <strong>⑭ 关联</strong>：绑定动作产生「绑定记录」（设备/硬件两类），当前数据为 mock，无写入入口。</p>
+<hr />
+<h2 id="_5">三、模块一：智慧经营管理</h2>
+<p>模块根路径 <code>/app-device</code>，菜单名「智慧经营管理」（<code>menu.ts:136</code>）。四个子页面通过 <code>AppDeviceCenter</code> 的 <code>initialTab</code> 复用同一组件，软件市场为独立组件。</p>
+<h3 id="31-app-devicelist">3.1 商品列表（<code>/app-device/list</code>）</h3>
+<p><strong>文件</strong>：<code>src/pages/AppDevice/AppDeviceCenter.tsx</code>（list tab）<br />
+<strong>功能</strong>：智慧经营商品的增删改查、上下架、预览；新建/编辑走抽屉表单；敏感操作（上架/下架/删除）需短信验证码二次确认。</p>
+<p><strong>列表列字段</strong>（<code>:1144-1154</code>）</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>来源</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>商品名称</td>
+<td><code>app.name</code></td>
+<td>加粗，下方副标题 <code>app.subtitle</code></td>
+</tr>
+<tr>
+<td>类型</td>
+<td>派生</td>
+<td>软件 / 硬件 / 收款设备（可组合）</td>
+</tr>
+<tr>
+<td>价格</td>
+<td><code>app.price</code></td>
+<td>红色加粗 <code>¥{price}</code></td>
+</tr>
+<tr>
+<td>变更时间</td>
+<td><code>updatedAt/publishedAt/createdAt</code></td>
+<td>取首个非空</td>
+</tr>
+<tr>
+<td>操作人</td>
+<td><code>app.operator</code></td>
+<td></td>
+</tr>
+<tr>
+<td>评分</td>
+<td><code>app.rating</code></td>
+<td><code>★ {rating}</code></td>
+</tr>
+<tr>
+<td>开通数</td>
+<td><code>app.userCount</code></td>
+<td></td>
+</tr>
+<tr>
+<td>状态</td>
+<td><code>app.status</code></td>
+<td>published=已上架 / offline=已下架 / draft=草稿</td>
+</tr>
+<tr>
+<td>操作</td>
+<td>—</td>
+<td>预览 / 编辑 / 上架或下架 / 删除</td>
+</tr>
+</tbody>
+</table>
+<p><strong>筛选条件</strong>（<code>:1078-1126</code>）：商品名称（模糊）、商品状态（M3Select）、上架时间段（DateRangePicker）；按钮：查询、重置、新建商品。</p>
+<p><strong>操作按钮（可见条件）</strong><br />
+- 预览：始终 → 打开 <code>previewVisible</code><br />
+- 编辑：始终 → <code>handleEditApp</code> 打开抽屉（抽屉 <code>{drawerVisible &amp;&amp; (</code> 第 2311 行渲染）<br />
+- 上架/下架：始终，<code>status==='published'</code> 显示「下架」→ <code>triggerSmsAuthModal(app,'offline'|'online')</code>（短信弹窗第 2822 行渲染，含 60s 倒计时、验证确认）<br />
+- 删除：始终 → <code>triggerSmsAuthModal(app,'delete')</code><br />
+- 新建商品：始终 → <code>handleCreateApp</code></p>
+<p><strong>抽屉表单字段（新建/编辑，第 2311–2819 行）</strong><br />
+- 商品类型（多选，software/hardware/payment_device，至少 1 个）<br />
+- 基本信息：商品名称（必填）、副标题（必填）、功能介绍（必填）、初始开通商户数、初始评分（1–5）<br />
+- 软件配置（选 software 显示）：预设服务（qr_ordering/member_system/marketing_tools/data_analysis）、开通数量、配置说明<br />
+- 硬件配置（选 hardware 显示）：预设硬件（smart_cashier/handheld_pos/barcode_scanner/label_printer/scale）、数量、说明<br />
+- 收款设备配置（选 payment_device 显示）：预设设备（speaker_cloud/speaker_hzr/code_king/pure_card/touch_card/plugin）<br />
+- 价格配置：销售价格（必填 &gt;0）、团队利润金额（必填）、价格说明<br />
+- 提交：<code>handleSaveApp</code> → 新建 <code>status:'draft'</code>，编辑 <code>updateApp</code></p>
+<p><strong>状态流转</strong>：新建→draft；上架（短信验证通过）→published；下架（短信验证通过）→offline；删除（短信验证通过）→移除。</p>
+<p><strong>关联</strong>：团队利润金额写入利润表发放依据；退款流转见 3.4 / 第六节。</p>
+<hr />
+<h3 id="32-app-devicesoftware-market">3.2 软件市场（<code>/app-device/software-market</code>）</h3>
+<p><strong>文件</strong>：<code>src/pages/AppDevice/SoftwareMarket.tsx</code><br />
+<strong>功能</strong>：维护软件来源档案与增值服务，支持新增、启用/禁用、详情/配置（配置态可开关增值服务）。</p>
+<p><strong>列表列字段</strong>（<code>:264-270</code>）：序号 / 软件来源（慧徕店·多鑫创联·象过河 彩色徽标）/ 软件Id / 软件名称 / 软件状态（启用/禁用）/ 操作。</p>
+<p><strong>筛选条件</strong>（<code>:157-235</code>）：软件名称/Id（模糊）、软件状态、软件来源（多选胶囊）；按钮：筛选、重置。</p>
+<p><strong>操作按钮</strong>：启用/禁用切换、配置（viewMode='config'）、详情（viewMode='detail'）、新增软件。</p>
+<p><strong>弹窗字段</strong><br />
+- 新增软件 Modal（:384）：软件来源（必填三选一）、软件Id（必填）、软件名称（选填）；提交后默认启用并自动生成一条默认增值服务。<br />
+- 详情/配置 Modal（:488）：基础信息区 + 增值服务表（配置模式显示启用/禁用操作列，首次启用写入激活时间）。</p>
+<p><strong>状态流转</strong>：软件 启用↔禁用；增值服务 启用↔禁用（首次启用写 <code>firstActivatedTime</code>）。store 初始 25 条数据。</p>
+<p><strong>关联</strong>：独立于 AppDevice 商品列表数据；软件来源预设与商品列表 <code>SERVICE_PRESETS</code> 名称对应但为两套独立数据。</p>
+<hr />
+<h3 id="33-app-devicerewards">3.3 智慧经营团队利润表（<code>/app-device/rewards</code>）</h3>
+<p><strong>功能</strong>：展示业务员/团队因商品购买产生的利润发放与扣除记录；支持 10 个筛选、Excel 导出、汇总统计、规则说明、单条详情。</p>
+<p><strong>列表列字段</strong>（<code>:1452-1469</code>，16 列）：序号 / 商品名称 / 商品金额(<code>price</code>) / 购买日期 / 商户名称 / 商户经营名称 / 聚合商户号 / 业务员姓名 / 业务员账号 / 所属分公司 / 所属运营中心 / 所属团队 / 变更时间 / 金额（发放绿+/扣除红-）/ 变更类型（发放/扣除）/ 操作。</p>
+<p><strong>筛选条件（10 个）</strong>：商户名称、聚合商户号、商品、业务员账号、所属分公司、所属运营中心、所属团队(多选)、购买日期、变更时间、变更类型。</p>
+<p><strong>汇总卡片</strong>（<code>:1263-1299</code>）：发放总金额、扣除总金额、实际总利润（点击「汇总规则说明」）。</p>
+<p><strong>导出 Excel</strong>（<code>:708-751</code>）：表头含「商品金额」（第 712 行），文件名 <code>智慧经营团队利润表_*.csv</code>。</p>
+<p><strong>状态流转</strong>：发放 <code>changeType:'发放'</code>；扣除 <code>changeType:'扣除'</code>（订单退款审核通过 → <code>addDeductionRecord</code> 自动写入）。</p>
+<hr />
+<h3 id="34-app-devicerecords">3.4 智慧经营商品订单（<code>/app-device/records</code>）</h3>
+<p><strong>功能</strong>：商品开通订单全维度管理；支持 11 个筛选、Excel 导出、汇总统计、订单详情、多次退款申请（流转至财务管理退款审核）。</p>
+<p><strong>列表列字段</strong>（<code>:1756-1774</code>，18 列）：商品订单号 / 商户名称 / 聚合商户号 / 业务员姓名 / 业务员账号 / 所属分公司 / 所属运营中心 / 所属团队 / 支付单号 / 支付渠道(国通/易生) / 支付方式(微信/支付宝) / 支付状态 / 开票状态(已开票/未开票/已红冲) / 开通时间 / 商品金额(<code>paidAmount</code>) / 已退款金额 / 可退款金额 / 操作。</p>
+<p><strong>筛选条件（11 个）</strong>：商户名称、聚合商户号、业务员账号、所属分公司、所属运营中心、所属团队(多选)、支付单号、支付渠道、支付方式、支付状态、开票状态。</p>
+<p><strong>汇总卡片</strong>（<code>:1540-1577</code>）：订单总笔数、已付订单总额 <code>totalPaid</code>、退款总金额、已开票订单数。</p>
+<p><strong>操作按钮</strong>：每行详情；退款申请/再次退款/全额退款（<code>canRefund = paidAmount - refundedAmount &gt; 0</code>）。</p>
+<p><strong>退款申请弹窗</strong>（:2044）：退款类型(全额/部分)、金额(部分时≤可退款)、方式(线上/线下，线下必填开户行/卡号/账户名/电话/原因)；超 180 天自动切线下。提交 → <code>addRefundRecord</code> 流转退款审核 + <code>updateOrderRefundAmount</code> 累加已退款金额。</p>
+<p><strong>导出 Excel</strong>（<code>:892-944</code>）：表头第 15 列「商品售价」，文件名 <code>智慧经营商品订单明细_*.csv</code>。</p>
+<p><strong>状态流转</strong>：订单 status normal/cancelled/expired；payStatus 四态；invoiceStatus 三态。</p>
+<hr />
+<h2 id="_6">四、模块二：库存管理</h2>
+<p>路由统一挂载 <code>/inventory</code>（受 <code>ProtectedRoute</code> 保护）。</p>
+<table>
+<thead>
+<tr>
+<th>页面</th>
+<th>路由</th>
+<th>category</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>软件列表</td>
+<td><code>/inventory/software</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td>硬件列表</td>
+<td><code>/inventory/hardware</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td>设备列表</td>
+<td><code>/inventory/devices</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td>划拨记录</td>
+<td><code>/inventory/device-transfer-records</code> 等</td>
+<td>设备/软件/硬件</td>
+</tr>
+<tr>
+<td>绑定记录</td>
+<td><code>/inventory/device-bind-records</code> 等</td>
+<td>设备/硬件</td>
+</tr>
+<tr>
+<td>入库审核</td>
+<td><code>/inventory/inbound-audit</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td>入库记录</td>
+<td><code>/inventory/inbound-records</code></td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>入库审核、入库记录两页支持真实 CSV 导出；设备列表、绑定记录、划拨记录提供导出入口。</p>
+<h3 id="41-inventorysoftware">4.1 软件列表（<code>/inventory/software</code>）</h3>
+<p><strong>功能</strong>：软件库存管理，多条件筛选、批量划拨（多次添加一次提交）、3 步导入库存软件（含失败数据现场修正）、单条编辑。</p>
+<p><strong>列表列</strong>：软件编号 / 软件产品名称 / 激活状态 / 归属团队 / 商户信息 / 业务员 / 首刷入库时间 / 操作。<br />
+<strong>汇总卡片</strong>：库存总套数 / 已激活套数 / 待激活库存套数。<br />
+<strong>操作</strong>：查询、重置、批量划拨、导入库存软件、行内编辑、流转记录。</p>
+<h3 id="42-inventoryhardware">4.2 硬件列表（<code>/inventory/hardware</code>）</h3>
+<p><strong>功能</strong>：硬件库存管理，能力同软件列表（批量划拨、3 步导入、单条编辑）。<br />
+<strong>列表列</strong>：硬件SN / 硬件类型 / 流量卡号 / 激活状态 / 归属团队 / 商户信息 / 业务员 / 操作。<br />
+<strong>操作</strong>：批量划拨、导入硬件、行内编辑、流转记录。</p>
+<h3 id="43-inventorydevices">4.3 设备列表（<code>/inventory/devices</code>）</h3>
+<p><strong>功能</strong>：收款设备库存，四级汇总（平台/团队/运营中心/分公司）、14 项可折叠筛选、批量划拨、3 步导入、单条编辑、标记、回拨、流转记录。</p>
+<p><strong>列表列（20 列）</strong>：序号、入库日期、出库日期、设备SN、码牌ID、操作人、归属团队/营长/连长/业务员、业务员账号、流量卡号、设备类型、设备状态、激活状态、设备标记、商户名称、聚合商户号、布放地址、备注、操作。</p>
+<p><strong>顶部按钮</strong>：批量划拨、导入库存、导出。<br />
+<strong>行内按钮</strong>：回拨、记录（操作日志）、编辑、标记（正常/损坏/丢失）。</p>
+<p><strong>已渲染弹窗</strong>：统计规则说明、3步导入、失败行修正、批量划拨、设备标记、操作日志、编辑设备。</p>
+<h3 id="44-inventory-transfer-records">4.4 划拨记录（<code>/inventory/*-transfer-records</code>）</h3>
+<p>按 category 展示划拨明细，支持详情查看；导出入口；行内详情。</p>
+<h3 id="45-inventory-bind-records">4.5 绑定记录（<code>/inventory/*-bind-records</code>）</h3>
+<p>按 category（设备/硬件）展示绑定与解绑流水；导出入口；行内无操作；数据全为静态 mock，无写入入口。</p>
+<h3 id="46-inventoryinbound-audit">4.6 入库审核（<code>/inventory/inbound-audit</code>）</h3>
+<p><strong>功能</strong>：入库单审核（通过/驳回），导出 CSV。<br />
+<strong>列表列</strong>：序号 / 入库单号 / 产品类型 / 入库日期 / 入库数量 / 产品名称 / 产品型号 / 入库人 / 审核状态 / 审核人 / 审核时间 / 操作。<br />
+<strong>操作</strong>：审核（仅 <code>待审核</code>）、查看明细；审核弹窗含驳回原因（必填）。通过 → <code>approveInboundAudit</code> 库存自动增加。</p>
+<h3 id="47-inventoryinbound-records">4.7 入库记录（<code>/inventory/inbound-records</code>）</h3>
+<p><strong>功能</strong>：全量入库历史，产品类型 Tab，导出 CSV；被驳回单「再次编辑」重提审核。列含驳回原因；行内「再次编辑」（仅 <code>审核驳回</code>）。</p>
+<hr />
+<h2 id="_7">五、模块三：运维管理 — 产品档案</h2>
+<h3 id="51-opsproduct-archive">5.1 产品档案（<code>/ops/product-archive</code>）</h3>
+<p><strong>功能</strong>：产品档案全量列表；新增/编辑/上下架/删除均先进入审核流，审核通过才生效。<br />
+<strong>权限</strong>：<code>canAdd=isVisible('btn:product-archive:add')</code>、<code>canDownload=isVisible('btn:product-archive:download')</code>。</p>
+<p><strong>列表列（14 列）</strong>：序号 / 产品主图 / 产品名称 / 产品编号 / 产品型号 / 产品品牌 / 厂家 / 产品模式(service_fee/sales) / 产品类型(software/hardware/payment_device) / 产品状态(published/offline) / 审核状态(approved/rejected/pending) / 操作人 / 操作时间 / 操作。</p>
+<p><strong>筛选（8 个）</strong>：产品名称、产品模式、产品型号、产品编号、产品类型、操作人、产品状态、操作时间范围。</p>
+<p><strong>操作按钮（行内）</strong>：详情（始终）、编辑（仅 approved）、申请上架/下架（仅 approved）、驳回原因（仅 rejected）、删除（仅 approved）。<br />
+<strong>顶部</strong>：导出列表、新增产品档案。</p>
+<p><strong>表单字段（新增/编辑抽屉）</strong>：<br />
+- 公共（必填）：产品类型、产品模式、产品名称、产品品牌（默认多鑫创联）、产品型号、产品编号（自动 PROD-xxxxxx）、产品主图（1 张）。<br />
+- 选填：厂家、图片列表（≤6）、产品简介。<br />
+- 软件类型：<code>formName</code> 改用 <code>SearchableSoftwareSelect</code>（从软件市场拉取）。<br />
+- 校验：名称/型号/编号/品牌/主图必填；提交进入待审核。</p>
+<h3 id="52-opsproduct-audit">5.2 产品档案审核（<code>/ops/product-audit</code>）</h3>
+<p><strong>功能</strong>：审核流列表，处理新增/编辑/上下架/删除申请，审核员通过/驳回。<br />
+<strong>权限</strong>：<code>canDownload=isVisible('btn:product-audit:download')</code>。<br />
+<strong>列表列（13 列）</strong>：序号 / 审核记录编号 / 申请操作类型(add/edit/online/offline/delete) / 申请人 / 申请时间 / 产品名称 / 产品类型 / 产品模式 / 厂家 / 审核状态 / 审核人 / 审核时间 / 操作。<br />
+<strong>筛选（6 个）</strong>：产品名称、申请人、申请时间段、审核人、审核时间段、审核状态。<br />
+<strong>操作</strong>：详情（始终）、审核（仅 pending）；审核弹窗含备注（驳回必填）；导出 CSV。<br />
+<strong>状态流转</strong>：无草稿态，提交即 pending；通过→approved 落库；驳回→rejected 记原因。</p>
+<hr />
+<h2 id="_8">六、模块四：财务管理</h2>
+<h3 id="61-financerefund-app">6.1 智慧经营退款（<code>/finance/refund-app</code>）</h3>
+<p><strong>入口</strong>：<code>AppRefundAudit.tsx</code> → <code>&lt;RefundAuditView type="app" title="智慧经营退款" /&gt;</code>。<br />
+<strong>功能</strong>：财务审核商户在商品订单端提交的退款申请；支持单条/批量审核、导出、联动利润表扣除。</p>
+<p><strong>列表列</strong>：复选框(仅 pending) / 退款流水编号 / 商户信息 / 商品名称 / 申请退款金额 / 退款方式(线上/线下) / 申请人·时间 / 所属团队 / 审核状态 / 退款状态 / 操作。</p>
+<p><strong>筛选（独立 7 个）</strong>：商户名称、聚合商户号、商品订单号、申请人、所属团队(多选)、审核状态、退款状态；顶部统计卡（待审核/已审核笔数金额）。</p>
+<p><strong>操作按钮</strong>：查询、重置、导出退款明细（CSV）、批量审核通过/拒绝（selectedIds&gt;0）、详情、审核（仅 pending）。</p>
+<p><strong>弹窗</strong>：<br />
+- 单条审核（:644）：只读退款信息 + 审核意见；拒绝/通过按钮。<br />
+- 单条详情（:701）：退款编号、类型、商户、金额、方式、申请人、团队、原因。</p>
+<p><strong>状态流转</strong>（store）：申请→pending；通过→approved（线下置 success，否则 refunding）；拒绝→rejected/failed；批量通过仅处理 pending 且非线下。</p>
+<p><strong>扣除联动</strong>：审核通过时 <code>addDeductionRecord</code> 写入团队利润表。</p>
+<h3 id="62-financeproduct-invoice">6.2 商品发票管理（<code>/finance/product-invoice</code>）</h3>
+<p><strong>功能</strong>：审核处理商户 APP 端提交的商品发票开具申请；支持开票、驳回、详情、放大样张、导出。</p>
+<p><strong>列表列（13 列）</strong>：序号 / 发票申请编号 / 商品信息 / 商户信息 / 业务员 / 团队 / 申请人 / 申请时间 / 开票抬头·金额·类型 / 开票状态(待开票/已开票/申请驳回) / 开票时间·操作人 / 操作。</p>
+<p><strong>筛选（6 个）</strong>：商户号/名称、商品名称、业务员/团队、开票状态、申请时间范围；统计卡（待开票/已开票）。</p>
+<p><strong>操作</strong>：导出发票明细、详情、开票/驳回（仅 pending）。</p>
+<p><strong>弹窗</strong>：<br />
+- 开票处理：只读抬头/金额/税号/类型/邮箱电话；电子发票号码（必填）、上传发票图片（必填）；<br />
+- 驳回：驳回原因（必填）；<br />
+- 详情：申请全部字段；completed 显示发票号码/图片（可放大）；rejected 显示原因。</p>
+<p><strong>状态流转</strong>：pending → completed（写 invoiceNo/invoiceFileUrl/invoicedTime/operator）/ rejected。</p>
+<hr />
+<h2 id="_9">七、模块间关联关系汇总</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>关联</th>
+<th>数据流</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>软件市场 → 产品档案（软件）</td>
+<td><code>SearchableSoftwareSelect</code> 从软件市场拉取软件名</td>
+</tr>
+<tr>
+<td>2</td>
+<td>产品档案审核通过 → 硬件列表</td>
+<td><code>type='hardware'</code> 产品实时作为硬件类型选项（共享 store）</td>
+</tr>
+<tr>
+<td>3</td>
+<td>商品列表 → 团队利润表</td>
+<td>新建商品写入 <code>teamProfitAmount</code> 作为发放依据</td>
+</tr>
+<tr>
+<td>4</td>
+<td>商品订单退款 → 财务退款审核</td>
+<td><code>addRefundRecord(type:'app')</code> 流转</td>
+</tr>
+<tr>
+<td>5</td>
+<td>财务退款通过 → 团队利润表扣除</td>
+<td><code>addDeductionRecord</code> 写「扣除」记录</td>
+</tr>
+<tr>
+<td>6</td>
+<td>入库审核通过 → 库存增加</td>
+<td><code>approveInboundAudit</code> 自动累加库存</td>
+</tr>
+<tr>
+<td>7</td>
+<td>库存划拨 → 划拨记录</td>
+<td><code>addBatchTransfer</code> 写入划拨流水</td>
+</tr>
+<tr>
+<td>8</td>
+<td>入库审核 → 入库记录</td>
+<td>审核单进入入库记录历史</td>
+</tr>
+<tr>
+<td>9</td>
+<td>绑定动作 → 绑定记录</td>
+<td>设备/硬件绑定产生流水（当前 mock）</td>
+</tr>
+<tr>
+<td>10</td>
+<td>商品订单 → 发票申请</td>
+<td>APP 端提交发票申请（store 隔离）</td>
+</tr>
+<tr>
+<td>11</td>
+<td>产品档案审核 → 产品生效</td>
+<td>processAudit 通过后落库</td>
+</tr>
+<tr>
+<td>12</td>
+<td>团队利润发放/扣除</td>
+<td>同一 <code>rewards</code> 数组的发放/扣除两类记录</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<blockquote>
+<p>文档完。本文档基于 2026-08-07 最新前端源码逆向生成，覆盖智慧经营管理(4)、库存管理(10)、运维管理产品档案(2)、财务管理(2) 共 18 个页面。所有字段与状态以代码为准。</p>
+</blockquote>
+<div class="foot">本文档基于多鑫创联管理系统前端源码逆向分析生成。</div>
+</div>
+</body>
+</html>

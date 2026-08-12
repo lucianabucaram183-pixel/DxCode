@@ -1,0 +1,140 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { ChevronDown, Check, Search } from 'lucide-react';
+
+export interface M3SelectOption {
+  value: string;
+  label: string;
+}
+
+export interface M3SelectProps {
+  value: string;
+  onChange: (val: string) => void;
+  options: M3SelectOption[];
+  placeholder?: string;
+  disabled?: boolean;
+  searchable?: boolean;
+  className?: string;
+}
+
+export default function M3Select({
+  value,
+  onChange,
+  options,
+  placeholder = '请选择',
+  disabled = false,
+  searchable = true,
+  className = ''
+}: M3SelectProps) {
+  const [open, setOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const ref = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        setOpen(false);
+        setSearchTerm('');
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    if (open && searchable && searchInputRef.current) {
+      setTimeout(() => {
+        searchInputRef.current?.focus();
+      }, 50);
+    }
+  }, [open, searchable]);
+
+  const selectedOpt = options.find((o) => o.value === value);
+
+  const filteredOptions = options.filter(
+    (opt) =>
+      !searchTerm ||
+      opt.label.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      opt.value.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  const showSearch = searchable && options.length >= 3;
+
+  return (
+    <div ref={ref} className={`relative w-full text-xs ${className}`}>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => {
+          if (!disabled) {
+            setOpen(!open);
+            if (open) setSearchTerm('');
+          }
+        }}
+        className={`w-full flex items-center justify-between px-3.5 py-2.5 bg-white dark:bg-zinc-800 border rounded-xl font-semibold transition-all outline-none text-left cursor-pointer shadow-2xs ${
+          disabled
+            ? 'opacity-50 cursor-not-allowed bg-slate-100 dark:bg-zinc-800/40 border-slate-200 dark:border-zinc-700/60 text-slate-500'
+            : open
+            ? 'border-primary-500 ring-2 ring-primary-500/20 text-slate-900 dark:text-white'
+            : 'border-slate-300 dark:border-zinc-700 hover:border-primary-400 text-slate-800 dark:text-zinc-200'
+        }`}
+      >
+        <span className={selectedOpt && selectedOpt.value !== '' ? 'font-bold text-slate-900 dark:text-white truncate' : 'text-slate-400 font-normal truncate'}>
+          {selectedOpt ? selectedOpt.label : placeholder}
+        </span>
+        <ChevronDown
+          size={16}
+          className={`text-slate-400 transition-transform duration-200 shrink-0 ml-1 ${open ? 'rotate-180 text-primary-500' : ''}`}
+        />
+      </button>
+
+      {open && !disabled && (
+        <div className="absolute z-50 mt-1.5 w-full bg-white dark:bg-zinc-800 rounded-2xl border border-slate-200 dark:border-zinc-700 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-100 max-h-64 flex flex-col">
+          {showSearch && (
+            <div className="p-2 border-b border-slate-100 dark:border-zinc-700/80 bg-slate-50/80 dark:bg-zinc-900/80 sticky top-0 z-10">
+              <div className="relative">
+                <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  placeholder="输入关键字搜索..."
+                  className="w-full pl-8 pr-2.5 py-1.5 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg text-xs outline-none focus:ring-1 focus:ring-primary-500 font-medium"
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="py-1.5 overflow-y-auto custom-scrollbar flex-1 max-h-52">
+            {filteredOptions.length === 0 ? (
+              <div className="px-4 py-3 text-center text-slate-400 text-xs font-medium">未找到匹配的选项</div>
+            ) : (
+              filteredOptions.map((opt) => {
+                const isSelected = opt.value === value;
+                return (
+                  <div
+                    key={opt.value}
+                    onClick={() => {
+                      onChange(opt.value);
+                      setOpen(false);
+                      setSearchTerm('');
+                    }}
+                    className={`flex items-center justify-between px-4 py-2 cursor-pointer transition-colors ${
+                      isSelected
+                        ? 'bg-primary-50 dark:bg-primary-950/60 font-bold text-primary-600 dark:text-primary-400'
+                        : 'hover:bg-slate-100 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-300'
+                    }`}
+                  >
+                    <span className="truncate">{opt.label}</span>
+                    {isSelected && <Check size={15} className="text-primary-500 shrink-0 ml-2" />}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
