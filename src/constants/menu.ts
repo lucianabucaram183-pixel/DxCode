@@ -33,6 +33,7 @@ import {
   ShoppingBag,
   BookOpen,
   CircleDollarSign,
+  CreditCard,
   Award,
   Percent,
   ArrowRightLeft,
@@ -187,10 +188,11 @@ export const menuItems: MenuItem[] = [
     name: '财务管理', 
     icon: Wallet,
     children: [
-      { path: '/finance/refund-service', name: '服务费退款审核', icon: Receipt },
+      { path: '/finance/refund-service', name: '押金退款审核', icon: Receipt },
       { path: '/finance/refund-app', name: '智慧经营退款', icon: AppWindow },
       { path: '/finance/product-invoice', name: '商品发票管理', icon: FileText },
       { path: '/finance/aggregate-reward', name: '聚合业务奖励发放', icon: CircleDollarSign },
+      { path: '/finance/aggregate-withdraw-audit', name: '聚合商户提现审核表', icon: CreditCard },
     ]
   },
   { path: '/channel', name: '通道管理', icon: Network },

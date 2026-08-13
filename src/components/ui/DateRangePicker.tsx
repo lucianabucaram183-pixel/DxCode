@@ -7,9 +7,11 @@ interface DateRangePickerProps {
   endDate: string;
   onChange: (start: string, end: string) => void;
   placeholder?: string;
+  alignRight?: boolean;
+  align?: 'left' | 'right';
 }
 
-export default function DateRangePicker({ startDate, endDate, onChange, placeholder = '请选择日期范围' }: DateRangePickerProps) {
+export default function DateRangePicker({ startDate, endDate, onChange, placeholder = '请选择日期范围', alignRight, align }: DateRangePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -218,7 +220,12 @@ export default function DateRangePicker({ startDate, endDate, onChange, placehol
       </div>
 
       {isOpen && (
-        <div className="absolute z-50 mt-1 bg-white border border-gray-200 shadow-lg rounded-md flex w-[600px] right-0 md:left-0 md:right-auto">
+        <div
+          className={cn(
+            "absolute z-50 mt-1 bg-white border border-gray-200 shadow-lg rounded-md flex w-[600px]",
+            alignRight || align === 'right' ? "right-0 left-auto" : "left-0 right-auto"
+          )}
+        >
           {/* Quick Select Sidebar */}
           <div className="w-24 border-r border-gray-100 py-2 flex flex-col">
             {[

@@ -710,7 +710,7 @@ export default function RefundAuditView({ type, title }: RefundAuditViewProps) {
 
             <div className="grid grid-cols-2 gap-3 p-4 bg-slate-50 dark:bg-zinc-800/60 rounded-xl font-mono text-xs leading-relaxed">
               <div><span className="text-slate-500">退款编号：</span>{detailModalItem.id}</div>
-              <div><span className="text-slate-500">申请类型：</span>{detailModalItem.type === 'app' ? '智慧经营商品退款' : '机具/服务费退款'}</div>
+              <div><span className="text-slate-500">申请类型：</span>{detailModalItem.type === 'app' ? '智慧经营商品退款' : '机具/押金退款'}</div>
               <div><span className="text-slate-500">商户名称：</span>{detailModalItem.merchantName}</div>
               <div><span className="text-slate-500">聚合商户号：</span>{detailModalItem.merchantNo}</div>
               <div><span className="text-slate-500">关联商品/SN：</span>{detailModalItem.deviceType}</div>

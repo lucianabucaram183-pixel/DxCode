@@ -64,7 +64,7 @@ interface RefundState {
 }
 
 const initialRecords: RefundRecord[] = [
-  // 1. 服务费退款审核 (service)
+  // 1. 押金退款审核 (service)
   {
     id: 'REF-SRV-001',
     type: 'service',

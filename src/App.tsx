@@ -31,6 +31,7 @@ import DeviceActivationData from './pages/DataAnalysis/DeviceActivationData';
 import DeviceAchievementData from './pages/DataAnalysis/DeviceAchievementData';
 import DepositCashbackRecord from './pages/DataAnalysis/DepositCashbackRecord';
 import AggregateRewardPage from './pages/Finance/AggregateRewardPage';
+import AggregateWithdrawAudit from './pages/Finance/AggregateWithdrawAudit';
 import ServiceRefundAudit from './pages/Finance/ServiceRefundAudit';
 import AppRefundAudit from './pages/Finance/AppRefundAudit';
 import ProductInvoiceManagement from './pages/Finance/ProductInvoiceManagement';
@@ -129,6 +130,7 @@ export default function App() {
           <Route path="finance/refund-app" element={<AppRefundAudit />} />
           <Route path="finance/product-invoice" element={<ProductInvoiceManagement />} />
           <Route path="finance/aggregate-reward" element={<AggregateRewardPage />} />
+          <Route path="finance/aggregate-withdraw-audit" element={<AggregateWithdrawAudit />} />
 
           <Route path="inventory">
             <Route index element={<Navigate to="devices" replace />} />
