@@ -53,7 +53,15 @@ export interface MenuItem {
 
 export const menuItems: MenuItem[] = [
   { path: '/', name: '首页', icon: Home },
-  { path: '/team', name: '组织架构管理', icon: UsersRound },
+  { 
+    path: '/team', 
+    name: '组织架构管理', 
+    icon: UsersRound,
+    children: [
+      { path: '/team', name: '团队管理', icon: UsersRound },
+      { path: '/team/member-log', name: '成员操作日志', icon: ClipboardList },
+    ]
+  },
   { 
     path: '/policy', 
     name: '政策管理', 
@@ -78,7 +86,7 @@ export const menuItems: MenuItem[] = [
     icon: Users,
     children: [
       { path: '/merchant/list', name: '商户列表', icon: FileText },
-      { path: '/merchant/status-update-records', name: '商户交易状态更新记录', icon: ClipboardList },
+      { path: '/merchant/status-update-records', name: '商户操作记录', icon: ClipboardList },
       { path: '/merchant/clear-records', name: '清除商户记录', icon: UserMinus },
     ]
   },

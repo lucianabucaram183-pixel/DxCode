@@ -125,6 +125,126 @@ const MOCK_RECORDS: StatusUpdateRecord[] = [
     operationType: '关闭商户交易',
     operator: '张经理',
     operationTime: '2026-06-06 10:05:12'
+  },
+  {
+    id: '8',
+    merchantName: '鲜味火锅城',
+    operatingName: '鲜味潮汕牛肉火锅',
+    merchantNature: '企业',
+    contactPerson: '陈大海',
+    contactPhone: '13912340001',
+    aggregatedMerchantId: '900100301',
+    deviceType: '碰一下云音箱',
+    qrCodeId: 'QR667788',
+    channel: '平安自收单',
+    operationType: 'D0开通申请',
+    operator: '业务员-小王',
+    operationTime: '2026-08-10 09:15:00'
+  },
+  {
+    id: '9',
+    merchantName: '潮流服饰广场',
+    operatingName: '潮流时尚男装馆',
+    merchantNature: '企业',
+    contactPerson: '林美丽',
+    contactPhone: '13600112233',
+    aggregatedMerchantId: '900100302',
+    deviceType: '扫码王',
+    qrCodeId: 'QR998877',
+    channel: '银盛',
+    operationType: 'D0开通审核通过',
+    operator: '审核员-李主管',
+    operationTime: '2026-08-09 14:20:30'
+  },
+  {
+    id: '10',
+    merchantName: '便利蜂便利店(中关村店)',
+    operatingName: '便利蜂',
+    merchantNature: '企业',
+    contactPerson: '周店长',
+    contactPhone: '13755667788',
+    aggregatedMerchantId: '900100303',
+    deviceType: '华智融音响',
+    qrCodeId: 'QR112233',
+    channel: '易生',
+    operationType: 'D0开通完成',
+    operator: '系统自动',
+    operationTime: '2026-08-08 16:45:12'
+  },
+  {
+    id: '11',
+    merchantName: '老街面馆',
+    operatingName: '老街坊手工牛肉面',
+    merchantNature: '个体户',
+    contactPerson: '老马',
+    contactPhone: '13800009999',
+    aggregatedMerchantId: '900100304',
+    deviceType: '纯码牌',
+    qrCodeId: 'QR445566',
+    channel: '乐刷',
+    operationType: 'D0开通驳回',
+    operator: '审核员-张经理',
+    operationTime: '2026-08-07 11:30:00'
+  },
+  {
+    id: '12',
+    merchantName: '阳光药店(朝阳分店)',
+    operatingName: '阳光连锁药房',
+    merchantNature: '企业',
+    contactPerson: '吴药师',
+    contactPhone: '13566778899',
+    aggregatedMerchantId: '900100305',
+    deviceType: '碰一下云音箱',
+    qrCodeId: 'QR778899',
+    channel: '富友',
+    operationType: 'D0开通申请',
+    operator: '业务员-小赵',
+    operationTime: '2026-08-06 10:00:00'
+  },
+  {
+    id: '13',
+    merchantName: '咖啡厅时光',
+    operatingName: '慢时光咖啡馆',
+    merchantNature: '个体户',
+    contactPerson: '刘经理',
+    contactPhone: '13122334455',
+    aggregatedMerchantId: '900100306',
+    deviceType: '非标终端',
+    qrCodeId: 'QR119900',
+    channel: '兴业自收单',
+    operationType: 'D0开通审核通过',
+    operator: '审核员-陈总监',
+    operationTime: '2026-08-05 15:20:00'
+  },
+  {
+    id: '14',
+    merchantName: '数码城电脑城',
+    operatingName: '数码城电脑维修',
+    merchantNature: '个体户',
+    contactPerson: '郑老板',
+    contactPhone: '13244556677',
+    aggregatedMerchantId: '900100307',
+    deviceType: '扫码王',
+    qrCodeId: 'QR223344',
+    channel: '中投',
+    operationType: 'D0开通完成',
+    operator: '系统自动',
+    operationTime: '2026-08-04 09:30:15'
+  },
+  {
+    id: '15',
+    merchantName: '美食一条街',
+    operatingName: '美食街特色小吃',
+    merchantNature: '企业',
+    contactPerson: '黄总',
+    contactPhone: '13388990011',
+    aggregatedMerchantId: '900100308',
+    deviceType: '华智融音响',
+    qrCodeId: 'QR556677',
+    channel: '拉卡拉',
+    operationType: 'D0开通驳回',
+    operator: '审核员-王主管',
+    operationTime: '2026-08-03 14:10:00'
   }
 ];
 
@@ -137,7 +257,11 @@ const NATURE_OPTIONS = [
 const OPERATION_TYPE_OPTIONS = [
   { value: '全部', label: '全部' },
   { value: '关闭商户交易', label: '关闭商户交易' },
-  { value: '恢复商户交易', label: '恢复商户交易' }
+  { value: '恢复商户交易', label: '恢复商户交易' },
+  { value: 'D0开通申请', label: 'D0开通申请' },
+  { value: 'D0开通审核通过', label: 'D0开通审核通过' },
+  { value: 'D0开通驳回', label: 'D0开通驳回' },
+  { value: 'D0开通完成', label: 'D0开通完成' }
 ];
 
 const CHANNEL_OPTIONS = [
@@ -490,7 +614,13 @@ export default function MerchantStatusUpdateRecord() {
                     </td>
                     <td className="p-4 text-center border-l border-gray-50">
                       <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
-                        item.operationType === '关闭商户交易' ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-600'
+                        item.operationType === '关闭商户交易' ? 'bg-rose-50 text-rose-600' :
+                        item.operationType === '恢复商户交易' ? 'bg-emerald-50 text-emerald-600' :
+                        item.operationType === 'D0开通申请' ? 'bg-blue-50 text-blue-600' :
+                        item.operationType === 'D0开通审核通过' ? 'bg-purple-50 text-purple-600' :
+                        item.operationType === 'D0开通驳回' ? 'bg-orange-50 text-orange-600' :
+                        item.operationType === 'D0开通完成' ? 'bg-green-50 text-green-600' :
+                        'bg-slate-50 text-slate-600'
                       }`}>
                         {item.operationType}
                       </span>

@@ -24,6 +24,9 @@ interface Merchant {
   transactionStatus: string;
   onboardingTime: string;
   wechatPush: string;
+  settlementType?: string;
+  d0ApplySource?: string;
+  d0ChangeStatus?: string;
   legalPerson?: string; 
   merchantAbbr?: string;
   merchantType?: string;
@@ -102,7 +105,7 @@ const MOCK_MERCHANTS: Merchant[] = [
   { id: '58', createTime: '2026-06-01 10:01:00', merchantName: '商户58', merchantAbbr: 'S58', merchantType: '个体户', operatingName: '经营58', contactPerson: '人58', contactPhone: '13000000058', aggregatedMerchantId: '1058', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13000000058', channel: '平安自收单', auditStatus: '审核通过', thirdPartyMerchantId: '800000058', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-01 10:02:00', wechatPush: '绑定', legalPerson: '人58' }
 ];
 
-const MOCK_DATA_VERSION = 38;
+const MOCK_DATA_VERSION = 41;
 
 const MERCHANT_TYPE_OPTIONS = [
   { value: '全部', label: '全部' },
@@ -144,6 +147,19 @@ const TEAM_OPTIONS = [
   { value: '全部', label: '全部' },
   ...[...new Set(MOCK_MERCHANTS.map((_, i) => `团队${Math.floor(i / 6) + 1}`))].map(t => ({ value: t, label: t })),
 ];
+
+const SETTLEMENT_TYPE_OPTIONS = [
+  { value: '全部', label: '全部' },
+  { value: 'T1', label: 'T1' },
+  { value: 'D1', label: 'D1' },
+  { value: 'D0', label: 'D0' },
+];
+
+const SETTLEMENT_TYPES = ['T1', 'D1', 'D0'] as const;
+
+const D0_APPLY_SOURCES = ['--', '业务协助', '商户申请', '平台直开'] as const;
+
+const D0_CHANGE_STATUS = ['--', '申请中', '已审核'] as const;
 
 function ModifyPhoneModal({ merchant, onClose }: { merchant: Merchant, onClose: () => void }) {
   const [newPhone, setNewPhone] = useState('');
@@ -236,11 +252,14 @@ export default function MerchantList() {
       localStorage.setItem('MOCK_DATA_VERSION', String(MOCK_DATA_VERSION));
       data = MOCK_MERCHANTS;
     }
-    // Enrich with salesPerson and teamName if missing
+    // Enrich with salesPerson, teamName, settlementType, d0ApplySource, and d0ChangeStatus if missing
     return data.map((m, i) => ({
       ...m,
       salesPerson: m.salesPerson || `业务员${(i % 10) + 1}`,
       teamName: m.teamName || `团队${Math.floor(i / 6) + 1}`,
+      settlementType: m.settlementType || SETTLEMENT_TYPES[i % 3],
+      d0ApplySource: m.d0ApplySource || D0_APPLY_SOURCES[i % D0_APPLY_SOURCES.length],
+      d0ChangeStatus: m.d0ChangeStatus || D0_CHANGE_STATUS[i % D0_CHANGE_STATUS.length],
     }));
   });
   const [filters, setFilters] = useState({
@@ -262,6 +281,7 @@ export default function MerchantList() {
     merchantType: ['全部'],
     salesPerson: '',
     teamName: ['全部'],
+    settlementType: '全部',
   });
 
   const [currentPage, setCurrentPage] = useState(1);
@@ -362,6 +382,7 @@ export default function MerchantList() {
       merchantType: ['全部'],
       salesPerson: '',
       teamName: ['全部'],
+      settlementType: '全部',
     });
     setCurrentPage(1);
   };
@@ -401,6 +422,8 @@ export default function MerchantList() {
       if (filters.createDateEnd && item.createTime > filters.createDateEnd) return false;
       if (filters.onboardingDateStart && item.onboardingTime < filters.onboardingDateStart) return false;
       if (filters.onboardingDateEnd && item.onboardingTime > filters.onboardingDateEnd) return false;
+
+      if (filters.settlementType !== '全部' && item.settlementType !== filters.settlementType) return false;
 
       return true;
     });
@@ -632,6 +655,19 @@ export default function MerchantList() {
               />
             </div>
           </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">结算类型:</label>
+            <select 
+              value={filters.settlementType}
+              onChange={(e) => handleFilterChange('settlementType', e.target.value)}
+              className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500 bg-white"
+            >
+              <option value="全部">全部</option>
+              <option value="T1">T1</option>
+              <option value="D1">D1</option>
+              <option value="D0">D0</option>
+            </select>
+          </div>
           <div className="flex items-center space-x-3 lg:col-span-2 justify-start pl-6">
             <button 
               className="bg-primary-500 hover:bg-primary-600 text-white px-6 py-1.5 rounded text-sm transition-colors flex items-center shadow-sm"
@@ -686,6 +722,9 @@ export default function MerchantList() {
                 <th className="w-40 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">业务员信息</th>
                 <th className="w-28 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">所属团队</th>
                 <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">所属通道</th>
+                <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">结算类型</th>
+                <th className="w-28 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">D0结算申请来源</th>
+                <th className="w-28 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">D0结算变更状态</th>
                 <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">审核状态</th>
                 <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">三方商户号</th>
                 <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">交易状态</th>
@@ -713,6 +752,41 @@ export default function MerchantList() {
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.salesPerson || '-'}（{item.duoxinbaoAccount}）</td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.teamName || '-'}</td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.channel}</td>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs text-center border-r border-gray-50">
+                      <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
+                        item.settlementType === 'D0' 
+                          ? 'bg-blue-50 text-blue-600' 
+                          : item.settlementType === 'D1'
+                          ? 'bg-purple-50 text-purple-600'
+                          : 'bg-amber-50 text-amber-600'
+                      }`}>
+                        {item.settlementType || '-'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs text-center border-r border-gray-50">
+                      <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
+                        item.d0ApplySource === '业务协助'
+                          ? 'bg-green-50 text-green-600'
+                          : item.d0ApplySource === '商户申请'
+                          ? 'bg-indigo-50 text-indigo-600'
+                          : item.d0ApplySource === '平台直开'
+                          ? 'bg-orange-50 text-orange-600'
+                          : 'bg-gray-50 text-gray-500'
+                      }`}>
+                        {item.d0ApplySource || '--'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs text-center border-r border-gray-50">
+                      <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
+                        item.d0ChangeStatus === '申请中'
+                          ? 'bg-amber-50 text-amber-600'
+                          : item.d0ChangeStatus === '已审核'
+                          ? 'bg-green-50 text-green-600'
+                          : 'bg-gray-50 text-gray-500'
+                      }`}>
+                        {item.d0ChangeStatus || '--'}
+                      </span>
+                    </td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs border-r border-gray-50 text-gray-600 text-center">{item.auditStatus}</td>
                     <td className="px-4 py-4 text-xs text-gray-500 border-r border-gray-50 leading-relaxed break-words text-center">
                       {item.thirdPartyMerchantId ? (
@@ -893,7 +967,7 @@ export default function MerchantList() {
                 ))
               ) : (
                 <tr>
-                  <td colSpan={21} className="px-4 py-10 text-center text-gray-400 text-sm">暂无数据</td>
+                  <td colSpan={24} className="px-4 py-10 text-center text-gray-400 text-sm">暂无数据</td>
                 </tr>
               )}
             </tbody>
