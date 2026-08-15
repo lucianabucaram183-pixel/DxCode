@@ -296,6 +296,8 @@ export default function MerchantList() {
     merchantName: string;
     action: 'open' | 'close';
   } | null>(null);
+  const [d0OpenModal, setD0OpenModal] = useState<{ merchant: Merchant; meets9030: boolean } | null>(null);
+  const [d0AuditModal, setD0AuditModal] = useState<{ merchant: Merchant; meets3090: boolean; reason?: string } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -692,13 +694,46 @@ export default function MerchantList() {
           <RefreshCw size={14} className="mr-2" />
           批量同步商户信息
         </button>
-        <RuleInfoModal title="商户列表规则说明" rules={[
-          '商户列表展示所有已创建的商户信息，支持按多种条件筛选和查看详情。',
-          '商户状态分为：正常、已迁移；交易状态分为：开启、关闭。',
-          '业务员信息显示业务员账号和姓名，支持按账号或姓名模糊搜索。',
-          '所属团队为多选项筛选，支持搜索团队名称快速定位。',
-          '点击"详情"按钮可查看商户完整信息，包括主体信息、结算信息、费率信息、附件信息和设备信息。',
-          '审核通过的商户可进行关停/开启交易、清除商户、密码重置等操作。',
+        <RuleInfoModal title="商户列表规则说明" sections={[
+          {
+            title: '基础规则',
+            items: [
+              '商户列表展示所有已创建的商户信息，支持按多种条件筛选和查看详情。',
+              '商户状态分为：正常、已迁移；交易状态分为：开启、关停。',
+              '业务员信息显示业务员账号和姓名，支持按账号或姓名模糊搜索。',
+              '所属团队为多选项筛选，支持搜索团队名称快速定位。',
+              '点击"详情"按钮可查看商户完整信息，包括主体信息、结算信息、费率信息、附件信息和设备信息。',
+              '审核通过的商户可进行关停/开启交易、清除商户、密码重置等操作。',
+            ]
+          },
+          {
+            title: '无交易提醒规则',
+            items: [
+              '1个月无交易：通过站内信提醒业务员和商户；提醒两次，提醒时间为第15天和第25天。',
+              '3个月无交易：通过站内信提醒业务员和商户；提醒三次，提醒时间分别为满30天一次、第二个月第一天一次、第三个月第一天一次。',
+              '6个月无交易：通过站内信提醒业务员和商户；提醒时间分别为第四个月第一天一次、第五个月第一天一次，第六个月内每10天提醒一次（共三次）。',
+              '9个月无交易：通过站内信提醒业务员和商户；第七个月和第八个月每月各提醒一次，第九个月内提醒三次，分别在第250天、260天、270天各一次。',
+            ]
+          },
+          {
+            title: '恢复商户操作说明',
+            items: [
+              '恢复商户时需先查询各通道商户状态：若为沉默商户，需通过接口先完成通道侧商户激活，再恢复平台侧商户。',
+              '通道沉睡商户激活策略：国通（星驿付）、易生、银盛、富友等可通过接口激活；拉卡拉、中投、乐刷需走人工通道激活后才能操作恢复，否则恢复的商户仍无法正常交易。',
+            ]
+          },
+          {
+            title: '各通道商户账号休眠政策',
+            items: [
+              '银盛：连续90天无交易休眠关停收款通道。',
+              '易生：90天零交易触发休眠。',
+              '国通（星驿付）：120天无交易休眠。',
+              '拉卡拉：90-180天闲置休眠。',
+              '乐刷：连续90天无交易自动休眠关闭收单权限。',
+              '富友：连续90天没有成功交易，系统定时关闭收款通道权限。',
+              '中投：90天零交易休眠关闭收单通道。',
+            ]
+          }
         ]} />
       </div>
 
@@ -944,10 +979,31 @@ export default function MerchantList() {
                                 )}
                                 {item.auditStatus.trim() === '审核通过' && (
                                   <>
-                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left">清除商户</button>
-                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">修改账号</button>
-                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">登录密码重置</button>
-                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left border-b border-gray-100">清除商户</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left border-b border-gray-100">修改账号</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left border-b border-gray-100">登录密码重置</button>
+                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left border-b border-gray-100">退款密码重置</button>
+                                    <button 
+                                      onClick={() => {
+                                        const meets9030 = item.channel === '易生' || item.channel === '乐刷';
+                                        setD0OpenModal({ merchant: item, meets9030 });
+                                        setOpenMenuId(null);
+                                      }}
+                                      className="w-full px-4 py-2 hover:bg-gray-50 text-blue-600 text-sm text-left border-b border-gray-100 font-medium"
+                                    >
+                                      开启D0交易
+                                    </button>
+                                    <button 
+                                      onClick={() => {
+                                        const meets3090 = item.d0ApplySource === '商户申请' || item.d0ApplySource === '业务协助';
+                                        const reason = !meets3090 ? '该商户未发起D0申请，不满足3090审核条件' : undefined;
+                                        setD0AuditModal({ merchant: item, meets3090, reason });
+                                        setOpenMenuId(null);
+                                      }}
+                                      className="w-full px-4 py-2 hover:bg-gray-50 text-purple-600 text-sm text-left border-b border-gray-100 font-medium"
+                                    >
+                                      审核D0交易
+                                    </button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">更新三方资料</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">发起终端绑定</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">同步终端状态</button>
@@ -1103,6 +1159,150 @@ export default function MerchantList() {
                 >
                   确认
                 </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 开启D0交易弹窗 */}
+        {d0OpenModal && (
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[100] p-4">
+            <div className="bg-white rounded-2xl shadow-2xl p-6 w-[480px] max-w-full border border-gray-100">
+              <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                <span className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">
+                  <Info size={18} />
+                </span>
+                开启D0交易确认
+              </h3>
+              
+              <div className="bg-slate-50 rounded-xl p-4 mb-4 space-y-2 border border-slate-100">
+                <div className="text-sm">
+                  <span className="text-gray-400 font-medium">商户名称: </span>
+                  <span className="text-gray-800 font-semibold">{d0OpenModal.merchant.merchantName}</span>
+                </div>
+                <div className="text-sm">
+                  <span className="text-gray-400 font-medium">所属通道: </span>
+                  <span className="text-gray-800 font-semibold">{d0OpenModal.merchant.channel}</span>
+                </div>
+              </div>
+
+              <div className={`rounded-xl p-4 mb-5 border ${d0OpenModal.meets9030 ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'}`}>
+                <div className="flex items-start gap-2">
+                  {d0OpenModal.meets9030 ? (
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                  ) : (
+                    <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                  )}
+                  <div className="text-sm">
+                    <span className={`font-semibold ${d0OpenModal.meets9030 ? 'text-emerald-700' : 'text-amber-700'}`}>
+                      {d0OpenModal.meets9030 ? '符合9030政策' : '不符合9030政策'}
+                    </span>
+                    <p className="text-gray-600 mt-1 leading-relaxed">
+                      {d0OpenModal.meets9030 
+                        ? '该商户满足9030的政策要求，可以直接开通D0交易。'
+                        : '该商户可能不满足9030的政策要求，请谨慎操作，建议核实后再进行开通。'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3">
+                <button 
+                  onClick={() => setD0OpenModal(null)} 
+                  className="px-5 py-2 rounded-lg border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-medium transition-colors"
+                >
+                  取消
+                </button>
+                <button 
+                  onClick={() => {
+                    setD0OpenModal(null);
+                    alert('D0交易开通成功！');
+                  }}
+                  className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition-colors"
+                >
+                  确认开通
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 审核D0交易弹窗 */}
+        {d0AuditModal && (
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[100] p-4">
+            <div className="bg-white rounded-2xl shadow-2xl p-6 w-[480px] max-w-full border border-gray-100">
+              <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                <span className="w-8 h-8 rounded-full bg-purple-50 flex items-center justify-center text-purple-600">
+                  <Info size={18} />
+                </span>
+                审核D0交易
+              </h3>
+              
+              <div className="bg-slate-50 rounded-xl p-4 mb-4 space-y-2 border border-slate-100">
+                <div className="text-sm">
+                  <span className="text-gray-400 font-medium">商户名称: </span>
+                  <span className="text-gray-800 font-semibold">{d0AuditModal.merchant.merchantName}</span>
+                </div>
+                <div className="text-sm">
+                  <span className="text-gray-400 font-medium">D0申请来源: </span>
+                  <span className="text-gray-800 font-semibold">{d0AuditModal.merchant.d0ApplySource || '--'}</span>
+                </div>
+              </div>
+
+              {d0AuditModal.meets3090 ? (
+                <div className="rounded-xl p-4 mb-5 border bg-emerald-50 border-emerald-200">
+                  <div className="flex items-start gap-2">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                    <div className="text-sm">
+                      <span className="font-semibold text-emerald-700">满足3090审核条件</span>
+                      <p className="text-gray-600 mt-1 leading-relaxed">
+                        该商户已通过「商户申请」或「业务员协助」发起D0开通申请，符合3090审核条件，可以继续审核。
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-xl p-4 mb-5 border bg-rose-50 border-rose-200">
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+                    <div className="text-sm">
+                      <span className="font-semibold text-rose-700">不满足3090审核条件</span>
+                      <p className="text-gray-600 mt-1 leading-relaxed">
+                        {d0AuditModal.reason || '该商户未发起D0申请，无法进行审核操作。'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-3">
+                <button 
+                  onClick={() => setD0AuditModal(null)} 
+                  className="px-5 py-2 rounded-lg border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-medium transition-colors"
+                >
+                  取消
+                </button>
+                {d0AuditModal.meets3090 ? (
+                  <button 
+                    onClick={() => {
+                      setD0AuditModal(null);
+                      alert('D0交易审核通过！');
+                    }}
+                    className="px-5 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium transition-colors"
+                  >
+                    确认审核
+                  </button>
+                ) : (
+                  <button 
+                    onClick={() => {
+                      setD0AuditModal(null);
+                      alert('审核已拦截：该商户不满足3090条件，请先发起D0申请。');
+                    }}
+                    className="px-5 py-2 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-sm font-medium transition-colors"
+                  >
+                    拦截审核
+                  </button>
+                )}
               </div>
             </div>
           </div>

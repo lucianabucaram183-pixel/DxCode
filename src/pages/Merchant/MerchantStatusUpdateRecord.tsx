@@ -157,21 +157,6 @@ const MOCK_RECORDS: StatusUpdateRecord[] = [
     operationTime: '2026-08-09 14:20:30'
   },
   {
-    id: '10',
-    merchantName: '便利蜂便利店(中关村店)',
-    operatingName: '便利蜂',
-    merchantNature: '企业',
-    contactPerson: '周店长',
-    contactPhone: '13755667788',
-    aggregatedMerchantId: '900100303',
-    deviceType: '华智融音响',
-    qrCodeId: 'QR112233',
-    channel: '易生',
-    operationType: 'D0开通完成',
-    operator: '系统自动',
-    operationTime: '2026-08-08 16:45:12'
-  },
-  {
     id: '11',
     merchantName: '老街面馆',
     operatingName: '老街坊手工牛肉面',
@@ -217,21 +202,6 @@ const MOCK_RECORDS: StatusUpdateRecord[] = [
     operationTime: '2026-08-05 15:20:00'
   },
   {
-    id: '14',
-    merchantName: '数码城电脑城',
-    operatingName: '数码城电脑维修',
-    merchantNature: '个体户',
-    contactPerson: '郑老板',
-    contactPhone: '13244556677',
-    aggregatedMerchantId: '900100307',
-    deviceType: '扫码王',
-    qrCodeId: 'QR223344',
-    channel: '中投',
-    operationType: 'D0开通完成',
-    operator: '系统自动',
-    operationTime: '2026-08-04 09:30:15'
-  },
-  {
     id: '15',
     merchantName: '美食一条街',
     operatingName: '美食街特色小吃',
@@ -245,6 +215,36 @@ const MOCK_RECORDS: StatusUpdateRecord[] = [
     operationType: 'D0开通驳回',
     operator: '审核员-王主管',
     operationTime: '2026-08-03 14:10:00'
+  },
+  {
+    id: '16',
+    merchantName: '老北京炸酱面',
+    operatingName: '老北京炸酱面(王府井店)',
+    merchantNature: '个体户',
+    contactPerson: '李师傅',
+    contactPhone: '13612345678',
+    aggregatedMerchantId: '900100309',
+    deviceType: '纯码牌',
+    qrCodeId: 'QR110022',
+    channel: '易生',
+    operationType: '清除商户',
+    operator: '管理员-张总',
+    operationTime: '2026-08-02 10:30:00'
+  },
+  {
+    id: '17',
+    merchantName: '潮流前线服装店',
+    operatingName: '潮流前线时尚女装',
+    merchantNature: '个体户',
+    contactPerson: '陈老板',
+    contactPhone: '13788990011',
+    aggregatedMerchantId: '900100310',
+    deviceType: '非标终端',
+    qrCodeId: 'QR334455',
+    channel: '乐刷',
+    operationType: '清除商户',
+    operator: '管理员-李总监',
+    operationTime: '2026-08-01 15:45:20'
   }
 ];
 
@@ -261,7 +261,8 @@ const OPERATION_TYPE_OPTIONS = [
   { value: 'D0开通申请', label: 'D0开通申请' },
   { value: 'D0开通审核通过', label: 'D0开通审核通过' },
   { value: 'D0开通驳回', label: 'D0开通驳回' },
-  { value: 'D0开通完成', label: 'D0开通完成' }
+  { value: 'D0开通完成', label: 'D0开通完成' },
+  { value: '清除商户', label: '清除商户' }
 ];
 
 const CHANNEL_OPTIONS = [
@@ -620,6 +621,7 @@ export default function MerchantStatusUpdateRecord() {
                         item.operationType === 'D0开通审核通过' ? 'bg-purple-50 text-purple-600' :
                         item.operationType === 'D0开通驳回' ? 'bg-orange-50 text-orange-600' :
                         item.operationType === 'D0开通完成' ? 'bg-green-50 text-green-600' :
+                        item.operationType === '清除商户' ? 'bg-gray-100 text-gray-700' :
                         'bg-slate-50 text-slate-600'
                       }`}>
                         {item.operationType}
