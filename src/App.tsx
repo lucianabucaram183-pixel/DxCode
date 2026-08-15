@@ -47,6 +47,8 @@ import InboundRecords from './pages/Inventory/InboundRecords';
 import TransferRecords from './pages/Inventory/TransferRecords';
 import BindRecords from './pages/Inventory/BindRecords';
 import { useAuthStore } from './store/useAuthStore';
+import TeamManagement from './pages/TeamManagement/TeamManagement';
+import MemberOperationLog from './pages/MemberOperationLog';
 
 // Protected Route Component
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -124,7 +126,10 @@ export default function App() {
             <Route index element={<Navigate to="provider-auth" replace />} />
             <Route path="provider-auth" element={<Placeholder />} />
           </Route>
-          <Route path="team" element={<Placeholder />} />
+          <Route path="team">
+            <Route index element={<TeamManagement />} />
+            <Route path="member-log" element={<MemberOperationLog />} />
+          </Route>
           <Route path="finance" element={<Navigate to="refund-service" replace />} />
           <Route path="finance/refund-service" element={<ServiceRefundAudit />} />
           <Route path="finance/refund-app" element={<AppRefundAudit />} />
