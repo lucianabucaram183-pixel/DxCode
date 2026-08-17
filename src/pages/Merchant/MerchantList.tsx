@@ -353,6 +353,41 @@ export default function MerchantList() {
     setOpenMenuId(null);
   };
 
+  const getMenuPortalStyle = (el: HTMLElement) => {
+    const rect = el.getBoundingClientRect();
+    const menuWidth = 192;
+    const margin = 6;
+    const padding = 12;
+    const vh = window.innerHeight;
+    const vw = window.innerWidth;
+
+    let left = rect.right - menuWidth;
+    if (left < padding) left = padding;
+    if (left + menuWidth > vw - padding) left = vw - menuWidth - padding;
+
+    const spaceBelow = vh - rect.bottom - margin - padding;
+    const spaceAbove = rect.top - margin - padding;
+
+    // Position above if space below is tight (less than 300px) and above has more space
+    const showAbove = spaceBelow < 300 && spaceAbove > spaceBelow;
+
+    if (showAbove) {
+      return {
+        position: 'fixed' as const,
+        bottom: `${vh - rect.top + margin}px`,
+        left: `${left}px`,
+        maxHeight: `${Math.max(180, spaceAbove)}px`,
+      };
+    } else {
+      return {
+        position: 'fixed' as const,
+        top: `${rect.bottom + margin}px`,
+        left: `${left}px`,
+        maxHeight: `${Math.max(180, spaceBelow)}px`,
+      };
+    }
+  };
+
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as HTMLElement;
@@ -361,8 +396,21 @@ export default function MerchantList() {
       }
       setOpenMenuId(null);
     };
+    const handleScrollOrResize = (event: Event) => {
+      const target = event.target as HTMLElement;
+      if (target && target.closest && target.closest('[data-portal-menu]')) {
+        return;
+      }
+      setOpenMenuId(null);
+    };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    window.addEventListener('scroll', handleScrollOrResize, true);
+    window.addEventListener('resize', handleScrollOrResize);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('scroll', handleScrollOrResize, true);
+      window.removeEventListener('resize', handleScrollOrResize);
+    };
   }, []);
 
   const handleFilterChange = (key: string, value: any) => {
@@ -927,12 +975,8 @@ export default function MerchantList() {
                           {openMenuId === item.id && anchorEl && createPortal(
                             <div 
                               data-portal-menu="true"
-                              style={{
-                                position: 'fixed',
-                                top: anchorEl.getBoundingClientRect().bottom + 'px',
-                                left: anchorEl.getBoundingClientRect().right - 192 + 'px',
-                              }}
-                              className="w-48 bg-white border border-gray-200 rounded shadow-2xl z-[9999] py-2 text-center"
+                              style={getMenuPortalStyle(anchorEl)}
+                              className="w-48 bg-white border border-gray-200 rounded-xl shadow-2xl z-[9999] py-1 text-center overflow-y-auto overscroll-contain divide-y divide-gray-100 animate-in fade-in zoom-in-95 duration-100"
                             >
                               <div className="flex flex-col">
                                 {item.merchantStatus !== '热区已关停' && item.merchantStatus !== '已迁移' && (
