@@ -10,19 +10,22 @@ interface RuleInfoModalProps {
   title: string;
   rules?: string[];
   sections?: RuleSection[];
+  iconOnly?: boolean;
 }
 
-export default function RuleInfoModal({ title, rules, sections }: RuleInfoModalProps) {
+export default function RuleInfoModal({ title, rules, sections, iconOnly }: RuleInfoModalProps) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
     <>
       <button
         onClick={() => setIsOpen(true)}
-        className="flex items-center gap-1 px-3 py-1.5 text-sm text-gray-600 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+        className={iconOnly
+          ? "flex items-center text-gray-500 hover:text-gray-700 hover:bg-gray-100 p-1.5 rounded-lg transition-colors"
+          : "flex items-center gap-1 px-3 py-1.5 text-sm text-gray-600 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"}
       >
         <Info className="w-4 h-4" />
-        规则说明
+        {!iconOnly && '规则说明'}
       </button>
 
       {isOpen && (

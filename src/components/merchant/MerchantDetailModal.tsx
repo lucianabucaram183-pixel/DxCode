@@ -17,6 +17,7 @@ interface Merchant {
   accountType: string;
   qrCodeId: string;
   deviceType: string;
+  deviceInfo?: string;
   duoxinbaoAccount: string;
   auditStatus: string;
   merchantStatus: string;
@@ -37,7 +38,7 @@ const maskSensitive = (text: string) => {
   return text.substring(0, 2) + '*'.repeat(text.length - 4) + text.substring(text.length - 2);
 };
 
-const WatermarkedImage = ({ src, name, onPreview, key }: { src: string, name: string, onPreview: (src: string) => void, key?: string | number }) => (
+const WatermarkedImage = ({ src, name, onPreview }: { src: string, name: string, onPreview: (src: string) => void }) => (
     <div className="flex flex-col gap-1 w-[130px] group">
         <div className="text-xs text-gray-500 truncate">{name}</div>
         <div className="relative border rounded-lg overflow-hidden cursor-pointer w-[130px] h-[100px]" onClick={() => onPreview(src)}>
@@ -58,7 +59,7 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
   const isGuotong = merchant.channel === '国通';
   const isYisheng = merchant.channel === '易生' || merchant.channel === '易生特殊费率';
 
-  const bankActivities = ['中原银行活动', '民生南京分行活动', '招商银行活动', '工商银行活动'];
+  const bankActivities = ['中原银行活动', '民生南京分行活动', '招商银行活动', '工商银行活动', '兴业银行郑州分行', '兴业银行西安分行'];
 
   const tabs = [
     { id: 'subject', label: '主体信息', icon: Info },
@@ -343,13 +344,15 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
                  ))}
                </div>
              ) : (
-               <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm text-sm text-gray-600">
-                  <div className="grid grid-cols-2 gap-4">
-                     <div><span className="text-gray-500">设备类型: </span>{merchant.deviceType}</div>
-                     <div><span className="text-gray-500">设备SN: </span>1234567890</div>
-                     <div><span className="text-gray-500">是否缴纳服务费: </span>是</div>
-                     <div><span className="text-gray-500">设备开通时间: </span>2026-05-01</div>
-                  </div>
+               <div className="space-y-3">
+                 <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm text-sm text-gray-600">
+                   <div className="grid grid-cols-4 gap-4">
+                     <div><span className="text-gray-500">设备类型: </span><span className="text-gray-900 font-medium">{merchant.deviceInfo || '-'}</span></div>
+                     <div><span className="text-gray-500">设备SN: </span><span className="text-gray-900">{merchant.qrCodeId || '1234567890'}</span></div>
+                     <div><span className="text-gray-500">是否缴纳服务费: </span><span className="text-gray-900">是</span></div>
+                     <div><span className="text-gray-500">设备开通时间: </span><span className="text-gray-900">2026-05-01</span></div>
+                   </div>
+                 </div>
                </div>
              )
            )}

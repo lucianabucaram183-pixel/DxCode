@@ -25,7 +25,7 @@ interface LockedCustomer {
   battalionCommander: string;
 }
 
-const AUDIT_STATUSES = ['未提交', '待签约', '预检驳回', '终审驳回', '待初审', '初审中', '初审驳回'];
+const AUDIT_STATUSES = ['未提交', '待签约', '终审驳回', '待预检', '预检中', '预检驳回'];
 const MERCHANT_TYPES = ['企业', '个体', '个人'];
 
 const MOCK_DATA: LockedCustomer[] = Array.from({ length: 45 }, (_, i) => ({

@@ -1,9 +1,10 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Search, Download, RefreshCw, ChevronLeft, ChevronRight, ChevronDown, MoreHorizontal, AlertCircle, CheckCircle2, Info } from 'lucide-react';
+import { Search, Download, UploadCloud, RefreshCw, ChevronLeft, ChevronRight, ChevronDown, MoreHorizontal, AlertCircle, CheckCircle2, Info } from 'lucide-react';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import MultiSelect from '../../components/ui/MultiSelect';
 import MerchantDetailModal from '../../components/merchant/MerchantDetailModal';
+import SyncThirdPartyModal from '../../components/merchant/SyncThirdPartyModal';
 import RuleInfoModal from '../../components/ui/RuleInfoModal';
 
 interface Merchant {
@@ -32,14 +33,16 @@ interface Merchant {
   merchantType?: string;
   salesPerson?: string;
   teamName?: string;
+  signupActivity?: string; // 报名活动
+  deviceInfo?: string; // 设备信息
 }
 
 const MOCK_MERCHANTS: Merchant[] = [
   // 易生
   { id: '1', createTime: '2026-05-27 10:00:00', merchantName: '商户1', merchantAbbr: 'S1', merchantType: '企业', operatingName: '经营1', contactPerson: '人1', contactPhone: '13900000001', aggregatedMerchantId: '1001', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13900000001', channel: '易生', auditStatus: '未提交', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人1' },
-  { id: '2', createTime: '2026-05-27 10:01:00', merchantName: '商户2', merchantAbbr: 'S2', merchantType: '企业', operatingName: '经营2', contactPerson: '人2', contactPhone: '13900000002', aggregatedMerchantId: '1002', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13900000002', channel: '易生', auditStatus: '待初审', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人2' },
-  { id: '3', createTime: '2026-05-27 10:02:00', merchantName: '商户3', merchantAbbr: 'S3', merchantType: '企业', operatingName: '经营3', contactPerson: '人3', contactPhone: '13900000003', aggregatedMerchantId: '1003', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13900000003', channel: '易生', auditStatus: '初审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人3' },
-  { id: '4', createTime: '2026-05-27 10:03:00', merchantName: '商户4', merchantAbbr: 'S4', merchantType: '个体户', operatingName: '经营4', contactPerson: '人4', contactPhone: '13900000004', aggregatedMerchantId: '1004', merchantNature: '个体户', accountType: '对公', duoxinbaoAccount: '13900000004', channel: '易生', auditStatus: '初审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人4' },
+  { id: '2', createTime: '2026-05-27 10:01:00', merchantName: '商户2', merchantAbbr: 'S2', merchantType: '企业', operatingName: '经营2', contactPerson: '人2', contactPhone: '13900000002', aggregatedMerchantId: '1002', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13900000002', channel: '易生', auditStatus: '待预检', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人2' },
+  { id: '3', createTime: '2026-05-27 10:02:00', merchantName: '商户3', merchantAbbr: 'S3', merchantType: '企业', operatingName: '经营3', contactPerson: '人3', contactPhone: '13900000003', aggregatedMerchantId: '1003', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13900000003', channel: '易生', auditStatus: '预检中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人3' },
+  { id: '4', createTime: '2026-05-27 10:03:00', merchantName: '商户4', merchantAbbr: 'S4', merchantType: '个体户', operatingName: '经营4', contactPerson: '人4', contactPhone: '13900000004', aggregatedMerchantId: '1004', merchantNature: '个体户', accountType: '对公', duoxinbaoAccount: '13900000004', channel: '易生', auditStatus: '预检驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人4' },
   { id: '5', createTime: '2026-05-27 10:04:00', merchantName: '商户5', merchantAbbr: 'S5', merchantType: '个体户', operatingName: '经营5', contactPerson: '人5', contactPhone: '13900000005', aggregatedMerchantId: '1005', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13900000005', channel: '易生', auditStatus: '待签约', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人5' },
   { id: '6', createTime: '2026-05-27 10:05:00', merchantName: '商户6', merchantAbbr: 'S6', merchantType: '个体户', operatingName: '经营6', contactPerson: '人6', contactPhone: '13900000006', aggregatedMerchantId: '1006', merchantNature: '个体户', accountType: '对私非法人', duoxinbaoAccount: '13900000006', channel: '易生', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人6' },
   { id: '7', createTime: '2026-05-27 10:06:00', merchantName: '商户7', merchantAbbr: 'S7', merchantType: '个人', operatingName: '经营7', contactPerson: '人7', contactPhone: '13900000007', aggregatedMerchantId: '1007', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13900000007', channel: '易生', auditStatus: '终审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人7' },
@@ -47,9 +50,9 @@ const MOCK_MERCHANTS: Merchant[] = [
   { id: '8', createTime: '2026-05-27 10:07:00', merchantName: '商户8', merchantAbbr: 'S8', merchantType: '企业', operatingName: '经营8', contactPerson: '人8', contactPhone: '13800000008', aggregatedMerchantId: '1008', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13800000008', channel: '乐刷', auditStatus: '终审拒绝', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人8' },
   { id: '9', createTime: '2026-05-27 10:08:00', merchantName: '商户9', merchantAbbr: 'S9', merchantType: '企业', operatingName: '经营9', contactPerson: '人9', contactPhone: '13800000009', aggregatedMerchantId: '1009', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13800000009', channel: '乐刷', auditStatus: '审核通过', thirdPartyMerchantId: '800000009', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-28 10:09:00', wechatPush: '绑定', legalPerson: '人9' },
   { id: '10', createTime: '2026-05-27 10:09:00', merchantName: '商户10', merchantAbbr: 'S10', merchantType: '企业', operatingName: '经营10', contactPerson: '人10', contactPhone: '13800000010', aggregatedMerchantId: '1010', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13800000010', channel: '乐刷', auditStatus: '未提交', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人10' },
-  { id: '11', createTime: '2026-05-27 10:10:00', merchantName: '商户11', merchantAbbr: 'S11', merchantType: '个体户', operatingName: '经营11', contactPerson: '人11', contactPhone: '13800000011', aggregatedMerchantId: '1011', merchantNature: '个体户', accountType: '对公', duoxinbaoAccount: '13800000011', channel: '乐刷', auditStatus: '待初审', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人11' },
-  { id: '12', createTime: '2026-05-27 10:11:00', merchantName: '商户12', merchantAbbr: 'S12', merchantType: '个体户', operatingName: '经营12', contactPerson: '人12', contactPhone: '13800000012', aggregatedMerchantId: '1012', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13800000012', channel: '乐刷', auditStatus: '初审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人12' },
-  { id: '13', createTime: '2026-05-27 10:12:00', merchantName: '商户13', merchantAbbr: 'S13', merchantType: '个体户', operatingName: '经营13', contactPerson: '人13', contactPhone: '13800000013', aggregatedMerchantId: '1013', merchantNature: '个体户', accountType: '对私非法人', duoxinbaoAccount: '13800000013', channel: '乐刷', auditStatus: '初审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人13' },
+  { id: '11', createTime: '2026-05-27 10:10:00', merchantName: '商户11', merchantAbbr: 'S11', merchantType: '个体户', operatingName: '经营11', contactPerson: '人11', contactPhone: '13800000011', aggregatedMerchantId: '1011', merchantNature: '个体户', accountType: '对公', duoxinbaoAccount: '13800000011', channel: '乐刷', auditStatus: '待预检', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人11' },
+  { id: '12', createTime: '2026-05-27 10:11:00', merchantName: '商户12', merchantAbbr: 'S12', merchantType: '个体户', operatingName: '经营12', contactPerson: '人12', contactPhone: '13800000012', aggregatedMerchantId: '1012', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13800000012', channel: '乐刷', auditStatus: '预检中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人12' },
+  { id: '13', createTime: '2026-05-27 10:12:00', merchantName: '商户13', merchantAbbr: 'S13', merchantType: '个体户', operatingName: '经营13', contactPerson: '人13', contactPhone: '13800000013', aggregatedMerchantId: '1013', merchantNature: '个体户', accountType: '对私非法人', duoxinbaoAccount: '13800000013', channel: '乐刷', auditStatus: '预检驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人13' },
   { id: '14', createTime: '2026-05-27 10:13:00', merchantName: '商户14', merchantAbbr: 'S14', merchantType: '个人', operatingName: '经营14', contactPerson: '人14', contactPhone: '13800000014', aggregatedMerchantId: '1014', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13800000014', channel: '乐刷', auditStatus: '待签约', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人14' },
   // 富友
   { id: '15', createTime: '2026-05-28 10:00:00', merchantName: '商户15', merchantAbbr: 'S15', merchantType: '企业', operatingName: '经营15', contactPerson: '人15', contactPhone: '13700000015', aggregatedMerchantId: '1015', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13700000015', channel: '富友', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人15' },
@@ -57,10 +60,10 @@ const MOCK_MERCHANTS: Merchant[] = [
   { id: '17', createTime: '2026-05-28 10:02:00', merchantName: '商户17', merchantAbbr: 'S17', merchantType: '企业', operatingName: '经营17', contactPerson: '人17', contactPhone: '13700000017', aggregatedMerchantId: '1017', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13700000017', channel: '富友', auditStatus: '终审拒绝', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '关闭', onboardingTime: '', wechatPush: '绑定', legalPerson: '人17' },
   { id: '18', createTime: '2026-05-28 10:03:00', merchantName: '商户18', merchantAbbr: 'S18', merchantType: '个体户', operatingName: '经营18', contactPerson: '人18', contactPhone: '13700000018', aggregatedMerchantId: '1018', merchantNature: '个体户', accountType: '对公', duoxinbaoAccount: '13700000018', channel: '富友', auditStatus: '审核通过', thirdPartyMerchantId: '800000018', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-28 10:09:00', wechatPush: '绑定', legalPerson: '人18' },
   { id: '19', createTime: '2026-05-28 10:04:00', merchantName: '商户19', merchantAbbr: 'S19', merchantType: '个体户', operatingName: '经营19', contactPerson: '人19', contactPhone: '13700000019', aggregatedMerchantId: '1019', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13700000019', channel: '富友', auditStatus: '未提交', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人19' },
-  { id: '20', createTime: '2026-05-28 10:05:00', merchantName: '商户20', merchantAbbr: 'S20', merchantType: '个体户', operatingName: '经营20', contactPerson: '人20', contactPhone: '13700000020', aggregatedMerchantId: '1020', merchantNature: '个体户', accountType: '对私非法人', duoxinbaoAccount: '13700000020', channel: '富友', auditStatus: '待初审', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人20' },
-  { id: '21', createTime: '2026-05-28 10:06:00', merchantName: '商户21', merchantAbbr: 'S21', merchantType: '个人', operatingName: '经营21', contactPerson: '人21', contactPhone: '13700000021', aggregatedMerchantId: '1021', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13700000021', channel: '富友', auditStatus: '初审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人21' },
+  { id: '20', createTime: '2026-05-28 10:05:00', merchantName: '商户20', merchantAbbr: 'S20', merchantType: '个体户', operatingName: '经营20', contactPerson: '人20', contactPhone: '13700000020', aggregatedMerchantId: '1020', merchantNature: '个体户', accountType: '对私非法人', duoxinbaoAccount: '13700000020', channel: '富友', auditStatus: '待预检', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人20' },
+  { id: '21', createTime: '2026-05-28 10:06:00', merchantName: '商户21', merchantAbbr: 'S21', merchantType: '个人', operatingName: '经营21', contactPerson: '人21', contactPhone: '13700000021', aggregatedMerchantId: '1021', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13700000021', channel: '富友', auditStatus: '预检中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人21' },
   // 银盛
-  { id: '22', createTime: '2026-05-28 10:07:00', merchantName: '商户22', merchantAbbr: 'S22', merchantType: '企业', operatingName: '经营22', contactPerson: '人22', contactPhone: '13600000022', aggregatedMerchantId: '1022', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13600000022', channel: '银盛', auditStatus: '初审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人22' },
+  { id: '22', createTime: '2026-05-28 10:07:00', merchantName: '商户22', merchantAbbr: 'S22', merchantType: '企业', operatingName: '经营22', contactPerson: '人22', contactPhone: '13600000022', aggregatedMerchantId: '1022', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13600000022', channel: '银盛', auditStatus: '预检驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人22' },
   { id: '23', createTime: '2026-05-28 10:08:00', merchantName: '商户23', merchantAbbr: 'S23', merchantType: '企业', operatingName: '经营23', contactPerson: '人23', contactPhone: '13600000023', aggregatedMerchantId: '1023', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13600000023', channel: '银盛', auditStatus: '待签约', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人23' },
   { id: '24', createTime: '2026-05-28 10:09:00', merchantName: '商户24', merchantAbbr: 'S24', merchantType: '企业', operatingName: '经营24', contactPerson: '人24', contactPhone: '13600000024', aggregatedMerchantId: '1024', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13600000024', channel: '银盛', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人24' },
   { id: '25', createTime: '2026-05-28 10:10:00', merchantName: '商户25', merchantAbbr: 'S25', merchantType: '个体户', operatingName: '经营25', contactPerson: '人25', contactPhone: '13600000025', aggregatedMerchantId: '1025', merchantNature: '个体户', accountType: '对公', duoxinbaoAccount: '13600000025', channel: '银盛', auditStatus: '终审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人25' },
@@ -68,9 +71,9 @@ const MOCK_MERCHANTS: Merchant[] = [
   { id: '27', createTime: '2026-05-28 10:12:00', merchantName: '商户27', merchantAbbr: 'S27', merchantType: '个体户', operatingName: '经营27', contactPerson: '人27', contactPhone: '13600000027', aggregatedMerchantId: '1027', merchantNature: '个体户', accountType: '对私非法人', duoxinbaoAccount: '13600000027', channel: '银盛', auditStatus: '审核通过', thirdPartyMerchantId: '800000027', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-29 10:09:00', wechatPush: '绑定', legalPerson: '人27' },
   { id: '28', createTime: '2026-05-28 10:13:00', merchantName: '商户28', merchantAbbr: 'S28', merchantType: '个人', operatingName: '经营28', contactPerson: '人28', contactPhone: '13600000028', aggregatedMerchantId: '1028', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13600000028', channel: '银盛', auditStatus: '未提交', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人28' },
   // 国通
-  { id: '29', createTime: '2026-05-29 10:00:00', merchantName: '商户29', merchantAbbr: 'S29', merchantType: '企业', operatingName: '经营29', contactPerson: '人29', contactPhone: '13500000029', aggregatedMerchantId: '1029', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000029', channel: '国通', auditStatus: '待初审', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人29' },
-  { id: '30', createTime: '2026-05-29 10:01:00', merchantName: '商户30', merchantAbbr: 'S30', merchantType: '企业', operatingName: '经营30', contactPerson: '人30', contactPhone: '13500000030', aggregatedMerchantId: '1030', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13500000030', channel: '国通', auditStatus: '初审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人30' },
-  { id: '31', createTime: '2026-05-29 10:02:00', merchantName: '商户31', merchantAbbr: 'S31', merchantType: '企业', operatingName: '经营31', contactPerson: '人31', contactPhone: '13500000031', aggregatedMerchantId: '1031', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13500000031', channel: '国通', auditStatus: '初审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人31' },
+  { id: '29', createTime: '2026-05-29 10:00:00', merchantName: '商户29', merchantAbbr: 'S29', merchantType: '企业', operatingName: '经营29', contactPerson: '人29', contactPhone: '13500000029', aggregatedMerchantId: '1029', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000029', channel: '国通', auditStatus: '待预检', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人29' },
+  { id: '30', createTime: '2026-05-29 10:01:00', merchantName: '商户30', merchantAbbr: 'S30', merchantType: '企业', operatingName: '经营30', contactPerson: '人30', contactPhone: '13500000030', aggregatedMerchantId: '1030', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13500000030', channel: '国通', auditStatus: '预检中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人30' },
+  { id: '31', createTime: '2026-05-29 10:02:00', merchantName: '商户31', merchantAbbr: 'S31', merchantType: '企业', operatingName: '经营31', contactPerson: '人31', contactPhone: '13500000031', aggregatedMerchantId: '1031', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13500000031', channel: '国通', auditStatus: '预检驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人31' },
   { id: '32', createTime: '2026-05-29 10:03:00', merchantName: '商户32', merchantAbbr: 'S32', merchantType: '个体户', operatingName: '经营32', contactPerson: '人32', contactPhone: '13500000032', aggregatedMerchantId: '1032', merchantNature: '个体户', accountType: '对公', duoxinbaoAccount: '13500000032', channel: '国通', auditStatus: '待签约', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人32' },
   { id: '33', createTime: '2026-05-29 10:04:00', merchantName: '商户33', merchantAbbr: 'S33', merchantType: '个体户', operatingName: '经营33', contactPerson: '人33', contactPhone: '13500000033', aggregatedMerchantId: '1033', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13500000033', channel: '国通', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人33' },
   { id: '34', createTime: '2026-05-29 10:05:00', merchantName: '商户34', merchantAbbr: 'S34', merchantType: '个体户', operatingName: '经营34', contactPerson: '人34', contactPhone: '13500000034', aggregatedMerchantId: '1034', merchantNature: '个体户', accountType: '对私非法人', duoxinbaoAccount: '13500000034', channel: '国通', auditStatus: '终审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人34' },
@@ -78,9 +81,9 @@ const MOCK_MERCHANTS: Merchant[] = [
   // 易生特殊费率
   { id: '36', createTime: '2026-05-29 10:07:00', merchantName: '商户36', merchantAbbr: 'S36', merchantType: '企业', operatingName: '经营36', contactPerson: '人36', contactPhone: '13400000036', aggregatedMerchantId: '1036', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13400000036', channel: '易生特殊费率', auditStatus: '审核通过', thirdPartyMerchantId: '800000036', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-30 10:09:00', wechatPush: '绑定', legalPerson: '人36' },
   { id: '37', createTime: '2026-05-29 10:08:00', merchantName: '商户37', merchantAbbr: 'S37', merchantType: '企业', operatingName: '经营37', contactPerson: '人37', contactPhone: '13400000037', aggregatedMerchantId: '1037', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13400000037', channel: '易生特殊费率', auditStatus: '未提交', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人37' },
-  { id: '38', createTime: '2026-05-29 10:09:00', merchantName: '商户38', merchantAbbr: 'S38', merchantType: '企业', operatingName: '经营38', contactPerson: '人38', contactPhone: '13400000038', aggregatedMerchantId: '1038', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13400000038', channel: '易生特殊费率', auditStatus: '待初审', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人38' },
-  { id: '39', createTime: '2026-05-29 10:10:00', merchantName: '商户39', merchantAbbr: 'S39', merchantType: '个体户', operatingName: '经营39', contactPerson: '人39', contactPhone: '13400000039', aggregatedMerchantId: '1039', merchantNature: '个体户', accountType: '对公', duoxinbaoAccount: '13400000039', channel: '易生特殊费率', auditStatus: '初审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人39' },
-  { id: '40', createTime: '2026-05-29 10:11:00', merchantName: '商户40', merchantAbbr: 'S40', merchantType: '个体户', operatingName: '经营40', contactPerson: '人40', contactPhone: '13400000040', aggregatedMerchantId: '1040', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13400000040', channel: '易生特殊费率', auditStatus: '初审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人40' },
+  { id: '38', createTime: '2026-05-29 10:09:00', merchantName: '商户38', merchantAbbr: 'S38', merchantType: '企业', operatingName: '经营38', contactPerson: '人38', contactPhone: '13400000038', aggregatedMerchantId: '1038', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13400000038', channel: '易生特殊费率', auditStatus: '待预检', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人38' },
+  { id: '39', createTime: '2026-05-29 10:10:00', merchantName: '商户39', merchantAbbr: 'S39', merchantType: '个体户', operatingName: '经营39', contactPerson: '人39', contactPhone: '13400000039', aggregatedMerchantId: '1039', merchantNature: '个体户', accountType: '对公', duoxinbaoAccount: '13400000039', channel: '易生特殊费率', auditStatus: '预检中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人39' },
+  { id: '40', createTime: '2026-05-29 10:11:00', merchantName: '商户40', merchantAbbr: 'S40', merchantType: '个体户', operatingName: '经营40', contactPerson: '人40', contactPhone: '13400000040', aggregatedMerchantId: '1040', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13400000040', channel: '易生特殊费率', auditStatus: '预检驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人40' },
   { id: '41', createTime: '2026-05-29 10:12:00', merchantName: '商户41', merchantAbbr: 'S41', merchantType: '个体户', operatingName: '经营41', contactPerson: '人41', contactPhone: '13400000041', aggregatedMerchantId: '1041', merchantNature: '个体户', accountType: '对私非法人', duoxinbaoAccount: '13400000041', channel: '易生特殊费率', auditStatus: '待签约', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人41' },
   { id: '42', createTime: '2026-05-29 10:13:00', merchantName: '商户42', merchantAbbr: 'S42', merchantType: '个人', operatingName: '经营42', contactPerson: '人42', contactPhone: '13400000042', aggregatedMerchantId: '1042', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13400000042', channel: '易生特殊费率', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人42' },
   // 中投
@@ -88,9 +91,9 @@ const MOCK_MERCHANTS: Merchant[] = [
   { id: '44', createTime: '2026-05-30 10:01:00', merchantName: '商户44', merchantAbbr: 'S44', merchantType: '企业', operatingName: '经营44', contactPerson: '人44', contactPhone: '13300000044', aggregatedMerchantId: '1044', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13300000044', channel: '中投', auditStatus: '终审拒绝', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '关闭', onboardingTime: '', wechatPush: '绑定', legalPerson: '人44' },
   { id: '45', createTime: '2026-05-30 10:02:00', merchantName: '商户45', merchantAbbr: 'S45', merchantType: '企业', operatingName: '经营45', contactPerson: '人45', contactPhone: '13300000045', aggregatedMerchantId: '1045', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13300000045', channel: '中投', auditStatus: '审核通过', thirdPartyMerchantId: '800000045', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-30 10:09:00', wechatPush: '绑定', legalPerson: '人45' },
   { id: '46', createTime: '2026-05-30 10:03:00', merchantName: '商户46', merchantAbbr: 'S46', merchantType: '个体户', operatingName: '经营46', contactPerson: '人46', contactPhone: '13300000046', aggregatedMerchantId: '1046', merchantNature: '个体户', accountType: '对公', duoxinbaoAccount: '13300000046', channel: '中投', auditStatus: '未提交', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人46' },
-  { id: '47', createTime: '2026-05-30 10:04:00', merchantName: '商户47', merchantAbbr: 'S47', merchantType: '个体户', operatingName: '经营47', contactPerson: '人47', contactPhone: '13300000047', aggregatedMerchantId: '1047', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13300000047', channel: '中投', auditStatus: '待初审', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人47' },
-  { id: '48', createTime: '2026-05-30 10:05:00', merchantName: '商户48', merchantAbbr: 'S48', merchantType: '个体户', operatingName: '经营48', contactPerson: '人48', contactPhone: '13300000048', aggregatedMerchantId: '1048', merchantNature: '个体户', accountType: '对私非法人', duoxinbaoAccount: '13300000048', channel: '中投', auditStatus: '初审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人48' },
-  { id: '49', createTime: '2026-05-30 10:06:00', merchantName: '商户49', merchantAbbr: 'S49', merchantType: '个人', operatingName: '经营49', contactPerson: '人49', contactPhone: '13300000049', aggregatedMerchantId: '1049', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13300000049', channel: '中投', auditStatus: '初审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人49' },
+  { id: '47', createTime: '2026-05-30 10:04:00', merchantName: '商户47', merchantAbbr: 'S47', merchantType: '个体户', operatingName: '经营47', contactPerson: '人47', contactPhone: '13300000047', aggregatedMerchantId: '1047', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13300000047', channel: '中投', auditStatus: '待预检', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人47' },
+  { id: '48', createTime: '2026-05-30 10:05:00', merchantName: '商户48', merchantAbbr: 'S48', merchantType: '个体户', operatingName: '经营48', contactPerson: '人48', contactPhone: '13300000048', aggregatedMerchantId: '1048', merchantNature: '个体户', accountType: '对私非法人', duoxinbaoAccount: '13300000048', channel: '中投', auditStatus: '预检中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人48' },
+  { id: '49', createTime: '2026-05-30 10:06:00', merchantName: '商户49', merchantAbbr: 'S49', merchantType: '个人', operatingName: '经营49', contactPerson: '人49', contactPhone: '13300000049', aggregatedMerchantId: '1049', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13300000049', channel: '中投', auditStatus: '预检驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人49' },
   // 拉卡拉
   { id: '50', createTime: '2026-05-30 10:07:00', merchantName: '商户50', merchantAbbr: 'S50', merchantType: '企业', operatingName: '经营50', contactPerson: '人50', contactPhone: '13200000050', aggregatedMerchantId: '1050', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13200000050', channel: '拉卡拉', auditStatus: '待签约', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人50' },
   { id: '51', createTime: '2026-05-30 10:08:00', merchantName: '商户51', merchantAbbr: 'S51', merchantType: '企业', operatingName: '经营51', contactPerson: '人51', contactPhone: '13200000051', aggregatedMerchantId: '1051', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13200000051', channel: '拉卡拉', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人51' },
@@ -98,14 +101,29 @@ const MOCK_MERCHANTS: Merchant[] = [
   { id: '53', createTime: '2026-05-30 10:10:00', merchantName: '商户53', merchantAbbr: 'S53', merchantType: '个体户', operatingName: '经营53', contactPerson: '人53', contactPhone: '13200000053', aggregatedMerchantId: '1053', merchantNature: '个体户', accountType: '对公', duoxinbaoAccount: '13200000053', channel: '拉卡拉', auditStatus: '终审拒绝', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '关闭', onboardingTime: '', wechatPush: '绑定', legalPerson: '人53' },
   { id: '54', createTime: '2026-05-30 10:11:00', merchantName: '商户54', merchantAbbr: 'S54', merchantType: '个体户', operatingName: '经营54', contactPerson: '人54', contactPhone: '13200000054', aggregatedMerchantId: '1054', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13200000054', channel: '拉卡拉', auditStatus: '审核通过', thirdPartyMerchantId: '800000054', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-30 10:12:00', wechatPush: '绑定', legalPerson: '人54' },
   { id: '55', createTime: '2026-05-30 10:13:00', merchantName: '商户55', merchantAbbr: 'S55', merchantType: '个体户', operatingName: '经营55', contactPerson: '人55', contactPhone: '13200000055', aggregatedMerchantId: '1055', merchantNature: '个体户', accountType: '对私非法人', duoxinbaoAccount: '13200000055', channel: '拉卡拉', auditStatus: '未提交', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人55' },
-  { id: '56', createTime: '2026-05-30 10:14:00', merchantName: '商户56', merchantAbbr: 'S56', merchantType: '个人', operatingName: '经营56', contactPerson: '人56', contactPhone: '13200000056', aggregatedMerchantId: '1056', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13200000056', channel: '拉卡拉', auditStatus: '待初审', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人56' },
+  { id: '56', createTime: '2026-05-30 10:14:00', merchantName: '商户56', merchantAbbr: 'S56', merchantType: '个人', operatingName: '经营56', contactPerson: '人56', contactPhone: '13200000056', aggregatedMerchantId: '1056', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13200000056', channel: '拉卡拉', auditStatus: '待预检', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人56' },
   // 兴业自收单（仅个体户+对私法人）
   { id: '57', createTime: '2026-06-01 10:00:00', merchantName: '商户57', merchantAbbr: 'S57', merchantType: '个体户', operatingName: '经营57', contactPerson: '人57', contactPhone: '13100000057', aggregatedMerchantId: '1057', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13100000057', channel: '兴业自收单', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人57' },
   // 平安自收单（仅个体户+对私法人）
-  { id: '58', createTime: '2026-06-01 10:01:00', merchantName: '商户58', merchantAbbr: 'S58', merchantType: '个体户', operatingName: '经营58', contactPerson: '人58', contactPhone: '13000000058', aggregatedMerchantId: '1058', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13000000058', channel: '平安自收单', auditStatus: '审核通过', thirdPartyMerchantId: '800000058', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-01 10:02:00', wechatPush: '绑定', legalPerson: '人58' }
+  { id: '58', createTime: '2026-06-01 10:01:00', merchantName: '商户58', merchantAbbr: 'S58', merchantType: '个体户', operatingName: '经营58', contactPerson: '人58', contactPhone: '13000000058', aggregatedMerchantId: '1058', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13000000058', channel: '平安自收单', auditStatus: '审核通过', thirdPartyMerchantId: '800000058', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-01 10:02:00', wechatPush: '绑定', legalPerson: '人58' },
+  // 兴业自收单（14条：7种审核状态各2条；报名活动郑州/西安各7条；设备信息碰一下云音箱/扫码王各7条）
+  { id: '59', createTime: '2026-06-02 09:00:00', merchantName: '商户59', merchantAbbr: 'S59', merchantType: '个体户', operatingName: '经营59', contactPerson: '人59', contactPhone: '13500000059', aggregatedMerchantId: '1059', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13500000059', channel: '兴业自收单', auditStatus: '未提交', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人59', signupActivity: '兴业银行郑州分行', deviceInfo: '碰一下云音箱' },
+  { id: '60', createTime: '2026-06-02 09:01:00', merchantName: '商户60', merchantAbbr: 'S60', merchantType: '个体户', operatingName: '经营60', contactPerson: '人60', contactPhone: '13500000060', aggregatedMerchantId: '1060', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13500000060', channel: '兴业自收单', auditStatus: '未提交', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人60', signupActivity: '兴业银行西安分行', deviceInfo: '扫码王' },
+  { id: '61', createTime: '2026-06-02 09:02:00', merchantName: '商户61', merchantAbbr: 'S61', merchantType: '个体户', operatingName: '经营61', contactPerson: '人61', contactPhone: '13500000061', aggregatedMerchantId: '1061', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13500000061', channel: '兴业自收单', auditStatus: '待预检', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人61', signupActivity: '兴业银行郑州分行', deviceInfo: '碰一下云音箱' },
+  { id: '62', createTime: '2026-06-02 09:03:00', merchantName: '商户62', merchantAbbr: 'S62', merchantType: '个体户', operatingName: '经营62', contactPerson: '人62', contactPhone: '13500000062', aggregatedMerchantId: '1062', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13500000062', channel: '兴业自收单', auditStatus: '待预检', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人62', signupActivity: '兴业银行西安分行', deviceInfo: '扫码王' },
+  { id: '63', createTime: '2026-06-02 09:04:00', merchantName: '商户63', merchantAbbr: 'S63', merchantType: '个体户', operatingName: '经营63', contactPerson: '人63', contactPhone: '13500000063', aggregatedMerchantId: '1063', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13500000063', channel: '兴业自收单', auditStatus: '预检中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人63', signupActivity: '兴业银行郑州分行', deviceInfo: '碰一下云音箱' },
+  { id: '64', createTime: '2026-06-02 09:05:00', merchantName: '商户64', merchantAbbr: 'S64', merchantType: '个体户', operatingName: '经营64', contactPerson: '人64', contactPhone: '13500000064', aggregatedMerchantId: '1064', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13500000064', channel: '兴业自收单', auditStatus: '预检中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人64', signupActivity: '兴业银行西安分行', deviceInfo: '扫码王' },
+  { id: '65', createTime: '2026-06-02 09:06:00', merchantName: '商户65', merchantAbbr: 'S65', merchantType: '个体户', operatingName: '经营65', contactPerson: '人65', contactPhone: '13500000065', aggregatedMerchantId: '1065', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13500000065', channel: '兴业自收单', auditStatus: '预检驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人65', signupActivity: '兴业银行郑州分行', deviceInfo: '碰一下云音箱' },
+  { id: '66', createTime: '2026-06-02 09:07:00', merchantName: '商户66', merchantAbbr: 'S66', merchantType: '个体户', operatingName: '经营66', contactPerson: '人66', contactPhone: '13500000066', aggregatedMerchantId: '1066', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13500000066', channel: '兴业自收单', auditStatus: '预检驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人66', signupActivity: '兴业银行西安分行', deviceInfo: '扫码王' },
+  { id: '67', createTime: '2026-06-02 09:08:00', merchantName: '商户67', merchantAbbr: 'S67', merchantType: '个体户', operatingName: '经营67', contactPerson: '人67', contactPhone: '13500000067', aggregatedMerchantId: '1067', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13500000067', channel: '兴业自收单', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人67', signupActivity: '兴业银行郑州分行', deviceInfo: '碰一下云音箱' },
+  { id: '68', createTime: '2026-06-02 09:09:00', merchantName: '商户68', merchantAbbr: 'S68', merchantType: '个体户', operatingName: '经营68', contactPerson: '人68', contactPhone: '13500000068', aggregatedMerchantId: '1068', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13500000068', channel: '兴业自收单', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人68', signupActivity: '兴业银行西安分行', deviceInfo: '扫码王' },
+  { id: '69', createTime: '2026-06-02 09:10:00', merchantName: '商户69', merchantAbbr: 'S69', merchantType: '个体户', operatingName: '经营69', contactPerson: '人69', contactPhone: '13500000069', aggregatedMerchantId: '1069', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13500000069', channel: '兴业自收单', auditStatus: '终审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人69', signupActivity: '兴业银行郑州分行', deviceInfo: '碰一下云音箱' },
+  { id: '70', createTime: '2026-06-02 09:11:00', merchantName: '商户70', merchantAbbr: 'S70', merchantType: '个体户', operatingName: '经营70', contactPerson: '人70', contactPhone: '13500000070', aggregatedMerchantId: '1070', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13500000070', channel: '兴业自收单', auditStatus: '终审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人70', signupActivity: '兴业银行西安分行', deviceInfo: '扫码王' },
+  { id: '71', createTime: '2026-06-02 09:12:00', merchantName: '商户71', merchantAbbr: 'S71', merchantType: '个体户', operatingName: '经营71', contactPerson: '人71', contactPhone: '13500000071', aggregatedMerchantId: '1071', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13500000071', channel: '兴业自收单', auditStatus: '审核通过', thirdPartyMerchantId: '800000071', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-02 09:13:00', wechatPush: '绑定', legalPerson: '人71', signupActivity: '兴业银行郑州分行', deviceInfo: '碰一下云音箱' },
+  { id: '72', createTime: '2026-06-02 09:14:00', merchantName: '商户72', merchantAbbr: 'S72', merchantType: '个体户', operatingName: '经营72', contactPerson: '人72', contactPhone: '13500000072', aggregatedMerchantId: '1072', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13500000072', channel: '兴业自收单', auditStatus: '审核通过', thirdPartyMerchantId: '800000072', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-02 09:15:00', wechatPush: '绑定', legalPerson: '人72', signupActivity: '兴业银行西安分行', deviceInfo: '扫码王' }
 ];
 
-const MOCK_DATA_VERSION = 41;
+const MOCK_DATA_VERSION = 42;
 
 const MERCHANT_TYPE_OPTIONS = [
   { value: '全部', label: '全部' },
@@ -116,9 +134,9 @@ const MERCHANT_TYPE_OPTIONS = [
 
 const AUDIT_STATUS_OPTIONS = [
   { value: '全部', label: '全部' },
-  { value: '待初审', label: '待初审' },
-  { value: '初审中', label: '初审中' },
-  { value: '初审驳回', label: '初审驳回' },
+  { value: '待预检', label: '待预检' },
+  { value: '预检中', label: '预检中' },
+  { value: '预检驳回', label: '预检驳回' },
   { value: '待签约', label: '待签约' },
   { value: '终审中', label: '终审中' },
   { value: '终审驳回', label: '终审驳回' },
@@ -297,6 +315,8 @@ export default function MerchantList() {
     action: 'open' | 'close';
   } | null>(null);
   const [d0OpenModal, setD0OpenModal] = useState<{ merchant: Merchant; meets9030: boolean } | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [d0AuditModal, setD0AuditModal] = useState<{ merchant: Merchant; meets3090: boolean; reason?: string } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -688,61 +708,89 @@ export default function MerchantList() {
         </div>
       </div>
 
-      {/* Toolbar */}
-      <div className="flex space-x-3">
-        <button className="bg-white border border-gray-300 text-gray-600 px-4 py-1.5 rounded text-sm hover:bg-gray-50 transition-colors flex items-center shadow-sm">
-          <RefreshCw size={14} className="mr-2" />
-          批量同步商户信息
-        </button>
-        <RuleInfoModal title="商户列表规则说明" sections={[
-          {
-            title: '基础规则',
-            items: [
-              '商户列表展示所有已创建的商户信息，支持按多种条件筛选和查看详情。',
-              '商户状态分为：正常、已迁移；交易状态分为：开启、关停。',
-              '业务员信息显示业务员账号和姓名，支持按账号或姓名模糊搜索。',
-              '所属团队为多选项筛选，支持搜索团队名称快速定位。',
-              '点击"详情"按钮可查看商户完整信息，包括主体信息、结算信息、费率信息、附件信息和设备信息。',
-              '审核通过的商户可进行关停/开启交易、清除商户、密码重置等操作。',
-            ]
-          },
-          {
-            title: '无交易提醒规则',
-            items: [
-              '1个月无交易：通过站内信提醒业务员和商户；提醒两次，提醒时间为第15天和第25天。',
-              '3个月无交易：通过站内信提醒业务员和商户；提醒三次，提醒时间分别为满30天一次、第二个月第一天一次、第三个月第一天一次。',
-              '6个月无交易：通过站内信提醒业务员和商户；提醒时间分别为第四个月第一天一次、第五个月第一天一次，第六个月内每10天提醒一次（共三次）。',
-              '9个月无交易：通过站内信提醒业务员和商户；第七个月和第八个月每月各提醒一次，第九个月内提醒三次，分别在第250天、260天、270天各一次。',
-            ]
-          },
-          {
-            title: '恢复商户操作说明',
-            items: [
-              '恢复商户时需先查询各通道商户状态：若为沉默商户，需通过接口先完成通道侧商户激活，再恢复平台侧商户。',
-              '通道沉睡商户激活策略：国通（星驿付）、易生、银盛、富友等可通过接口激活；拉卡拉、中投、乐刷需走人工通道激活后才能操作恢复，否则恢复的商户仍无法正常交易。',
-            ]
-          },
-          {
-            title: '各通道商户账号休眠政策',
-            items: [
-              '银盛：连续90天无交易休眠关停收款通道。',
-              '易生：90天零交易触发休眠。',
-              '国通（星驿付）：120天无交易休眠。',
-              '拉卡拉：90-180天闲置休眠。',
-              '乐刷：连续90天无交易自动休眠关闭收单权限。',
-              '富友：连续90天没有成功交易，系统定时关闭收款通道权限。',
-              '中投：90天零交易休眠关闭收单通道。',
-            ]
-          }
-        ]} />
-      </div>
-
       {/* Table Card */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-100">
+        {/* 表格标题栏 + 操作按钮 */}
+        <div className="px-6 py-4 flex items-center justify-between border-b border-gray-100">
+          <div className="flex items-center space-x-2">
+            <span className="text-sm font-semibold text-gray-800">商户信息列表</span>
+            <span className="text-xs text-gray-400">共 {filteredData.length} 条</span>
+            <RuleInfoModal title="商户列表规则说明" sections={[
+              {
+                title: '基础规则',
+                items: [
+                  '商户列表展示所有已创建的商户信息，支持按多种条件筛选和查看详情。',
+                  '商户状态分为：正常、已迁移；交易状态分为：开启、关停。',
+                  '业务员信息显示业务员账号和姓名，支持按账号或姓名模糊搜索。',
+                  '所属团队为多选项筛选，支持搜索团队名称快速定位。',
+                  '点击"详情"按钮可查看商户完整信息，包括主体信息、结算信息、费率信息、附件信息和设备信息。',
+                  '审核通过的商户可进行关停/开启交易、清除商户、密码重置等操作。',
+                ]
+              },
+              {
+                title: '无交易提醒规则',
+                items: [
+                  '1个月无交易：通过站内信提醒业务员和商户；提醒两次，提醒时间为第15天和第25天。',
+                  '3个月无交易：通过站内信提醒业务员和商户；提醒三次，提醒时间分别为满30天一次、第二个月第一天一次、第三个月第一天一次。',
+                  '6个月无交易：通过站内信提醒业务员和商户；提醒时间分别为第四个月第一天一次、第五个月第一天一次，第六个月内每10天提醒一次（共三次）。',
+                  '9个月无交易：通过站内信提醒业务员和商户；第七个月和第八个月每月各提醒一次，第九个月内提醒三次，分别在第250天、260天、270天各一次。',
+                ]
+              },
+              {
+                title: '恢复商户操作说明',
+                items: [
+                  '恢复商户时需先查询各通道商户状态：若为沉默商户，需通过接口先完成通道侧商户激活，再恢复平台侧商户。',
+                  '通道沉睡商户激活策略：国通（星驿付）、易生、银盛、富友等可通过接口激活；拉卡拉、中投、乐刷需走人工通道激活后才能操作恢复，否则恢复的商户仍无法正常交易。',
+                ]
+              },
+            ]} iconOnly />
+          </div>
+          <div className="flex items-center space-x-3">
+            <button
+              onClick={() => {}}
+              className="border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-1.5 rounded text-sm transition-colors flex items-center"
+            >
+              <UploadCloud size={14} className="mr-1.5" />
+              导入 CSV 数据
+            </button>
+            <button
+              disabled={selectedIds.length === 0}
+              onClick={() => selectedIds.length > 0 && setSyncModalOpen(true)}
+              className={selectedIds.length === 0
+                ? "bg-primary-500 text-white px-4 py-1.5 rounded text-sm flex items-center shadow-sm opacity-50 cursor-not-allowed"
+                : "bg-primary-500 hover:bg-primary-600 text-white px-4 py-1.5 rounded text-sm flex items-center shadow-sm cursor-pointer"}
+            >
+              <RefreshCw size={14} className="mr-1.5" />
+              同步三方信息
+            </button>
+            <button
+              onClick={() => {}}
+              className="border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-1.5 rounded text-sm transition-colors flex items-center"
+            >
+              <Download size={14} className="mr-1.5" />
+              导出数据
+            </button>
+          </div>
+        </div>
         <div className="overflow-x-auto min-h-[400px]">
           <table className="min-w-full divide-y divide-gray-200 table-fixed">
             <thead className="bg-[#f8faff]">
               <tr>
+                <th className="w-12 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">
+                  <input
+                    type="checkbox"
+                    className="w-4 h-4 cursor-pointer accent-primary-500"
+                    checked={paginatedData.length > 0 && paginatedData.every((m) => selectedIds.includes(m.id))}
+                    onChange={(e) => {
+                      const ids = paginatedData.map((m) => m.id);
+                      if (e.target.checked) {
+                        setSelectedIds((prev) => Array.from(new Set([...prev, ...ids])));
+                      } else {
+                        setSelectedIds((prev) => prev.filter((id) => !ids.includes(id)));
+                      }
+                    }}
+                  />
+                </th>
                 <th className="w-12 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">ID</th>
                 <th className="w-40 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">创建时间</th>
                 <th className="w-64 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">商户名称</th>
@@ -772,7 +820,21 @@ export default function MerchantList() {
             <tbody className="bg-white divide-y divide-gray-200">
               {paginatedData.length > 0 ? (
                 paginatedData.map((item) => (
-                  <tr key={item.id} className="hover:bg-blue-50/30 transition-colors">
+                  <tr key={item.id} className={`transition-colors ${selectedIds.includes(item.id) ? 'bg-blue-100 hover:bg-blue-100' : 'hover:bg-blue-50/30'}`}>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-900 border-r border-gray-50 text-center">
+                      <input
+                        type="checkbox"
+                        className="w-4 h-4 cursor-pointer accent-primary-500"
+                        checked={selectedIds.includes(item.id)}
+                        onChange={() => {
+                          setSelectedIds((prev) =>
+                            prev.includes(item.id)
+                              ? prev.filter((id) => id !== item.id)
+                              : [...prev, item.id]
+                          );
+                        }}
+                      />
+                    </td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-900 border-r border-gray-50 text-center">{item.id}</td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-500 border-r border-gray-50 text-center">{item.createTime}</td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.merchantName}</td>
@@ -913,7 +975,7 @@ export default function MerchantList() {
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
                                   </>
                                 )}
-                                {item.auditStatus.trim() === '待初审' && (
+                                {item.auditStatus.trim() === '待预检' && (
                                   <>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left">清除商户</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">修改账号</button>
@@ -921,14 +983,14 @@ export default function MerchantList() {
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
                                   </>
                                 )}
-                                {item.auditStatus.trim() === '初审中' && (
+                                {item.auditStatus.trim() === '预检中' && (
                                   <>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">修改账号</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">登录密码重置</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
                                   </>
                                 )}
-                                {item.auditStatus.trim() === '初审驳回' && (
+                                {item.auditStatus.trim() === '预检驳回' && (
                                   <>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left">清除商户</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">修改账号</button>
@@ -1093,11 +1155,18 @@ export default function MerchantList() {
           />
         )}
         {detailMerchant && (
-          <MerchantDetailModal 
-            merchant={detailMerchant} 
-            onClose={() => setDetailMerchant(null)} 
+          <MerchantDetailModal
+            merchant={detailMerchant}
+            onClose={() => setDetailMerchant(null)}
           />
         )}
+        <SyncThirdPartyModal
+          open={syncModalOpen}
+          onClose={() => {
+            setSyncModalOpen(false);
+          }}
+          selectedMerchants={merchants.filter((m) => selectedIds.includes(m.id))}
+        />
         {confirmModal && (
           <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[10002] p-4 backdrop-blur-sm animate-in fade-in duration-200">
             <div className="bg-white rounded-[28px] shadow-2xl p-6 w-[440px] max-w-full text-center md:text-left border border-gray-100 animate-in zoom-in-95 duration-200">
