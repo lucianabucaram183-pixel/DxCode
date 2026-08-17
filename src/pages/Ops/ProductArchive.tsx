@@ -764,26 +764,36 @@ export default function ProductArchive() {
                           )}
 
                           {p.auditStatus === 'rejected' && (
-                            <button
-                              onClick={() => setRejectModalItem(p)}
-                              className="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400 rounded-md text-[11px] font-semibold cursor-pointer"
-                            >
-                              驳回原因
-                            </button>
-                          )}
-
-                          {p.auditStatus === 'approved' && (
-                            <button
-                              onClick={() => {
-                                const currentOp = localStorage.getItem('user_name') || '系统操作员';
-                                deleteProductRequest(p.id, currentOp);
-                                showToast('已提交删除申请，等待审核员删除审核通过！', 'info');
-                              }}
-                              className="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400 rounded-md text-[11px] font-semibold cursor-pointer"
-                            >
-                              <Trash2 size={12} className="inline mr-1" />
-                              删除
-                            </button>
+                            <>
+                              <button
+                                onClick={() => handleOpenEdit(p)}
+                                className="px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400 rounded-md text-[11px] font-semibold cursor-pointer flex items-center gap-1"
+                              >
+                                <Edit3 size={12} />
+                                编辑
+                              </button>
+                              <button
+                                onClick={() => {
+                                  const currentOp = localStorage.getItem('user_name') || '系统操作员';
+                                  const next = p.status === 'published' ? 'offline' : 'published';
+                                  requestStatusChange(p.id, next, currentOp);
+                                  showToast(`已提交 [${p.status === 'published' ? '下架' : '上架'}] 申请，等待审核通过！`, 'info');
+                                }}
+                                className={`px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
+                                  p.status === 'published'
+                                    ? 'bg-amber-50 hover:bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+                                    : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                                }`}
+                              >
+                                {p.status === 'published' ? '申请下架' : '申请上架'}
+                              </button>
+                              <button
+                                onClick={() => setRejectModalItem(p)}
+                                className="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400 rounded-md text-[11px] font-semibold cursor-pointer"
+                              >
+                                驳回原因
+                              </button>
+                            </>
                           )}
                         </div>
                       </td>
@@ -837,6 +847,21 @@ export default function ProductArchive() {
                 <div className="mt-3 p-3 bg-rose-50 border border-rose-200 text-rose-700 dark:bg-rose-950/80 dark:border-rose-800 dark:text-rose-200 rounded-xl flex items-center gap-2 font-semibold">
                   <AlertCircle size={16} />
                   {formError}
+                </div>
+              )}
+
+              {editingItem?.auditStatus === 'rejected' && editingItem.rejectReason && (
+                <div className="mt-3 p-3.5 bg-rose-50/90 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/80 rounded-2xl space-y-1.5 text-xs text-rose-900 dark:text-rose-200">
+                  <div className="flex items-center gap-1.5 font-bold text-rose-600 dark:text-rose-400">
+                    <AlertCircle size={15} />
+                    <span>前次审核驳回原因说明：</span>
+                  </div>
+                  <p className="pl-5 text-slate-700 dark:text-zinc-200 leading-relaxed font-medium">
+                    {editingItem.rejectReason}
+                  </p>
+                  <div className="pl-5 text-[11px] text-slate-400 dark:text-zinc-400">
+                    请根据以上驳回意见修改产品档案信息，保存提交后将再次进入审核流程。
+                  </div>
                 </div>
               )}
 
@@ -1158,10 +1183,20 @@ export default function ProductArchive() {
                 <div>产品编号: <span className="font-semibold font-mono text-slate-900 dark:text-white">{detailModalItem.code}</span></div>
                 <div>产品品牌: <span className="font-semibold text-slate-900 dark:text-white">{detailModalItem.brand}</span></div>
                 <div>厂家: <span className="font-semibold text-slate-900 dark:text-white">{detailModalItem.manufacturer || '—'}</span></div>
-                <div>审核状态: <span className="font-semibold">{detailModalItem.auditStatus === 'approved' ? '审核通过' : detailModalItem.auditStatus === 'rejected' ? '审核驳回' : '待审核'}</span></div>
+                <div>审核状态: <span className={`font-semibold ${detailModalItem.auditStatus === 'approved' ? 'text-emerald-600' : detailModalItem.auditStatus === 'rejected' ? 'text-rose-600' : 'text-amber-600'}`}>{detailModalItem.auditStatus === 'approved' ? '审核通过' : detailModalItem.auditStatus === 'rejected' ? '审核驳回' : '待审核'}</span></div>
                 <div>操作人: <span className="font-semibold">{detailModalItem.operator}</span></div>
                 <div className="col-span-2">最后操作时间: <span className="font-mono">{detailModalItem.operateTime}</span></div>
               </div>
+
+              {detailModalItem.auditStatus === 'rejected' && (
+                <div className="p-3.5 bg-rose-50/90 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 rounded-2xl space-y-1">
+                  <span className="font-bold text-rose-600 dark:text-rose-400 flex items-center gap-1">
+                    <AlertCircle size={14} />
+                    审核驳回原因：
+                  </span>
+                  <p className="text-rose-900 dark:text-rose-200 pl-4 font-medium">{detailModalItem.rejectReason || '未填写具体原因'}</p>
+                </div>
+              )}
 
               {detailModalItem.imageList && detailModalItem.imageList.length > 0 && (
                 <div>
@@ -1222,12 +1257,23 @@ export default function ProductArchive() {
               <p>{rejectModalItem.rejectReason || '未填写具体原因。'}</p>
             </div>
 
-            <div className="flex justify-end pt-2 border-t border-slate-100 dark:border-zinc-800">
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-zinc-800">
               <button
                 onClick={() => setRejectModalItem(null)}
-                className="px-4 py-2 bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 rounded-xl font-semibold"
+                className="px-4 py-2 bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 rounded-xl font-semibold hover:bg-slate-200 transition-colors cursor-pointer"
               >
                 关闭
+              </button>
+              <button
+                onClick={() => {
+                  const target = rejectModalItem;
+                  setRejectModalItem(null);
+                  handleOpenEdit(target);
+                }}
+                className="px-4 py-2 bg-primary-500 hover:bg-primary-600 text-white rounded-xl font-semibold cursor-pointer flex items-center gap-1 transition-colors"
+              >
+                <Edit3 size={13} />
+                去编辑修改
               </button>
             </div>
           </div>

@@ -202,13 +202,14 @@ export const useProductArchiveStore = create<ProductArchiveStoreState>((set) => 
     }));
   },
 
-  // 2. 提交编辑产品 -> 生成待审核记录
+  // 2. 提交编辑产品 -> 生成待审核记录 (支持驳回后重新编辑提交)
   editProduct: (id, updatedData, operatorName) => {
     const now = new Date().toLocaleString();
     set((state) => {
       const target = state.products.find((p) => p.id === id);
       if (!target) return state;
 
+      const isRejectedResubmit = target.auditStatus === 'rejected';
       const newAuditRecord: ProductAuditRecord = {
         id: `AUD-${Date.now().toString().slice(-6)}`,
         productId: id,
@@ -217,13 +218,22 @@ export const useProductArchiveStore = create<ProductArchiveStoreState>((set) => 
         applicant: operatorName,
         applyTime: now,
         auditStatus: 'pending',
-        remark: '编辑产品信息提交审核',
+        remark: isRejectedResubmit ? '【驳回修改后重新提交】产品档案' : '编辑产品信息提交审核',
         productData: { ...target, ...updatedData, operator: operatorName, operateTime: now },
       };
 
-      // 标注为待审核
+      // 标注为待审核并更新产品数据、清空上一轮驳回原因
       const updatedProducts = state.products.map((p) =>
-        p.id === id ? { ...p, auditStatus: 'pending' as AuditStatus, operator: operatorName, operateTime: now } : p
+        p.id === id
+          ? {
+              ...p,
+              ...updatedData,
+              auditStatus: 'pending' as AuditStatus,
+              rejectReason: undefined,
+              operator: operatorName,
+              operateTime: now,
+            }
+          : p
       );
 
       return {
