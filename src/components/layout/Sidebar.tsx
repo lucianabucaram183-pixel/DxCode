@@ -101,6 +101,7 @@ function SidebarItem({
     <NavLink
       key={item.path}
       to={item.path}
+      end
       className={({ isActive }) =>
         cn(
           "flex items-center px-3 py-2.5 rounded-md transition-colors group",

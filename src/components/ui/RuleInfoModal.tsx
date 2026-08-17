@@ -1,12 +1,18 @@
 import React, { useState } from 'react';
 import { Info, X } from 'lucide-react';
 
-interface RuleInfoModalProps {
+interface RuleSection {
   title: string;
-  rules: string[];
+  items: string[];
 }
 
-export default function RuleInfoModal({ title, rules }: RuleInfoModalProps) {
+interface RuleInfoModalProps {
+  title: string;
+  rules?: string[];
+  sections?: RuleSection[];
+}
+
+export default function RuleInfoModal({ title, rules, sections }: RuleInfoModalProps) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -40,15 +46,39 @@ export default function RuleInfoModal({ title, rules }: RuleInfoModalProps) {
                 <X size={20} />
               </button>
             </div>
-            <div className="px-6 py-5 overflow-y-auto space-y-3">
-              {rules.map((rule, index) => (
-                <div key={index} className="flex items-start gap-3 text-sm text-gray-700 leading-relaxed">
-                  <span className="w-5 h-5 rounded-full bg-primary-50 text-primary-600 flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
-                    {index + 1}
-                  </span>
-                  <span>{rule}</span>
+            <div className="px-6 py-5 overflow-y-auto">
+              {sections && sections.length > 0 ? (
+                <div className="space-y-5">
+                  {sections.map((section, sIdx) => (
+                    <div key={sIdx}>
+                      <h3 className="text-sm font-semibold text-gray-900 mb-2 pb-1 border-b border-gray-100">
+                        {section.title}
+                      </h3>
+                      <div className="space-y-2">
+                        {section.items.map((item, iIdx) => (
+                          <div key={iIdx} className="flex items-start gap-2 text-sm text-gray-700 leading-relaxed">
+                            <span className="w-5 h-5 rounded-full bg-primary-50 text-primary-600 flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
+                              {iIdx + 1}
+                            </span>
+                            <span>{item}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              ) : rules ? (
+                <div className="space-y-3">
+                  {rules.map((rule, index) => (
+                    <div key={index} className="flex items-start gap-3 text-sm text-gray-700 leading-relaxed">
+                      <span className="w-5 h-5 rounded-full bg-primary-50 text-primary-600 flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
+                        {index + 1}
+                      </span>
+                      <span>{rule}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
             </div>
           </div>
         </div>
