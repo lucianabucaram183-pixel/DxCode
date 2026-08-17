@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, Smartphone, CreditCard, Percent, FileText, Info, ZoomIn } from 'lucide-react';
 
-interface Merchant {
+export interface Merchant {
   id: string;
   createTime: string;
   merchantName: string;
@@ -38,7 +38,13 @@ const maskSensitive = (text: string) => {
   return text.substring(0, 2) + '*'.repeat(text.length - 4) + text.substring(text.length - 2);
 };
 
-const WatermarkedImage = ({ src, name, onPreview }: { src: string, name: string, onPreview: (src: string) => void }) => (
+interface WatermarkedImageProps {
+  src: string;
+  name: string;
+  onPreview: (src: string) => void;
+}
+
+const WatermarkedImage: React.FC<WatermarkedImageProps> = ({ src, name, onPreview }) => (
     <div className="flex flex-col gap-1 w-[130px] group">
         <div className="text-xs text-gray-500 truncate">{name}</div>
         <div className="relative border rounded-lg overflow-hidden cursor-pointer w-[130px] h-[100px]" onClick={() => onPreview(src)}>
