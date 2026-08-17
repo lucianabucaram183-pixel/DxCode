@@ -1,7 +1,9 @@
 import React from 'react';
-import { Card, Descriptions, Tag, Empty, Button, Space } from 'antd';
+import { Card as AntdCard, Descriptions, Tag, Empty, Button, Space } from 'antd';
 import { EditOutlined, LockOutlined, UnlockOutlined, KeyOutlined } from '@ant-design/icons';
 import { Organization } from '../../../store/useOrgStore';
+
+const Card: any = AntdCard;
 
 interface TeamInfoTabProps {
   organization: Organization | null;

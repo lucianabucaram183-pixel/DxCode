@@ -1,10 +1,11 @@
 import React, { useState, useMemo } from 'react';
-import { Card, Table, Button, Input, Select, DatePicker, Space, Tag, Typography, Avatar, message } from 'antd';
+import { Card as AntdCard, Table, Button, Input, Select, DatePicker, Space, Tag, Typography, Avatar, message } from 'antd';
 import zhCN from 'antd/es/date-picker/locale/zh_CN';
 import { SearchOutlined, ReloadOutlined, ExportOutlined, UserOutlined, HistoryOutlined } from '@ant-design/icons';
 import dayjs, { Dayjs } from 'dayjs';
 import { useOrgStore, OperationLogEntry } from '../store/useOrgStore';
 
+const Card: any = AntdCard;
 const { Title, Text } = Typography;
 const { RangePicker } = DatePicker;
 

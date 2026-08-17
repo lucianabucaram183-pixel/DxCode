@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Card,
+  Card as AntdCard,
   Table,
   Tag,
   Form,
@@ -37,6 +37,7 @@ import TransferDialog, { TransferResult } from './components/dialogs/TransferDia
 import OperationTimeline, { TimelineLogEntry } from './components/OperationTimeline';
 import { TreeNodeData } from './components/OrgTreeNode';
 
+const Card: any = AntdCard;
 const { Title, Text } = Typography;
 
 const TeamManagement: React.FC = () => {
