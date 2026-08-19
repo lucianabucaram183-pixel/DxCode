@@ -496,30 +496,59 @@ export default function HardwareList() {
     reader.readAsBinaryString(file);
   };
 
+  // 辅助计算单个号段内的数量
+  const calcSegmentCount = (startSn: string, endSn: string): number => {
+    if (!startSn) return 1;
+    if (!endSn || startSn === endSn) return 1;
+    const matchStart = startSn.match(/\d+$/);
+    const matchEnd = endSn.match(/\d+$/);
+    if (matchStart && matchEnd) {
+      const startNum = parseInt(matchStart[0], 10);
+      const endNum = parseInt(matchEnd[0], 10);
+      if (endNum >= startNum) {
+        return endNum - startNum + 1;
+      }
+    }
+    return 1;
+  };
+
+  // 打开批量划拨弹窗并刷新默认经办人与系统时间
+  const handleOpenTransferModal = () => {
+    setTransferOperator(localStorage.getItem('user_name') || '系统操作员');
+    setTransferCustomTime(new Date().toISOString().slice(0, 19).replace('T', ' '));
+    setIsTransferModalOpen(true);
+  };
+
   // 手动添加待划拨记录
   const handleAddPendingTransfer = () => {
-    if (!transferStartSn.trim() || !transferEndSn.trim()) {
-      showToast('请输入起始 SN 与终止 SN 范围！', 'error');
+    if (!transferStartSn.trim()) {
+      showToast('请输入起始 SN 码！', 'error');
       return;
     }
+    const startSn = transferStartSn.trim();
+    const endSn = transferEndSn.trim() || startSn;
+    const count = calcSegmentCount(startSn, endSn);
+    const currentOp = transferOperator || localStorage.getItem('user_name') || '系统操作员';
+    const currentTime = transferCustomTime || new Date().toLocaleString();
+
     setPendingTransfers([
       ...pendingTransfers,
       {
         id: `HW-PT-${Date.now()}`,
         hardwareType: transferHardwareType,
-        startSn: transferStartSn.trim(),
-        endSn: transferEndSn.trim(),
-        count: transferCount || 1,
+        startSn: startSn,
+        endSn: endSn,
+        count: Math.max(1, count),
         receiver: transferReceiver,
         transferType: transferType,
-        operator: transferOperator.trim() || localStorage.getItem('user_name') || '系统操作员',
-        transferTime: transferCustomTime || new Date().toLocaleString(),
+        operator: currentOp,
+        transferTime: currentTime,
         source: 'manual',
       },
     ]);
     setTransferStartSn('');
     setTransferEndSn('');
-    showToast('已添加到待划拨硬件清单！', 'success');
+    showToast(`已添加 ${count} 台硬件至待划拨清单！`, 'success');
   };
 
   // 确认提交所有待划拨记录 (同一批次共享单号，同类型自动归并号段)
@@ -893,7 +922,7 @@ export default function HardwareList() {
 
             <button
               type="button"
-              onClick={() => setIsTransferModalOpen(true)}
+              onClick={handleOpenTransferModal}
               className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold shadow-xs transition-colors cursor-pointer"
             >
               <ArrowRightLeft size={14} />
@@ -1166,13 +1195,17 @@ export default function HardwareList() {
                   </div>
 
                   <div>
-                    <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">划拨数量(台)</label>
+                    <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                      划拨数量(台)
+                      <span className="text-slate-400 font-normal text-[10px] ml-1">(由待划拨列表自动汇总)</span>
+                    </label>
                     <input
-                      type="number"
-                      min="1"
-                      value={transferCount}
-                      onChange={(e) => setTransferCount(parseInt(e.target.value) || 1)}
-                      className="w-full px-3.5 py-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 font-mono font-bold"
+                      type="text"
+                      readOnly
+                      disabled
+                      value={pendingTransfers.reduce((sum, item) => sum + item.count, 0)}
+                      placeholder="0"
+                      className="w-full px-3.5 py-2 bg-slate-100 dark:bg-zinc-800/70 text-emerald-600 dark:text-emerald-400 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none font-mono font-black text-sm cursor-not-allowed"
                     />
                   </div>
                 </div>
@@ -1205,23 +1238,30 @@ export default function HardwareList() {
                   </div>
 
                   <div>
-                    <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">划拨人</label>
+                    <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                      划拨人
+                      <span className="text-slate-400 font-normal text-[10px] ml-1">(系统默认当前登录人)</span>
+                    </label>
                     <input
                       type="text"
-                      value={transferOperator}
-                      onChange={(e) => setTransferOperator(e.target.value)}
-                      placeholder="操作人姓名"
-                      className="w-full px-3.5 py-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500"
+                      readOnly
+                      disabled
+                      value={transferOperator || localStorage.getItem('user_name') || '系统操作员'}
+                      className="w-full px-3.5 py-2 bg-slate-100 dark:bg-zinc-800/70 text-slate-500 dark:text-zinc-400 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none cursor-not-allowed font-medium"
                     />
                   </div>
 
                   <div>
-                    <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">划拨时间</label>
+                    <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                      划拨时间
+                      <span className="text-slate-400 font-normal text-[10px] ml-1">(系统默认当前时间)</span>
+                    </label>
                     <input
                       type="text"
+                      readOnly
+                      disabled
                       value={transferCustomTime}
-                      onChange={(e) => setTransferCustomTime(e.target.value)}
-                      className="w-full px-3.5 py-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 font-mono text-[11px]"
+                      className="w-full px-3.5 py-2 bg-slate-100 dark:bg-zinc-800/70 text-slate-500 dark:text-zinc-400 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none font-mono text-[11px] cursor-not-allowed font-medium"
                     />
                   </div>
                 </div>

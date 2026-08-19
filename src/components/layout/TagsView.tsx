@@ -43,6 +43,8 @@ const routeNames: Record<string, string> = {
   '/app-manage/banner': 'Banner管理',
   '/app-manage/school': '商学院管理',
   '/system/menu': '菜单管理',
+  '/system/role': '角色配置',
+  '/system/user': '用户管理',
   '/ops/deposit/mode': '全局模式设置',
   '/ops/deposit/channel': '押金通道准入',
   '/ops/deposit/merchant': '间连商户管理',

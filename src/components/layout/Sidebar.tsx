@@ -1,23 +1,13 @@
-// ... (existing imports, but add recursive component)
-
-// Refactored Sidebar.tsx
-
 import React, { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useLayoutStore } from '../../store/useLayoutStore';
 import { useMenuStore } from '../../store/useMenuStore';
+import { usePermission } from '../../hooks/usePermission';
 import { cn } from '../../lib/utils';
-import { menuItems } from '../../constants/menu';
 import {
   ChevronDown,
   ChevronRight,
 } from 'lucide-react';
-
-// Assuming I keep the same imports...
-
-// Need to define the menu item interface somewhere?
-// Looking at menu.ts format:
-// { path: string, name: string, icon: any, children?: ... }
 
 interface MenuItem {
   path: string;
@@ -32,14 +22,14 @@ function SidebarItem({
   location, 
   expandedMenus, 
   toggleSubMenu,
-  isVisible
+  isItemVisible,
 }: { 
   item: any; 
   isSidebarCollapsed: boolean; 
   location: any;
   expandedMenus: Record<string, boolean>;
   toggleSubMenu: (path: string) => void;
-  isVisible: (path: string) => boolean;
+  isItemVisible: (path: string) => boolean;
   key?: string | number;
 }) {
   const Icon = item.icon;
@@ -48,7 +38,12 @@ function SidebarItem({
   const isActiveParent = location.pathname.startsWith(item.path) && item.path !== '/';
 
   if (hasChildren) {
-    const visibleChildren = item.children!.filter((child: any) => isVisible(child.path));
+    const visibleChildren = item.children!.filter((child: any) => isItemVisible(child.path));
+    
+    // 如果子菜单全部无权限或被隐藏，则不渲染该一级菜单
+    if (visibleChildren.length === 0) {
+      return null;
+    }
     
     return (
       <div className="space-y-1">
@@ -60,7 +55,7 @@ function SidebarItem({
             toggleSubMenu(item.path);
           }}
           className={cn(
-            "w-full flex items-center justify-between px-3 py-2.5 rounded-md transition-colors group",
+            "w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition-colors group cursor-pointer",
             isActiveParent && !isExpanded
               ? "bg-slate-800 text-white"
               : "hover:bg-slate-800 hover:text-white"
@@ -88,13 +83,18 @@ function SidebarItem({
                 location={location} 
                 expandedMenus={expandedMenus} 
                 toggleSubMenu={toggleSubMenu}
-                isVisible={isVisible}
+                isItemVisible={isItemVisible}
               />
             ))}
           </div>
         )}
       </div>
     );
+  }
+
+  // 单层级菜单项
+  if (!isItemVisible(item.path)) {
+    return null;
   }
 
   return (
@@ -104,9 +104,9 @@ function SidebarItem({
       end
       className={({ isActive }) =>
         cn(
-          "flex items-center px-3 py-2.5 rounded-md transition-colors group",
+          "flex items-center px-3 py-2.5 rounded-xl transition-colors group cursor-pointer",
           isActive
-            ? "bg-primary-500 text-white"
+            ? "bg-primary-500 text-white font-semibold"
             : "hover:bg-slate-800 hover:text-white"
         )
       }
@@ -123,6 +123,7 @@ function SidebarItem({
 export default function Sidebar() {
   const isSidebarCollapsed = useLayoutStore((state) => state.isSidebarCollapsed);
   const { isVisible, getOrderedMenuItems } = useMenuStore();
+  const { hasMenu } = usePermission();
   const location = useLocation();
   const [expandedMenus, setExpandedMenus] = useState<Record<string, boolean>>({});
 
@@ -133,13 +134,17 @@ export default function Sidebar() {
     }));
   };
 
+  // 菜单同时满足【菜单管理未被全局隐藏】且【当前登录用户的角色拥有该菜单权限】
+  const isItemVisible = (path: string) => {
+    return isVisible(path) && hasMenu(path);
+  };
+
   const orderedMenuItems = getOrderedMenuItems();
-  const visibleMenuItems = orderedMenuItems.filter(item => isVisible(item.path));
 
   return (
     <aside
       className={cn(
-        "bg-slate-900 text-slate-300 transition-all duration-300 ease-in-out flex flex-col h-full border-r border-slate-800",
+        "bg-slate-900 text-slate-300 transition-all duration-300 ease-in-out flex flex-col h-full border-r border-slate-800 select-none",
         isSidebarCollapsed ? "w-16" : "w-64"
       )}
     >
@@ -151,7 +156,7 @@ export default function Sidebar() {
       
       <div className="flex-1 overflow-y-auto py-4 custom-scrollbar">
         <nav className="space-y-1 px-2">
-          {visibleMenuItems.map((item) => (
+          {orderedMenuItems.map((item) => (
             <SidebarItem 
               key={item.path}
               item={item}
@@ -159,7 +164,7 @@ export default function Sidebar() {
               location={location}
               expandedMenus={expandedMenus}
               toggleSubMenu={toggleSubMenu}
-              isVisible={isVisible}
+              isItemVisible={isItemVisible}
             />
           ))}
         </nav>

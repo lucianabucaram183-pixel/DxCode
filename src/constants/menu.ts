@@ -41,7 +41,8 @@ import {
   Plus,
   Download,
   Receipt,
-  AppWindow
+  AppWindow,
+  ShieldCheck,
 } from 'lucide-react';
 
 export interface MenuItem {
@@ -229,6 +230,8 @@ export const menuItems: MenuItem[] = [
     icon: Settings,
     children: [
       { path: '/system/menu', name: '菜单管理', icon: Menu },
+      { path: '/system/role', name: '角色配置', icon: ShieldCheck },
+      { path: '/system/user', name: '用户管理', icon: Users },
     ]
   },
 ];

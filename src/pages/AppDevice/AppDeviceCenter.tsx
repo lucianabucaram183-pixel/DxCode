@@ -1177,15 +1177,15 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 dark:bg-zinc-800/50 text-slate-500 dark:text-zinc-400 font-semibold border-b border-slate-200/80 dark:border-zinc-800">
                   <tr>
-                    <th className="px-4 py-3.5">商品名称</th>
-                    <th className="px-4 py-3.5">类型</th>
-                    <th className="px-4 py-3.5">价格</th>
-                    <th className="px-4 py-3.5">变更时间</th>
-                    <th className="px-4 py-3.5">操作人</th>
-                    <th className="px-4 py-3.5">评分</th>
-                    <th className="px-4 py-3.5">开通数</th>
-                    <th className="px-4 py-3.5">状态</th>
-                    <th className="px-4 py-3.5 text-right">操作</th>
+                    <th className="px-4 py-3.5 whitespace-nowrap">商品名称</th>
+                    <th className="px-4 py-3.5 whitespace-nowrap">类型</th>
+                    <th className="px-4 py-3.5 whitespace-nowrap">价格</th>
+                    <th className="px-4 py-3.5 whitespace-nowrap">变更时间</th>
+                    <th className="px-4 py-3.5 whitespace-nowrap">操作人</th>
+                    <th className="px-4 py-3.5 whitespace-nowrap">评分</th>
+                    <th className="px-4 py-3.5 whitespace-nowrap">开通数</th>
+                    <th className="px-4 py-3.5 whitespace-nowrap">状态</th>
+                    <th className="px-4 py-3.5 whitespace-nowrap text-right">操作</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/60 text-slate-700 dark:text-zinc-300">
@@ -1198,25 +1198,25 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
 
                     return (
                       <tr key={app.id} className="hover:bg-slate-50/50 dark:hover:bg-zinc-800/30 transition-colors">
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-3 whitespace-nowrap">
                           <div className="font-bold text-slate-900 dark:text-white">{app.name}</div>
                           <div className="text-[11px] text-slate-400 truncate max-w-xs">{app.subtitle}</div>
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-3 whitespace-nowrap">
                           <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-500/10 text-blue-600 border border-blue-500/20">
                             {displayType}
                           </span>
                         </td>
-                        <td className="px-4 py-3 font-extrabold text-rose-600 dark:text-rose-400">¥{app.price}</td>
-                        <td className="px-4 py-3 text-slate-500 dark:text-zinc-400 font-mono">
+                        <td className="px-4 py-3 font-extrabold text-rose-600 dark:text-rose-400 whitespace-nowrap">¥{app.price}</td>
+                        <td className="px-4 py-3 text-slate-500 dark:text-zinc-400 font-mono whitespace-nowrap">
                           {app.updatedAt || app.publishedAt || app.createdAt || '2026-08-07 10:00:00'}
                         </td>
-                        <td className="px-4 py-3 font-semibold text-slate-700 dark:text-zinc-300">
+                        <td className="px-4 py-3 font-semibold text-slate-700 dark:text-zinc-300 whitespace-nowrap">
                           {app.operator || '系统管理员'}
                         </td>
-                        <td className="px-4 py-3 font-bold text-amber-500">★ {app.rating || 4.5}</td>
-                        <td className="px-4 py-3 font-semibold">{app.userCount || 0}</td>
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-3 font-bold text-amber-500 whitespace-nowrap">★ {app.rating || 4.5}</td>
+                        <td className="px-4 py-3 font-semibold whitespace-nowrap">{app.userCount || 0}</td>
+                        <td className="px-4 py-3 whitespace-nowrap">
                           <span
                             className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
                               app.status === 'published'
@@ -1229,7 +1229,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
                             {app.status === 'published' ? '已上架' : app.status === 'offline' ? '已下架' : '草稿'}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-right">
+                        <td className="px-4 py-3 text-right whitespace-nowrap">
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               onClick={() => handleViewDetailApp(app)}
@@ -1470,22 +1470,22 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 dark:bg-zinc-800/50 text-slate-500 dark:text-zinc-400 font-semibold border-b border-slate-200/80 dark:border-zinc-800">
                   <tr>
-                    <th className="px-3.5 py-3.5">序号</th>
-                    <th className="px-3.5 py-3.5">商品名称</th>
-                    <th className="px-3.5 py-3.5">商品金额</th>
-                    <th className="px-3.5 py-3.5">购买日期</th>
-                    <th className="px-3.5 py-3.5">商户名称</th>
-                    <th className="px-3.5 py-3.5">商户经营名称</th>
-                    <th className="px-3.5 py-3.5">聚合商户号</th>
-                    <th className="px-3.5 py-3.5">业务员姓名</th>
-                    <th className="px-3.5 py-3.5">业务员账号</th>
-                    <th className="px-3.5 py-3.5">所属分公司</th>
-                    <th className="px-3.5 py-3.5">所属运营中心</th>
-                    <th className="px-3.5 py-3.5">所属团队</th>
-                    <th className="px-3.5 py-3.5">变更时间</th>
-                    <th className="px-3.5 py-3.5">金额（元）</th>
-                    <th className="px-3.5 py-3.5">变更类型</th>
-                    <th className="px-3.5 py-3.5 text-right">操作</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">序号</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">商品名称</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">商品金额</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">购买日期</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">商户名称</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">商户经营名称</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">聚合商户号</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">业务员姓名</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">业务员账号</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">所属分公司</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">所属运营中心</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">所属团队</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">变更时间</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">金额（元）</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">变更类型</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap text-right">操作</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/60 text-slate-700 dark:text-zinc-300">
@@ -1493,23 +1493,23 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
                     const isDeduction = r.changeType === '扣除' || r.settleStatus === 'deducted';
                     return (
                       <tr key={r.id} className="hover:bg-slate-50/50 dark:hover:bg-zinc-800/30 transition-colors">
-                        <td className="px-3.5 py-3 font-mono text-slate-400">{(rewardCurrentPage - 1) * rewardPageSize + i + 1}</td>
-                        <td className="px-3.5 py-3 font-bold text-slate-900 dark:text-white">{r.appName}</td>
-                        <td className="px-3.5 py-3 font-extrabold text-slate-800 dark:text-zinc-200">¥{(r.price || 0).toFixed(2)}</td>
-                        <td className="px-3.5 py-3 text-slate-500 font-mono">{r.purchaseDate || '—'}</td>
-                        <td className="px-3.5 py-3 font-semibold">{r.merchantName}</td>
-                        <td className="px-3.5 py-3 text-slate-500">{r.merchantBizName || r.merchantName}</td>
-                        <td className="px-3.5 py-3 font-mono text-slate-600 dark:text-zinc-400">{r.merchantNo || '—'}</td>
-                        <td className="px-3.5 py-3 font-bold">{r.salesmanName}</td>
-                        <td className="px-3.5 py-3 font-mono text-slate-500">{r.salesmanAccount || r.salesmanPhone || '—'}</td>
-                        <td className="px-3.5 py-3 text-slate-600">{r.branchName || '—'}</td>
-                        <td className="px-3.5 py-3 text-slate-600">{r.opsCenterName || '—'}</td>
-                        <td className="px-3.5 py-3 font-semibold text-primary-600">{r.teamName || '—'}</td>
-                        <td className="px-3.5 py-3 text-slate-500 font-mono text-[11px]">{r.changeTime || r.activationTime || '—'}</td>
-                        <td className={`px-3.5 py-3 font-extrabold font-mono text-sm ${isDeduction ? 'text-rose-600' : 'text-emerald-600'}`}>
+                        <td className="px-3.5 py-3 font-mono text-slate-400 whitespace-nowrap">{(rewardCurrentPage - 1) * rewardPageSize + i + 1}</td>
+                        <td className="px-3.5 py-3 font-bold text-slate-900 dark:text-white whitespace-nowrap">{r.appName}</td>
+                        <td className="px-3.5 py-3 font-extrabold text-slate-800 dark:text-zinc-200 whitespace-nowrap">¥{(r.price || 0).toFixed(2)}</td>
+                        <td className="px-3.5 py-3 text-slate-500 font-mono whitespace-nowrap">{r.purchaseDate || '—'}</td>
+                        <td className="px-3.5 py-3 font-semibold whitespace-nowrap">{r.merchantName}</td>
+                        <td className="px-3.5 py-3 text-slate-500 whitespace-nowrap">{r.merchantBizName || r.merchantName}</td>
+                        <td className="px-3.5 py-3 font-mono text-slate-600 dark:text-zinc-400 whitespace-nowrap">{r.merchantNo || '—'}</td>
+                        <td className="px-3.5 py-3 font-bold whitespace-nowrap">{r.salesmanName}</td>
+                        <td className="px-3.5 py-3 font-mono text-slate-500 whitespace-nowrap">{r.salesmanAccount || r.salesmanPhone || '—'}</td>
+                        <td className="px-3.5 py-3 text-slate-600 whitespace-nowrap">{r.branchName || '—'}</td>
+                        <td className="px-3.5 py-3 text-slate-600 whitespace-nowrap">{r.opsCenterName || '—'}</td>
+                        <td className="px-3.5 py-3 font-semibold text-primary-600 whitespace-nowrap">{r.teamName || '—'}</td>
+                        <td className="px-3.5 py-3 text-slate-500 font-mono text-[11px] whitespace-nowrap">{r.changeTime || r.activationTime || '—'}</td>
+                        <td className={`px-3.5 py-3 font-extrabold font-mono text-sm whitespace-nowrap ${isDeduction ? 'text-rose-600' : 'text-emerald-600'}`}>
                           {isDeduction ? '-' : '+'}¥{(r.amount || r.rewardAmount || 0).toFixed(2)}
                         </td>
-                        <td className="px-3.5 py-3">
+                        <td className="px-3.5 py-3 whitespace-nowrap">
                           <span
                             className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${
                               isDeduction
@@ -1520,7 +1520,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
                             {isDeduction ? '扣除' : '发放'}
                           </span>
                         </td>
-                        <td className="px-3.5 py-3 text-right">
+                        <td className="px-3.5 py-3 text-right whitespace-nowrap">
                           <button
                             onClick={() => setRewardDetailModalItem(r)}
                             className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 rounded-md font-semibold text-[11px] transition-colors cursor-pointer"
@@ -1793,26 +1793,26 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 dark:bg-zinc-800/50 text-slate-500 dark:text-zinc-400 font-semibold border-b border-slate-200/80 dark:border-zinc-800">
                   <tr>
-                    <th className="px-3 py-3.5">商品订单号</th>
-                    <th className="px-3 py-3.5">商户名称</th>
-                    <th className="px-3 py-3.5">聚合商户号</th>
-                    <th className="px-3 py-3.5">机构商户号</th>
-                    <th className="px-3 py-3.5">业务员姓名</th>
-                    <th className="px-3 py-3.5">业务员账号</th>
-                    <th className="px-3 py-3.5">所属分公司</th>
-                    <th className="px-3 py-3.5">所属运营中心</th>
-                    <th className="px-3 py-3.5">所属团队</th>
-                    <th className="px-3 py-3.5">支付单号</th>
-                    <th className="px-3 py-3.5">支付渠道</th>
-                    <th className="px-3 py-3.5">支付方式</th>
-                    <th className="px-3 py-3.5">支付状态</th>
-                    <th className="px-3 py-3.5">开票状态</th>
-                    <th className="px-3 py-3.5">支付时间</th>
-                    <th className="px-3 py-3.5">开通时间</th>
-                    <th className="px-3 py-3.5">商品金额</th>
-                    <th className="px-3 py-3.5">已退款金额</th>
-                    <th className="px-3 py-3.5">可退款金额</th>
-                    <th className="px-3 py-3.5 text-right">操作</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">商品订单号</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">商户名称</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">聚合商户号</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">机构商户号</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">业务员姓名</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">业务员账号</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">所属分公司</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">所属运营中心</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">所属团队</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">支付单号</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">支付渠道</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">支付方式</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">支付状态</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">开票状态</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">支付时间</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">开通时间</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">商品金额</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">已退款金额</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">可退款金额</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap text-right">操作</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/60 text-slate-700 dark:text-zinc-300">
@@ -1823,24 +1823,24 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
 
                     return (
                       <tr key={rec.id} className="hover:bg-slate-50/50 dark:hover:bg-zinc-800/30 transition-colors">
-                        <td className="px-3 py-3 font-mono font-semibold text-slate-900 dark:text-white">{rec.id}</td>
-                        <td className="px-3 py-3 font-bold">{rec.merchantName}</td>
-                        <td className="px-3 py-3 font-mono text-slate-500">{rec.merchantNo || '—'}</td>
-                        <td className="px-3 py-3 font-mono text-slate-500">{rec.institutionMerchantNo || '—'}</td>
-                        <td className="px-3 py-3 font-bold">{rec.salesmanName}</td>
-                        <td className="px-3 py-3 font-mono text-slate-500">{rec.salesmanPhone}</td>
-                        <td className="px-3 py-3 text-slate-600">{rec.branchName || '—'}</td>
-                        <td className="px-3 py-3 text-slate-600">{rec.opsCenterName || '—'}</td>
-                        <td className="px-3 py-3 font-semibold text-primary-600">{rec.teamName || '—'}</td>
-                        <td className="px-3 py-3 font-mono text-slate-500 text-[11px]">{rec.payOrderNo || '—'}</td>
-                        <td className="px-3 py-3 font-semibold">{rec.payChannel || '国通'}</td>
-                        <td className="px-3 py-3 font-semibold">{rec.payMethod || '微信'}</td>
-                        <td className="px-3 py-3">
+                        <td className="px-3.5 py-3 font-mono font-semibold text-slate-900 dark:text-white whitespace-nowrap">{rec.id}</td>
+                        <td className="px-3.5 py-3 font-bold whitespace-nowrap">{rec.merchantName}</td>
+                        <td className="px-3.5 py-3 font-mono text-slate-500 whitespace-nowrap">{rec.merchantNo || '—'}</td>
+                        <td className="px-3.5 py-3 font-mono text-slate-500 whitespace-nowrap">{rec.institutionMerchantNo || '—'}</td>
+                        <td className="px-3.5 py-3 font-bold whitespace-nowrap">{rec.salesmanName}</td>
+                        <td className="px-3.5 py-3 font-mono text-slate-500 whitespace-nowrap">{rec.salesmanPhone}</td>
+                        <td className="px-3.5 py-3 text-slate-600 whitespace-nowrap">{rec.branchName || '—'}</td>
+                        <td className="px-3.5 py-3 text-slate-600 whitespace-nowrap">{rec.opsCenterName || '—'}</td>
+                        <td className="px-3.5 py-3 font-semibold text-primary-600 whitespace-nowrap">{rec.teamName || '—'}</td>
+                        <td className="px-3.5 py-3 font-mono text-slate-500 text-[11px] whitespace-nowrap">{rec.payOrderNo || '—'}</td>
+                        <td className="px-3.5 py-3 font-semibold whitespace-nowrap">{rec.payChannel || '国通'}</td>
+                        <td className="px-3.5 py-3 font-semibold whitespace-nowrap">{rec.payMethod || '微信'}</td>
+                        <td className="px-3.5 py-3 whitespace-nowrap">
                           <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
                             {rec.payStatus || '支付成功'}
                           </span>
                         </td>
-                        <td className="px-3 py-3">
+                        <td className="px-3.5 py-3 whitespace-nowrap">
                           <span
                             className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
                               rec.invoiceStatus === '已开票'
@@ -1853,12 +1853,12 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
                             {rec.invoiceStatus || '未开票'}
                           </span>
                         </td>
-                        <td className="px-3 py-3 text-slate-500 font-mono text-[11px]">{rec.paymentTime || rec.activationTime}</td>
-                        <td className="px-3 py-3 text-slate-500 font-mono text-[11px]">{rec.activationTime}</td>
-                        <td className="px-3 py-3 font-extrabold text-slate-900 dark:text-white">¥{rec.paidAmount.toFixed(2)}</td>
-                        <td className="px-3 py-3 font-extrabold text-rose-600">¥{refunded.toFixed(2)}</td>
-                        <td className="px-3 py-3 font-extrabold text-emerald-600">¥{remainingRefundable.toFixed(2)}</td>
-                        <td className="px-3 py-3 text-right">
+                        <td className="px-3.5 py-3 text-slate-500 font-mono text-[11px] whitespace-nowrap">{rec.paymentTime || rec.activationTime}</td>
+                        <td className="px-3.5 py-3 text-slate-500 font-mono text-[11px] whitespace-nowrap">{rec.activationTime}</td>
+                        <td className="px-3.5 py-3 font-extrabold text-slate-900 dark:text-white whitespace-nowrap">¥{rec.paidAmount.toFixed(2)}</td>
+                        <td className="px-3.5 py-3 font-extrabold text-rose-600 whitespace-nowrap">¥{refunded.toFixed(2)}</td>
+                        <td className="px-3.5 py-3 font-extrabold text-emerald-600 whitespace-nowrap">¥{remainingRefundable.toFixed(2)}</td>
+                        <td className="px-3.5 py-3 text-right whitespace-nowrap">
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               onClick={() => setRecordDetailModalItem(rec)}

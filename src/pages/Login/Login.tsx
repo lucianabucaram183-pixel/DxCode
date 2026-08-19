@@ -1,6 +1,6 @@
 import React, { useRef, useEffect } from 'react';
 import { useLoginViewModel } from './useLoginViewModel';
-import { ShieldCheck, RefreshCw } from 'lucide-react';
+import { ShieldCheck, RefreshCw, UserCheck } from 'lucide-react';
 import { useLayoutStore } from '../../store/useLayoutStore';
 
 export default function Login() {
@@ -74,22 +74,22 @@ export default function Login() {
           多鑫创联管理系统
         </h2>
         <p className="mt-2 text-center text-sm text-gray-600 dark:text-zinc-400">
-          聚合支付系统管理后台
+          聚合支付系统管理后台 · 统一权限管控平台
         </p>
       </div>
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white dark:bg-zinc-900 py-8 px-4 shadow sm:rounded-lg sm:px-10 border border-gray-100 dark:border-zinc-800">
-          <form className="space-y-6" onSubmit={vm.handleLogin}>
+        <div className="bg-white dark:bg-zinc-900 py-8 px-4 shadow-xl rounded-3xl sm:px-10 border border-gray-100 dark:border-zinc-800 space-y-6">
+          <form className="space-y-5" onSubmit={vm.handleLogin}>
             {vm.error && (
-              <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-md text-sm dark:bg-red-950/20 dark:border-red-900/30 dark:text-red-400">
+              <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-2xl text-xs font-semibold dark:bg-red-950/20 dark:border-red-900/30 dark:text-red-400">
                 {vm.error}
               </div>
             )}
             
             <div>
-              <label htmlFor="username" className="block text-sm font-medium text-gray-700 dark:text-zinc-300">
-                账号
+              <label htmlFor="username" className="block text-xs font-bold text-gray-700 dark:text-zinc-300">
+                登录账号
               </label>
               <div className="mt-1">
                 <input
@@ -99,15 +99,15 @@ export default function Login() {
                    required
                    value={vm.username}
                    onChange={(e) => vm.setUsername(e.target.value)}
-                   className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary-500 focus:border-primary-500 sm:text-sm"
+                   className="appearance-none block w-full px-3.5 py-2.5 bg-slate-50 dark:bg-zinc-800 border border-gray-300 dark:border-zinc-700 rounded-xl shadow-2xs placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 text-xs font-mono"
                    placeholder="请输入账号 (默认: admin)"
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-gray-700 dark:text-zinc-300">
-                密码
+              <label htmlFor="password" className="block text-xs font-bold text-gray-700 dark:text-zinc-300">
+                登录密码
               </label>
               <div className="mt-1">
                 <input
@@ -117,14 +117,14 @@ export default function Login() {
                    required
                    value={vm.password}
                    onChange={(e) => vm.setPassword(e.target.value)}
-                   className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary-500 focus:border-primary-500 sm:text-sm"
-                   placeholder="请输入密码 (默认: admin123)"
+                   className="appearance-none block w-full px-3.5 py-2.5 bg-slate-50 dark:bg-zinc-800 border border-gray-300 dark:border-zinc-700 rounded-xl shadow-2xs placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 text-xs font-mono"
+                   placeholder="请输入密码 (新建员工默认: 123456)"
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="captcha" className="block text-sm font-medium text-gray-700 dark:text-zinc-300">
+              <label htmlFor="captcha" className="block text-xs font-bold text-gray-700 dark:text-zinc-300">
                 图形验证码
               </label>
               <div className="mt-1 flex space-x-2">
@@ -135,11 +135,11 @@ export default function Login() {
                   required
                   value={vm.captcha}
                   onChange={(e) => vm.setCaptcha(e.target.value)}
-                  className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary-500 focus:border-primary-500 sm:text-sm"
+                  className="appearance-none block w-full px-3.5 py-2.5 bg-slate-50 dark:bg-zinc-800 border border-gray-300 dark:border-zinc-700 rounded-xl shadow-2xs placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 text-xs font-mono"
                   placeholder="请输入验证码"
                 />
                 <div 
-                  className="flex-shrink-0 w-24 h-10 bg-gray-100 dark:bg-zinc-800 border border-gray-300 dark:border-zinc-700 rounded-md flex items-center justify-center cursor-pointer select-none relative overflow-hidden group"
+                  className="flex-shrink-0 w-24 h-10 bg-gray-100 dark:bg-zinc-800 border border-gray-300 dark:border-zinc-700 rounded-xl flex items-center justify-center cursor-pointer select-none relative overflow-hidden group shadow-2xs"
                   onClick={vm.generateCaptcha}
                   title="点击刷新验证码"
                 >
@@ -159,12 +159,61 @@ export default function Login() {
             <div>
               <button
                 type="submit"
-                className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-500 hover:bg-primary-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition-colors"
+                className="w-full flex justify-center py-2.5 px-4 border border-transparent rounded-xl shadow-xs text-xs font-bold text-white bg-primary-500 hover:bg-primary-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition-colors cursor-pointer"
               >
-                登录
+                立即登录系统
               </button>
             </div>
           </form>
+
+          {/* 快捷测试账号切换面板 */}
+          <div className="pt-4 border-t border-slate-100 dark:border-zinc-800 space-y-2">
+            <div className="flex items-center justify-between text-[11px] text-slate-400">
+              <span className="flex items-center gap-1 font-semibold">
+                <UserCheck size={13} className="text-primary-500" />
+                快捷测试账号填充：
+              </span>
+              <span>默认密码: 123456</span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 text-[11px]">
+              <button
+                type="button"
+                onClick={() => vm.quickFillAccount('admin', 'admin123')}
+                className="p-2 bg-amber-50/80 hover:bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 rounded-xl text-left border border-amber-200/60 dark:border-amber-800/40 transition-colors cursor-pointer"
+              >
+                <div className="font-bold">admin (超级管理员)</div>
+                <div className="text-[10px] text-amber-600 dark:text-amber-400 opacity-80">全量最高权限</div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => vm.quickFillAccount('finance_mgr', '123456')}
+                className="p-2 bg-emerald-50/80 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 rounded-xl text-left border border-emerald-200/60 dark:border-emerald-800/40 transition-colors cursor-pointer"
+              >
+                <div className="font-bold">finance_mgr (财务主管)</div>
+                <div className="text-[10px] text-emerald-600 dark:text-emerald-400 opacity-80">财务与退款审核权限</div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => vm.quickFillAccount('ops_user', '123456')}
+                className="p-2 bg-blue-50/80 hover:bg-blue-100 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300 rounded-xl text-left border border-blue-200/60 dark:border-blue-800/40 transition-colors cursor-pointer"
+              >
+                <div className="font-bold">ops_user (运营专员)</div>
+                <div className="text-[10px] text-blue-600 dark:text-blue-400 opacity-80">智慧经营与库存权限</div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => vm.quickFillAccount('risk_user', '123456')}
+                className="p-2 bg-purple-50/80 hover:bg-purple-100 dark:bg-purple-950/40 text-purple-800 dark:text-purple-300 rounded-xl text-left border border-purple-200/60 dark:border-purple-800/40 transition-colors cursor-pointer"
+              >
+                <div className="font-bold">risk_user (风控专员)</div>
+                <div className="text-[10px] text-purple-600 dark:text-purple-400 opacity-80">风控与商户初审权限</div>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>

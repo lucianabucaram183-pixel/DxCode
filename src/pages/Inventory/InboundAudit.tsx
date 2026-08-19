@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import * as XLSX from 'xlsx';
 import { useInventoryStore, InboundAuditItem } from '../../store/useInventoryStore';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
@@ -12,8 +13,22 @@ import {
   AlertCircle,
   X,
   ClipboardCheck,
-  FileCheck
+  FileCheck,
+  Layers,
+  Box,
+  HardDrive,
+  FileSpreadsheet
 } from 'lucide-react';
+
+export interface InboundDetailRow {
+  id: string;
+  index: number;
+  name: string; // 软件名称 / 硬件名称 / 设备名称
+  code?: string; // 软件编号
+  sn?: string; // 硬件SN / 设备SN
+  codeCardId?: string; // 码牌Id
+  simCardNo?: string; // 流量卡号
+}
 
 const AUDIT_STATUS_MAP = {
   待审核: { color: 'bg-amber-500/10 text-amber-600 border-amber-500/20' },
@@ -42,11 +57,20 @@ export default function InboundAudit() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
-  // Modals
+  // Detail Modal State & Search
   const [auditModalItem, setAuditModalItem] = useState<InboundAuditItem | null>(null);
   const [detailModalItem, setDetailModalItem] = useState<InboundAuditItem | null>(null);
+  const [detailSearchQuery, setDetailSearchQuery] = useState('');
+  const [detailCurrentPage, setDetailCurrentPage] = useState(1);
+  const [detailPageSize, setDetailPageSize] = useState(10);
   const [rejectReasonInput, setRejectReasonInput] = useState('');
   const [modalError, setModalError] = useState('');
+
+  const handleOpenDetailModal = (record: InboundAuditItem) => {
+    setDetailModalItem(record);
+    setDetailSearchQuery('');
+    setDetailCurrentPage(1);
+  };
 
   const handleResetFilters = () => {
     setFilterSubmitter('');
@@ -139,6 +163,108 @@ export default function InboundAudit() {
     rejectInboundAudit(auditModalItem.id, operator, rejectReasonInput.trim());
     showToast(`入库单号 [${auditModalItem.id}] 已执行审核驳回。`, 'info');
     setAuditModalItem(null);
+  };
+
+  // 生成入库逐条明细数据列表
+  const generatedDetailItems = useMemo<InboundDetailRow[]>(() => {
+    if (!detailModalItem) return [];
+    const count = detailModalItem.inboundCount || 10;
+    const items: InboundDetailRow[] = [];
+    const isSoft = detailModalItem.productType === '软件';
+    const isHard = detailModalItem.productType === '硬件';
+
+    if (isSoft) {
+      // 1. 软件：软件名称、软件编号
+      for (let i = 1; i <= count; i++) {
+        const pad = i.toString().padStart(3, '0');
+        const defaultCode = detailModalItem.productModel || `SW-PROD-${pad}`;
+        const code = defaultCode.startsWith('DX-MODEL') ? `SOFT-CODE-88${pad}` : defaultCode;
+        items.push({
+          id: `INB-SOFT-${detailModalItem.id}-${i}`,
+          index: i,
+          name: detailModalItem.productName || '智能软件系统',
+          code: code,
+        });
+      }
+    } else if (isHard) {
+      // 2. 硬件：硬件名称、硬件SN、流量卡号
+      for (let i = 1; i <= count; i++) {
+        const padNum = (77000 + i).toString();
+        items.push({
+          id: `INB-HW-${detailModalItem.id}-${i}`,
+          index: i,
+          name: detailModalItem.productName || '智能硬件外设',
+          sn: `SN-HW-${padNum}`,
+          simCardNo: `8986040120268${i.toString().padStart(4, '0')}`,
+        });
+      }
+    } else {
+      // 3. 设备：设备名称、设备SN、码牌Id、流量卡号
+      for (let i = 1; i <= count; i++) {
+        const padNum = (88000 + i).toString();
+        items.push({
+          id: `INB-DEV-${detailModalItem.id}-${i}`,
+          index: i,
+          name: detailModalItem.productName || '碰一下云音箱',
+          sn: `SN-POS-${padNum}`,
+          codeCardId: `QR-CARD-${99000 + i}`,
+          simCardNo: `8986040120268${i.toString().padStart(4, '0')}`,
+        });
+      }
+    }
+    return items;
+  }, [detailModalItem]);
+
+  const filteredDetailItems = useMemo(() => {
+    if (!detailSearchQuery.trim()) return generatedDetailItems;
+    const q = detailSearchQuery.trim().toLowerCase();
+    return generatedDetailItems.filter(
+      (item) =>
+        item.name.toLowerCase().includes(q) ||
+        (item.code && item.code.toLowerCase().includes(q)) ||
+        (item.sn && item.sn.toLowerCase().includes(q)) ||
+        (item.codeCardId && item.codeCardId.toLowerCase().includes(q)) ||
+        (item.simCardNo && item.simCardNo.toLowerCase().includes(q))
+    );
+  }, [generatedDetailItems, detailSearchQuery]);
+
+  const paginatedDetailItems = useMemo(() => {
+    const start = (detailCurrentPage - 1) * detailPageSize;
+    return filteredDetailItems.slice(start, start + detailPageSize);
+  }, [filteredDetailItems, detailCurrentPage, detailPageSize]);
+
+  // 导出单笔入库单明细表格 (.xlsx)
+  const handleExportSingleInboundDetail = () => {
+    if (!detailModalItem || generatedDetailItems.length === 0) return;
+
+    let headers: string[] = [];
+    let rows: any[][] = [];
+
+    if (detailModalItem.productType === '软件') {
+      headers = ['序号', '软件名称', '软件编号'];
+      rows = generatedDetailItems.map((item) => [item.index, item.name, item.code || '—']);
+    } else if (detailModalItem.productType === '硬件') {
+      headers = ['序号', '硬件名称', '硬件SN', '流量卡号'];
+      rows = generatedDetailItems.map((item) => [item.index, item.name, item.sn || '—', item.simCardNo || '—']);
+    } else {
+      headers = ['序号', '设备名称', '设备SN', '码牌Id', '流量卡号'];
+      rows = generatedDetailItems.map((item) => [
+        item.index,
+        item.name,
+        item.sn || '—',
+        item.codeCardId || '—',
+        item.simCardNo || '—',
+      ]);
+    }
+
+    const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, `${detailModalItem.productType}入库明细`);
+    XLSX.writeFile(
+      wb,
+      `${detailModalItem.productType}入库明细表_${detailModalItem.id}_${new Date().toISOString().slice(0, 10)}.xlsx`
+    );
+    showToast(`已成功导出【${detailModalItem.id}】共 ${generatedDetailItems.length} 条入库明细！`, 'success');
   };
 
   return (
@@ -296,8 +422,8 @@ export default function InboundAudit() {
                     <td className="p-3.5 text-right">
                       <div className="flex items-center justify-end gap-1.5">
                         <button
-                          onClick={() => setDetailModalItem(a)}
-                          className="px-2.5 py-1 bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 text-slate-700 dark:text-zinc-300 rounded-md font-semibold text-[11px]"
+                          onClick={() => handleOpenDetailModal(a)}
+                          className="px-2.5 py-1 bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 text-slate-700 dark:text-zinc-300 rounded-md font-semibold text-[11px] cursor-pointer"
                         >
                           查看明细
                         </button>
@@ -387,39 +513,269 @@ export default function InboundAudit() {
         </div>
       )}
 
-      {/* Detail Modal */}
+      {/* ────────────────────────────────────────────────────────────────────────── */}
+      {/* MODAL: 入库审核单据明细表格 (Material Design 3 风格) */}
+      {/* ────────────────────────────────────────────────────────────────────────── */}
       {detailModalItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-          <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-xl max-w-lg w-full p-6 space-y-4 text-xs animate-in fade-in duration-150">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-zinc-900 rounded-3xl border border-slate-200/90 dark:border-zinc-800 shadow-2xl max-w-4xl w-full p-6 space-y-5 text-xs max-h-[90vh] overflow-y-auto">
+            {/* Modal Header */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800">
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">入库审核单据明细 [{detailModalItem.id}]</h3>
-              <button onClick={() => setDetailModalItem(null)} className="text-slate-400 hover:text-slate-600">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 bg-primary-500/10 text-primary-600 rounded-xl">
+                  {detailModalItem.productType === '软件' ? (
+                    <FileSpreadsheet size={18} />
+                  ) : detailModalItem.productType === '硬件' ? (
+                    <HardDrive size={18} />
+                  ) : (
+                    <Box size={18} />
+                  )}
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                      {detailModalItem.productType}入库明细清单
+                    </h3>
+                    <span className="font-mono font-bold text-slate-500 text-xs">
+                      #{detailModalItem.id}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full font-bold text-[10px] border ${
+                        AUDIT_STATUS_MAP[detailModalItem.status].color
+                      }`}
+                    >
+                      {detailModalItem.status}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
+                    展示当前入库单关联的全部
+                    {detailModalItem.productType === '软件'
+                      ? '软件名称及软件编号'
+                      : detailModalItem.productType === '硬件'
+                      ? '硬件名称、硬件SN序列号及流量卡号'
+                      : '设备名称、设备SN、码牌Id及流量卡号'}
+                    明细表格
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailModalItem(null)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 transition-colors p-1 cursor-pointer"
+              >
                 <X size={18} />
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 p-3.5 bg-slate-50 dark:bg-zinc-800/50 rounded-xl">
-              <div><span className="text-slate-400">单号：</span><span className="font-mono font-bold">{detailModalItem.id}</span></div>
-              <div><span className="text-slate-400">类型：</span><span className="font-bold">{detailModalItem.productType}</span></div>
-              <div><span className="text-slate-400">名称：</span><span className="font-bold text-primary-600">{detailModalItem.productName}</span></div>
-              <div><span className="text-slate-400">数量：</span><span className="font-mono font-bold text-emerald-600">{detailModalItem.inboundCount}</span></div>
-              <div><span className="text-slate-400">入库日期：</span><span className="font-mono">{detailModalItem.inboundDate}</span></div>
-              <div><span className="text-slate-400">申请人：</span><span>{detailModalItem.submitter}</span></div>
-              <div><span className="text-slate-400">状态：</span><span className="font-bold">{detailModalItem.status}</span></div>
-              <div><span className="text-slate-400">审核人：</span><span>{detailModalItem.auditor || '—'}</span></div>
+            {/* Top Summary Banner Cards (MD3 4-Grid Layout) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="p-3.5 bg-slate-50 dark:bg-zinc-800/40 rounded-2xl border border-slate-200/70 dark:border-zinc-700/60 space-y-1">
+                <span className="text-slate-400 text-[11px]">入库单号 & 类型</span>
+                <div className="font-mono font-bold text-slate-900 dark:text-white text-xs">{detailModalItem.id}</div>
+                <div className="text-[11px] font-semibold text-primary-600">类型: {detailModalItem.productType}</div>
+              </div>
+
+              <div className="p-3.5 bg-slate-50 dark:bg-zinc-800/40 rounded-2xl border border-slate-200/70 dark:border-zinc-700/60 space-y-1">
+                <span className="text-slate-400 text-[11px]">产品名称与型号</span>
+                <div className="font-bold text-slate-900 dark:text-white truncate">{detailModalItem.productName}</div>
+                <div className="font-mono text-[11px] text-slate-500">{detailModalItem.productModel}</div>
+              </div>
+
+              <div className="p-3.5 bg-slate-50 dark:bg-zinc-800/40 rounded-2xl border border-slate-200/70 dark:border-zinc-700/60 space-y-1">
+                <span className="text-slate-400 text-[11px]">入库数量 & 申请人</span>
+                <div className="font-mono font-bold text-emerald-600 text-sm">
+                  {detailModalItem.inboundCount} {detailModalItem.productType === '软件' ? '套' : '台'}
+                </div>
+                <div className="text-[11px] text-slate-500">
+                  {detailModalItem.submitter} · <span className="font-mono">{detailModalItem.inboundDate}</span>
+                </div>
+              </div>
+
+              <div className="p-3.5 bg-slate-50 dark:bg-zinc-800/40 rounded-2xl border border-slate-200/70 dark:border-zinc-700/60 space-y-1">
+                <span className="text-slate-400 text-[11px]">审核人</span>
+                <div className="font-bold text-slate-900 dark:text-white truncate">
+                  {detailModalItem.auditor || '待财务审核'}
+                </div>
+                <div className="font-mono text-[11px] text-slate-400">
+                  {detailModalItem.auditTime || '尚未完成审核'}
+                </div>
+              </div>
             </div>
 
+            {/* 驳回说明 Alert (若被驳回) */}
             {detailModalItem.rejectReason && (
-              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl space-y-1">
-                <div className="font-bold">驳回说明：</div>
-                <div>{detailModalItem.rejectReason}</div>
+              <div className="p-3.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-200 rounded-2xl flex items-start gap-2.5">
+                <AlertCircle size={16} className="text-rose-600 shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <div className="font-bold">审核驳回原因说明：</div>
+                  <div className="text-[11px]">{detailModalItem.rejectReason}</div>
+                </div>
               </div>
             )}
 
-            <div className="flex justify-end pt-2 border-t border-slate-100 dark:border-zinc-800">
-              <button onClick={() => setDetailModalItem(null)} className="px-4 py-2 bg-slate-100 dark:bg-zinc-800 rounded-xl font-semibold">
-                关闭
-              </button>
+            {/* List Toolbar (Title & Search) */}
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-1">
+              <div className="font-bold text-slate-800 dark:text-zinc-200 text-xs flex items-center gap-2">
+                <Layers size={14} className="text-primary-500" />
+                <span>入库明细清单表格</span>
+                <span className="px-2 py-0.5 bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 rounded-full font-bold text-[10px]">
+                  共 {generatedDetailItems.length} 条明细
+                </span>
+                {detailSearchQuery && (
+                  <span className="text-slate-400 text-[10px]">
+                    (筛选结果: {filteredDetailItems.length} 条)
+                  </span>
+                )}
+              </div>
+
+              <div className="relative w-full sm:w-72">
+                <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={detailSearchQuery}
+                  onChange={(e) => {
+                    setDetailSearchQuery(e.target.value);
+                    setDetailCurrentPage(1);
+                  }}
+                  placeholder={
+                    detailModalItem.productType === '软件'
+                      ? '搜索软件名称/软件编号...'
+                      : detailModalItem.productType === '硬件'
+                      ? '搜索硬件名称/SN/流量卡号...'
+                      : '搜索设备名称/SN/码牌Id/流量卡号...'
+                  }
+                  className="w-full pl-8 pr-3 py-1.5 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 text-[11px]"
+                />
+              </div>
+            </div>
+
+            {/* List Table Container */}
+            <div className="border border-slate-200 dark:border-zinc-700 rounded-2xl overflow-hidden shadow-2xs max-h-72 overflow-y-auto">
+              <table className="w-full text-left text-[11px]">
+                <thead className="bg-slate-50 dark:bg-zinc-800 text-slate-500 font-semibold border-b border-slate-200 dark:border-zinc-700 sticky top-0 z-10">
+                  {detailModalItem.productType === '软件' ? (
+                    /* 1. 软件：软件名称、软件编号 */
+                    <tr>
+                      <th className="p-2.5 text-center w-12 font-mono whitespace-nowrap">序号</th>
+                      <th className="p-2.5 whitespace-nowrap">软件名称</th>
+                      <th className="p-2.5 font-mono whitespace-nowrap">软件编号</th>
+                    </tr>
+                  ) : detailModalItem.productType === '硬件' ? (
+                    /* 2. 硬件：硬件名称、硬件SN、流量卡号 */
+                    <tr>
+                      <th className="p-2.5 text-center w-12 font-mono whitespace-nowrap">序号</th>
+                      <th className="p-2.5 whitespace-nowrap">硬件名称</th>
+                      <th className="p-2.5 font-mono whitespace-nowrap">硬件SN</th>
+                      <th className="p-2.5 font-mono whitespace-nowrap">流量卡号</th>
+                    </tr>
+                  ) : (
+                    /* 3. 设备：设备名称、设备SN、码牌Id、流量卡号 */
+                    <tr>
+                      <th className="p-2.5 text-center w-12 font-mono whitespace-nowrap">序号</th>
+                      <th className="p-2.5 whitespace-nowrap">设备名称</th>
+                      <th className="p-2.5 font-mono whitespace-nowrap">设备SN</th>
+                      <th className="p-2.5 font-mono whitespace-nowrap">码牌Id</th>
+                      <th className="p-2.5 font-mono whitespace-nowrap">流量卡号</th>
+                    </tr>
+                  )}
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                  {paginatedDetailItems.length > 0 ? (
+                    paginatedDetailItems.map((item) => (
+                      <tr key={item.id} className="hover:bg-slate-50/60 dark:hover:bg-zinc-800/40">
+                        <td className="p-2.5 text-center font-mono text-slate-400 whitespace-nowrap">{item.index}</td>
+                        <td className="p-2.5 font-bold text-slate-900 dark:text-white whitespace-nowrap">{item.name}</td>
+                        {detailModalItem.productType === '软件' ? (
+                          <td className="p-2.5 font-mono text-primary-600 font-semibold whitespace-nowrap">{item.code}</td>
+                        ) : detailModalItem.productType === '硬件' ? (
+                          <>
+                            <td className="p-2.5 font-mono font-bold text-primary-600 dark:text-primary-400 whitespace-nowrap">
+                              {item.sn}
+                            </td>
+                            <td className="p-2.5 font-mono text-slate-600 dark:text-zinc-300 whitespace-nowrap">
+                              {item.simCardNo}
+                            </td>
+                          </>
+                        ) : (
+                          <>
+                            <td className="p-2.5 font-mono font-bold text-primary-600 dark:text-primary-400 whitespace-nowrap">
+                              {item.sn}
+                            </td>
+                            <td className="p-2.5 font-mono text-emerald-600 font-semibold whitespace-nowrap">
+                              {item.codeCardId}
+                            </td>
+                            <td className="p-2.5 font-mono text-slate-600 dark:text-zinc-300 whitespace-nowrap">
+                              {item.simCardNo}
+                            </td>
+                          </>
+                        )}
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan={5} className="p-8 text-center text-slate-400 italic">
+                        未匹配到相关入库明细条目
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Detail Pagination Bar */}
+            {filteredDetailItems.length > detailPageSize && (
+              <div className="pt-2">
+                <Pagination
+                  currentPage={detailCurrentPage}
+                  pageSize={detailPageSize}
+                  totalItems={filteredDetailItems.length}
+                  onPageChange={setDetailCurrentPage}
+                  onPageSizeChange={(size) => {
+                    setDetailPageSize(size);
+                    setDetailCurrentPage(1);
+                  }}
+                />
+              </div>
+            )}
+
+            {/* Modal Footer */}
+            <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-zinc-800">
+              <div className="text-slate-500 text-[11px]">
+                当前入库单包含 <strong className="text-slate-800 dark:text-zinc-200">{generatedDetailItems.length}</strong> 条明细条目
+              </div>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleExportSingleInboundDetail}
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold shadow-xs transition-colors cursor-pointer flex items-center gap-1.5"
+                >
+                  <Download size={14} />
+                  <span>导出明细清单</span>
+                </button>
+                {detailModalItem.status === '待审核' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = detailModalItem;
+                      setDetailModalItem(null);
+                      setAuditModalItem(target);
+                      setRejectReasonInput('');
+                      setModalError('');
+                    }}
+                    className="px-5 py-2 bg-primary-500 hover:bg-primary-600 text-white rounded-xl font-semibold shadow-xs cursor-pointer flex items-center gap-1.5 transition-colors"
+                  >
+                    <ClipboardCheck size={14} />
+                    <span>审核</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setDetailModalItem(null)}
+                  className="px-5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-300 rounded-xl font-semibold cursor-pointer transition-colors"
+                >
+                  关闭
+                </button>
+              </div>
             </div>
           </div>
         </div>

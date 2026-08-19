@@ -10,6 +10,8 @@ import ProductForm from './pages/Product/ProductForm';
 import ApplicationList from './pages/Application/ApplicationList';
 import AgentApplicationList from './pages/Application/AgentApplicationList';
 import MenuManagement from './pages/System/MenuManagement';
+import RoleManagement from './pages/System/RoleManagement';
+import UserManagement from './pages/System/UserManagement';
 import MerchantList from './pages/Merchant/MerchantList';
 import MerchantStatusUpdateRecord from './pages/Merchant/MerchantStatusUpdateRecord';
 import DepositModeConfig from './pages/Deposit/DepositModeConfig';
@@ -120,6 +122,8 @@ export default function App() {
           <Route path="system">
             <Route index element={<Navigate to="menu" replace />} />
             <Route path="menu" element={<MenuManagement />} />
+            <Route path="role" element={<RoleManagement />} />
+            <Route path="user" element={<UserManagement />} />
           </Route>
 
           <Route path="qr-code">
