@@ -1,5 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import * as XLSX from 'xlsx';
 import { useInventoryStore, HardwareListItem, HardwareUsageStatus } from '../../store/useInventoryStore';
 import { useProductArchiveStore } from '../../store/useProductArchiveStore';
 import Pagination from '../../components/ui/Pagination';
@@ -17,7 +18,14 @@ import {
   X,
   UploadCloud,
   FileDown,
-  HelpCircle
+  HelpCircle,
+  FileSpreadsheet,
+  Trash2,
+  Plus,
+  CheckCircle2,
+  FileUp,
+  Layers,
+  Sparkles,
 } from 'lucide-react';
 
 const TEAM_OPTIONS = [
@@ -46,6 +54,19 @@ const OPS_CENTER_OPTIONS = [
   '成都运营中心',
   '西安运营中心',
 ];
+
+export interface PendingTransferItem {
+  id: string;
+  transferType: '下拨' | '回拨';
+  hardwareType: string;
+  receiver: string;
+  startSn: string;
+  endSn: string;
+  count: number;
+  operator: string;
+  transferTime: string;
+  source: 'manual' | 'import';
+}
 
 // 多选下拉组件 (支持搜索与多选)
 const MultiSelectDropdown = ({
@@ -204,22 +225,18 @@ export default function HardwareList() {
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
   // ──── 批量划拨 Modal ────
+  const [transferTab, setTransferTab] = useState<'manual' | 'import'>('manual');
   const [transferType, setTransferType] = useState<'下拨' | '回拨'>('下拨');
   const [transferHardwareType, setTransferHardwareType] = useState(hardwareTypeOptions[0]);
   const [transferStartSn, setTransferStartSn] = useState('SN-HW-77001');
   const [transferEndSn, setTransferEndSn] = useState('SN-HW-77010');
   const [transferCount, setTransferCount] = useState<number>(10);
   const [transferReceiver, setTransferReceiver] = useState(TEAM_OPTIONS[0]);
-
-  const [pendingTransfers, setPendingTransfers] = useState<{
-    id: string;
-    hardwareType: string;
-    startSn: string;
-    endSn: string;
-    count: number;
-    receiver: string;
-    transferType: '下拨' | '回拨';
-  }[]>([]);
+  const [transferOperator, setTransferOperator] = useState(localStorage.getItem('user_name') || '系统操作员');
+  const [transferCustomTime, setTransferCustomTime] = useState(new Date().toISOString().slice(0, 19).replace('T', ' '));
+  const [pendingTransfers, setPendingTransfers] = useState<PendingTransferItem[]>([]);
+  const [importDragActive, setImportDragActive] = useState(false);
+  const transferFileInputRef = useRef<HTMLInputElement>(null);
 
   // ──── 3步导入硬件库存 Modal ────
   const [importStep, setImportStep] = useState<1 | 2 | 3>(1);
@@ -349,7 +366,137 @@ export default function HardwareList() {
     showToast(`已成功将 ${filteredList.length} 条硬件库存数据导出为表格！`, 'success');
   };
 
-  // 划拨逻辑
+  // ──── 划拨模板下载与表格解析导入 ────
+  const handleDownloadTransferTemplate = () => {
+    const headers = [
+      '划拨类型',
+      '硬件类型编号',
+      '接收团队账号',
+      '起始SN',
+      '结束SN',
+    ];
+    const sampleRows = [
+      ['下拨', 'AI 智能蓝牙枪型扫码器', '华南先锋团队', 'SN-HW-77001', 'SN-HW-77010'],
+      ['下拨', '智能人脸识别支付台式终端', '华东雷霆团队', 'SN-HW-88001', 'SN-HW-88005'],
+      ['回拨', '4G 无线云音响播报盒', '华中精英团队', 'SN-HW-99001', 'SN-HW-99020'],
+    ];
+
+    const ws = XLSX.utils.aoa_to_sheet([headers, ...sampleRows]);
+    ws['!cols'] = [
+      { wch: 12 }, // 划拨类型
+      { wch: 28 }, // 硬件类型编号
+      { wch: 20 }, // 接收团队账号
+      { wch: 18 }, // 起始SN
+      { wch: 18 }, // 结束SN
+    ];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '批量划拨导入模板');
+    XLSX.writeFile(wb, `硬件批量划拨导入模板_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    showToast('已成功下载【硬件批量划拨标准模板.xlsx】！', 'success');
+  };
+
+  const handleImportTransferFile = (file: File) => {
+    if (!file.name.match(/\.(xlsx|xls|csv)$/i)) {
+      showToast('仅支持上传 .xlsx、.xls 或 .csv 格式的表格文件！', 'error');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      try {
+        const bstr = evt.target?.result;
+        const wb = XLSX.read(bstr, { type: 'binary' });
+        const wsName = wb.SheetNames[0];
+        const ws = wb.Sheets[wsName];
+        const data = XLSX.utils.sheet_to_json<any>(ws, { header: 1 });
+
+        if (!data || data.length < 2) {
+          showToast('导入的表格内容为空或缺少表头，请参考下载的模板格式！', 'error');
+          return;
+        }
+
+        const headers = (data[0] as string[]).map((h) => (h || '').toString().trim());
+        const headerMap: Record<string, number> = {};
+        headers.forEach((h, idx) => {
+          if (h.includes('划拨类型') || h.includes('类型')) headerMap['transferType'] = idx;
+          if (h.includes('硬件类型') || h.includes('编号') || h.includes('名称') || h.includes('型号')) headerMap['hardwareType'] = idx;
+          if (h.includes('接收团队') || h.includes('团队') || h.includes('账号')) headerMap['receiver'] = idx;
+          if (h.includes('起始') || h.includes('开始')) headerMap['startSn'] = idx;
+          if (h.includes('结束') || h.includes('终止')) headerMap['endSn'] = idx;
+        });
+
+        const rows = data.slice(1);
+        const importedItems: PendingTransferItem[] = [];
+        let skippedCount = 0;
+        const currentLoginUser = localStorage.getItem('user_name') || '系统操作员';
+        const currentSystemTime = new Date().toLocaleString();
+
+        rows.forEach((row: any, rIdx) => {
+          if (!row || row.length === 0 || row.every((c: any) => c === undefined || c === '')) {
+            return;
+          }
+
+          const rawType = (row[headerMap['transferType'] ?? 0] || '下拨').toString().trim();
+          const tType: '下拨' | '回拨' = rawType.includes('回') ? '回拨' : '下拨';
+          const hwType = (row[headerMap['hardwareType'] ?? 1] || '智能终端外设').toString().trim();
+          const receiver = (row[headerMap['receiver'] ?? 2] || '华南先锋团队').toString().trim();
+          const startSn = (row[headerMap['startSn'] ?? 3] || '').toString().trim();
+          const endSn = (row[headerMap['endSn'] ?? 4] || startSn).toString().trim();
+          
+          // 划拨人和划拨时间由系统自动读取当前登录人员名称和导入系统时间
+          const op = currentLoginUser;
+          const tTime = currentSystemTime;
+
+          if (!startSn) {
+            skippedCount++;
+            return;
+          }
+
+          // 计算 SN 数量
+          let count = 1;
+          const matchStart = startSn.match(/\d+$/);
+          const matchEnd = endSn.match(/\d+$/);
+          if (matchStart && matchEnd) {
+            const startNum = parseInt(matchStart[0], 10);
+            const endNum = parseInt(matchEnd[0], 10);
+            if (endNum >= startNum) {
+              count = endNum - startNum + 1;
+            }
+          }
+
+          importedItems.push({
+            id: `HW-IMP-${Date.now()}-${rIdx}`,
+            transferType: tType,
+            hardwareType: hwType,
+            receiver,
+            startSn,
+            endSn,
+            count: Math.max(1, count),
+            operator: op,
+            transferTime: tTime,
+            source: 'import',
+          });
+        });
+
+        if (importedItems.length === 0) {
+          showToast('未能从表格中识别有效划拨数据，请检查起始SN等字段！', 'error');
+          return;
+        }
+
+        setPendingTransfers((prev) => [...prev, ...importedItems]);
+        showToast(
+          `成功解析并导入 ${importedItems.length} 笔划拨记录至待划拨清单！${skippedCount > 0 ? ` (跳过 ${skippedCount} 条无效行)` : ''}`,
+          'success'
+        );
+      } catch (err) {
+        console.error(err);
+        showToast('解析表格文件失败，请确保上传了标准的 .xlsx 或 .csv 文件！', 'error');
+      }
+    };
+    reader.readAsBinaryString(file);
+  };
+
+  // 手动添加待划拨记录
   const handleAddPendingTransfer = () => {
     if (!transferStartSn.trim() || !transferEndSn.trim()) {
       showToast('请输入起始 SN 与终止 SN 范围！', 'error');
@@ -362,9 +509,12 @@ export default function HardwareList() {
         hardwareType: transferHardwareType,
         startSn: transferStartSn.trim(),
         endSn: transferEndSn.trim(),
-        count: transferCount || 10,
+        count: transferCount || 1,
         receiver: transferReceiver,
         transferType: transferType,
+        operator: transferOperator.trim() || localStorage.getItem('user_name') || '系统操作员',
+        transferTime: transferCustomTime || new Date().toLocaleString(),
+        source: 'manual',
       },
     ]);
     setTransferStartSn('');
@@ -372,28 +522,60 @@ export default function HardwareList() {
     showToast('已添加到待划拨硬件清单！', 'success');
   };
 
+  // 确认提交所有待划拨记录 (同一批次共享单号，同类型自动归并号段)
   const handleSubmitBatchTransfer = () => {
     if (pendingTransfers.length === 0) {
       showToast('待划拨硬件清单为空，请先添加划拨明细！', 'error');
       return;
     }
 
-    pendingTransfers.forEach((pt) => {
-      addBatchTransfer({
-        transferType: pt.transferType,
+    const batchTransferId = `TRF-${Date.now().toString().slice(-8)}`;
+    const now = new Date().toLocaleString();
+
+    // 按 (硬件类型 + 划拨类型 + 接收团队) 归并为单条记录
+    const groupMap = new Map<string, typeof pendingTransfers>();
+    pendingTransfers.forEach((item) => {
+      const key = `${item.hardwareType}___${item.transferType}___${item.receiver}`;
+      if (!groupMap.has(key)) {
+        groupMap.set(key, []);
+      }
+      groupMap.get(key)!.push(item);
+    });
+
+    const recordsToSubmit: any[] = [];
+    groupMap.forEach((items) => {
+      const first = items[0];
+      const totalCount = items.reduce((sum, it) => sum + it.count, 0);
+      const segments = items.map((it) => ({
+        startSn: it.startSn,
+        endSn: it.endSn,
+        count: it.count,
+      }));
+
+      recordsToSubmit.push({
+        id: batchTransferId,
+        transferType: first.transferType,
         category: '硬件',
-        deviceType: pt.hardwareType as any,
-        productName: pt.hardwareType,
+        deviceType: first.hardwareType as any,
+        productName: first.hardwareType,
         productCode: 'HW-PROD-BATCH',
-        startSn: pt.startSn,
-        endSn: pt.endSn,
-        count: pt.count,
-        receiver: pt.receiver,
-        operator: localStorage.getItem('user_name') || '管理员',
+        segments: segments,
+        startSn: first.startSn,
+        endSn: items[items.length - 1].endSn || first.startSn,
+        count: totalCount,
+        receiver: first.receiver,
+        operator: first.operator || localStorage.getItem('user_name') || '系统操作员',
+        transferTime: first.transferTime || now,
       });
     });
 
-    showToast(`成功处理 ${pendingTransfers.length} 笔硬件划拨记录！数据已同步至【划拨记录】。`, 'success');
+    addBatchTransfer(recordsToSubmit);
+
+    const totalDevices = pendingTransfers.reduce((sum, item) => sum + item.count, 0);
+    showToast(
+      `成功提交划拨单【${batchTransferId}】！生成 ${recordsToSubmit.length} 条类型归并记录（合计划拨 ${totalDevices} 台设备），数据已同步至【划拨记录】。`,
+      'success'
+    );
     setPendingTransfers([]);
     setIsTransferModalOpen(false);
   };
@@ -876,157 +1058,373 @@ export default function HardwareList() {
       {/* 硬件批量划拨 Modal */}
       {isTransferModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-zinc-900 rounded-3xl border border-slate-200/90 dark:border-zinc-800 shadow-2xl max-w-3xl w-full p-6 space-y-5 text-xs">
+          <div className="bg-white dark:bg-zinc-900 rounded-3xl border border-slate-200/90 dark:border-zinc-800 shadow-2xl max-w-4xl w-full p-6 space-y-5 text-xs max-h-[90vh] overflow-y-auto">
+            {/* Modal Header */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800">
-              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
+              <div className="flex items-center gap-2.5">
                 <div className="p-2 bg-blue-500/10 text-blue-600 rounded-xl">
                   <ArrowRightLeft size={18} />
                 </div>
-                硬件批量划拨配置
-              </h3>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">硬件批量划拨配置</h3>
+                  <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
+                    支持通过表格模板批量导入或手动配置硬件【下拨 / 回拨】任务，添加至待划拨清单后统一确认生效
+                  </p>
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={() => setIsTransferModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                className="text-slate-400 hover:text-slate-600 transition-colors cursor-pointer p-1"
               >
                 <X size={18} />
               </button>
             </div>
 
-            <div className="p-4 bg-slate-50 dark:bg-zinc-800/40 rounded-2xl border border-slate-200/80 dark:border-zinc-700/60 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3.5">
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">划拨方向类型</label>
-                  <M3Select
-                    value={transferType}
-                    onChange={(val) => setTransferType(val as any)}
-                    options={[
-                      { value: '下拨', label: '下拨 (下发给团队)' },
-                      { value: '回拨', label: '回拨 (回收至库存)' },
-                    ]}
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">硬件类型/名称</label>
-                  <M3Select
-                    value={transferHardwareType}
-                    onChange={setTransferHardwareType}
-                    options={hardwareTypeOptions.map((h) => ({ value: h, label: h }))}
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">起始 SN 码</label>
-                  <input
-                    type="text"
-                    value={transferStartSn}
-                    onChange={(e) => setTransferStartSn(e.target.value)}
-                    placeholder="SN-HW-77001"
-                    className="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 font-mono font-bold"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">终止 SN 码</label>
-                  <input
-                    type="text"
-                    value={transferEndSn}
-                    onChange={(e) => setTransferEndSn(e.target.value)}
-                    placeholder="SN-HW-77010"
-                    className="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 font-mono font-bold"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">划拨数量(台)</label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={transferCount}
-                    onChange={(e) => setTransferCount(parseInt(e.target.value) || 1)}
-                    className="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 font-mono font-bold"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">接收团队</label>
-                  <M3Select
-                    value={transferReceiver}
-                    onChange={setTransferReceiver}
-                    options={TEAM_OPTIONS.map((t) => ({ value: t, label: t }))}
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end">
+            {/* Mode Switcher Tabs */}
+            <div className="flex items-center justify-between bg-slate-100 dark:bg-zinc-800/80 p-1.5 rounded-2xl">
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={handleAddPendingTransfer}
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl shadow-xs cursor-pointer"
+                  onClick={() => setTransferTab('manual')}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
+                    transferTab === 'manual'
+                      ? 'bg-white dark:bg-zinc-700 text-blue-600 dark:text-blue-400 shadow-xs'
+                      : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900'
+                  }`}
                 >
-                  + 添加到待划拨硬件清单
+                  <Plus size={14} />
+                  <span>方式一：手动表单配置划拨</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTransferTab('import')}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
+                    transferTab === 'import'
+                      ? 'bg-white dark:bg-zinc-700 text-blue-600 dark:text-blue-400 shadow-xs'
+                      : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900'
+                  }`}
+                >
+                  <FileSpreadsheet size={14} />
+                  <span>方式二：导入表格批量划拨</span>
+                  <span className="px-1.5 py-0.5 bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-200 text-[10px] font-bold rounded-full">
+                    推荐
+                  </span>
                 </button>
               </div>
+
+              {transferTab === 'import' && (
+                <button
+                  type="button"
+                  onClick={handleDownloadTransferTemplate}
+                  className="px-3 py-1.5 bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 text-blue-600 dark:text-blue-400 rounded-xl font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <FileDown size={14} />
+                  <span>下载标准导入模板 (.xlsx)</span>
+                </button>
+              )}
             </div>
 
-            <div className="space-y-2">
-              <div className="font-bold text-slate-800 dark:text-zinc-200 text-xs">
-                待提交划拨清单 ({pendingTransfers.length} 笔)
+            {/* Mode 1: Manual Form Configuration */}
+            {transferTab === 'manual' && (
+              <div className="p-4 bg-slate-50 dark:bg-zinc-800/40 rounded-2xl border border-slate-200/80 dark:border-zinc-700/60 space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3.5">
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                      <span className="text-rose-500 mr-0.5">*</span>划拨类型
+                    </label>
+                    <M3Select
+                      value={transferType}
+                      onChange={(val) => setTransferType(val as any)}
+                      options={[
+                        { value: '下拨', label: '下拨 (下发给团队)' },
+                        { value: '回拨', label: '回拨 (回收至总库存)' },
+                      ]}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                      <span className="text-rose-500 mr-0.5">*</span>硬件类型编号/名称
+                    </label>
+                    <M3Select
+                      value={transferHardwareType}
+                      onChange={setTransferHardwareType}
+                      options={hardwareTypeOptions.map((h) => ({ value: h, label: h }))}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                      <span className="text-rose-500 mr-0.5">*</span>接收团队账号/名称
+                    </label>
+                    <M3Select
+                      value={transferReceiver}
+                      onChange={setTransferReceiver}
+                      options={TEAM_OPTIONS.map((t) => ({ value: t, label: t }))}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">划拨数量(台)</label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={transferCount}
+                      onChange={(e) => setTransferCount(parseInt(e.target.value) || 1)}
+                      className="w-full px-3.5 py-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 font-mono font-bold"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3.5">
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                      <span className="text-rose-500 mr-0.5">*</span>起始 SN 码
+                    </label>
+                    <input
+                      type="text"
+                      value={transferStartSn}
+                      onChange={(e) => setTransferStartSn(e.target.value)}
+                      placeholder="SN-HW-77001"
+                      className="w-full px-3.5 py-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 font-mono font-bold"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                      <span className="text-rose-500 mr-0.5">*</span>结束 SN 码
+                    </label>
+                    <input
+                      type="text"
+                      value={transferEndSn}
+                      onChange={(e) => setTransferEndSn(e.target.value)}
+                      placeholder="SN-HW-77010"
+                      className="w-full px-3.5 py-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 font-mono font-bold"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">划拨人</label>
+                    <input
+                      type="text"
+                      value={transferOperator}
+                      onChange={(e) => setTransferOperator(e.target.value)}
+                      placeholder="操作人姓名"
+                      className="w-full px-3.5 py-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">划拨时间</label>
+                    <input
+                      type="text"
+                      value={transferCustomTime}
+                      onChange={(e) => setTransferCustomTime(e.target.value)}
+                      className="w-full px-3.5 py-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 font-mono text-[11px]"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-1">
+                  <button
+                    type="button"
+                    onClick={handleAddPendingTransfer}
+                    className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5 transition-colors"
+                  >
+                    <Plus size={14} />
+                    <span>添加到待划拨清单</span>
+                  </button>
+                </div>
               </div>
-              <div className="border border-slate-200 dark:border-zinc-700 rounded-2xl overflow-hidden max-h-48 overflow-y-auto">
-                <table className="w-full text-left">
-                  <thead className="bg-slate-50 dark:bg-zinc-800 text-slate-500 font-semibold border-b border-slate-200">
-                    <tr>
-                      <th className="p-2.5">类型</th>
-                      <th className="p-2.5">硬件名称</th>
-                      <th className="p-2.5 font-mono">SN范围</th>
-                      <th className="p-2.5 font-mono text-center">数量</th>
-                      <th className="p-2.5">接收团队</th>
-                      <th className="p-2.5 text-right">操作</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
-                    {pendingTransfers.map((item, idx) => (
-                      <tr key={item.id}>
-                        <td className="p-2.5 font-semibold text-blue-600">{item.transferType}</td>
-                        <td className="p-2.5 font-bold">{item.hardwareType}</td>
-                        <td className="p-2.5 font-mono text-[11px] text-slate-500">{item.startSn} ~ {item.endSn}</td>
-                        <td className="p-2.5 font-mono font-bold text-center">{item.count} 台</td>
-                        <td className="p-2.5 font-medium">{item.receiver}</td>
-                        <td className="p-2.5 text-right">
-                          <button
-                            type="button"
-                            onClick={() => setPendingTransfers(pendingTransfers.filter((_, i) => i !== idx))}
-                            className="text-rose-600 hover:underline cursor-pointer"
-                          >
-                            移除
-                          </button>
-                        </td>
+            )}
+
+            {/* Mode 2: Excel / CSV Template Import */}
+            {transferTab === 'import' && (
+              <div className="p-4 bg-slate-50 dark:bg-zinc-800/40 rounded-2xl border border-slate-200/80 dark:border-zinc-700/60 space-y-4">
+                {/* Upload Dropzone */}
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setImportDragActive(true);
+                  }}
+                  onDragLeave={() => setImportDragActive(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setImportDragActive(false);
+                    if (e.dataTransfer.files?.[0]) {
+                      handleImportTransferFile(e.dataTransfer.files[0]);
+                    }
+                  }}
+                  onClick={() => transferFileInputRef.current?.click()}
+                  className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all ${
+                    importDragActive
+                      ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/30 scale-[0.99]'
+                      : 'border-slate-300 dark:border-zinc-700 hover:border-blue-400 bg-white dark:bg-zinc-900/60'
+                  }`}
+                >
+                  <input
+                    ref={transferFileInputRef}
+                    type="file"
+                    accept=".xlsx,.xls,.csv"
+                    className="hidden"
+                    onChange={(e) => {
+                      if (e.target.files?.[0]) {
+                        handleImportTransferFile(e.target.files[0]);
+                      }
+                      e.target.value = '';
+                    }}
+                  />
+                  <div className="w-12 h-12 mx-auto mb-2.5 rounded-2xl bg-blue-50 dark:bg-blue-950/60 flex items-center justify-center text-blue-600 dark:text-blue-400 shadow-xs">
+                    <UploadCloud size={24} />
+                  </div>
+                  <div className="font-bold text-slate-800 dark:text-zinc-200 text-sm">
+                    点击选择表格文件，或将文件拖拽至此处
+                  </div>
+                  <div className="text-slate-400 dark:text-zinc-500 text-[11px] mt-1">
+                    支持 <span className="font-semibold text-blue-600">.xlsx</span>、<span className="font-semibold text-blue-600">.xls</span>、<span className="font-semibold text-blue-600">.csv</span> 格式表格文件，导入后将自动提取划拨记录并追加到下方清单
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Pending Transfers Area */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <div className="font-bold text-slate-800 dark:text-zinc-200 text-xs flex items-center gap-2">
+                  <Layers size={14} className="text-primary-500" />
+                  <span>待提交划拨清单</span>
+                  <span className="px-2 py-0.5 bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 rounded-full font-bold">
+                    {pendingTransfers.length} 笔
+                  </span>
+                  <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 rounded-full font-bold">
+                    合计 {pendingTransfers.reduce((sum, item) => sum + item.count, 0)} 台
+                  </span>
+                </div>
+                {pendingTransfers.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setPendingTransfers([])}
+                    className="text-rose-600 hover:text-rose-700 text-xs font-semibold hover:underline flex items-center gap-1 cursor-pointer"
+                  >
+                    <Trash2 size={12} />
+                    清空待划拨清单
+                  </button>
+                )}
+              </div>
+
+              <div className="border border-slate-200 dark:border-zinc-700 rounded-2xl overflow-hidden max-h-56 overflow-y-auto shadow-2xs">
+                {pendingTransfers.length > 0 ? (
+                  <table className="w-full text-left text-[11px]">
+                    <thead className="bg-slate-50 dark:bg-zinc-800 text-slate-500 font-semibold border-b border-slate-200 dark:border-zinc-700 sticky top-0 z-10">
+                      <tr>
+                        <th className="p-2.5">划拨类型</th>
+                        <th className="p-2.5">硬件类型编号/名称</th>
+                        <th className="p-2.5">接收团队账号/名称</th>
+                        <th className="p-2.5 font-mono">SN范围</th>
+                        <th className="p-2.5 font-mono text-center">数量</th>
+                        <th className="p-2.5">划拨人</th>
+                        <th className="p-2.5 font-mono">划拨时间</th>
+                        <th className="p-2.5 text-center">来源</th>
+                        <th className="p-2.5 text-right">操作</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                      {pendingTransfers.map((item, idx) => (
+                        <tr key={item.id} className="hover:bg-slate-50/60 dark:hover:bg-zinc-800/40">
+                          <td className="p-2.5">
+                            <span
+                              className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${
+                                item.transferType === '下拨'
+                                  ? 'bg-blue-500/10 text-blue-600 border border-blue-500/20'
+                                  : 'bg-amber-500/10 text-amber-600 border border-amber-500/20'
+                              }`}
+                            >
+                              {item.transferType}
+                            </span>
+                          </td>
+                          <td className="p-2.5 font-bold text-slate-800 dark:text-zinc-200">{item.hardwareType}</td>
+                          <td className="p-2.5 font-medium text-slate-700 dark:text-zinc-300">{item.receiver}</td>
+                          <td className="p-2.5 font-mono text-[10px] text-slate-500 dark:text-zinc-400">
+                            {item.startSn} ~ {item.endSn}
+                          </td>
+                          <td className="p-2.5 font-mono font-bold text-center text-blue-600 dark:text-blue-400">
+                            {item.count} 台
+                          </td>
+                          <td className="p-2.5 text-slate-600 dark:text-zinc-400">{item.operator}</td>
+                          <td className="p-2.5 font-mono text-[10px] text-slate-400">{item.transferTime}</td>
+                          <td className="p-2.5 text-center">
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[9px] font-semibold ${
+                                item.source === 'import'
+                                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                  : 'bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-400'
+                              }`}
+                            >
+                              {item.source === 'import' ? '表格导入' : '手动配置'}
+                            </span>
+                          </td>
+                          <td className="p-2.5 text-right whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => setPendingTransfers(pendingTransfers.filter((_, i) => i !== idx))}
+                              className="text-rose-600 hover:text-rose-700 font-semibold hover:underline cursor-pointer"
+                            >
+                              移除
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  <div className="p-8 text-center text-slate-400 italic space-y-1">
+                    <FileSpreadsheet size={28} className="mx-auto text-slate-300 dark:text-zinc-600 mb-1" />
+                    <div>暂无待划拨硬件数据</div>
+                    <div className="text-[11px] text-slate-400 font-normal">
+                      请通过上方【手动表单配置】或【导入表格批量划拨】添加数据至此区域
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100 dark:border-zinc-800">
-              <button
-                type="button"
-                onClick={() => setIsTransferModalOpen(false)}
-                className="px-4 py-2 bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 rounded-xl font-semibold cursor-pointer"
-              >
-                取消
-              </button>
-              <button
-                type="button"
-                onClick={handleSubmitBatchTransfer}
-                className="px-5 py-2 bg-primary-500 text-white rounded-xl font-semibold shadow-xs hover:bg-primary-600 transition-colors cursor-pointer"
-              >
-                确认提交划拨
-              </button>
+            {/* Modal Footer */}
+            <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-zinc-800">
+              <div className="text-slate-500 text-[11px]">
+                {pendingTransfers.length > 0 ? (
+                  <span>
+                    已就绪 <strong className="text-slate-800 dark:text-zinc-200">{pendingTransfers.length}</strong> 笔划拨明细，共计{' '}
+                    <strong className="text-blue-600">
+                      {pendingTransfers.reduce((sum, item) => sum + item.count, 0)}
+                    </strong>{' '}
+                    台设备
+                  </span>
+                ) : (
+                  <span>请先添加待划拨明细</span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setIsTransferModalOpen(false)}
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-300 rounded-xl font-semibold cursor-pointer transition-colors"
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  disabled={pendingTransfers.length === 0}
+                  onClick={handleSubmitBatchTransfer}
+                  className="px-5 py-2 bg-primary-500 text-white rounded-xl font-semibold shadow-xs hover:bg-primary-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer flex items-center gap-1.5"
+                >
+                  <CheckCircle2 size={15} />
+                  <span>
+                    确认划拨 ({pendingTransfers.length} 笔 · 共 {pendingTransfers.reduce((sum, item) => sum + item.count, 0)} 台)
+                  </span>
+                </button>
+              </div>
             </div>
           </div>
         </div>

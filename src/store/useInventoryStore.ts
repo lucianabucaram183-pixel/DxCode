@@ -105,6 +105,12 @@ export interface InboundAuditItem {
   detailRows: Partial<DeviceItem>[]; // 表格包含的明细行数据
 }
 
+export interface TransferSegmentItem {
+  startSn?: string;
+  endSn?: string;
+  count: number;
+}
+
 export interface TransferRecordItem {
   id: string;
   transferType: '下拨' | '回拨';
@@ -112,6 +118,7 @@ export interface TransferRecordItem {
   deviceType?: DeviceType;
   productName?: string; // 软件产品名称 / 硬件类型
   productCode?: string; // 软件产品编号 (新增)
+  segments?: TransferSegmentItem[]; // 包含的多个号段(支持非连号)
   startSn?: string;
   endSn?: string;
   count: number;
@@ -150,7 +157,7 @@ interface InventoryState {
   approveInboundAudit: (id: string, auditor: string) => void;
   rejectInboundAudit: (id: string, auditor: string, reason: string) => void;
   editAndResubmitInboundAudit: (id: string, updated: Partial<InboundAuditItem>) => void;
-  addBatchTransfer: (record: Omit<TransferRecordItem, 'id' | 'transferTime'>) => void;
+  addBatchTransfer: (record: (Omit<TransferRecordItem, 'id' | 'transferTime'> & { id?: string; transferTime?: string }) | TransferRecordItem[]) => void;
   addSoftwareItems: (newItems: SoftwareListItem[]) => void;
   addHardwareItems: (newItems: HardwareListItem[]) => void;
 }
@@ -353,6 +360,38 @@ const generateMockTransferRecords = (): TransferRecordItem[] => {
     const soft = softwarePresets[i % softwarePresets.length];
     const hard = hardwarePresets[i % hardwarePresets.length];
 
+    // 为部分记录模拟多段非连号数据
+    let segments: TransferSegmentItem[] | undefined = undefined;
+    let startSn: string | undefined = undefined;
+    let endSn: string | undefined = undefined;
+    let count = 10;
+
+    if (cat !== '软件') {
+      if (i % 4 === 0) {
+        // 多号段非连号示例
+        const baseNum = 77000 + i * 20;
+        segments = [
+          { startSn: `SN-HW-${baseNum}`, endSn: `SN-HW-${baseNum + 4}`, count: 5 },
+          { startSn: `SN-HW-${baseNum + 8}`, endSn: `SN-HW-${baseNum + 8}`, count: 1 },
+          { startSn: `SN-HW-${baseNum + 15}`, endSn: `SN-HW-${baseNum + 20}`, count: 6 },
+        ];
+        count = 12;
+        startSn = `SN-HW-${baseNum}`;
+        endSn = `SN-HW-${baseNum + 20}`;
+      } else {
+        // 单号段示例
+        const baseNum = 77000 + i * 10;
+        segments = [
+          { startSn: `SN-HW-${baseNum}`, endSn: `SN-HW-${baseNum + 9}`, count: 10 }
+        ];
+        startSn = `SN-HW-${baseNum}`;
+        endSn = `SN-HW-${baseNum + 9}`;
+        count = 10;
+      }
+    } else {
+      count = (i % 4 + 1) * 10;
+    }
+
     list.push({
       id: `TRF-20260805-${pad}`,
       transferType: i % 2 === 1 ? '下拨' : '回拨',
@@ -360,9 +399,10 @@ const generateMockTransferRecords = (): TransferRecordItem[] => {
       deviceType: cat === '设备' ? deviceTypes[i % deviceTypes.length] : undefined,
       productName: cat === '软件' ? soft.name : cat === '硬件' ? hard : `划拨测试包 #${i}`,
       productCode: cat === '软件' ? soft.code : undefined,
-      startSn: cat !== '软件' ? `SN-HW-${77000 + i * 10}` : undefined,
-      endSn: cat !== '软件' ? `SN-HW-${77000 + i * 10 + 9}` : undefined,
-      count: cat === '软件' ? (i % 4 + 1) * 10 : 10,
+      segments,
+      startSn,
+      endSn,
+      count,
       receiver: teams[i % teams.length],
       operator: i % 2 === 0 ? '张管理员' : '李管理员',
       transferTime: `2026-08-05 ${((i % 12) + 8).toString().padStart(2, '0')}:${((i * 7) % 60).toString().padStart(2, '0')}:00`
@@ -377,14 +417,14 @@ const generateMockBindRecords = (): BindRecordItem[] => {
     const pad = i.toString().padStart(3, '0');
     list.push({
       id: `BND-20260805-${pad}`,
-      category: i % 2 === 0 ? '设备' : '硬件',
+      category: i % 2 === 1 ? '设备' : '硬件',
       deviceSn: `SN-HW-${77000 + i}`,
       merchantName: `广州市粤食悦味餐饮第${i}门店`,
-      merchantNo: `M00${18000 + i}`,
+      merchantNo: `MCH-${(90000000 + i * 123).toString()}`,
       actionType: i % 3 === 0 ? '解绑' : '绑定',
-      operator: salesmen[i % salesmen.length].name,
-      actionTime: `2026-08-05 ${((i % 12) + 8).toString().padStart(2, '0')}:15:00`,
-      remark: i % 3 === 0 ? '商户更换硬件外设装备' : '完成硬件设备绑定与激活'
+      operator: '王操作员',
+      actionTime: `2026-08-05 ${((i % 10) + 9).toString().padStart(2, '0')}:30:00`,
+      remark: i % 3 === 0 ? '商户解约设备回收' : '商户入网初次绑定'
     });
   }
   return list;
@@ -467,11 +507,23 @@ export const useInventoryStore = create<InventoryState>((set) => ({
   },
 
   addBatchTransfer: (rec) => {
-    const id = `TRF-${Date.now().toString().slice(-8)}`;
     const now = new Date().toLocaleString();
-    set((state) => ({
-      transferRecords: [{ ...rec, id, transferTime: now }, ...state.transferRecords],
-    }));
+    if (Array.isArray(rec)) {
+      const defaultId = `TRF-${Date.now().toString().slice(-8)}`;
+      const formatted: TransferRecordItem[] = rec.map((r) => ({
+        ...r,
+        id: r.id || defaultId,
+        transferTime: r.transferTime || now,
+      }));
+      set((state) => ({
+        transferRecords: [...formatted, ...state.transferRecords],
+      }));
+    } else {
+      const id = rec.id || `TRF-${Date.now().toString().slice(-8)}`;
+      set((state) => ({
+        transferRecords: [{ ...rec, id, transferTime: rec.transferTime || now }, ...state.transferRecords],
+      }));
+    }
   },
 
   addSoftwareItems: (newItems) => {
