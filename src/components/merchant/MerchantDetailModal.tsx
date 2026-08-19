@@ -28,8 +28,8 @@ export interface Merchant {
   wechatMerchantId?: string; // 微信子商户号
   alipayMerchantId?: string; // 支付宝子商户号
   unionpayMerchantId?: string; // 银联商户号
-  coverTime?: string; // 三方信息覆盖时间
-  coverOperator?: string; // 三方信息覆盖操作人
+  /** 审核/覆盖操作审计记录（只写不展示，为将来审计留底） */
+  auditRecords?: { time: string; content: string; operator: string }[];
 }
 
 const maskName = (text: string) => {
