@@ -320,24 +320,24 @@ export default function SyncThirdPartyModal({ open, onClose, selectedMerchants }
     }
     if (task.state === 'running') {
       return (
-        <span className="inline-flex items-center gap-1 text-xs text-blue-600">
-          <Loader2 size={12} className="animate-spin" />
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600">
+          <svg className="h-3.5 w-3.5 animate-spin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" fill="none" opacity="0.3"/><path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round"/></svg>
           {label}中
         </span>
       );
     }
     if (task.state === 'success') {
       return (
-        <span className="inline-flex items-center gap-1 text-xs text-green-600">
-          <CheckCircle2 size={12} />
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-green-600">
+          <CheckCircle2 size={14} />
           {label}成功
         </span>
       );
     }
     return (
       <div className="text-xs text-red-600">
-        <div className="inline-flex items-center gap-1 font-medium">
-          <AlertCircle size={12} />
+        <div className="inline-flex items-center gap-1.5 font-medium">
+          <AlertCircle size={14} />
           {label}失败
         </div>
         {task.reason && <div className="mt-0.5 text-red-500 leading-snug">{task.reason}</div>}
@@ -348,33 +348,33 @@ export default function SyncThirdPartyModal({ open, onClose, selectedMerchants }
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[10000] flex items-center justify-center">
+    <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
       {/* 遮罩 */}
-      <div className="absolute inset-0 bg-black/40" onClick={isComplete ? onClose : undefined} />
+      <div className="absolute inset-0" onClick={isComplete ? onClose : undefined} />
 
       {/* 弹窗主体 */}
-      <div className="relative bg-white rounded-xl shadow-2xl w-[860px] max-h-[88vh] flex flex-col">
+      <div className="relative bg-white rounded-[28px] shadow-2xl w-[860px] max-h-[90vh] flex flex-col dark:bg-zinc-900">
         {/* 标题栏 */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-          <h3 className="text-base font-semibold text-gray-800">同步三方商户信息（网关查询轮询）</h3>
+        <div className="flex items-center justify-between px-8 py-5 border-b border-gray-100 dark:border-zinc-800">
+          <h3 className="text-lg font-semibold tracking-tight text-gray-900 dark:text-zinc-50">同步三方商户信息（网关查询轮询）</h3>
           {isComplete && (
-            <button onClick={onClose} className="text-gray-400 hover:text-gray-600 transition-colors">
-              <X size={18} />
+            <button onClick={onClose} className="rounded-full p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-300">
+              <X size={20} />
             </button>
           )}
         </div>
 
         {/* 进度区（总进度：已完成商户数 / 总商户数） */}
-        <div className="px-6 py-4 border-b border-gray-100">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm text-gray-600">
+        <div className="px-8 py-5 border-b border-gray-100 dark:border-zinc-800">
+          <div className="flex items-center justify-between mb-2.5">
+            <span className="text-sm font-medium text-gray-600 dark:text-zinc-400">
               正在轮询三方支付网关状态（总进度）：已完成 {doneCount} / 共 {selectedMerchants.length} 家
             </span>
-            <span className={`text-sm font-medium ${isComplete ? 'text-green-600' : 'text-primary-500'}`}>
+            <span className={`text-sm font-semibold ${isComplete ? 'text-green-600' : 'text-primary-500'}`}>
               {progress}%
             </span>
           </div>
-          <div className="w-full h-2.5 bg-gray-100 rounded-full overflow-hidden">
+          <div className="w-full h-2.5 bg-gray-100 rounded-full overflow-hidden dark:bg-zinc-700">
             <div
               className={`h-full rounded-full transition-all duration-500 ease-out ${
                 isComplete ? 'bg-green-500' : 'bg-primary-500'
@@ -383,31 +383,31 @@ export default function SyncThirdPartyModal({ open, onClose, selectedMerchants }
             />
           </div>
           {isComplete && (
-            <div className="mt-2 flex items-center gap-3 text-xs">
-              <span className="flex items-center gap-1 text-green-600">
+            <div className="mt-3 flex items-center gap-3 text-xs">
+              <span className="flex items-center gap-1.5 rounded-full bg-green-50 px-2.5 py-1 font-medium text-green-600 dark:bg-green-900/20">
                 <CheckCircle2 size={14} /> 完成
               </span>
-              <span className="text-gray-500">
-                共计 {results.length} 家，异常失败 <span className="text-red-600 font-medium">{failedResults.length}</span> 家
+              <span className="text-gray-500 dark:text-zinc-400">
+                共计 {results.length} 家，异常失败 <span className="font-medium text-red-600">{failedResults.length}</span> 家
               </span>
             </div>
           )}
         </div>
 
         {/* 结果表格 */}
-        <div className="px-6 py-4 overflow-y-auto">
+        <div className="px-8 py-6 overflow-y-auto">
           {results.length === 0 ? (
-            <div className="text-center text-gray-400 text-sm py-8">等待开始...</div>
+            <div className="text-center text-gray-400 text-sm py-12">等待开始...</div>
           ) : (
-            <div className="border border-gray-200 rounded-lg overflow-hidden">
+            <div className="border border-gray-200 rounded-2xl overflow-hidden shadow-sm dark:border-zinc-700">
               <table className="w-full text-xs">
-                <thead className="bg-gray-50 text-gray-600">
-                  <tr className="border-b border-gray-200">
-                    <th className="text-left font-medium px-3 py-2 w-8">#</th>
-                    <th className="text-left font-medium px-3 py-2">商户</th>
-                    <th className="text-left font-medium px-3 py-2">微信AppID配置</th>
-                    <th className="text-left font-medium px-3 py-2">兴业报备</th>
-                    <th className="text-left font-medium px-3 py-2">支付宝终端绑定</th>
+                <thead className="bg-gray-50/80 backdrop-blur-sm text-gray-600 dark:bg-zinc-800/80 dark:text-zinc-300">
+                  <tr className="border-b border-gray-200 dark:border-zinc-700">
+                    <th className="text-left font-semibold px-4 py-3 w-10">#</th>
+                    <th className="text-left font-semibold px-4 py-3">商户</th>
+                    <th className="text-left font-semibold px-4 py-3">微信AppID配置</th>
+                    <th className="text-left font-semibold px-4 py-3">兴业报备</th>
+                    <th className="text-left font-semibold px-4 py-3">支付宝终端绑定</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -416,34 +416,34 @@ export default function SyncThirdPartyModal({ open, onClose, selectedMerchants }
                     return (
                       <tr
                         key={r.id}
-                        className={`border-b border-gray-100 last:border-0 ${
-                          failed ? 'bg-red-50/60' : ''
+                        className={`border-b border-gray-100 last:border-0 transition-colors dark:border-zinc-800 dark:hover:bg-zinc-800/50 ${
+                          failed ? 'bg-red-50/70' : 'hover:bg-gray-50'
                         }`}
                       >
-                        <td className="px-3 py-2 text-gray-400">{idx + 1}</td>
-                        <td className="px-3 py-2">
-                          <div className="font-medium text-gray-800">{r.merchantName}</div>
+                        <td className="px-4 py-3 text-gray-400">{idx + 1}</td>
+                        <td className="px-4 py-3">
+                          <div className="font-medium text-gray-800 dark:text-zinc-100">{r.merchantName}</div>
                           <div className="text-gray-400">{r.merchantId}</div>
                           <div className="text-gray-400">设备：{r.deviceInfo || '-'}</div>
                           {!r.coverOk && (
                             <div className="mt-0.5 text-red-600 leading-snug">{r.coverReason}</div>
                           )}
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="px-4 py-3">
                           {r.coverOk ? (
                             <TaskBadge task={r.wechat} label="配置" />
                           ) : (
                             <span className="text-xs text-gray-400">—</span>
                           )}
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="px-4 py-3">
                           {r.coverOk ? (
                             <TaskBadge task={r.xingye} label="报备" />
                           ) : (
                             <span className="text-xs text-gray-400">—</span>
                           )}
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="px-4 py-3">
                           {!r.coverOk ? (
                             <span className="text-xs text-gray-400">—</span>
                           ) : !r.needAlipay ? (
@@ -462,14 +462,14 @@ export default function SyncThirdPartyModal({ open, onClose, selectedMerchants }
         </div>
 
         {/* 日志区域（折叠在底部，可滚动） */}
-        <div className="px-6 pb-3">
+        <div className="px-8 pb-2">
           <details className="group">
-            <summary className="cursor-pointer text-xs text-gray-500 select-none mb-1">
+            <summary className="cursor-pointer text-xs font-medium text-gray-500 select-none mb-2 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-zinc-200">
               查看处理日志 ({logs.length})
             </summary>
             <div
               ref={logsEndRef}
-              className="bg-gray-50 rounded-lg p-3 h-[140px] overflow-y-auto font-mono text-xs leading-relaxed"
+              className="bg-gray-50 rounded-2xl p-4 h-[140px] overflow-y-auto font-mono text-xs leading-relaxed dark:bg-zinc-800/60"
             >
               {logs.length === 0 && <div className="text-gray-400">等待开始...</div>}
               {logs.map((log, idx) => (
@@ -482,15 +482,15 @@ export default function SyncThirdPartyModal({ open, onClose, selectedMerchants }
         </div>
 
         {/* 底部：异常批量勾选 + 导出 */}
-        <div className="px-6 py-4 border-t border-gray-100 flex items-center justify-between">
+        <div className="px-8 py-4 border-t border-gray-100 flex items-center justify-between dark:border-zinc-800">
           <div className="flex items-center gap-3">
-            <label className="flex items-center gap-1.5 text-xs text-gray-600 cursor-pointer">
+            <label className="flex items-center gap-2 text-xs font-medium text-gray-600 cursor-pointer dark:text-zinc-300">
               <input
                 type="checkbox"
                 checked={failedResults.length > 0 && failedResults.every((r) => r.selected)}
                 onChange={toggleSelectAllFailed}
                 disabled={!isComplete || failedResults.length === 0}
-                className="w-3.5 h-3.5 accent-primary-500"
+                className="w-4 h-4 rounded accent-primary-500"
               />
               全选失败项
             </label>
@@ -498,14 +498,14 @@ export default function SyncThirdPartyModal({ open, onClose, selectedMerchants }
               已勾选 {results.filter((r) => r.selected).length} / 失败 {failedResults.length} 家
             </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             <button
               onClick={exportFailedCsv}
               disabled={!isComplete || results.filter((r) => r.selected && isResultFailed(r)).length === 0}
-              className={`px-4 py-2 rounded-lg text-sm transition-colors flex items-center gap-1.5 ${
+              className={`px-4 py-2 rounded-full text-sm font-medium transition-all flex items-center gap-1.5 ${
                 isComplete && results.filter((r) => r.selected && isResultFailed(r)).length > 0
-                  ? 'bg-orange-500 hover:bg-orange-600 text-white'
-                  : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                  ? 'bg-orange-500 hover:bg-orange-600 text-white shadow-sm'
+                  : 'bg-gray-100 text-gray-400 cursor-not-allowed dark:bg-zinc-800'
               }`}
             >
               <Download size={14} />
@@ -514,10 +514,10 @@ export default function SyncThirdPartyModal({ open, onClose, selectedMerchants }
             <button
               onClick={onClose}
               disabled={!isComplete}
-              className={`px-5 py-2 rounded-lg text-sm transition-colors ${
+              className={`px-6 py-2 rounded-full text-sm font-medium transition-all ${
                 isComplete
-                  ? 'bg-gray-100 hover:bg-gray-200 text-gray-700'
-                  : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                  ? 'bg-gray-100 hover:bg-gray-200 text-gray-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-200'
+                  : 'bg-gray-100 text-gray-400 cursor-not-allowed dark:bg-zinc-800'
               }`}
             >
               关闭
