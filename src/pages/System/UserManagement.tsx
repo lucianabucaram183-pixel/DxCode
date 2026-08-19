@@ -118,6 +118,11 @@ export default function UserManagement() {
     setViewPermUser,
     openViewPermModal,
     userEffectivePermData,
+    allUnifiedModules,
+    viewPermSearchKeyword,
+    setViewPermSearchKeyword,
+    viewPermOnlyGranted,
+    setViewPermOnlyGranted,
   } = useUserViewModel();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -134,6 +139,73 @@ export default function UserManagement() {
   const roleMultiSelectOptions = React.useMemo(() => {
     return roles.map((r) => ({ value: r.name, label: r.name }));
   }, [roles]);
+
+  // 权限查看过滤后的模块列表
+  const filteredViewPermModules = React.useMemo(() => {
+    if (!userEffectivePermData) return [];
+    const isSuper = userEffectivePermData.isSuperAdmin;
+    const q = viewPermSearchKeyword.toLowerCase().trim();
+
+    return allUnifiedModules
+      .map((mod) => {
+        // 过滤子菜单
+        const filteredItems = mod.items
+          .map((item) => {
+            const hasMenuAccess =
+              isSuper || userEffectivePermData.menus.has(item.path);
+
+            const grantedButtons = item.buttons.filter(
+              (b) => isSuper || userEffectivePermData.buttons.has(b.key)
+            );
+            const visibleFields = item.fields.filter(
+              (f) =>
+                isSuper ||
+                userEffectivePermData.fields[item.path]?.has(f.key)
+            );
+
+            // 如果仅展示已授权，且菜单不可访问且无按钮/字段，则跳过
+            if (
+              viewPermOnlyGranted &&
+              !hasMenuAccess &&
+              grantedButtons.length === 0 &&
+              visibleFields.length === 0
+            ) {
+              return null;
+            }
+
+            // 搜索关键字匹配
+            if (q) {
+              const isMatch =
+                item.name.toLowerCase().includes(q) ||
+                mod.moduleName.toLowerCase().includes(q) ||
+                grantedButtons.some((b) => b.name.toLowerCase().includes(q)) ||
+                visibleFields.some((f) => f.name.toLowerCase().includes(q));
+              if (!isMatch) return null;
+            }
+
+            return {
+              ...item,
+              hasMenuAccess,
+              grantedButtons,
+              visibleFields,
+            };
+          })
+          .filter(Boolean);
+
+        if (filteredItems.length === 0) return null;
+
+        return {
+          ...mod,
+          items: filteredItems,
+        };
+      })
+      .filter(Boolean);
+  }, [
+    allUnifiedModules,
+    userEffectivePermData,
+    viewPermSearchKeyword,
+    viewPermOnlyGranted,
+  ]);
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
@@ -903,11 +975,12 @@ export default function UserManagement() {
       )}
 
       {/* ────────────────────────────────────────────────────────────────────────── */}
-      {/* MODAL 5: 员工权限综合查看 */}
+      {/* MODAL 5: 员工权限综合查看 (一体化三合一：纯中文展示，与角色配置完全一致) */}
       {/* ────────────────────────────────────────────────────────────────────────── */}
       {viewPermUser && userEffectivePermData && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-zinc-900 rounded-3xl border border-slate-200/90 dark:border-zinc-800 shadow-2xl max-w-3xl w-full p-6 space-y-4 text-xs max-h-[85vh] flex flex-col">
+          <div className="bg-white dark:bg-zinc-900 rounded-3xl border border-slate-200/90 dark:border-zinc-800 shadow-2xl max-w-4xl w-full p-6 space-y-4 text-xs max-h-[92vh] flex flex-col">
+            {/* Header */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 bg-primary-500/10 text-primary-600 rounded-xl">
@@ -916,7 +989,7 @@ export default function UserManagement() {
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                      员工综合权限清单 [{viewPermUser.name}]
+                      员工权限查看【{viewPermUser.name}】
                     </h3>
                     <span className="font-mono text-slate-400">({viewPermUser.account})</span>
                     {userEffectivePermData.isSuperAdmin && (
@@ -926,7 +999,7 @@ export default function UserManagement() {
                     )}
                   </div>
                   <p className="text-[11px] text-slate-400 mt-0.5">
-                    展示该员工绑定角色【{viewPermUser.roles.join(', ') || '无'}】合并（取并集）后的完整权限视图
+                    绑定角色：<strong>{viewPermUser.roles.join(', ') || '未绑定角色'}</strong>；展示合并（取并集）后的完整菜单、功能按钮与数据字段权限
                   </p>
                 </div>
               </div>
@@ -939,59 +1012,180 @@ export default function UserManagement() {
               </button>
             </div>
 
-            {/* Permissions Summary Pills */}
-            <div className="grid grid-cols-3 gap-3">
-              <div className="p-3 bg-slate-50 dark:bg-zinc-800/50 rounded-2xl border border-slate-200/60 dark:border-zinc-700/50 flex items-center gap-2.5">
-                <Layers size={18} className="text-primary-500" />
-                <div>
-                  <div className="text-[11px] text-slate-400">可访问菜单</div>
-                  <div className="font-mono font-bold text-slate-900 dark:text-white text-sm">
-                    {userEffectivePermData.menus.size} 个
-                  </div>
-                </div>
+            {/* Quick Stats & Controls Bar */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 dark:bg-zinc-800/40 p-3 rounded-2xl border border-slate-200/60 dark:border-zinc-700/50">
+              <div className="relative flex-1 max-w-sm">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={viewPermSearchKeyword}
+                  onChange={(e) => setViewPermSearchKeyword(e.target.value)}
+                  placeholder="搜索菜单名称、按钮或字段..."
+                  className="w-full pl-8.5 pr-3 py-1.5 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 text-xs"
+                />
               </div>
 
-              <div className="p-3 bg-slate-50 dark:bg-zinc-800/50 rounded-2xl border border-slate-200/60 dark:border-zinc-700/50 flex items-center gap-2.5">
-                <MousePointerClick size={18} className="text-blue-500" />
-                <div>
-                  <div className="text-[11px] text-slate-400">操作按钮权限</div>
-                  <div className="font-mono font-bold text-slate-900 dark:text-white text-sm">
-                    {userEffectivePermData.buttons.size} 项
-                  </div>
+              <div className="flex items-center gap-3">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-zinc-300 pr-2 border-r border-slate-200 dark:border-zinc-700">
+                  <span className="px-2 py-0.5 bg-primary-50 text-primary-700 dark:bg-primary-950 dark:text-primary-300 rounded-lg">
+                    {userEffectivePermData.menus.size} 个可访问菜单
+                  </span>
+                  <span className="px-2 py-0.5 bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 rounded-lg">
+                    {userEffectivePermData.buttons.size} 项操作按钮
+                  </span>
+                  <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 rounded-lg">
+                    {(Object.values(userEffectivePermData.fields) as Set<string>[]).reduce(
+                      (sum, set) => sum + (set?.size || 0),
+                      0
+                    )} 个数据字段
+                  </span>
                 </div>
-              </div>
 
-              <div className="p-3 bg-slate-50 dark:bg-zinc-800/50 rounded-2xl border border-slate-200/60 dark:border-zinc-700/50 flex items-center gap-2.5">
-                <TableProperties size={18} className="text-emerald-500" />
-                <div>
-                  <div className="text-[11px] text-slate-400">可见数据字段</div>
-                  <div className="font-mono font-bold text-slate-900 dark:text-white text-sm">
-                    {(Object.values(userEffectivePermData.fields) as Set<string>[]).reduce((s, set) => s + (set?.size || 0), 0)} 项
-                  </div>
+                <div className="flex items-center gap-1.5 bg-white dark:bg-zinc-900 p-1 rounded-xl border border-slate-200 dark:border-zinc-700">
+                  <button
+                    type="button"
+                    onClick={() => setViewPermOnlyGranted(true)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                      viewPermOnlyGranted
+                        ? 'bg-primary-500 text-white'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    仅显示已授权
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewPermOnlyGranted(false)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                      !viewPermOnlyGranted
+                        ? 'bg-primary-500 text-white'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    显示全部功能
+                  </button>
                 </div>
               </div>
             </div>
 
-            {/* List Detail View */}
-            <div className="flex-1 overflow-y-auto border border-slate-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
-              <h4 className="font-bold text-slate-800 dark:text-zinc-200 text-xs">
-                已授权模块与功能明细：
-              </h4>
-              <div className="space-y-2">
-                {Array.from(userEffectivePermData.menus).map((path) => (
+            {/* Permissions Tree View Area */}
+            <div className="flex-1 overflow-y-auto border border-slate-200 dark:border-zinc-800 rounded-2xl p-4 space-y-4 custom-scrollbar">
+              {filteredViewPermModules.length > 0 ? (
+                filteredViewPermModules.map((mod: any) => (
                   <div
-                    key={path}
-                    className="p-2.5 bg-slate-50 dark:bg-zinc-800/40 rounded-xl flex items-center justify-between text-xs"
+                    key={mod.moduleName}
+                    className="bg-white dark:bg-zinc-800/50 rounded-2xl border border-slate-200/90 dark:border-zinc-700 shadow-2xs overflow-hidden"
                   >
-                    <span className="font-mono text-slate-700 dark:text-zinc-300 font-semibold">
-                      {path}
-                    </span>
-                    <span className="text-emerald-600 font-bold text-[10px] flex items-center gap-1">
-                      <CheckCircle size={12} /> 授权访问
-                    </span>
+                    {/* 一级模块 Header */}
+                    <div className="bg-slate-50/90 dark:bg-zinc-800 px-4 py-3 border-b border-slate-200/70 dark:border-zinc-700 flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-slate-900 dark:text-white text-sm">
+                          {mod.moduleName}
+                        </span>
+                        <span className="text-[11px] text-slate-400 font-normal">
+                          (包含 {mod.items.length} 个页面菜单)
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* 页面菜单列表 */}
+                    <div className="p-4 space-y-3 bg-slate-50/40 dark:bg-zinc-900/30">
+                      {mod.items.map((item: any) => (
+                        <div
+                          key={item.path}
+                          className="bg-white dark:bg-zinc-800/80 rounded-2xl p-4 border border-slate-200/80 dark:border-zinc-700 shadow-2xs space-y-3"
+                        >
+                          {/* 子菜单标题与访问状态 */}
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-zinc-100 text-xs">
+                              {item.hasMenuAccess ? (
+                                <CheckCircle size={15} className="text-emerald-500" />
+                              ) : (
+                                <AlertCircle size={15} className="text-slate-300" />
+                              )}
+                              <span className="text-[13px]">{item.name}</span>
+                            </div>
+
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                                item.hasMenuAccess
+                                  ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-300'
+                                  : 'bg-slate-100 text-slate-400 dark:bg-zinc-800'
+                              }`}
+                            >
+                              {item.hasMenuAccess ? '菜单已授权访问' : '无菜单访问权限'}
+                            </span>
+                          </div>
+
+                          {/* 1. 操作功能按钮权限 */}
+                          {item.buttons && item.buttons.length > 0 && (
+                            <div className="pt-2 border-t border-slate-100 dark:border-zinc-700/60 space-y-2">
+                              <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-zinc-300">
+                                <MousePointerClick size={13} className="text-blue-500" />
+                                <span>
+                                  已获授权操作按钮 ({item.grantedButtons.length}/
+                                  {item.buttons.length})：
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap gap-1.5">
+                                {item.grantedButtons.length > 0 ? (
+                                  item.grantedButtons.map((btn: any) => (
+                                    <span
+                                      key={btn.key}
+                                      className="px-2.5 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/80 text-[11px] font-medium flex items-center gap-1"
+                                    >
+                                      <Check size={12} className="text-blue-600" />
+                                      {btn.name}
+                                    </span>
+                                  ))
+                                ) : (
+                                  <span className="text-[11px] text-slate-400 italic">
+                                    暂无已授权操作按钮
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* 2. 可见数据列字段权限 */}
+                          {item.fields && item.fields.length > 0 && (
+                            <div className="pt-2 border-t border-slate-100 dark:border-zinc-700/60 space-y-2">
+                              <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-zinc-300">
+                                <TableProperties size={13} className="text-emerald-500" />
+                                <span>
+                                  已获授权可见字段 ({item.visibleFields.length}/
+                                  {item.fields.length})：
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap gap-1.5">
+                                {item.visibleFields.length > 0 ? (
+                                  item.visibleFields.map((field: any) => (
+                                    <span
+                                      key={field.key}
+                                      className="px-2 py-0.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/80 text-[11px] font-medium flex items-center gap-1"
+                                    >
+                                      <Check size={12} className="text-emerald-600" />
+                                      {field.name}
+                                    </span>
+                                  ))
+                                ) : (
+                                  <span className="text-[11px] text-slate-400 italic">
+                                    暂无可展示的数据字段
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                ))}
-              </div>
+                ))
+              ) : (
+                <div className="p-12 text-center text-slate-400 italic">
+                  未搜索到符合条件的权限配置
+                </div>
+              )}
             </div>
 
             <div className="flex justify-end pt-3 border-t border-slate-100 dark:border-zinc-800">

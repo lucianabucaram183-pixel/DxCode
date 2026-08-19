@@ -1,7 +1,10 @@
 import { useState, useMemo } from 'react';
 import * as XLSX from 'xlsx';
 import { useRoleUserStore, UserItem } from '../../../store/useRoleUserStore';
-import { PAGE_PERMISSION_CONFIGS } from '../../../constants/permissions';
+import {
+  getUnifiedPermissionModules,
+  UnifiedModulePermission,
+} from '../../../constants/permissions';
 
 export function useUserViewModel() {
   const users = useRoleUserStore((state) => state.users);
@@ -180,10 +183,8 @@ export function useUserViewModel() {
       return;
     }
     if (user.status === '启用') {
-      // 禁用时弹出二次确认
       setStatusConfirmUser(user);
     } else {
-      // 启用直接切换
       toggleUserStatus(user.id);
       showToast(`员工【${user.name}】已重新启用！`, 'success');
     }
@@ -345,9 +346,16 @@ export function useUserViewModel() {
 
   // ─── 权限查看弹窗 ───
   const [viewPermUser, setViewPermUser] = useState<UserItem | null>(null);
+  const [viewPermSearchKeyword, setViewPermSearchKeyword] = useState('');
+  const [viewPermOnlyGranted, setViewPermOnlyGranted] = useState(true);
+
+  // 全量三合一模块
+  const allUnifiedModules = useMemo(() => getUnifiedPermissionModules(), []);
 
   const openViewPermModal = (user: UserItem) => {
     setViewPermUser(user);
+    setViewPermSearchKeyword('');
+    setViewPermOnlyGranted(true);
   };
 
   const userEffectivePermData = useMemo(() => {
@@ -447,5 +455,10 @@ export function useUserViewModel() {
     setViewPermUser,
     openViewPermModal,
     userEffectivePermData,
+    allUnifiedModules,
+    viewPermSearchKeyword,
+    setViewPermSearchKeyword,
+    viewPermOnlyGranted,
+    setViewPermOnlyGranted,
   };
 }

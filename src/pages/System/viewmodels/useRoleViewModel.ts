@@ -5,8 +5,10 @@ import {
   getAllSystemMenuPaths,
   getAllSystemButtonKeys,
   getAllSystemFieldsMap,
+  getUnifiedPermissionModules,
+  UnifiedModulePermission,
+  UnifiedMenuPermissionItem,
 } from '../../../constants/permissions';
-import { menuItems } from '../../../constants/menu';
 
 export function useRoleViewModel() {
   const roles = useRoleUserStore((state) => state.roles);
@@ -167,16 +169,20 @@ export function useRoleViewModel() {
     setBindUsersModalRole(null);
   };
 
-  // ─── 权限配置弹窗 ───
+  // ─── 三合一整合权限配置 ───
   const [permModalRole, setPermModalRole] = useState<RoleItem | null>(null);
-  const [permActiveTab, setPermActiveTab] = useState<'menus' | 'buttons' | 'fields'>('menus');
   const [selectedMenuPaths, setSelectedMenuPaths] = useState<Set<string>>(new Set());
   const [selectedButtonKeys, setSelectedButtonKeys] = useState<Set<string>>(new Set());
   const [selectedFieldKeysMap, setSelectedFieldKeysMap] = useState<Record<string, Set<string>>>({});
+  const [permSearchKeyword, setPermSearchKeyword] = useState('');
+  const [expandedModuleNames, setExpandedModuleNames] = useState<Set<string>>(new Set());
+
+  // 全量一体化三维权限模块树
+  const allUnifiedModules = useMemo(() => getUnifiedPermissionModules(), []);
 
   const openPermissionModal = (role: RoleItem) => {
     setPermModalRole(role);
-    setPermActiveTab('menus');
+    setPermSearchKeyword('');
     setSelectedMenuPaths(new Set(role.permissions.menus || ['/']));
     setSelectedButtonKeys(new Set(role.permissions.buttons || []));
 
@@ -186,83 +192,182 @@ export function useRoleViewModel() {
       fieldsMap[path] = new Set(rawFields[path]);
     });
     setSelectedFieldKeysMap(fieldsMap);
+
+    // 默认展开所有模块
+    setExpandedModuleNames(new Set(allUnifiedModules.map((m) => m.moduleName)));
   };
 
-  // 菜单切换
-  const toggleMenuSelection = (path: string, childPaths?: string[]) => {
-    const next = new Set(selectedMenuPaths);
-    if (next.has(path)) {
-      next.delete(path);
-      if (childPaths) {
-        childPaths.forEach((cp) => next.delete(cp));
-      }
+  // 展开 / 收起单个模块
+  const toggleModuleExpand = (moduleName: string) => {
+    const next = new Set(expandedModuleNames);
+    if (next.has(moduleName)) {
+      next.delete(moduleName);
     } else {
-      next.add(path);
-      if (childPaths) {
-        childPaths.forEach((cp) => next.add(cp));
-      }
+      next.add(moduleName);
     }
-    setSelectedMenuPaths(next);
+    setExpandedModuleNames(next);
   };
 
-  // 按钮切换
-  const toggleButtonSelection = (key: string) => {
-    const next = new Set(selectedButtonKeys);
-    if (next.has(key)) {
-      next.delete(key);
+  // 一键全部展开 / 全部收起
+  const toggleAllModulesExpand = (expand: boolean) => {
+    if (expand) {
+      setExpandedModuleNames(new Set(allUnifiedModules.map((m) => m.moduleName)));
     } else {
-      next.add(key);
+      setExpandedModuleNames(new Set());
     }
-    setSelectedButtonKeys(next);
   };
 
-  // 字段切换
-  const toggleFieldSelection = (pagePath: string, fieldKey: string) => {
+  // 勾选 / 取消单个菜单
+  const toggleMenuSelection = (path: string, parentPath?: string) => {
+    const nextMenus = new Set(selectedMenuPaths);
+    if (nextMenus.has(path)) {
+      nextMenus.delete(path);
+    } else {
+      nextMenus.add(path);
+      if (parentPath) nextMenus.add(parentPath);
+    }
+    setSelectedMenuPaths(nextMenus);
+  };
+
+  // 勾选 / 取消单个功能按钮（勾选按钮时自动确保菜单被勾选）
+  const toggleButtonSelection = (key: string, pagePath: string, parentPath?: string) => {
+    const nextBtns = new Set(selectedButtonKeys);
+    const nextMenus = new Set(selectedMenuPaths);
+
+    if (nextBtns.has(key)) {
+      nextBtns.delete(key);
+    } else {
+      nextBtns.add(key);
+      nextMenus.add(pagePath);
+      if (parentPath) nextMenus.add(parentPath);
+    }
+    setSelectedButtonKeys(nextBtns);
+    setSelectedMenuPaths(nextMenus);
+  };
+
+  // 勾选 / 取消单个数据字段（勾选字段时自动确保菜单被勾选）
+  const toggleFieldSelection = (pagePath: string, fieldKey: string, parentPath?: string) => {
     const nextMap = { ...selectedFieldKeysMap };
     const fieldSet = new Set(nextMap[pagePath] || []);
+    const nextMenus = new Set(selectedMenuPaths);
+
     if (fieldSet.has(fieldKey)) {
       fieldSet.delete(fieldKey);
     } else {
       fieldSet.add(fieldKey);
+      nextMenus.add(pagePath);
+      if (parentPath) nextMenus.add(parentPath);
     }
     nextMap[pagePath] = fieldSet;
     setSelectedFieldKeysMap(nextMap);
+    setSelectedMenuPaths(nextMenus);
   };
 
-  // 一键全选当前 Tab
-  const handleSelectAllInTab = () => {
-    if (permActiveTab === 'menus') {
-      setSelectedMenuPaths(new Set(getAllSystemMenuPaths()));
-    } else if (permActiveTab === 'buttons') {
-      setSelectedButtonKeys(new Set(getAllSystemButtonKeys()));
+  // 【页面级快捷控制】一键全选/取消该页面的全部操作按钮
+  const togglePageAllButtons = (item: UnifiedMenuPermissionItem, parentPath?: string) => {
+    if (item.buttons.length === 0) return;
+    const nextBtns = new Set(selectedButtonKeys);
+    const nextMenus = new Set(selectedMenuPaths);
+
+    const allChecked = item.buttons.every((b) => nextBtns.has(b.key));
+    if (allChecked) {
+      item.buttons.forEach((b) => nextBtns.delete(b.key));
     } else {
-      const allFieldsMap = getAllSystemFieldsMap();
-      const nextMap: Record<string, Set<string>> = {};
-      Object.keys(allFieldsMap).forEach((p) => {
-        nextMap[p] = new Set(allFieldsMap[p]);
+      item.buttons.forEach((b) => nextBtns.add(b.key));
+      nextMenus.add(item.path);
+      if (parentPath) nextMenus.add(parentPath);
+    }
+
+    setSelectedButtonKeys(nextBtns);
+    setSelectedMenuPaths(nextMenus);
+  };
+
+  // 【页面级快捷控制】一键全选/取消该页面的全部数据列字段
+  const togglePageAllFields = (item: UnifiedMenuPermissionItem, parentPath?: string) => {
+    if (item.fields.length === 0) return;
+    const nextMap = { ...selectedFieldKeysMap };
+    const fieldSet = new Set(nextMap[item.path] || []);
+    const nextMenus = new Set(selectedMenuPaths);
+
+    const allChecked = item.fields.every((f) => fieldSet.has(f.key));
+    if (allChecked) {
+      nextMap[item.path] = new Set();
+    } else {
+      nextMap[item.path] = new Set(item.fields.map((f) => f.key));
+      nextMenus.add(item.path);
+      if (parentPath) nextMenus.add(parentPath);
+    }
+
+    setSelectedFieldKeysMap(nextMap);
+    setSelectedMenuPaths(nextMenus);
+  };
+
+  // 【模块级快捷控制】一键全选/取消整个大模块下的所有菜单、所有按钮和所有字段
+  const toggleModuleAll = (mod: UnifiedModulePermission) => {
+    const nextMenus = new Set(selectedMenuPaths);
+    const nextBtns = new Set(selectedButtonKeys);
+    const nextMap = { ...selectedFieldKeysMap };
+
+    // 检查该模块是否已全选
+    const isModMenuChecked = nextMenus.has(mod.modulePath);
+    const areAllItemsChecked = mod.items.every((it) => {
+      const isItemChecked = nextMenus.has(it.path);
+      const areBtnsChecked = it.buttons.every((b) => nextBtns.has(b.key));
+      const pageFields = nextMap[it.path] || new Set();
+      const areFieldsChecked = it.fields.every((f) => pageFields.has(f.key));
+      return isItemChecked && areBtnsChecked && areFieldsChecked;
+    });
+
+    if (isModMenuChecked && areAllItemsChecked) {
+      // 全部取消本模块
+      nextMenus.delete(mod.modulePath);
+      mod.items.forEach((it) => {
+        nextMenus.delete(it.path);
+        it.buttons.forEach((b) => nextBtns.delete(b.key));
+        nextMap[it.path] = new Set();
       });
-      setSelectedFieldKeysMap(nextMap);
+    } else {
+      // 全部选中本模块
+      nextMenus.add(mod.modulePath);
+      mod.items.forEach((it) => {
+        nextMenus.add(it.path);
+        it.buttons.forEach((b) => nextBtns.add(b.key));
+        nextMap[it.path] = new Set(it.fields.map((f) => f.key));
+      });
     }
-    showToast(`已全选当前【${permActiveTab === 'menus' ? '菜单权限' : permActiveTab === 'buttons' ? '功能按钮权限' : '数据字段权限'}】！`, 'info');
+
+    setSelectedMenuPaths(nextMenus);
+    setSelectedButtonKeys(nextBtns);
+    setSelectedFieldKeysMap(nextMap);
   };
 
-  // 一键清空当前 Tab
-  const handleDeselectAllInTab = () => {
-    if (permActiveTab === 'menus') {
-      setSelectedMenuPaths(new Set(['/'])); // 保留首页
-    } else if (permActiveTab === 'buttons') {
-      setSelectedButtonKeys(new Set());
-    } else {
-      setSelectedFieldKeysMap({});
-    }
-    showToast(`已清空当前【${permActiveTab === 'menus' ? '菜单权限' : permActiveTab === 'buttons' ? '功能按钮权限' : '数据字段权限'}】！`, 'info');
+  // 【全局快捷控制】一键全选系统全部权限
+  const handleSelectAllGlobal = () => {
+    setSelectedMenuPaths(new Set(getAllSystemMenuPaths()));
+    setSelectedButtonKeys(new Set(getAllSystemButtonKeys()));
+
+    const allFieldsMap = getAllSystemFieldsMap();
+    const nextMap: Record<string, Set<string>> = {};
+    Object.keys(allFieldsMap).forEach((p) => {
+      nextMap[p] = new Set(allFieldsMap[p]);
+    });
+    setSelectedFieldKeysMap(nextMap);
+
+    showToast('已一键勾选系统全部菜单、全部功能操作按钮及全部数据列字段！', 'success');
+  };
+
+  // 【全局快捷控制】一键清空所有权限选择
+  const handleDeselectAllGlobal = () => {
+    setSelectedMenuPaths(new Set(['/']));
+    setSelectedButtonKeys(new Set());
+    setSelectedFieldKeysMap({});
+    showToast('已清空全部权限选择！', 'info');
   };
 
   // 保存权限配置
   const handleSavePermissions = () => {
     if (!permModalRole) return;
 
-    // 转换 fields map 为 Record<string, string[]>
     const fieldsPayload: Record<string, string[]> = {};
     Object.keys(selectedFieldKeysMap).forEach((p) => {
       fieldsPayload[p] = Array.from(selectedFieldKeysMap[p]);
@@ -277,6 +382,33 @@ export function useRoleViewModel() {
     showToast(`角色【${permModalRole.name}】的权限配置已成功保存！`, 'success');
     setPermModalRole(null);
   };
+
+  // 搜索关键字过滤后的模块列表
+  const filteredUnifiedModules = useMemo(() => {
+    if (!permSearchKeyword.trim()) return allUnifiedModules;
+    const q = permSearchKeyword.toLowerCase().trim();
+
+    return allUnifiedModules
+      .map((mod) => {
+        const isModMatch = mod.moduleName.toLowerCase().includes(q);
+
+        const matchedItems = mod.items.filter((item) => {
+          const isItemMatch = item.name.toLowerCase().includes(q);
+          const hasBtnMatch = item.buttons.some((b) => b.name.toLowerCase().includes(q));
+          const hasFieldMatch = item.fields.some((f) => f.name.toLowerCase().includes(q));
+          return isItemMatch || hasBtnMatch || hasFieldMatch;
+        });
+
+        if (isModMatch || matchedItems.length > 0) {
+          return {
+            ...mod,
+            items: isModMatch ? mod.items : matchedItems,
+          };
+        }
+        return null;
+      })
+      .filter(Boolean) as UnifiedModulePermission[];
+  }, [allUnifiedModules, permSearchKeyword]);
 
   return {
     // 列表与筛选
@@ -328,20 +460,27 @@ export function useRoleViewModel() {
     toggleUserBindSelection,
     handleSaveBindUsers,
 
-    // 权限配置
+    // 三合一整合权限配置
     permModalRole,
     setPermModalRole,
-    permActiveTab,
-    setPermActiveTab,
     selectedMenuPaths,
     selectedButtonKeys,
     selectedFieldKeysMap,
+    permSearchKeyword,
+    setPermSearchKeyword,
+    expandedModuleNames,
+    toggleModuleExpand,
+    toggleAllModulesExpand,
+    filteredUnifiedModules,
     openPermissionModal,
     toggleMenuSelection,
     toggleButtonSelection,
     toggleFieldSelection,
-    handleSelectAllInTab,
-    handleDeselectAllInTab,
+    togglePageAllButtons,
+    togglePageAllFields,
+    toggleModuleAll,
+    handleSelectAllGlobal,
+    handleDeselectAllGlobal,
     handleSavePermissions,
   };
 }

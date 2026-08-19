@@ -1223,3 +1223,98 @@ export function getAllSystemFieldsMap(): Record<string, string[]> {
   }
   return map;
 }
+
+export interface UnifiedMenuPermissionItem {
+  path: string;
+  name: string;
+  icon?: any;
+  buttons: ButtonPermission[];
+  fields: FieldPermission[];
+  children?: UnifiedMenuPermissionItem[];
+}
+
+export interface UnifiedModulePermission {
+  moduleName: string;
+  modulePath: string;
+  icon?: any;
+  items: UnifiedMenuPermissionItem[];
+}
+
+/**
+ * 获取全系统一体化三合一权限模块结构（按一级业务模块 -> 页面菜单 -> 操作按钮与数据字段聚合）
+ */
+export function getUnifiedPermissionModules(): UnifiedModulePermission[] {
+  const configMap = new Map<string, PagePermissionConfig>();
+  PAGE_PERMISSION_CONFIGS.forEach((cfg) => {
+    configMap.set(cfg.path, cfg);
+  });
+
+  const modules: UnifiedModulePermission[] = [];
+
+  menuItems.forEach((mod) => {
+    if (mod.path === '/') {
+      const pageCfg = configMap.get('/');
+      modules.push({
+        moduleName: '首页工作台',
+        modulePath: '/',
+        icon: mod.icon,
+        items: [
+          {
+            path: '/',
+            name: '首页工作台',
+            icon: mod.icon,
+            buttons: pageCfg ? pageCfg.buttons : [],
+            fields: pageCfg ? pageCfg.fields : [],
+          },
+        ],
+      });
+      return;
+    }
+
+    const items: UnifiedMenuPermissionItem[] = [];
+
+    if (mod.children && mod.children.length > 0) {
+      mod.children.forEach((child) => {
+        if (child.children && child.children.length > 0) {
+          child.children.forEach((grandChild) => {
+            const pageCfg = configMap.get(grandChild.path);
+            items.push({
+              path: grandChild.path,
+              name: `${child.name} - ${grandChild.name}`,
+              icon: grandChild.icon || child.icon || mod.icon,
+              buttons: pageCfg ? pageCfg.buttons : [],
+              fields: pageCfg ? pageCfg.fields : [],
+            });
+          });
+        } else {
+          const pageCfg = configMap.get(child.path);
+          items.push({
+            path: child.path,
+            name: child.name,
+            icon: child.icon || mod.icon,
+            buttons: pageCfg ? pageCfg.buttons : [],
+            fields: pageCfg ? pageCfg.fields : [],
+          });
+        }
+      });
+    } else {
+      const pageCfg = configMap.get(mod.path);
+      items.push({
+        path: mod.path,
+        name: mod.name,
+        icon: mod.icon,
+        buttons: pageCfg ? pageCfg.buttons : [],
+        fields: pageCfg ? pageCfg.fields : [],
+      });
+    }
+
+    modules.push({
+      moduleName: mod.name,
+      modulePath: mod.path,
+      icon: mod.icon,
+      items,
+    });
+  });
+
+  return modules;
+}
