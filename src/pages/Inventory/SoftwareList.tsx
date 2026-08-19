@@ -415,22 +415,42 @@ export default function SoftwareList() {
       return;
     }
 
-    pendingTransfers.forEach((pt) => {
-      addBatchTransfer({
-        transferType: pt.transferType,
+    const batchTransferId = `TRF-${Date.now().toString().slice(-8)}`;
+    const now = new Date().toLocaleString();
+
+    // 按 (软件名称 + 划拨类型 + 接收团队) 归并为单条记录
+    const groupMap = new Map<string, typeof pendingTransfers>();
+    pendingTransfers.forEach((item) => {
+      const key = `${item.softwareName}___${item.transferType}___${item.receiver}`;
+      if (!groupMap.has(key)) {
+        groupMap.set(key, []);
+      }
+      groupMap.get(key)!.push(item);
+    });
+
+    const recordsToSubmit: any[] = [];
+    groupMap.forEach((items) => {
+      const first = items[0];
+      const totalCount = items.reduce((sum, it) => sum + it.count, 0);
+
+      recordsToSubmit.push({
+        id: batchTransferId,
+        transferType: first.transferType,
         category: '软件',
-        deviceType: pt.softwareName as any,
-        productName: pt.softwareName,
+        deviceType: first.softwareName as any,
+        productName: first.softwareName,
         productCode: 'SOFT-PROD-8801',
-        startSn: 'SW-CODE-BATCH',
-        endSn: 'SW-CODE-END',
-        count: pt.count,
-        receiver: pt.receiver,
+        count: totalCount,
+        receiver: first.receiver,
         operator: localStorage.getItem('user_name') || '管理员',
+        transferTime: now,
       });
     });
 
-    showToast(`成功处理 ${pendingTransfers.length} 笔软件划拨记录！数据已同步至【划拨记录】。`, 'success');
+    addBatchTransfer(recordsToSubmit);
+
+    const totalCount = pendingTransfers.reduce((sum, item) => sum + item.count, 0);
+    showToast(`成功提交软件划拨单【${batchTransferId}】（共划拨 ${totalCount} 套软件）！数据已同步至【划拨记录】。`, 'success');
     setPendingTransfers([]);
     setIsTransferModalOpen(false);
   };

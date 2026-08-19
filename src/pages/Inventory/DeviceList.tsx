@@ -325,19 +325,54 @@ export default function DeviceList() {
       showToast('待划拨设备清单为空，请先确认添加划拨范围区间！', 'error');
       return;
     }
+
+    const batchTransferId = `TRF-${Date.now().toString().slice(-8)}`;
+    const now = new Date().toLocaleString();
+
+    // 按 (设备类型 + 划拨类型 + 接收团队) 归并为单条记录
+    const groupMap = new Map<string, typeof pendingTransfers>();
     pendingTransfers.forEach((item) => {
-      addBatchTransfer({
-        transferType: item.transferType,
+      const key = `${item.deviceType}___${item.transferType}___${item.receiver}`;
+      if (!groupMap.has(key)) {
+        groupMap.set(key, []);
+      }
+      groupMap.get(key)!.push(item);
+    });
+
+    const recordsToSubmit: any[] = [];
+    groupMap.forEach((items) => {
+      const first = items[0];
+      const totalCount = items.reduce((sum, it) => sum + it.count, 0);
+      const segments = items.map((it) => ({
+        startSn: it.startSn,
+        endSn: it.endSn,
+        count: it.count,
+      }));
+
+      recordsToSubmit.push({
+        id: batchTransferId,
+        transferType: first.transferType,
         category: '设备',
-        deviceType: item.deviceType,
-        startSn: item.startSn,
-        endSn: item.endSn,
-        count: item.count,
-        receiver: item.receiver,
+        deviceType: first.deviceType,
+        productName: first.deviceType,
+        productCode: 'DEV-MD3-STD',
+        segments: segments,
+        startSn: first.startSn,
+        endSn: items[items.length - 1].endSn || first.startSn,
+        count: totalCount,
+        receiver: first.receiver,
         operator: localStorage.getItem('user_name') || '管理员',
+        transferTime: now,
       });
     });
-    showToast(`成功处理 ${pendingTransfers.length} 笔设备划拨记录！数据已记录至【设备划拨记录】。`, 'success');
+
+    addBatchTransfer(recordsToSubmit);
+
+    const totalDevices = pendingTransfers.reduce((sum, item) => sum + item.count, 0);
+    showToast(
+      `成功提交划拨单【${batchTransferId}】！生成 ${recordsToSubmit.length} 条类型归并记录（合计划拨 ${totalDevices} 台设备），数据已同步至【设备划拨记录】。`,
+      'success'
+    );
     setPendingTransfers([]);
     setTransferModalVisible(false);
   };
