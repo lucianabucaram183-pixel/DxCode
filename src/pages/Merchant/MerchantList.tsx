@@ -5,6 +5,7 @@ import DateRangePicker from '../../components/ui/DateRangePicker';
 import MultiSelect from '../../components/ui/MultiSelect';
 import MerchantDetailModal from '../../components/merchant/MerchantDetailModal';
 import SyncThirdPartyModal from '../../components/merchant/SyncThirdPartyModal';
+import CsvImportModal from '../../components/merchant/CsvImportModal';
 import RuleInfoModal from '../../components/ui/RuleInfoModal';
 
 interface Merchant {
@@ -31,10 +32,16 @@ interface Merchant {
   legalPerson?: string; 
   merchantAbbr?: string;
   merchantType?: string;
+  businessLicense?: string;      // 统一社会信用代码
+  wechatMerchantId?: string;     // 微信子商户号
+  alipayMerchantId?: string;     // 支付宝子商户号
+  unionpayMerchantId?: string;   // 银联商户号
   salesPerson?: string;
   teamName?: string;
   signupActivity?: string; // 报名活动
   deviceInfo?: string; // 设备信息
+  coverTime?: string; // 三方信息覆盖时间
+  coverOperator?: string; // 三方信息覆盖操作人
 }
 
 const MOCK_MERCHANTS: Merchant[] = [
@@ -317,6 +324,9 @@ export default function MerchantList() {
   const [d0OpenModal, setD0OpenModal] = useState<{ merchant: Merchant; meets9030: boolean } | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
+  const [csvImportOpen, setCsvImportOpen] = useState(false);
+  const [csvText, setCsvText] = useState<string | null>(null);
+  const csvInputRef = useRef<HTMLInputElement>(null);
   const [d0AuditModal, setD0AuditModal] = useState<{ merchant: Merchant; meets3090: boolean; reason?: string } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -503,6 +513,26 @@ export default function MerchantList() {
 
   return (
     <div className="p-4 space-y-4 bg-gray-50 min-h-screen">
+      {/* 隐藏的 CSV 文件选择器 */}
+      <input
+        ref={csvInputRef}
+        type="file"
+        accept=".csv,.txt"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const text = ev.target?.result as string;
+            setCsvText(text);
+            setCsvImportOpen(true);
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        }}
+      />
+
       {/* Filters Card */}
       <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-4">
@@ -747,11 +777,11 @@ export default function MerchantList() {
           </div>
           <div className="flex items-center space-x-3">
             <button
-              onClick={() => {}}
+              onClick={() => csvInputRef.current?.click()}
               className="border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-1.5 rounded text-sm transition-colors flex items-center"
             >
               <UploadCloud size={14} className="mr-1.5" />
-              导入 CSV 数据
+              导入三方商户信息
             </button>
             <button
               disabled={selectedIds.length === 0}
@@ -761,7 +791,7 @@ export default function MerchantList() {
                 : "bg-primary-500 hover:bg-primary-600 text-white px-4 py-1.5 rounded text-sm flex items-center shadow-sm cursor-pointer"}
             >
               <RefreshCw size={14} className="mr-1.5" />
-              同步三方信息
+              更新三方商户信息
             </button>
             <button
               onClick={() => {}}
@@ -1166,6 +1196,27 @@ export default function MerchantList() {
             setSyncModalOpen(false);
           }}
           selectedMerchants={merchants.filter((m) => selectedIds.includes(m.id))}
+        />
+        <CsvImportModal
+          open={csvImportOpen}
+          onClose={() => setCsvImportOpen(false)}
+          merchants={merchants}
+          onBatchUpdate={(updated) => {
+            // 批量覆盖更新系统商户数据（覆盖数据已含 coverTime/coverOperator/审核通过 等字段）
+            setMerchants((prev) =>
+              prev.map((m) => {
+                const found = updated.find((u) => u.id === m.id);
+                return found || m;
+              })
+            );
+            if (updated.length > 0) {
+              // 跳转至第一个被覆盖商户所在页，便于用户立即看到更新结果
+              const firstIdx = filteredData.findIndex((m) => m.id === updated[0].id);
+              if (firstIdx >= 0) {
+                setCurrentPage(Math.floor(firstIdx / pageSize) + 1);
+              }
+            }
+          }}
         />
         {confirmModal && (
           <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[10002] p-4 backdrop-blur-sm animate-in fade-in duration-200">

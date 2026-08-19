@@ -24,6 +24,12 @@ export interface Merchant {
   onboardingTime: string;
   wechatPush: string;
   legalPerson?: string;
+  businessLicense?: string; // 统一社会信用代码
+  wechatMerchantId?: string; // 微信子商户号
+  alipayMerchantId?: string; // 支付宝子商户号
+  unionpayMerchantId?: string; // 银联商户号
+  coverTime?: string; // 三方信息覆盖时间
+  coverOperator?: string; // 三方信息覆盖操作人
 }
 
 const maskName = (text: string) => {
