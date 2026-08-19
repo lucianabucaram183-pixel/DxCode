@@ -7,6 +7,6 @@
 5.  **Local Server Management**: Only ONE single local dev server task MUST be maintained at all times. NEVER launch duplicate dev server tasks on multiple ports.
 6.  **Git & Deployment Control**: WITHOUT explicit user directives, NEVER push code to Git repositories or deploy to remote servers. Applies strictly to all tasks and projects.
 7.  **Cloudflare Deployment Rule**: When instructed to push/deploy to cloudflare.com, '正式环境' and '生产环境' refer strictly to Cloudflare Pages Production environment (`https://dxcl-erp-pc.pages.dev`, using `--branch main --commit-dirty=true`). NEVER push or deploy to Cloudflare preview environment.
-8.  **Strict Git Push Branch Rule**: Remote Git push operations MUST ONLY target the `feature-cbb` branch (`git push origin feature-cbb`). Direct pushing to `dev` or any other branch (such as `git push origin dev`) is STRICTLY FORBIDDEN. The `dev` branch is reserved for local pulling/merging only, NEVER for direct remote pushes.
+8.  **Git Push & Branch Merge Rule**: When instructed by the user to push or merge code to Git, automatically push to `feature-cbb` and synchronize/push the merged result to the `dev` branch directly without requiring manual user intervention.
 
 
