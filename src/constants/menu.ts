@@ -87,6 +87,7 @@ export const menuItems: MenuItem[] = [
     icon: Users,
     children: [
       { path: '/merchant/list', name: '商户列表', icon: FileText },
+      { path: '/merchant/operation-log', name: '兴业通道审核状态修改记录', icon: ClipboardList },
       { path: '/merchant/clear-records', name: '清除商户记录', icon: UserMinus },
     ]
   },

@@ -1,0 +1,543 @@
+import React, { useState, useMemo } from 'react';
+import { Card as AntdCard, Table, Button, Input, Select, DatePicker, Space, Tag, Typography, Empty, Modal, message } from 'antd';
+import zhCN from 'antd/es/date-picker/locale/zh_CN';
+import { SearchOutlined, ReloadOutlined, HistoryOutlined, DownloadOutlined } from '@ant-design/icons';
+import * as XLSX from 'xlsx';
+import dayjs, { Dayjs } from 'dayjs';
+import { readStatusUpdateRecords, seedStatusUpdateRecords, StatusUpdateRecord, StatusUpdateChange } from '../../utils/merchantStorage';
+import { useRoleUserStore } from '../../store/useRoleUserStore';
+
+const Card: any = AntdCard;
+const { Text } = Typography;
+const { RangePicker } = DatePicker;
+
+/** 操作类型 → 标签映射（仅供查阅展示） */
+const operationTypeMap: Record<string, { label: string; color: string }> = {
+  变更基础信息: { label: '变更基础信息', color: 'blue' },
+  三方商户信息覆盖: { label: '三方商户信息覆盖', color: 'purple' },
+};
+
+/**
+ * 演示种子数据：变更明细与操作类型联动——
+ * 1. 三方商户信息覆盖：明细固定 7 项（商户名称、统一社会信用代码、审核状态、
+ *    三方商户号、微信子商户号、支付宝子商户号、银联商户号），前后一致也展示；
+ * 2. 变更基础信息：明细仅展示有变化的字段，禁改字段（商户ID、业务员手机号、
+ *    银行客户经理联系方式、所属通道、银行客户经理姓名）不参与变更。
+ */
+const SEED_VERSION = 'v8';
+const SEED_VERSION_KEY = 'dxcl_merchant_seed_version';
+
+function buildSeedRecords(): StatusUpdateRecord[] {
+  const mk = (
+    id: string,
+    merchant: {
+      name: string;
+      abbr: string;
+      channel: string;
+      aggId: string;
+      thirdPartyId: string;
+      codeId?: string;
+    },
+    operationType: string,
+    operator: string,
+    operationTime: string,
+    auditStatus: string,
+    merchantStatus: string,
+    changes: StatusUpdateChange[],
+  ): StatusUpdateRecord => ({
+    id,
+    merchantId: merchant.abbr,
+    merchantName: merchant.name,
+    operatingName: `经营${merchant.abbr.slice(1)}`,
+    merchantNature: '个体户',
+    contactPerson: '人' + merchant.abbr.slice(1),
+    contactPhone: '135000000' + merchant.abbr.slice(1),
+    thirdPartyMerchantId: merchant.thirdPartyId,
+    aggregatedMerchantId: merchant.aggId,
+    channel: merchant.channel,
+    codeId: merchant.codeId,
+    optType: operationType,
+    operationType,
+    operator,
+    operationTime,
+    auditStatus,
+    merchantStatus,
+    changes,
+  });
+
+  return [
+    // 三方商户信息覆盖（首次覆盖）：必含三方商户号，含微信/支付宝子商户号
+    mk('seed-03', { name: '云浮石材加工公司', abbr: 'S61', channel: '兴业自收单', aggId: '3849201762384920', thirdPartyId: 'TP201908003', codeId: 'XY57000003' }, '三方商户信息覆盖', '刘建军', '2026-08-18 17:05:00', '审核通过', '正常', [
+      { field: '商户名称', oldValue: '云浮石材加工公司', newValue: '云浮云石石材加工有限公司' },
+      { field: '统一社会信用代码', oldValue: '—', newValue: '91445300MA5K3H0X2T' },
+      { field: '审核状态', oldValue: '终审驳回', newValue: '审核通过' },
+      { field: '三方商户号', oldValue: '—', newValue: 'TP201908003' },
+      { field: '微信子商户号', oldValue: '—', newValue: 'wx_sub_201908003' },
+      { field: '支付宝子商户号', oldValue: '—', newValue: 'alipay_sub_201908003' },
+      { field: '银联商户号', oldValue: '—', newValue: 'unionpay_201908003' },
+    ]),
+    // 三方商户信息覆盖（二次覆盖）：三方商户号保持不变，微信子商户号更新，支付宝子商户号不变
+    mk('seed-07', { name: '潮州陶瓷工艺公司', abbr: 'S65', channel: '兴业自收单', aggId: '8374609758837460', thirdPartyId: 'TP201908007', codeId: 'XY57000007' }, '三方商户信息覆盖', '王丽华', '2026-08-16 09:12:00', '审核通过', '正常', [
+      { field: '商户名称', oldValue: '潮州陶瓷工艺公司', newValue: '潮州枫溪陶瓷工艺有限公司' },
+      { field: '统一社会信用代码', oldValue: '91445103MA5B2Q4W1L', newValue: '91445103MA5C8X7Y3M' },
+      { field: '审核状态', oldValue: '终审驳回', newValue: '审核通过' },
+      { field: '三方商户号', oldValue: 'TP201908007', newValue: 'TP201908007' },
+      { field: '微信子商户号', oldValue: 'wx_sub_201908007', newValue: 'wx_sub_20260807' },
+      { field: '支付宝子商户号', oldValue: 'alipay_sub_201908007', newValue: 'alipay_sub_201908007' },
+      { field: '银联商户号', oldValue: 'unionpay_201908007', newValue: 'unionpay_201908007' },
+    ]),
+    // 三方商户信息覆盖（首次覆盖）：固定 7 项（含支付宝子商户号）
+    mk('seed-09', { name: '南宁东盟跨境贸易公司', abbr: 'S67', channel: '兴业自收单', aggId: '6574839208657483', thirdPartyId: 'TP201908009', codeId: 'XY57000009' }, '三方商户信息覆盖', '王运营', '2026-08-15 10:58:00', '审核通过', '正常', [
+      { field: '商户名称', oldValue: '南宁东盟跨境贸易公司', newValue: '南宁东盟跨境贸易有限公司' },
+      { field: '统一社会信用代码', oldValue: '—', newValue: '91450100MA5D1N6Z8Q' },
+      { field: '审核状态', oldValue: '终审驳回', newValue: '审核通过' },
+      { field: '三方商户号', oldValue: '—', newValue: 'TP201908009' },
+      { field: '微信子商户号', oldValue: '—', newValue: 'wx_sub_201908009' },
+      { field: '支付宝子商户号', oldValue: '—', newValue: 'alipay_sub_201908009' },
+      { field: '银联商户号', oldValue: '—', newValue: 'unionpay_201908009' },
+    ]),
+    // 变更基础信息：明细仅展示有变化的可编辑字段（禁改字段不参与变更）
+    mk('seed-10', { name: '柳州汽车制造配套公司', abbr: 'S68', channel: '兴业自收单', aggId: '3849201763384920', thirdPartyId: 'TP201908010', codeId: 'XY57000010' }, '变更基础信息', '陈志远', '2026-08-14 13:09:00', '审核通过', '正常', [
+      { field: '商户名称', oldValue: '柳州汽车制造配套公司', newValue: '柳州汽车制造配套有限公司' },
+      { field: '经营名称', oldValue: '经营S68', newValue: '柳州汽车制造配套经营部' },
+      { field: '商户性质', oldValue: '个体户', newValue: '企业' },
+      { field: '统一社会信用代码', oldValue: '91450200MA5E3H8P2K', newValue: '91450200MA5F6T9Q1R' },
+      { field: '审核状态', oldValue: '终审驳回', newValue: '审核通过' },
+      { field: '开户人名称', oldValue: '人S68', newValue: '柳州汽车制造配套有限公司' },
+      { field: '帐号', oldValue: '6217000012345678901', newValue: '6217000098765432109' },
+    ]),
+  ];
+}
+
+const MerchantOperationLog: React.FC = () => {
+  const [records] = useState<StatusUpdateRecord[]>(() => {
+    const existing = readStatusUpdateRecords();
+    const seedVersion = localStorage.getItem(SEED_VERSION_KEY);
+    if (existing.length === 0 || seedVersion !== SEED_VERSION) {
+      const seeds = buildSeedRecords();
+      seedStatusUpdateRecords(seeds);
+      localStorage.setItem(SEED_VERSION_KEY, SEED_VERSION);
+      return seeds;
+    }
+    return existing;
+  });
+
+  const [filteredData, setFilteredData] = useState<StatusUpdateRecord[]>(records);
+  const [merchantName, setMerchantName] = useState('');
+  const [thirdPartyMerchantId, setThirdPartyMerchantId] = useState('');
+  const [aggMerchantId, setAggMerchantId] = useState('');
+  const [operationType, setOperationType] = useState<string | undefined>(undefined);
+  const [operator, setOperator] = useState<string | undefined>(undefined);
+  const [dateRange, setDateRange] = useState<[Dayjs | null, Dayjs | null] | null>(null);
+  const [detailRecord, setDetailRecord] = useState<StatusUpdateRecord | null>(null);
+  const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
+
+  /** 可触发操作记录的四类按钮权限 */
+  const REQUIRED_BUTTON_KEYS = useMemo(
+    () => ['btn:merchant:import', 'btn:merchant:batch-audit-status', 'btn:merchant:change', 'btn:merchant:edit-info'],
+    [],
+  );
+
+  const { users, getUserEffectivePermissions } = useRoleUserStore();
+
+  const operatorOptions = useMemo(() => {
+    // 1. 从角色系统筛选出拥有上述任一按钮权限的启用用户
+    const permOperators = new Set<string>();
+    users.forEach((u) => {
+      if (u.status !== '启用') return;
+      const effective = getUserEffectivePermissions(u.id);
+      const hasAny = REQUIRED_BUTTON_KEYS.some((k) => effective.buttons.has(k) || effective.isSuperAdmin);
+      if (hasAny) {
+        permOperators.add(u.name);
+      }
+    });
+    // 2. 同时合并当前已有记录中的操作人（兼容历史数据与外部系统写入）
+    records.forEach((r) => {
+      if (r.operator) permOperators.add(r.operator);
+    });
+    return Array.from(permOperators).map((op) => ({ value: op, label: op }));
+  }, [records, users, getUserEffectivePermissions, REQUIRED_BUTTON_KEYS]);
+
+  const operationTypeOptions = useMemo(() => {
+    const types = new Set(records.map((r) => r.operationType).filter(Boolean));
+    return Array.from(types).map((t) => {
+      const type = t as string;
+      return {
+        value: type,
+        label: operationTypeMap[type]?.label || type,
+      };
+    });
+  }, [records]);
+
+  const handleSearch = () => {
+    let result = records;
+    if (merchantName.trim()) {
+      const kw = merchantName.trim();
+      result = result.filter((r) => (r.merchantName || '').includes(kw) || (r.operatingName || '').includes(kw));
+    }
+    if (thirdPartyMerchantId.trim()) {
+      const kw = thirdPartyMerchantId.trim();
+      result = result.filter((r) => (r.thirdPartyMerchantId || '').includes(kw));
+    }
+    if (aggMerchantId.trim()) {
+      const kw = aggMerchantId.trim();
+      result = result.filter((r) => (r.aggregatedMerchantId || '').includes(kw));
+    }
+    if (operationType) {
+      result = result.filter((r) => r.operationType === operationType);
+    }
+    if (operator) {
+      result = result.filter((r) => r.operator === operator);
+    }
+    if (dateRange && dateRange[0] && dateRange[1]) {
+      const start = dateRange[0].startOf('day');
+      const end = dateRange[1].endOf('day');
+      result = result.filter((r) => {
+        const logTime = dayjs(r.operationTime);
+        return !logTime.isBefore(start) && !logTime.isAfter(end);
+      });
+    }
+    setFilteredData(result);
+  };
+
+  const handleReset = () => {
+    setMerchantName('');
+    setThirdPartyMerchantId('');
+    setAggMerchantId('');
+    setOperationType(undefined);
+    setOperator(undefined);
+    setDateRange(null);
+    setFilteredData(records);
+  };
+
+  /** 导出勾选的记录：表头全部字段 + 详细变更内容 */
+  const handleExport = () => {
+    if (selectedRowKeys.length === 0) {
+      message.warning('请先勾选需要导出的记录');
+      return;
+    }
+    const rows = filteredData.filter((r) => selectedRowKeys.includes(r.id));
+    const exportRows = rows.map((r) => ({
+      商户名称: r.merchantName || '—',
+      三方商户号: r.thirdPartyMerchantId || '—',
+      聚合商户号: r.aggregatedMerchantId || '—',
+      审核状态: r.auditStatus || '—',
+      商户状态: r.merchantStatus || '—',
+      操作类型: operationTypeMap[r.operationType]?.label || r.operationType || '—',
+      操作人: r.operator || '—',
+      操作时间: r.operationTime || '—',
+      变更明细: (r.changes || []).map((c) => {
+        const same = c.oldValue === c.newValue;
+        return `${c.field}：${c.oldValue || '空'} → ${c.newValue || '空'}${same ? '（前后一致，未变更）' : ''}`;
+      }).join('\n') || '—',
+    }));
+    const ws = XLSX.utils.json_to_sheet(exportRows);
+    ws['!cols'] = [
+      { wch: 30 }, { wch: 20 }, { wch: 22 }, { wch: 12 }, { wch: 12 },
+      { wch: 18 }, { wch: 12 }, { wch: 22 }, { wch: 70 },
+    ];
+    // 变更明细列开启自动换行
+    const range = XLSX.utils.decode_range(ws['!ref'] || 'A1');
+    for (let R = 1; R <= range.e.r; R++) {
+      const cell = ws[XLSX.utils.encode_cell({ r: R, c: 8 })];
+      if (cell) cell.s = { alignment: { wrapText: true, vertical: 'top' } };
+    }
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '审核状态修改记录');
+    XLSX.writeFile(wb, `兴业通道审核状态修改记录_${dayjs().format('YYYYMMDDHHmmss')}.xlsx`, { cellStyles: true });
+    message.success(`已导出 ${rows.length} 条记录`);
+  };
+
+  const columns = [
+    {
+      title: '商户名称',
+      dataIndex: 'merchantName',
+      key: 'merchantName',
+      width: 200,
+      render: (text: string) => <Text strong>{text || '—'}</Text>,
+    },
+    {
+      title: '三方商户号',
+      dataIndex: 'thirdPartyMerchantId',
+      key: 'thirdPartyMerchantId',
+      width: 130,
+      render: (text: string) => text || '—',
+    },
+    {
+      title: '聚合商户号',
+      dataIndex: 'aggregatedMerchantId',
+      key: 'aggregatedMerchantId',
+      width: 160,
+      render: (text: string) => text || '—',
+    },
+    {
+      title: '审核状态',
+      dataIndex: 'auditStatus',
+      key: 'auditStatus',
+      width: 110,
+      render: (text: string) => {
+        const colorMap: Record<string, string> = {
+          待预检: 'default',
+          预检中: 'blue',
+          预检通过: 'cyan',
+          预检驳回: 'red',
+          终审中: 'orange',
+          审核通过: 'green',
+          终审驳回: 'red',
+        };
+        return text ? <Tag color={colorMap[text] || 'default'}>{text}</Tag> : '—';
+      },
+    },
+    {
+      title: '商户状态',
+      dataIndex: 'merchantStatus',
+      key: 'merchantStatus',
+      width: 100,
+      render: (text: string) => {
+        if (!text) return '—';
+        return text === '关闭' ? <Tag color="red">{text}</Tag> : <Tag color="green">{text}</Tag>;
+      },
+    },
+    {
+      title: '操作类型',
+      dataIndex: 'operationType',
+      key: 'operationType',
+      width: 160,
+      render: (type: string) => {
+        const config = operationTypeMap[type];
+        return <Tag color={config?.color}>{config?.label || type}</Tag>;
+      },
+    },
+    {
+      title: '操作人',
+      dataIndex: 'operator',
+      key: 'operator',
+      width: 110,
+      render: (text: string) => text || '—',
+    },
+    {
+      title: '操作时间',
+      dataIndex: 'operationTime',
+      key: 'operationTime',
+      width: 175,
+    },
+    {
+      title: '变更明细',
+      key: 'changes',
+      width: 200,
+      render: (_: unknown, record: StatusUpdateRecord) => {
+        if (!record.changes || record.changes.length === 0) {
+          return <Text type="secondary">—</Text>;
+        }
+        return (
+          <Button type="link" size="small" onClick={() => setDetailRecord(record)} style={{ padding: 0 }}>
+            查看 {record.changes.length} 项变更
+          </Button>
+        );
+      },
+    },
+  ];
+
+  return (
+    <div>
+      <Card style={{ marginBottom: 16 }}>
+        <Space wrap size="large">
+          <Space>
+            <Text type="secondary">商户名称：</Text>
+            <Input
+              placeholder="请输入商户名称"
+              value={merchantName}
+              onChange={(e) => setMerchantName(e.target.value)}
+              style={{ width: 180 }}
+              allowClear
+            />
+          </Space>
+          <Space>
+            <Text type="secondary">三方商户号：</Text>
+            <Input
+              placeholder="请输入三方商户号"
+              value={thirdPartyMerchantId}
+              onChange={(e) => setThirdPartyMerchantId(e.target.value)}
+              style={{ width: 180 }}
+              allowClear
+            />
+          </Space>
+          <Space>
+            <Text type="secondary">聚合商户号：</Text>
+            <Input
+              placeholder="请输入聚合商户号"
+              value={aggMerchantId}
+              onChange={(e) => setAggMerchantId(e.target.value)}
+              style={{ width: 180 }}
+              allowClear
+            />
+          </Space>
+          <Space>
+            <Text type="secondary">操作类型：</Text>
+            <Select
+              placeholder="全部"
+              value={operationType}
+              onChange={setOperationType}
+              options={operationTypeOptions}
+              style={{ width: 170 }}
+              allowClear
+            />
+          </Space>
+          <Space>
+            <Text type="secondary">操作人：</Text>
+            <Select
+              placeholder="全部"
+              value={operator}
+              onChange={setOperator}
+              options={operatorOptions}
+              style={{ width: 180 }}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+            />
+          </Space>
+          <Space>
+            <Text type="secondary">操作时间：</Text>
+            <RangePicker
+              locale={zhCN}
+              placeholder={['开始日期', '结束日期']}
+              value={dateRange}
+              onChange={(dates) => setDateRange(dates as [Dayjs | null, Dayjs | null] | null)}
+            />
+          </Space>
+          <Button type="primary" icon={<SearchOutlined />} onClick={handleSearch}>
+            查询
+          </Button>
+          <Button icon={<ReloadOutlined />} onClick={handleReset}>
+            重置
+          </Button>
+        </Space>
+      </Card>
+
+      <Card
+        title={
+          <Space>
+            <HistoryOutlined />
+            <span>兴业通道审核状态修改记录</span>
+            <Tag color="blue">共 {filteredData.length} 条</Tag>
+          </Space>
+        }
+        extra={
+          <Space>
+            {selectedRowKeys.length > 0 && (
+              <Text type="secondary">已选 {selectedRowKeys.length} 条</Text>
+            )}
+            <Button type="primary" icon={<DownloadOutlined />} onClick={handleExport}>
+              导出
+            </Button>
+          </Space>
+        }
+      >
+        <Table
+          dataSource={filteredData}
+          columns={columns}
+          rowKey="id"
+          rowSelection={{
+            selectedRowKeys,
+            onChange: (keys) => setSelectedRowKeys(keys),
+          }}
+          locale={{ emptyText: <Empty description="暂无记录" /> }}
+          pagination={{
+            pageSize: 10,
+            showSizeChanger: true,
+            showTotal: (total) => `共 ${total} 条`,
+          }}
+          scroll={{ x: 'max-content' }}
+        />
+      </Card>
+
+      <Modal
+        title="变更明细"
+        open={!!detailRecord}
+        onCancel={() => setDetailRecord(null)}
+        footer={null}
+        width={640}
+      >
+        {detailRecord && (
+          <div>
+            <div style={{ marginBottom: 16 }}>
+              <Text strong>{detailRecord.merchantName || '—'}</Text>
+              <br />
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                三方商户号：{detailRecord.thirdPartyMerchantId || '—'} ｜ 聚合商户号：
+                {detailRecord.aggregatedMerchantId || '—'}
+              </Text>
+              <br />
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                操作类型：{operationTypeMap[detailRecord.operationType]?.label || detailRecord.operationType} ｜ 操作人：
+                {detailRecord.operator || '—'} ｜ 操作时间：{detailRecord.operationTime || '—'}
+              </Text>
+            </div>
+            {detailRecord.changes && detailRecord.changes.length > 0 ? (
+              <div style={{ border: '1px solid #f0f0f0', borderRadius: 6, overflow: 'hidden' }}>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '140px 1fr 1fr 100px',
+                    gap: 0,
+                    background: '#f5f5f5',
+                    fontWeight: 600,
+                    fontSize: 13,
+                    padding: '8px 12px',
+                    borderBottom: '1px solid #f0f0f0',
+                  }}
+                >
+                  <div>字段</div>
+                  <div>变更前</div>
+                  <div>变更后</div>
+                  <div style={{ textAlign: 'center' }}>状态</div>
+                </div>
+                {detailRecord.changes.map((c, i) => {
+                  const same = c.oldValue === c.newValue;
+                  return (
+                    <div
+                      key={i}
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: '140px 1fr 1fr 100px',
+                        gap: 0,
+                        padding: '8px 12px',
+                        borderBottom: '1px solid #f0f0f0',
+                        fontSize: 13,
+                        background: i % 2 === 0 ? '#fff' : '#fafafa',
+                        alignItems: 'center',
+                      }}
+                    >
+                      <Text strong>{c.field}</Text>
+                      <Text type="secondary" style={{ overflowWrap: 'break-word' }}>
+                        {c.oldValue || '空'}
+                      </Text>
+                      <Text style={{ overflowWrap: 'break-word' }}>
+                        {c.newValue || '空'}
+                      </Text>
+                      <div style={{ textAlign: 'center' }}>
+                        {same ? (
+                          <Tag color="default" style={{ margin: 0, fontSize: 12 }}>
+                            未变更
+                          </Tag>
+                        ) : (
+                          <Tag color="blue" style={{ margin: 0, fontSize: 12 }}>
+                            已变更
+                          </Tag>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <Text type="secondary">暂无变更明细</Text>
+            )}
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+};
+
+export default MerchantOperationLog;
