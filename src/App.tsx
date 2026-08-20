@@ -50,6 +50,13 @@ import BindRecords from './pages/Inventory/BindRecords';
 import { useAuthStore } from './store/useAuthStore';
 import TeamManagement from './pages/TeamManagement/TeamManagement';
 import MemberOperationLog from './pages/MemberOperationLog';
+import ActivityMerchantsPage from './pages/BankActivity/ActivityMerchantsPage';
+import BankPoliciesPage from './pages/BankActivity/BankPoliciesPage';
+import BankPolicyDetailPage from './pages/BankActivity/BankPolicyDetailPage';
+import BankPolicyEditPage from './pages/BankActivity/BankPolicyEditPage';
+import ActivityTagsPage from './pages/BankActivity/ActivityTagsPage';
+import MerchantSubsidiesPage from './pages/BankActivity/MerchantSubsidiesPage';
+import QuotaChangeRecordsPage from './pages/BankActivity/QuotaChangeRecordsPage';
 
 // Protected Route Component
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -75,6 +82,19 @@ export default function App() {
           }
         >
           <Route index element={<Home />} />
+
+          {/* 银行活动管理 */}
+          <Route path="bank-activity">
+            <Route index element={<Navigate to="merchants" replace />} />
+            <Route path="merchants" element={<ActivityMerchantsPage />} />
+            <Route path="policies" element={<BankPoliciesPage />} />
+            <Route path="policies/detail/:id" element={<BankPolicyDetailPage />} />
+            <Route path="policies/edit/:id" element={<BankPolicyEditPage />} />
+            <Route path="tags" element={<ActivityTagsPage />} />
+            <Route path="subsidies" element={<MerchantSubsidiesPage />} />
+            <Route path="quota-changes" element={<QuotaChangeRecordsPage />} />
+          </Route>
+
           <Route path="product" element={<Placeholder />} />
           <Route path="order" element={<Placeholder />} />
           <Route path="merchant">
@@ -86,8 +106,6 @@ export default function App() {
             <Route path="info-change-review" element={<Placeholder />} />
           </Route>
           <Route path="report" element={<DataCockpit />} />
-          <Route path="bank-activity" element={<Placeholder />} />
-          <Route path="policy" element={<Placeholder />} />
           <Route path="channel" element={<Placeholder />} />
           <Route path="ops/deposit">
             <Route index element={<Navigate to="mode" replace />} />
@@ -109,7 +127,6 @@ export default function App() {
             {/* <Route path="config" element={<AppDeviceCenter initialTab="config" />} /> */}
           </Route>
           <Route path="ops/app-device/*" element={<Navigate to="/app-device/list" replace />} />
-          <Route path="equipment" element={<Placeholder />} />
           <Route path="risk">
             <Route index element={<Navigate to="fence" replace />} />
             <Route path="fence" element={<FenceConfig />} />

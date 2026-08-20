@@ -19,6 +19,7 @@ export interface RoleItem {
     menus: string[];               // 选中的菜单路径数组
     buttons: string[];             // 选中的功能按钮 key 数组
     fields: Record<string, string[]>; // 页面字段映射，key 为路由 path，value 为字段 key 数组
+    maskedFields?: Record<string, string[]>; // 页面脱敏字段映射，key 为路由 path，value 为脱敏字段 key 数组
   };
 }
 
@@ -59,6 +60,7 @@ interface RoleUserState {
     menus: Set<string>;
     buttons: Set<string>;
     fields: Record<string, Set<string>>;
+    maskedFields: Record<string, Set<string>>;
   };
 }
 
@@ -70,6 +72,7 @@ const getAllPermissionsPayload = () => ({
   menus: getAllSystemMenuPaths(),
   buttons: getAllSystemButtonKeys(),
   fields: getAllSystemFieldsMap(),
+  maskedFields: {},
 });
 
 // 财务专员默认权限
@@ -112,7 +115,8 @@ const getFinancePermissionsPayload = () => {
     'btn:merchant:record:edit',
   ];
   const fields = getAllSystemFieldsMap();
-  return { menus, buttons, fields };
+  const maskedFields: Record<string, string[]> = {};
+  return { menus, buttons, fields, maskedFields };
 };
 
 // 运营专员默认权限
@@ -154,7 +158,8 @@ const getOpsPermissionsPayload = () => {
     'btn:inbound:audit:export',
   ];
   const fields = getAllSystemFieldsMap();
-  return { menus, buttons, fields };
+  const maskedFields: Record<string, string[]> = {};
+  return { menus, buttons, fields, maskedFields };
 };
 
 const getGroupPermissionsPayload = (): RoleItem['permissions'] => {
@@ -162,13 +167,16 @@ const getGroupPermissionsPayload = (): RoleItem['permissions'] => {
     '/',
     '/team',
     '/team/member-log',
-    '/bank-activity',
+    '/bank-activity/merchants',
+    '/bank-activity/policies',
+    '/bank-activity/tags',
+    '/bank-activity/subsidies',
+    '/bank-activity/quota-changes',
     '/merchant',
     '/merchant/initial-review',
     '/merchant/review-records',
     '/merchant/info-change-review',
     '/merchant/list',
-    '/merchant/status-update-records',
     '/merchant/clear-records',
     '/order',
     '/data-analysis',
@@ -221,7 +229,8 @@ const getGroupPermissionsPayload = (): RoleItem['permissions'] => {
   ];
   const buttons = getAllSystemButtonKeys().filter((k) => !k.startsWith('btn:system:'));
   const fields = getAllSystemFieldsMap();
-  return { menus, buttons, fields };
+  const maskedFields: Record<string, string[]> = {};
+  return { menus, buttons, fields, maskedFields };
 };
 
 const getOpCenterPermissionsPayload = (): RoleItem['permissions'] => {
@@ -229,11 +238,16 @@ const getOpCenterPermissionsPayload = (): RoleItem['permissions'] => {
     '/',
     '/team',
     '/team/member-log',
+    '/bank-activity/merchants',
+    '/bank-activity/policies',
+    '/bank-activity/tags',
+    '/bank-activity/subsidies',
+    '/bank-activity/quota-changes',
     '/merchant',
     '/merchant/initial-review',
     '/merchant/review-records',
     '/merchant/list',
-    '/merchant/status-update-records',
+    '/merchant/clear-records',
     '/order',
     '/data-analysis',
     '/data-analysis/network-entry',
@@ -269,6 +283,14 @@ const getOpCenterPermissionsPayload = (): RoleItem['permissions'] => {
     'btn:team:edit',
     'btn:team:member-adjust',
     'btn:team:export',
+    'btn:bank-act:merchant:detail',
+    'btn:bank-act:merchant:export',
+    'btn:bank-act:policy:detail',
+    'btn:bank-act:policy:export',
+    'btn:bank-act:tag:export',
+    'btn:bank-act:subsidy:history',
+    'btn:bank-act:subsidy:export',
+    'btn:bank-act:quota:export',
     'btn:audit:initial:approve',
     'btn:audit:initial:reject',
     'btn:audit:initial:detail',
@@ -314,17 +336,24 @@ const getOpCenterPermissionsPayload = (): RoleItem['permissions'] => {
     'btn:finance:reward:export',
   ];
   const fields = getAllSystemFieldsMap();
-  return { menus, buttons, fields };
+  const maskedFields: Record<string, string[]> = {
+    '/bank-activity/merchants': ['settlementPersonCardNo', 'settlementAccount'],
+  };
+  return { menus, buttons, fields, maskedFields };
 };
 
 const getBranchPermissionsPayload = (): RoleItem['permissions'] => {
   const menus = [
     '/',
     '/team',
+    '/bank-activity/merchants',
+    '/bank-activity/policies',
+    '/bank-activity/subsidies',
+    '/bank-activity/quota-changes',
     '/merchant',
     '/merchant/initial-review',
     '/merchant/list',
-    '/merchant/status-update-records',
+    '/merchant/clear-records',
     '/order',
     '/data-analysis',
     '/data-analysis/network-entry',
@@ -350,6 +379,13 @@ const getBranchPermissionsPayload = (): RoleItem['permissions'] => {
   const buttons = [
     'btn:team:edit',
     'btn:team:export',
+    'btn:bank-act:merchant:detail',
+    'btn:bank-act:merchant:export',
+    'btn:bank-act:policy:detail',
+    'btn:bank-act:policy:export',
+    'btn:bank-act:subsidy:history',
+    'btn:bank-act:subsidy:export',
+    'btn:bank-act:quota:export',
     'btn:audit:initial:approve',
     'btn:audit:initial:detail',
     'btn:merchant:export',
@@ -381,7 +417,10 @@ const getBranchPermissionsPayload = (): RoleItem['permissions'] => {
     'btn:va:tb:detail',
   ];
   const fields = getAllSystemFieldsMap();
-  return { menus, buttons, fields };
+  const maskedFields: Record<string, string[]> = {
+    '/bank-activity/merchants': ['settlementPersonCardNo', 'settlementAccount'],
+  };
+  return { menus, buttons, fields, maskedFields };
 };
 
 // 初始默认角色
@@ -918,6 +957,7 @@ export const useRoleUserStore = create<RoleUserState>()(
             menus: allMenus,
             buttons: allButtons,
             fields: allFields,
+            maskedFields: {},
           };
         }
 
@@ -927,6 +967,7 @@ export const useRoleUserStore = create<RoleUserState>()(
             menus: new Set(['/']),
             buttons: new Set(),
             fields: {},
+            maskedFields: {},
           };
         }
 
@@ -935,6 +976,7 @@ export const useRoleUserStore = create<RoleUserState>()(
         const effectiveMenus = new Set<string>(['/']);
         const effectiveButtons = new Set<string>();
         const effectiveFields: Record<string, Set<string>> = {};
+        const effectiveMaskedFields: Record<string, Set<string>> = {};
 
         userRoleItems.forEach((r) => {
           r.permissions.menus.forEach((m) => effectiveMenus.add(m));
@@ -945,6 +987,12 @@ export const useRoleUserStore = create<RoleUserState>()(
             }
             r.permissions.fields[p].forEach((f) => effectiveFields[p].add(f));
           });
+          Object.keys(r.permissions.maskedFields || {}).forEach((p) => {
+            if (!effectiveMaskedFields[p]) {
+              effectiveMaskedFields[p] = new Set();
+            }
+            (r.permissions.maskedFields?.[p] || []).forEach((f) => effectiveMaskedFields[p].add(f));
+          });
         });
 
         return {
@@ -952,11 +1000,12 @@ export const useRoleUserStore = create<RoleUserState>()(
           menus: effectiveMenus,
           buttons: effectiveButtons,
           fields: effectiveFields,
+          maskedFields: effectiveMaskedFields,
         };
       },
     }),
     {
-      name: 'dxcl_role_user_storage_v2',
+      name: 'dxcl_role_user_storage_v4',
       merge: (persistedState: any, currentState: any) => {
         if (!persistedState) return currentState;
 

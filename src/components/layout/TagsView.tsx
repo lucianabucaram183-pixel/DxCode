@@ -10,16 +10,18 @@ const routeNames: Record<string, string> = {
   '/': '首页',
   '/product': '产品管理',
   '/order': '订单管理',
+  '/bank-activity/merchants': '活动商户',
+  '/bank-activity/policies': '银行政策',
+  '/bank-activity/tags': '活动标签',
+  '/bank-activity/subsidies': '商户补贴',
+  '/bank-activity/quota-changes': '额度包变更记录',
   '/merchant/list': '商户列表',
   '/merchant/initial-review': '商户初审',
   '/merchant/review-records': '审核记录',
   '/merchant/clear-records': '清除商户记录',
   '/merchant/info-change-review': '商户资料变更审核',
   '/report': '报表统计',
-  '/bank-activity': '银行活动管理',
-  '/policy': '政策管理',
   '/channel': '通道管理',
-  '/equipment': '设备管理',
   '/qr-code/provider-auth': '服务商认证二维码',
   '/risk': '风控管理',
   '/risk/fence': '电子围栏配置',
@@ -107,6 +109,10 @@ export default function TagsView() {
     // Handle dynamic routes like edit product
     if (location.pathname.startsWith('/value-added/products/edit/')) {
       name = '编辑产品';
+    } else if (location.pathname.startsWith('/bank-activity/policies/detail/')) {
+      name = '政策详情';
+    } else if (location.pathname.startsWith('/bank-activity/policies/edit/')) {
+      name = location.pathname.endsWith('/new') ? '新增银行政策' : '编辑银行政策';
     }
 
     addVisitedView({ path: location.pathname, name });

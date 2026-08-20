@@ -43,6 +43,9 @@ import {
   Receipt,
   AppWindow,
   ShieldCheck,
+  Tag,
+  History,
+  FileSpreadsheet,
 } from 'lucide-react';
 
 export interface MenuItem {
@@ -63,13 +66,17 @@ export const menuItems: MenuItem[] = [
       { path: '/team/member-log', name: '成员操作日志', icon: ClipboardList },
     ]
   },
-  { 
-    path: '/policy', 
-    name: '政策管理', 
-    icon: Settings2,
+  {
+    path: '/bank-activity',
+    name: '银行活动管理',
+    icon: Landmark,
     children: [
-      { path: '/bank-activity', name: '银行活动管理', icon: Landmark },
-    ]
+      { path: '/bank-activity/merchants', name: '活动商户', icon: Store },
+      { path: '/bank-activity/policies', name: '银行政策', icon: FileSpreadsheet },
+      { path: '/bank-activity/tags', name: '活动标签', icon: Tag },
+      { path: '/bank-activity/subsidies', name: '商户补贴', icon: CircleDollarSign },
+      { path: '/bank-activity/quota-changes', name: '额度包变更记录', icon: History },
+    ],
   },
   { 
     path: '/audit', 
@@ -121,7 +128,6 @@ export const menuItems: MenuItem[] = [
       },
       { path: '/ops/product-archive', name: '产品档案', icon: Boxes },
       { path: '/ops/product-audit', name: '产品档案审核', icon: ClipboardCheck },
-      { path: '/equipment', name: '设备管理', icon: MonitorSmartphone },
       { 
         path: '/qr-code', 
         name: '聚合码管理', 

@@ -51,6 +51,25 @@ function getBreadcrumbPath(currentPath: string): { name: string; path?: string }
     return [{ name: '首页', path: '/' }, { name: '智慧经营管理' }, { name: '全局配置' }];
   }
 
+  // ─── 银行活动管理详情/编辑子路由面包屑 ───
+  if (currentPath.startsWith('/bank-activity/policies/detail/')) {
+    return [
+      { name: '首页', path: '/' },
+      { name: '银行活动管理', path: '/bank-activity/policies' },
+      { name: '银行政策', path: '/bank-activity/policies' },
+      { name: '政策详情' },
+    ];
+  }
+  if (currentPath.startsWith('/bank-activity/policies/edit/')) {
+    const isNew = currentPath.endsWith('/new');
+    return [
+      { name: '首页', path: '/' },
+      { name: '银行活动管理', path: '/bank-activity/policies' },
+      { name: '银行政策', path: '/bank-activity/policies' },
+      { name: isNew ? '新增银行政策' : '编辑银行政策' },
+    ];
+  }
+
   return [{ name: '首页', path: '/' }, { name: '当前页面' }];
 }
 

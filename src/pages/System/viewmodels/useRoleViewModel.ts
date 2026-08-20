@@ -174,6 +174,7 @@ export function useRoleViewModel() {
   const [selectedMenuPaths, setSelectedMenuPaths] = useState<Set<string>>(new Set());
   const [selectedButtonKeys, setSelectedButtonKeys] = useState<Set<string>>(new Set());
   const [selectedFieldKeysMap, setSelectedFieldKeysMap] = useState<Record<string, Set<string>>>({});
+  const [selectedMaskedFieldsMap, setSelectedMaskedFieldsMap] = useState<Record<string, Set<string>>>({});
   const [permSearchKeyword, setPermSearchKeyword] = useState('');
   const [expandedModuleNames, setExpandedModuleNames] = useState<Set<string>>(new Set());
 
@@ -201,6 +202,16 @@ export function useRoleViewModel() {
       }
     });
     setSelectedFieldKeysMap(fieldsMap);
+
+    // 还原已保存的数据脱敏字段
+    const maskedMap: Record<string, Set<string>> = {};
+    const rawMasked = latestRole.permissions?.maskedFields || {};
+    Object.keys(rawMasked).forEach((path) => {
+      if (Array.isArray(rawMasked[path])) {
+        maskedMap[path] = new Set(rawMasked[path]);
+      }
+    });
+    setSelectedMaskedFieldsMap(maskedMap);
 
     // 默认展开所有模块
     setExpandedModuleNames(new Set(allUnifiedModules.map((m) => m.moduleName)));
@@ -435,6 +446,31 @@ export function useRoleViewModel() {
     showToast('已清空全部权限选择！', 'info');
   };
 
+  // ─── 脱敏字段多选快捷操作 ───
+  const togglePageMaskedField = (pagePath: string, fieldKey: string) => {
+    const nextMap = { ...selectedMaskedFieldsMap };
+    const maskedSet = new Set(nextMap[pagePath] || []);
+    if (maskedSet.has(fieldKey)) {
+      maskedSet.delete(fieldKey);
+    } else {
+      maskedSet.add(fieldKey);
+    }
+    nextMap[pagePath] = maskedSet;
+    setSelectedMaskedFieldsMap(nextMap);
+  };
+
+  const setPageMaskedFields = (pagePath: string, fieldKeys: string[]) => {
+    const nextMap = { ...selectedMaskedFieldsMap };
+    nextMap[pagePath] = new Set(fieldKeys);
+    setSelectedMaskedFieldsMap(nextMap);
+  };
+
+  const clearPageMaskedFields = (pagePath: string) => {
+    const nextMap = { ...selectedMaskedFieldsMap };
+    delete nextMap[pagePath];
+    setSelectedMaskedFieldsMap(nextMap);
+  };
+
   // 保存权限配置
   const handleSavePermissions = () => {
     if (!permModalRole) return;
@@ -447,10 +483,19 @@ export function useRoleViewModel() {
       }
     });
 
+    const maskedFieldsPayload: Record<string, string[]> = {};
+    Object.keys(selectedMaskedFieldsMap).forEach((p) => {
+      const set = selectedMaskedFieldsMap[p];
+      if (set && set.size > 0) {
+        maskedFieldsPayload[p] = Array.from(set);
+      }
+    });
+
     updateRolePermissions(permModalRole.id, {
       menus: Array.from(selectedMenuPaths),
       buttons: Array.from(selectedButtonKeys),
       fields: fieldsPayload,
+      maskedFields: maskedFieldsPayload,
     });
 
     showToast(`角色【${permModalRole.name}】的权限配置已成功保存！`, 'success');
@@ -540,6 +585,7 @@ export function useRoleViewModel() {
     selectedMenuPaths,
     selectedButtonKeys,
     selectedFieldKeysMap,
+    selectedMaskedFieldsMap,
     permSearchKeyword,
     setPermSearchKeyword,
     expandedModuleNames,
@@ -553,6 +599,9 @@ export function useRoleViewModel() {
     toggleFieldSelection,
     togglePageAllButtons,
     togglePageAllFields,
+    togglePageMaskedField,
+    setPageMaskedFields,
+    clearPageMaskedFields,
     toggleModuleAll,
     handleSelectAllGlobal,
     handleDeselectAllGlobal,

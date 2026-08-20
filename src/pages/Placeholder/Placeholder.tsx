@@ -9,10 +9,7 @@ export default function Placeholder() {
     const map: Record<string, string> = {
       '/merchant': '商户管理',
       '/report': '报表统计',
-      '/bank-activity': '银行活动管理',
-      '/policy': '政策配置',
       '/channel': '通道管理',
-      '/equipment': '设备管理',
       '/risk': '风控管理',
       '/system': '系统管理',
       '/qr-code': '聚合码管理',

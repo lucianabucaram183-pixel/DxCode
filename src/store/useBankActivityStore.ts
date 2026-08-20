@@ -1,0 +1,1143 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import {
+  ActivityMerchantItem,
+  ActivityMerchantChangeHistory,
+  ActivityMerchantPreviewItem,
+  BankPolicyItem,
+  ActivityTagItem,
+  MerchantSubsidyItem,
+  SubsidyPreviewItem,
+  QuotaChangeRecord,
+} from '../types/bankActivity';
+
+interface BankActivityState {
+  // ─── 1. 活动商户 ───
+  merchants: ActivityMerchantItem[];
+  histories: ActivityMerchantChangeHistory[];
+  addMerchant: (merchant: Partial<ActivityMerchantItem>) => void;
+  updateMerchant: (key: string, data: Partial<ActivityMerchantItem>, operator?: string) => void;
+  applyMerchantRegistration: (key: string, data?: Partial<ActivityMerchantItem>, operator?: string) => void;
+  cancelMerchantRegistration: (key: string, operator?: string) => void;
+  batchUpdateMerchantStatus: (keys: string[], status: string, remark?: string, operator?: string) => void;
+  importMerchantStatuses: (
+    items: Array<{ thirdPartyMerchantNo: string; channel?: string; registrationStatus: string; registrationRemark?: string }>,
+    operator?: string
+  ) => { updatedCount: number; mismatchedCount: number; previewList: ActivityMerchantPreviewItem[] };
+
+  // ─── 2. 银行政策 ───
+  policies: BankPolicyItem[];
+  addPolicy: (policy: Partial<BankPolicyItem>, operator?: string) => void;
+  updatePolicy: (id: string, data: Partial<BankPolicyItem>, operator?: string) => void;
+  deletePolicy: (id: string) => void;
+
+  // ─── 3. 活动标签 ───
+  tags: ActivityTagItem[];
+  addTag: (tag: Partial<ActivityTagItem>, operator?: string) => void;
+  updateTag: (id: string, data: Partial<ActivityTagItem>, operator?: string) => void;
+  toggleTagStatus: (id: string) => void;
+  deleteTag: (id: string) => void;
+
+  // ─── 4. 商户补贴 ───
+  subsidies: MerchantSubsidyItem[];
+  updateSubsidyQuota: (key: string, newTotalQuota: string, reason?: string, operator?: string) => void;
+  importSubsidyQuotas: (
+    rows: Array<{ thirdPartyMerchantNo: string; channel?: string; newTotalQuota: string; reason?: string }>,
+    operator?: string
+  ) => { updatedCount: number; mismatchedCount: number; previewList: SubsidyPreviewItem[] };
+
+  // ─── 5. 额度包变更记录 ───
+  quotaRecords: QuotaChangeRecord[];
+  addQuotaRecord: (record: Omit<QuotaChangeRecord, 'id' | 'key' | 'changeTime'>) => void;
+}
+
+const formatNow = () => new Date().toISOString().slice(0, 19).replace('T', ' ');
+
+// 初始商户数据
+const INITIAL_MERCHANTS: ActivityMerchantItem[] = [
+  {
+    key: 'MER_001',
+    merchantName: '郑州市金水区豫味轩餐饮店',
+    channel: '国通',
+    thirdPartyMerchantNo: '848100294819001',
+    salesperson: '张晓峰',
+    salespersonAccount: 'zhangxf01',
+    salespersonStatus: 'active',
+    team: '华中运营一部',
+    activityTag: '新客立减',
+    submitTime: '2026-08-10 14:20:00',
+    registrationStatus: '报名成功',
+    registrationRemark: '资质审核通过，银行额度已核发',
+    joinTime: '2026-08-11 09:30:00',
+    merchantRegion: ['河南省', '郑州市', '金水区'],
+    branch: '中原银行郑州分行',
+    subBranch: '金水区花园路支行',
+    merchantStatus: 'normal',
+    settlementPersonName: '王建国',
+    settlementPersonCardNo: '6222021402019283719',
+    isEmployed: true,
+    battalionCommander: '李振华',
+    companyCommander: '陈大勇',
+    activityName: '2026春季满减',
+    activityNo: 'ACT_2023001',
+    settlementAccountName: '王建国',
+    settlementAccount: '6222021402019283719',
+    openingBranchName: '中原银行郑州花园路支行',
+    operator: 'admin',
+    updateTime: '2026-08-11 09:30:00',
+    bankManagerName: '刘明辉',
+    bankManagerId: 'ZYB880192',
+    isBankManagerNameLinked: false,
+    isBankManagerIdLinked: false,
+    businessConfirmation: '已确认',
+    isBusinessConfirmationLinked: false,
+    bankBusinessConfirmation: '已确认',
+    isBankBusinessConfirmationLinked: false,
+  },
+  {
+    key: 'MER_002',
+    merchantName: '洛阳市涧西区盛世家电城',
+    channel: '易生',
+    thirdPartyMerchantNo: '822300192847102',
+    salesperson: '赵立强',
+    salespersonAccount: 'zhaolq02',
+    salespersonStatus: 'active',
+    team: '华中运营二部',
+    activityTag: '中信银行绿色家电惠民补贴',
+    submitTime: '2026-08-12 10:15:00',
+    registrationStatus: '报名中',
+    registrationRemark: '等待银行支行客户经理现场核验',
+    joinTime: '2026-08-12 10:15:00',
+    merchantRegion: ['河南省', '洛阳市', '涧西区'],
+    branch: '中信银行洛阳分行',
+    subBranch: '涧西支行',
+    merchantStatus: 'normal',
+    settlementPersonName: '李金生',
+    settlementPersonCardNo: '6217002819203948571',
+    isEmployed: true,
+    battalionCommander: '李振华',
+    companyCommander: '郭海军',
+    activityName: '家电下乡与数码消费补息计划',
+    activityNo: 'ACT_2023002',
+    settlementAccountName: '洛阳市涧西区盛世家电城',
+    settlementAccount: '6217002819203948571',
+    openingBranchName: '中信银行洛阳涧西支行',
+    operator: 'admin',
+    updateTime: '2026-08-12 10:15:00',
+    bankManagerName: '杨秀琴',
+    bankManagerId: 'ZXB990123',
+    isBankManagerNameLinked: true,
+    bankManagerNameLinkField: '多鑫经理姓名',
+    isBankManagerIdLinked: true,
+    bankManagerIdLinkField: '多鑫经理工号',
+    businessConfirmation: '待确认',
+    isBusinessConfirmationLinked: false,
+    bankBusinessConfirmation: '待确认',
+    isBankBusinessConfirmationLinked: false,
+  },
+  {
+    key: 'MER_003',
+    merchantName: '开封市龙亭区古城清真糕点坊',
+    channel: '乐刷',
+    thirdPartyMerchantNo: '833900182746193',
+    salesperson: '孙浩',
+    salespersonAccount: 'sunhao03',
+    salespersonStatus: 'active',
+    team: '文旅示范团队',
+    activityTag: '浦发银行文旅商圈专项满减',
+    submitTime: '2026-08-08 16:40:00',
+    registrationStatus: '报名失败',
+    registrationRemark: '营业执照经营范围与文旅补贴主体不符，需补充文化商圈备案证明',
+    joinTime: '2026-08-08 16:40:00',
+    merchantRegion: ['河南省', '开封市', '龙亭区'],
+    branch: '浦发银行开封分行',
+    subBranch: '宋城路支行',
+    merchantStatus: 'normal',
+    settlementPersonName: '马玉兰',
+    settlementPersonCardNo: '6225881928374650192',
+    isEmployed: true,
+    battalionCommander: '王志军',
+    companyCommander: '朱宝国',
+    activityName: '文旅餐饮商圈消费券满减活动',
+    activityNo: 'ACT_2023003',
+    settlementAccountName: '马玉兰',
+    settlementAccount: '6225881928374650192',
+    openingBranchName: '浦发银行开封宋城路支行',
+    operator: 'admin',
+    updateTime: '2026-08-09 11:20:00',
+    bankManagerName: '周小波',
+    bankManagerId: 'SPDB10293',
+    isBankManagerNameLinked: false,
+    isBankManagerIdLinked: false,
+    businessConfirmation: '已确认',
+    bankBusinessConfirmation: '退回修改',
+  },
+  {
+    key: 'MER_004',
+    merchantName: '武汉市江汉区楚风日用百货商行',
+    channel: '银盛',
+    thirdPartyMerchantNo: '855200192837482',
+    salesperson: '吴敏',
+    salespersonAccount: 'wumin04',
+    salespersonStatus: 'active',
+    team: '华中长江战队',
+    activityTag: '汉口银行小微商户纾困补贴',
+    submitTime: '2026-08-14 09:00:00',
+    registrationStatus: '报名成功',
+    registrationRemark: '审批完成，首期 2000 元额度包已生效',
+    joinTime: '2026-08-14 15:30:00',
+    merchantRegion: ['湖北省', '武汉市', '江汉区'],
+    branch: '汉口银行武汉分行',
+    subBranch: '江汉支行',
+    merchantStatus: 'normal',
+    settlementPersonName: '吴楚天',
+    settlementPersonCardNo: '6230521982736451928',
+    isEmployed: true,
+    battalionCommander: '李振华',
+    companyCommander: '高德民',
+    activityName: '汉口银行微利百货补贴',
+    activityNo: 'ACT_2023004',
+    settlementAccountName: '吴楚天',
+    settlementAccount: '6230521982736451928',
+    openingBranchName: '汉口银行江汉路支行',
+    operator: 'admin',
+    updateTime: '2026-08-14 15:30:00',
+    bankManagerName: '何丽红',
+    bankManagerId: 'HKB551029',
+    isBankManagerNameLinked: false,
+    isBankManagerIdLinked: false,
+    businessConfirmation: '已确认',
+    bankBusinessConfirmation: '已确认',
+  },
+  {
+    key: 'MER_005',
+    merchantName: '西安市碑林区长安一碗香泡馍馆',
+    channel: '富友',
+    thirdPartyMerchantNo: '866100293847591',
+    salesperson: '郑浩宇',
+    salespersonAccount: 'zhenghy05',
+    salespersonStatus: 'active',
+    team: '西北拓展一部',
+    activityTag: '秦农银行古城美食惠民季',
+    submitTime: '2026-08-15 11:25:00',
+    registrationStatus: '未报名',
+    registrationRemark: '商户资料已建档，待业务员发起报名',
+    joinTime: '2026-08-15 11:25:00',
+    merchantRegion: ['陕西省', '西安市', '碑林区'],
+    branch: '秦农银行西安总行',
+    subBranch: '碑林支行',
+    merchantStatus: 'normal',
+    settlementPersonName: '张国安',
+    settlementPersonCardNo: '6217852938471928374',
+    isEmployed: false,
+    battalionCommander: '王志军',
+    companyCommander: '刘长青',
+    activityName: '秦农银行老字号美食立减',
+    activityNo: 'ACT_2023005',
+    settlementAccountName: '张国安',
+    settlementAccount: '6217852938471928374',
+    openingBranchName: '秦农银行碑林南门支行',
+    operator: 'admin',
+    updateTime: '2026-08-15 11:25:00',
+  },
+  {
+    key: 'MER_006',
+    merchantName: '成都市锦江区蜀韵川味火锅店',
+    channel: '拉卡拉',
+    thirdPartyMerchantNo: '877300192837465',
+    salesperson: '黄雅婷',
+    salespersonAccount: 'huangyt06',
+    salespersonStatus: 'active',
+    team: '西南大区运营部',
+    activityTag: '成都农商行天府美食消费券',
+    submitTime: '2026-08-16 13:45:00',
+    registrationStatus: '推送失败',
+    registrationRemark: '上游通道接口响应超时（Gateway Timeout 504）',
+    joinTime: '2026-08-16 17:10:00',
+    merchantRegion: ['四川省', '成都市', '锦江区'],
+    branch: '成都农商行锦江支行',
+    subBranch: '春熙路支行',
+    merchantStatus: 'normal',
+    settlementPersonName: '罗文博',
+    settlementPersonCardNo: '6228481928374651920',
+    isEmployed: true,
+    battalionCommander: '李振华',
+    companyCommander: '徐东升',
+    activityName: '天府美食节满100减30',
+    activityNo: 'ACT_2023006',
+    settlementAccountName: '成都市锦江区蜀韵川味火锅店',
+    settlementAccount: '6228481928374651920',
+    openingBranchName: '成都农商行春熙路支行',
+    operator: 'admin',
+    updateTime: '2026-08-16 17:10:00',
+    bankManagerName: '赵俊杰',
+    bankManagerId: 'CDRCB2039',
+  },
+];
+
+// 初始历史变更记录（匹配截图）
+const INITIAL_HISTORIES: ActivityMerchantChangeHistory[] = [
+  {
+    id: 'HIST_001',
+    merchantKey: 'MER_001',
+    activityTag: '新客立减',
+    changeTime: '2026-04-17 09:00:00',
+    operation: '商户报名',
+    operator: 'admin',
+    remark: '商户首次发起报名',
+  },
+  {
+    id: 'HIST_002',
+    merchantKey: 'MER_001',
+    activityTag: '新客立减',
+    changeTime: '2026-04-17 10:00:00',
+    operation: '取消报名',
+    operator: 'admin',
+    remark: '用户主动取消',
+  },
+  {
+    id: 'HIST_003',
+    merchantKey: 'MER_001',
+    activityTag: '新客立减',
+    changeTime: '2026-04-17 11:00:00',
+    operation: '重新提报',
+    operator: 'admin',
+    remark: '商户补充资质后重新提报',
+  },
+  {
+    id: 'HIST_004',
+    merchantKey: 'MER_002',
+    activityTag: '中信银行绿色家电惠民补贴',
+    changeTime: '2026-08-12 10:15:00',
+    operation: '商户报名',
+    operator: 'admin',
+  },
+  {
+    id: 'HIST_005',
+    merchantKey: 'MER_003',
+    activityTag: '浦发银行文旅商圈专项满减',
+    changeTime: '2026-08-08 16:40:00',
+    operation: '商户报名',
+    operator: 'admin',
+  },
+];
+
+// 初始政策数据
+const INITIAL_POLICIES: BankPolicyItem[] = [
+  {
+    id: 'BP001',
+    key: 'BP001',
+    activityName: '2026招商银行信用卡线下扫码满减狂欢立减季',
+    bankActivityTag: '招商立减季',
+    bank: '招商银行',
+    institution: '招商银行股份有限公司',
+    targetAudience: '餐饮美食、连锁超市等线下收单商户',
+    subsidyType: '单笔消费满100元随机立减20-50元叠加信用卡刷卡返现，并赠送分期双倍积分优惠券',
+    subsidyMode: '银行出资承担60%，运营平台承担30%，剩余10%由参与商户自行折叠；T+1日由招商银行营销专项账户直接划扣拨付至商户对公结算账户',
+    scope: '重点城市商圈指定优质连锁商户',
+    validityPeriod: '2026-06-01 至 2026-08-31',
+    type: '信用卡消费专项立减',
+    status: 'success',
+    region: '全国',
+    city: '北京、上海',
+    cities: ['北京', '上海', '广州', '深圳', '杭州', '成都', '重庆', '武汉', '南京', '西安'],
+    channel: '国通',
+    subsidyCycle: '实时立减 + T+1 统一核销',
+    subsidyRateMethod: '信用卡 0.2% 专项立减',
+    operator: 'admin',
+    updateTime: '2026-07-27 09:20:15',
+  },
+  {
+    id: 'BP002',
+    key: 'BP002',
+    activityName: '中国工商银行借记卡聚合支付随机立减营销活动',
+    bankActivityTag: '工行聚合立减',
+    bank: '中国工商银行',
+    institution: '中国工商银行股份有限公司',
+    targetAudience: '全行业通用小微零售与餐饮商户',
+    subsidyType: '用户使用工行借记卡扫码支付单笔订单满10元即随机立减，最高立减99元。日限1次',
+    subsidyMode: '由中国工商银行信用卡中心营销资金全额拨付，无需商户承担任何费用，交易发生后实时扣减，按T+1自动清算',
+    scope: '全国各省市合作商圈',
+    validityPeriod: '2026-05-01 至 2026-10-31',
+    type: '借记卡随机立减',
+    status: 'success',
+    region: '全国',
+    city: '全国合作商圈',
+    cities: ['北京', '上海', '广州', '深圳', '武汉', '成都', '杭州', '西安'],
+    channel: '易生',
+    subsidyCycle: '实时扣减',
+    subsidyRateMethod: '借记卡立减 0.25%',
+    operator: '张运营',
+    updateTime: '2026-07-26 16:45:30',
+  },
+  {
+    id: 'BP003',
+    key: 'BP003',
+    activityName: '中原银行2026餐饮惠民补息专项政策',
+    bankActivityTag: '新客立减',
+    bank: '中原银行',
+    institution: '中原银行股份有限公司',
+    targetAudience: '具备合法餐饮经营资质的小微商户',
+    subsidyType: '借记卡 0.2% 减免补贴，贷记卡 0.15% 返还，新入网商户首月享受 0 费率封顶补贴',
+    subsidyMode: '银行与平台联合补贴，按自然月结算返还至商户对公结算账户',
+    scope: '河南省各市县入网商户',
+    validityPeriod: '2026-01-01 至 2026-12-31',
+    type: '重点商户补贴',
+    status: 'registering',
+    region: '河南省',
+    city: '郑州、洛阳',
+    cities: ['郑州市', '洛阳市', '开封市', '新乡市', '焦作市', '许昌市', '安阳市'],
+    channel: '国通',
+    subsidyCycle: '按月结算',
+    subsidyRateMethod: '借记卡 0.2% 减免补贴',
+    operator: 'admin',
+    updateTime: '2026-08-15 10:00:00',
+  },
+  {
+    id: 'BP004',
+    key: 'BP004',
+    activityName: '中信银行绿色家电与数码换新消费补息',
+    bankActivityTag: '中信绿色家电',
+    bank: '中信银行',
+    institution: '中信银行股份有限公司',
+    targetAudience: '家电、数码、家居类实体门店',
+    subsidyType: '信用卡分期满2000立减100元，立享零利息补贴',
+    subsidyMode: '由中信银行总行专项预算核销，实时冲抵手续费',
+    scope: '全国联网商户',
+    validityPeriod: '2026-03-01 至 2026-09-30',
+    type: '行业专项补贴',
+    status: 'registering',
+    region: '全国',
+    city: '全国重点城市',
+    cities: ['北京市', '上海市', '广州市', '深圳市', '成都市', '南京市', '武汉市'],
+    channel: '易生',
+    subsidyCycle: '实时立减',
+    subsidyRateMethod: '信用卡交易立减 0.3%',
+    operator: '李经理',
+    updateTime: '2026-08-12 14:30:00',
+  },
+];
+
+// 初始标签数据
+const INITIAL_TAGS: ActivityTagItem[] = [
+  {
+    id: 'TAG_001',
+    key: 'TAG_001',
+    tagName: '新客立减',
+    tagCode: 'NEW_CUST_DISCOUNT',
+    supportedChannel: '国通',
+    isZhongyuanBank: true,
+    is18ActivityTag: true,
+    isPushNotification: true,
+    status: 'active',
+    creator: 'admin',
+    createdAt: '2026-01-01 00:00:00',
+    channelActivityCode: 'GT_ACT_202601',
+    headOfficeBankCode: '313491000018',
+    headOfficeBankName: '中原银行总行',
+    region: ['全国', '河南省'],
+    customFields: [
+      { id: 'cf_1', fieldName: '银行客户经理姓名', fieldType: 'text', isRequired: false },
+      { id: 'cf_2', fieldName: '银行经理工号', fieldType: 'text', isRequired: false },
+      { id: 'cf_3', fieldName: '业务确认书', fieldType: 'text', isRequired: false },
+      { id: 'cf_4', fieldName: '银行业务确认书', fieldType: 'text', isRequired: false },
+    ],
+    branchNotices: [
+      { branchKey: 'ALL', branchName: '总行全机构统一告知', isHeadBank: true, isPushNotice: true, noticeFileName: '中原银行餐饮惠民政策告知书.pdf' },
+      { branchKey: 'ZZ_BRANCH', branchName: '郑州分行专属通知', isHeadBank: false, isPushNotice: true, noticeFileName: '郑州分行2026补贴专项细则.pdf' },
+    ],
+  },
+  {
+    id: 'TAG_002',
+    key: 'TAG_002',
+    tagName: '中信银行绿色家电惠民补贴',
+    tagCode: 'CITIC_GREEN_2026',
+    supportedChannel: '易生',
+    isZhongyuanBank: false,
+    is18ActivityTag: false,
+    isPushNotification: true,
+    status: 'active',
+    creator: 'admin',
+    createdAt: '2026-02-15 11:30:00',
+    channelActivityCode: 'YS_CITIC_8802',
+    headOfficeBankCode: '302100011000',
+    headOfficeBankName: '中信银行总行',
+    region: ['全国'],
+    customFields: [
+      { id: 'cf_11', fieldName: '家电品牌授权编号', fieldType: 'text', isRequired: true },
+      { id: 'cf_12', fieldName: '门店经营面积(平米)', fieldType: 'number', isRequired: false },
+    ],
+    branchNotices: [
+      { branchKey: 'ALL', branchName: '中信银行总行政策告知书', isHeadBank: true, isPushNotice: true, noticeFileName: '中信银行绿色家电活动通知.pdf' },
+    ],
+  },
+  {
+    id: 'TAG_003',
+    key: 'TAG_003',
+    tagName: '浦发银行文旅商圈专项满减',
+    tagCode: 'SPDB_TOURISM_2026',
+    supportedChannel: '乐刷',
+    isZhongyuanBank: false,
+    is18ActivityTag: false,
+    isPushNotification: false,
+    status: 'active',
+    creator: 'admin',
+    createdAt: '2026-03-01 09:00:00',
+    channelActivityCode: 'LS_SPDB_9901',
+    headOfficeBankCode: '310290000013',
+    headOfficeBankName: '上海浦东发展银行总行',
+    region: ['全国', '河南省'],
+    customFields: [
+      { id: 'cf_21', fieldName: '所属商圈名称', fieldType: 'text', isRequired: true },
+    ],
+    branchNotices: [
+      { branchKey: 'ALL', branchName: '总行文旅活动公告', isHeadBank: true, isPushNotice: false, noticeFileName: '' },
+    ],
+  },
+  {
+    id: 'TAG_004',
+    key: 'TAG_004',
+    tagName: '汉口银行小微商户纾困补贴',
+    tagCode: 'HKB_RELIEF_2026',
+    supportedChannel: '银盛',
+    isZhongyuanBank: false,
+    is18ActivityTag: false,
+    isPushNotification: true,
+    status: 'active',
+    creator: 'admin',
+    createdAt: '2026-03-10 14:00:00',
+    channelActivityCode: 'YS_HKB_3301',
+    headOfficeBankCode: '313521000011',
+    headOfficeBankName: '汉口银行总行',
+    region: ['湖北省'],
+    customFields: [],
+    branchNotices: [],
+  },
+  {
+    id: 'TAG_005',
+    key: 'TAG_005',
+    tagName: '秦农银行古城美食惠民季',
+    tagCode: 'QNB_FOOD_2026',
+    supportedChannel: '富友',
+    isZhongyuanBank: false,
+    is18ActivityTag: false,
+    isPushNotification: true,
+    status: 'active',
+    creator: 'admin',
+    createdAt: '2026-04-01 10:00:00',
+    channelActivityCode: 'FY_QNB_6601',
+    headOfficeBankCode: '314791000011',
+    headOfficeBankName: '陕西秦农农村商业银行总行',
+    region: ['陕西省'],
+    customFields: [],
+    branchNotices: [],
+  },
+  {
+    id: 'TAG_006',
+    key: 'TAG_006',
+    tagName: '成都农商行天府美食消费券',
+    tagCode: 'CDRCB_TIANFU_2026',
+    supportedChannel: '拉卡拉',
+    isZhongyuanBank: false,
+    is18ActivityTag: false,
+    isPushNotification: true,
+    status: 'active',
+    creator: 'admin',
+    createdAt: '2026-04-15 16:30:00',
+    channelActivityCode: 'LKL_CDRCB_7701',
+    headOfficeBankCode: '314651000011',
+    headOfficeBankName: '成都农村商业银行总行',
+    region: ['四川省'],
+    customFields: [],
+    branchNotices: [],
+  },
+];
+
+// 初始商户补贴
+const INITIAL_SUBSIDIES: MerchantSubsidyItem[] = [
+  {
+    id: 'SUB_001',
+    key: 'SUB_001',
+    thirdPartyMerchantNo: '848100294819001',
+    merchantName: '郑州市金水区豫味轩餐饮店',
+    channel: '国通',
+    activityTag: '新客立减',
+    merchantStatus: 'normal',
+    team: '华中运营一部',
+    battalionCommander: '李振华',
+    companyCommander: '陈大勇',
+    subsidyCycleStartTime: '2026-08-01',
+    subsidyCycleEndTime: '2026-08-31',
+    merchantParticipationTime: '2026-08-11 09:30:00',
+    currentCycleTotalQuota: '2000.00',
+    currentCycleRemainingQuota: '1430.50',
+    salespersonName: '张晓峰',
+    salespersonAccount: 'zhangxf01',
+    historySubsidy: [
+      {
+        subsidyCycleStartTime: '2026-07-01',
+        subsidyCycleEndTime: '2026-07-31',
+        subsidyEffectiveTime: '2026-07-01 00:00:00',
+        currentCycleTotalQuota: '2000.00',
+        currentCycleUsedQuota: '1890.20',
+      },
+      {
+        subsidyCycleStartTime: '2026-06-01',
+        subsidyCycleEndTime: '2026-06-30',
+        subsidyEffectiveTime: '2026-06-01 00:00:00',
+        currentCycleTotalQuota: '1500.00',
+        currentCycleUsedQuota: '1500.00',
+      },
+    ],
+  },
+  {
+    id: 'SUB_002',
+    key: 'SUB_002',
+    thirdPartyMerchantNo: '822300192847102',
+    merchantName: '洛阳市涧西区盛世家电城',
+    channel: '易生',
+    activityTag: '中信银行绿色家电惠民补贴',
+    merchantStatus: 'normal',
+    team: '华中运营二部',
+    battalionCommander: '李振华',
+    companyCommander: '郭海军',
+    subsidyCycleStartTime: '2026-08-01',
+    subsidyCycleEndTime: '2026-08-31',
+    merchantParticipationTime: '2026-08-12 10:15:00',
+    currentCycleTotalQuota: '5000.00',
+    currentCycleRemainingQuota: '3850.00',
+    salespersonName: '赵立强',
+    salespersonAccount: 'zhaolq02',
+    historySubsidy: [],
+  },
+  {
+    id: 'SUB_003',
+    key: 'SUB_003',
+    thirdPartyMerchantNo: '855200192837482',
+    merchantName: '武汉市江汉区楚风日用百货商行',
+    channel: '银盛',
+    activityTag: '汉口银行小微商户纾困补贴',
+    merchantStatus: 'normal',
+    team: '华中长江战队',
+    battalionCommander: '李振华',
+    companyCommander: '高德民',
+    subsidyCycleStartTime: '2026-08-01',
+    subsidyCycleEndTime: '2026-08-31',
+    merchantParticipationTime: '2026-08-14 15:30:00',
+    currentCycleTotalQuota: '800.00',
+    currentCycleRemainingQuota: '520.00',
+    salespersonName: '吴敏',
+    salespersonAccount: 'wumin04',
+    historySubsidy: [
+      {
+        subsidyCycleStartTime: '2026-07-01',
+        subsidyCycleEndTime: '2026-07-31',
+        subsidyEffectiveTime: '2026-07-01 00:00:00',
+        currentCycleTotalQuota: '800.00',
+        currentCycleUsedQuota: '785.40',
+      },
+    ],
+  },
+  {
+    id: 'SUB_004',
+    key: 'SUB_004',
+    thirdPartyMerchantNo: '877300192837465',
+    merchantName: '成都市锦江区蜀韵川味火锅店',
+    channel: '拉卡拉',
+    activityTag: '成都农商行天府美食消费券',
+    merchantStatus: 'normal',
+    team: '西南大区运营部',
+    battalionCommander: '李振华',
+    companyCommander: '徐东升',
+    subsidyCycleStartTime: '2026-08-01',
+    subsidyCycleEndTime: '2026-08-31',
+    merchantParticipationTime: '2026-08-16 17:10:00',
+    currentCycleTotalQuota: '3000.00',
+    currentCycleRemainingQuota: '2100.00',
+    salespersonName: '黄雅婷',
+    salespersonAccount: 'huangyt06',
+    historySubsidy: [],
+  },
+];
+
+// 初始额度包变更记录
+const INITIAL_QUOTA_RECORDS: QuotaChangeRecord[] = [
+  {
+    id: 'QCR_001',
+    key: 'QCR_001',
+    thirdPartyMerchantId: '848100294819001',
+    bankActivityName: '中原银行2026餐饮惠民补息专项政策',
+    subsidyPeriodStart: '2026-08-01',
+    subsidyPeriodEnd: '2026-08-31',
+    beforeTotalAmount: 1500,
+    afterTotalAmount: 2000,
+    changeReason: '商户月日均流水突破20万，根据阶梯考核政策自动上调补贴额度上限',
+    changeTime: '2026-08-15 09:30:00',
+    operator: 'admin',
+  },
+  {
+    id: 'QCR_002',
+    key: 'QCR_002',
+    thirdPartyMerchantId: '822300192847102',
+    bankActivityName: '中信银行绿色家电惠民补贴政策',
+    subsidyPeriodStart: '2026-08-01',
+    subsidyPeriodEnd: '2026-08-31',
+    beforeTotalAmount: 3000,
+    afterTotalAmount: 5000,
+    changeReason: '家电消费节专项加码活动，经分行审核同意人工调增额度包',
+    changeTime: '2026-08-16 10:15:00',
+    operator: 'admin',
+  },
+  {
+    id: 'QCR_003',
+    key: 'QCR_003',
+    thirdPartyMerchantId: '855200192837482',
+    bankActivityName: '汉口银行小微百货商户纾困降费政策',
+    subsidyPeriodStart: '2026-08-01',
+    subsidyPeriodEnd: '2026-08-31',
+    beforeTotalAmount: 500,
+    afterTotalAmount: 800,
+    changeReason: '存款达标奖励额度核发',
+    changeTime: '2026-08-17 11:20:00',
+    operator: 'admin',
+  },
+];
+
+export const useBankActivityStore = create<BankActivityState>()(
+  persist(
+    (set, get) => ({
+      merchants: INITIAL_MERCHANTS,
+      histories: INITIAL_HISTORIES,
+      policies: INITIAL_POLICIES,
+      tags: INITIAL_TAGS,
+      subsidies: INITIAL_SUBSIDIES,
+      quotaRecords: INITIAL_QUOTA_RECORDS,
+
+      // ─── 1. 商户方法 ───
+      addMerchant: (merchantData) => {
+        const now = formatNow();
+        const newMerchant: ActivityMerchantItem = {
+          key: `MER_${Date.now()}`,
+          merchantName: merchantData.merchantName || '新注册商户',
+          channel: merchantData.channel || '国通',
+          thirdPartyMerchantNo: merchantData.thirdPartyMerchantNo || String(Date.now()),
+          salesperson: merchantData.salesperson || '系统业务员',
+          salespersonAccount: merchantData.salespersonAccount || 'sales_auto',
+          salespersonStatus: 'active',
+          team: merchantData.team || '默认团队',
+          activityTag: merchantData.activityTag || '新客立减',
+          submitTime: now,
+          registrationStatus: merchantData.registrationStatus || '未报名',
+          registrationRemark: merchantData.registrationRemark || '新商户建档',
+          joinTime: now,
+          merchantRegion: merchantData.merchantRegion || ['河南省', '郑州市', '金水区'],
+          branch: merchantData.branch || '中原银行郑州分行',
+          subBranch: merchantData.subBranch || '综合支行',
+          merchantStatus: 'normal',
+          settlementPersonName: merchantData.settlementPersonName || '—',
+          settlementPersonCardNo: merchantData.settlementPersonCardNo || '—',
+          isEmployed: true,
+          operator: 'admin',
+          updateTime: now,
+          ...merchantData,
+        };
+
+        set((state) => ({
+          merchants: [newMerchant, ...state.merchants],
+        }));
+      },
+
+      updateMerchant: (key, data, operator = 'admin') => {
+        const now = formatNow();
+        set((state) => ({
+          merchants: state.merchants.map((m) =>
+            m.key === key ? { ...m, ...data, updateTime: now, operator } : m
+          ),
+        }));
+      },
+
+      applyMerchantRegistration: (key, data, operator = 'admin') => {
+        const now = formatNow();
+        const currentMerchants = get().merchants;
+        const target = currentMerchants.find((m) => m.key === key);
+        if (!target) return;
+
+        const isReapply = target.registrationStatus === '报名失败' || target.registrationStatus === '推送失败';
+        const operationText = isReapply ? '重新提报' : '商户报名';
+
+        const historyItem: ActivityMerchantChangeHistory = {
+          id: `HIST_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          merchantKey: key,
+          activityTag: data?.activityTag || target.activityTag || '新客立减',
+          changeTime: now,
+          operation: operationText,
+          operator,
+          remark: '商户报名提交成功，状态更新为报名中',
+        };
+
+        set((state) => ({
+          merchants: state.merchants.map((m) =>
+            m.key === key
+              ? {
+                  ...m,
+                  ...(data || {}),
+                  registrationStatus: '报名中',
+                  registrationRemark: '报名已提交，等待银行支行核验',
+                  submitTime: now,
+                  updateTime: now,
+                  operator,
+                }
+              : m
+          ),
+          histories: [historyItem, ...state.histories],
+        }));
+      },
+
+      cancelMerchantRegistration: (key, operator = 'admin') => {
+        const now = formatNow();
+        const currentMerchants = get().merchants;
+        const target = currentMerchants.find((m) => m.key === key);
+        if (!target) return;
+
+        const historyItem: ActivityMerchantChangeHistory = {
+          id: `HIST_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          merchantKey: key,
+          activityTag: target.activityTag || '新客立减',
+          changeTime: now,
+          operation: '取消报名',
+          operator,
+          remark: '用户主动取消商户报名',
+        };
+
+        set((state) => ({
+          merchants: state.merchants.map((m) =>
+            m.key === key
+              ? {
+                  ...m,
+                  registrationStatus: '未报名',
+                  registrationRemark: '已取消报名',
+                  updateTime: now,
+                  operator,
+                }
+              : m
+          ),
+          histories: [historyItem, ...state.histories],
+        }));
+      },
+
+      batchUpdateMerchantStatus: (keys, status, remark = '', operator = 'admin') => {
+        const now = formatNow();
+        const keySet = new Set(keys);
+        const newHistories: ActivityMerchantChangeHistory[] = [];
+
+        const nextMerchants = get().merchants.map((m) => {
+          if (keySet.has(m.key)) {
+            newHistories.push({
+              id: `HIST_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              merchantKey: m.key,
+              activityTag: m.activityTag || '新客立减',
+              changeTime: now,
+              operation: status === '报名成功' ? '审核通过' : status === '报名失败' ? '审核拒绝' : '状态变更',
+              operator,
+              remark,
+            });
+            return {
+              ...m,
+              registrationStatus: status,
+              registrationRemark: remark || (status === '报名成功' ? '审核通过' : '审核拒绝'),
+              updateTime: now,
+              operator,
+            };
+          }
+          return m;
+        });
+
+        set((state) => ({
+          merchants: nextMerchants,
+          histories: [...newHistories, ...state.histories],
+        }));
+      },
+
+      importMerchantStatuses: (items, operator = 'admin') => {
+        const now = formatNow();
+        const currentMerchants = get().merchants;
+        let updatedCount = 0;
+        let mismatchedCount = 0;
+        const previewList: ActivityMerchantPreviewItem[] = [];
+
+        const updatedMerchants = [...currentMerchants];
+
+        items.forEach((item, index) => {
+          const matchedIndex = updatedMerchants.findIndex(
+            (m) =>
+              m.thirdPartyMerchantNo.trim() === item.thirdPartyMerchantNo?.trim() ||
+              (item.channel && m.channel === item.channel && m.thirdPartyMerchantNo.trim() === item.thirdPartyMerchantNo?.trim())
+          );
+
+          if (matchedIndex >= 0) {
+            const target = updatedMerchants[matchedIndex];
+            updatedMerchants[matchedIndex] = {
+              ...target,
+              registrationStatus: item.registrationStatus || target.registrationStatus,
+              registrationRemark: item.registrationRemark || target.registrationRemark,
+              updateTime: now,
+              operator,
+            };
+            updatedCount++;
+            previewList.push({
+              key: `prev_${index}`,
+              merchantName: target.merchantName,
+              channel: target.channel,
+              thirdPartyMerchantNo: target.thirdPartyMerchantNo,
+              registrationStatus: item.registrationStatus,
+              registrationRemark: item.registrationRemark || '导入匹配成功',
+              isMismatch: false,
+            });
+          } else {
+            mismatchedCount++;
+            previewList.push({
+              key: `prev_${index}`,
+              merchantName: '—',
+              channel: item.channel || '未知通道',
+              thirdPartyMerchantNo: item.thirdPartyMerchantNo,
+              registrationStatus: item.registrationStatus,
+              registrationRemark: item.registrationRemark || '—',
+              isMismatch: true,
+              mismatchReason: '系统中未查找到匹配的第三方商户号及所属通道',
+            });
+          }
+        });
+
+        set({ merchants: updatedMerchants });
+        return { updatedCount, mismatchedCount, previewList };
+      },
+
+      // ─── 2. 银行政策方法 ───
+      addPolicy: (policyData, operator = 'admin') => {
+        const now = formatNow();
+        const newPolicy: BankPolicyItem = {
+          id: `POL_${Date.now()}`,
+          key: `POL_${Date.now()}`,
+          activityName: policyData.activityName || '新建银行政策',
+          institution: policyData.institution || '合作银行',
+          targetAudience: policyData.targetAudience || '全部商户',
+          subsidyMode: policyData.subsidyMode || '立减',
+          scope: policyData.scope || '全国',
+          validityPeriod: policyData.validityPeriod || '2026-01-01 至 2026-12-31',
+          type: '常规政策',
+          status: 'registering',
+          region: policyData.region || '全国',
+          channel: policyData.channel || '国通',
+          bank: policyData.bank || '合作银行',
+          updateTime: now,
+          operator,
+          ...policyData,
+        };
+
+        set((state) => ({
+          policies: [newPolicy, ...state.policies],
+        }));
+      },
+
+      updatePolicy: (id, data, operator = 'admin') => {
+        const now = formatNow();
+        set((state) => ({
+          policies: state.policies.map((p) =>
+            p.id === id ? { ...p, ...data, updateTime: now, operator } : p
+          ),
+        }));
+      },
+
+      deletePolicy: (id) => {
+        set((state) => ({
+          policies: state.policies.filter((p) => p.id !== id),
+        }));
+      },
+
+      // ─── 3. 活动标签方法 ───
+      addTag: (tagData, operator = 'admin') => {
+        const now = formatNow();
+        const newTag: ActivityTagItem = {
+          id: `TAG_${Date.now()}`,
+          key: `TAG_${Date.now()}`,
+          tagName: tagData.tagName || '新活动标签',
+          tagCode: tagData.tagCode || `TAG_${Date.now().toString(36).toUpperCase()}`,
+          supportedChannel: tagData.supportedChannel || '国通',
+          isZhongyuanBank: Boolean(tagData.isZhongyuanBank),
+          is18ActivityTag: Boolean(tagData.is18ActivityTag),
+          isPushNotification: tagData.isPushNotification ?? true,
+          status: 'active',
+          creator: operator,
+          createdAt: now,
+          region: tagData.region || ['全国'],
+          customFields: tagData.customFields || [],
+          branchNotices: tagData.branchNotices || [],
+          ...tagData,
+        };
+
+        set((state) => ({
+          tags: [newTag, ...state.tags],
+        }));
+      },
+
+      updateTag: (id, data, operator = 'admin') => {
+        set((state) => ({
+          tags: state.tags.map((t) =>
+            t.id === id ? { ...t, ...data, creator: operator } : t
+          ),
+        }));
+      },
+
+      toggleTagStatus: (id) => {
+        set((state) => ({
+          tags: state.tags.map((t) =>
+            t.id === id
+              ? { ...t, status: t.status === 'active' ? 'inactive' : 'active' }
+              : t
+          ),
+        }));
+      },
+
+      deleteTag: (id) => {
+        set((state) => ({
+          tags: state.tags.filter((t) => t.id !== id),
+        }));
+      },
+
+      // ─── 4. 商户补贴方法 ───
+      updateSubsidyQuota: (key, newTotalQuota, reason = '人工调整额度', operator = 'admin') => {
+        const now = formatNow();
+        const currentSubsidies = get().subsidies;
+        const target = currentSubsidies.find((s) => s.key === key);
+        if (!target) return;
+
+        const beforeTotal = Number(target.currentCycleTotalQuota || 0);
+        const afterTotal = Number(newTotalQuota || 0);
+        const usedQuota = beforeTotal - Number(target.currentCycleRemainingQuota || 0);
+        const afterRemaining = Math.max(0, afterTotal - usedQuota);
+
+        const newRecord: QuotaChangeRecord = {
+          id: `QCR_${Date.now()}`,
+          key: `QCR_${Date.now()}`,
+          thirdPartyMerchantId: target.thirdPartyMerchantNo,
+          bankActivityName: target.activityTag || '商户补贴专项',
+          subsidyPeriodStart: target.subsidyCycleStartTime,
+          subsidyPeriodEnd: target.subsidyCycleEndTime,
+          beforeTotalAmount: beforeTotal,
+          afterTotalAmount: afterTotal,
+          changeReason: reason,
+          changeTime: now,
+          operator,
+        };
+
+        set((state) => ({
+          subsidies: state.subsidies.map((s) =>
+            s.key === key
+              ? {
+                  ...s,
+                  currentCycleTotalQuota: afterTotal.toFixed(2),
+                  currentCycleRemainingQuota: afterRemaining.toFixed(2),
+                }
+              : s
+          ),
+          quotaRecords: [newRecord, ...state.quotaRecords],
+        }));
+      },
+
+      importSubsidyQuotas: (rows, operator = 'admin') => {
+        const now = formatNow();
+        const currentSubsidies = get().subsidies;
+        let updatedCount = 0;
+        let mismatchedCount = 0;
+        const previewList: SubsidyPreviewItem[] = [];
+
+        const updatedSubsidies = [...currentSubsidies];
+
+        rows.forEach((row, index) => {
+          const matchedIndex = updatedSubsidies.findIndex(
+            (s) =>
+              s.thirdPartyMerchantNo.trim() === row.thirdPartyMerchantNo?.trim() ||
+              (row.channel && s.channel === row.channel && s.thirdPartyMerchantNo.trim() === row.thirdPartyMerchantNo?.trim())
+          );
+
+          if (matchedIndex >= 0) {
+            const target = updatedSubsidies[matchedIndex];
+            const beforeTotal = Number(target.currentCycleTotalQuota || 0);
+            const afterTotal = Number(row.newTotalQuota || 0);
+            const usedQuota = beforeTotal - Number(target.currentCycleRemainingQuota || 0);
+            const afterRemaining = Math.max(0, afterTotal - usedQuota);
+
+            updatedSubsidies[matchedIndex] = {
+              ...target,
+              currentCycleTotalQuota: afterTotal.toFixed(2),
+              currentCycleRemainingQuota: afterRemaining.toFixed(2),
+            };
+
+            const newRecord: QuotaChangeRecord = {
+              id: `QCR_${Date.now()}_${index}`,
+              key: `QCR_${Date.now()}_${index}`,
+              thirdPartyMerchantId: target.thirdPartyMerchantNo,
+              bankActivityName: target.activityTag || '商户补贴专项',
+              subsidyPeriodStart: target.subsidyCycleStartTime,
+              subsidyPeriodEnd: target.subsidyCycleEndTime,
+              beforeTotalAmount: beforeTotal,
+              afterTotalAmount: afterTotal,
+              changeReason: row.reason || 'Excel 批量导入更新总额度',
+              changeTime: now,
+              operator,
+            };
+            get().addQuotaRecord(newRecord);
+
+            updatedCount++;
+            previewList.push({
+              key: `prev_sub_${index}`,
+              thirdPartyMerchantNo: target.thirdPartyMerchantNo,
+              merchantName: target.merchantName,
+              channel: target.channel || '—',
+              subsidyCycleStartTime: target.subsidyCycleStartTime,
+              merchantParticipationTime: target.merchantParticipationTime,
+              subsidyCycleEndTime: target.subsidyCycleEndTime,
+              currentCycleTotalQuota: afterTotal.toFixed(2),
+              isMismatch: false,
+            });
+          } else {
+            mismatchedCount++;
+            previewList.push({
+              key: `prev_sub_${index}`,
+              thirdPartyMerchantNo: row.thirdPartyMerchantNo,
+              merchantName: '—',
+              channel: row.channel || '—',
+              subsidyCycleStartTime: '—',
+              merchantParticipationTime: '—',
+              subsidyCycleEndTime: '—',
+              currentCycleTotalQuota: row.newTotalQuota,
+              isMismatch: true,
+              mismatchReason: '系统中未匹配到该三方商户号',
+            });
+          }
+        });
+
+        set({ subsidies: updatedSubsidies });
+        return { updatedCount, mismatchedCount, previewList };
+      },
+
+      // ─── 5. 额度包流水记录 ───
+      addQuotaRecord: (record) => {
+        const now = formatNow();
+        const newRecord: QuotaChangeRecord = {
+          id: `QCR_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          key: `QCR_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          changeTime: now,
+          ...record,
+        };
+
+        set((state) => ({
+          quotaRecords: [newRecord, ...state.quotaRecords],
+        }));
+      },
+    }),
+    {
+      name: 'dxcl_bank_activity_storage_v4',
+    }
+  )
+);

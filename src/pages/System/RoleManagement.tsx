@@ -22,6 +22,8 @@ import {
   TableProperties,
   Layers,
   Sparkles,
+  Lock,
+  EyeOff,
 } from 'lucide-react';
 
 export default function RoleManagement() {
@@ -44,6 +46,7 @@ export default function RoleManagement() {
     setUpdateTimeRange,
     handleResetFilters,
     toastMsg,
+    showToast,
 
     // 新增 / 编辑
     isRoleModalOpen,
@@ -79,6 +82,7 @@ export default function RoleManagement() {
     selectedMenuPaths,
     selectedButtonKeys,
     selectedFieldKeysMap,
+    selectedMaskedFieldsMap,
     permSearchKeyword,
     setPermSearchKeyword,
     expandedModuleNames,
@@ -92,6 +96,9 @@ export default function RoleManagement() {
     toggleFieldSelection,
     togglePageAllButtons,
     togglePageAllFields,
+    togglePageMaskedField,
+    setPageMaskedFields,
+    clearPageMaskedFields,
     toggleModuleAll,
     handleSelectAllGlobal,
     handleDeselectAllGlobal,
@@ -756,6 +763,8 @@ export default function RoleManagement() {
                             // 数据字段统计
                             const pageFieldsSet =
                               selectedFieldKeysMap[item.path] || new Set();
+                            const pageMaskedSet =
+                              selectedMaskedFieldsMap[item.path] || new Set();
                             const checkedFieldCount = item.fields.filter((f) =>
                               pageFieldsSet.has(f.key)
                             ).length;
@@ -902,9 +911,8 @@ export default function RoleManagement() {
                                     </div>
                                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
                                       {item.fields.map((field) => {
-                                        const isFieldChecked = pageFieldsSet.has(
-                                          field.key
-                                        );
+                                        const isFieldChecked = pageFieldsSet.has(field.key);
+                                        const isFieldMasked = pageMaskedSet.has(field.key);
 
                                         return (
                                           <div
@@ -916,29 +924,86 @@ export default function RoleManagement() {
                                                 mod.modulePath
                                               )
                                             }
-                                            className={`flex items-center gap-2 p-1.5 rounded-xl cursor-pointer transition-colors text-[11px] ${
+                                            className={`flex items-center justify-between p-1.5 rounded-xl cursor-pointer transition-colors text-[11px] ${
                                               isFieldChecked
                                                 ? 'bg-emerald-50/80 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 border border-emerald-200/80 dark:border-emerald-800/80'
                                                 : 'bg-slate-50 dark:bg-zinc-800/60 hover:bg-slate-100 text-slate-600 dark:text-zinc-300 border border-transparent'
                                             }`}
                                           >
-                                            {isFieldChecked ? (
-                                              <CheckSquare
-                                                size={13}
-                                                className="text-emerald-600 shrink-0"
-                                              />
-                                            ) : (
-                                              <Square
-                                                size={13}
-                                                className="text-slate-300 dark:text-zinc-600 shrink-0"
-                                              />
+                                            <div className="flex items-center gap-2 truncate">
+                                              {isFieldChecked ? (
+                                                <CheckSquare
+                                                  size={13}
+                                                  className="text-emerald-600 shrink-0"
+                                                />
+                                              ) : (
+                                                <Square
+                                                  size={13}
+                                                  className="text-slate-300 dark:text-zinc-600 shrink-0"
+                                                />
+                                              )}
+                                              <span className="font-medium truncate">
+                                                {field.name}
+                                              </span>
+                                            </div>
+                                            {isFieldMasked && (
+                                              <span className="shrink-0 px-1.5 py-0.2 bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300 rounded text-[9px] font-bold flex items-center gap-0.5">
+                                                <Lock size={8} />
+                                                已脱敏
+                                              </span>
                                             )}
-                                            <span className="font-medium truncate">
-                                              {field.name}
-                                            </span>
                                           </div>
                                         );
                                       })}
+                                    </div>
+                                  </div>
+                                )}
+
+                                {/* ──────── 3. 数据列脱敏保护配置（快捷多选） ──────── */}
+                                {item.fields.length > 0 && (
+                                  <div className="pt-2.5 border-t border-slate-100 dark:border-zinc-700/60 space-y-2">
+                                    <div className="flex items-center justify-between">
+                                      <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                                        <Lock size={13} className="text-amber-500" />
+                                        <span>
+                                          数据列脱敏保护配置（快捷多选，已选 {pageMaskedSet.size} 项）
+                                        </span>
+                                      </div>
+                                      {pageMaskedSet.size > 0 && (
+                                        <button
+                                          type="button"
+                                          onClick={() => clearPageMaskedFields(item.path)}
+                                          className="text-[10px] text-amber-600 hover:text-amber-700 dark:text-amber-400 hover:underline cursor-pointer"
+                                        >
+                                          清空本页脱敏
+                                        </button>
+                                      )}
+                                    </div>
+                                    <div className="p-2.5 bg-amber-50/40 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-900/40 rounded-xl space-y-2">
+                                      <div className="text-[10px] text-slate-500 dark:text-zinc-400">
+                                        点击快速选择该页面需对本角色脱敏的敏感字段（如卡号、手机号、结算账号等），选择后在该角色下查看和导出时均自动脱敏掩码：
+                                      </div>
+                                      <div className="flex flex-wrap gap-1.5">
+                                        {item.fields.map((field) => {
+                                          const isMasked = pageMaskedSet.has(field.key);
+                                          return (
+                                            <button
+                                              key={field.key}
+                                              type="button"
+                                              onClick={() => togglePageMaskedField(item.path, field.key)}
+                                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-medium transition-all cursor-pointer border ${
+                                                isMasked
+                                                  ? 'bg-amber-500 text-white border-amber-600 shadow-2xs font-semibold'
+                                                  : 'bg-white dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-zinc-700 hover:border-amber-300 dark:hover:border-amber-700'
+                                              }`}
+                                            >
+                                              <Lock size={10} className={isMasked ? 'text-white' : 'text-slate-400'} />
+                                              <span>{field.name}</span>
+                                              {isMasked && <span className="ml-0.5 text-amber-200 font-bold hover:text-white">×</span>}
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
                                     </div>
                                   </div>
                                 )}

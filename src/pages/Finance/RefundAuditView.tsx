@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useRefundStore, RefundRecord } from '../../store/useRefundStore';
 import { useAppDeviceStore } from '../../store/useAppDeviceStore';
 import { useMenuStore } from '../../store/useMenuStore';
+import { usePermission } from '../../hooks/usePermission';
 import Pagination from '../../components/ui/Pagination';
 import {
   Search,
@@ -20,7 +21,9 @@ import {
   Building2,
   CreditCard,
   Building,
-  FileSpreadsheet
+  FileSpreadsheet,
+  FileText,
+  ShieldCheck
 } from 'lucide-react';
 
 interface RefundAuditViewProps {
@@ -51,9 +54,151 @@ const REFUND_TYPE_MAP = {
   partial: '部分退款',
 };
 
+function RefundBillDetailSection({ item, type }: { item: RefundRecord; type: 'service' | 'app' }) {
+  return (
+    <div className="space-y-3 font-mono text-xs">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-4 bg-slate-50 dark:bg-zinc-800/60 rounded-2xl border border-slate-200/70 dark:border-zinc-700/60 leading-relaxed">
+        <div>
+          <span className="text-slate-400 block text-[11px]">退款流水编号</span>
+          <span className="font-bold text-slate-900 dark:text-white font-mono">{item.id}</span>
+        </div>
+        <div>
+          <span className="text-slate-400 block text-[11px]">申请类型</span>
+          <span className="font-semibold text-primary-600 dark:text-primary-400">
+            {item.type === 'app' ? '智慧经营商品退款' : (item.type === 'service' ? '押金服务费退款' : '增值业务退款')}
+          </span>
+        </div>
+        <div>
+          <span className="text-slate-400 block text-[11px]">申请退款金额</span>
+          <span className="font-black text-rose-600 dark:text-rose-400 text-sm">¥{item.amount.toFixed(2)}</span>
+        </div>
+
+        <div>
+          <span className="text-slate-400 block text-[11px]">商户名称</span>
+          <span className="font-bold text-slate-800 dark:text-zinc-200 truncate block" title={item.merchantName}>{item.merchantName}</span>
+        </div>
+        <div>
+          <span className="text-slate-400 block text-[11px]">聚合商户号</span>
+          <span className="font-mono text-slate-700 dark:text-zinc-300">{item.merchantNo || '—'}</span>
+        </div>
+        <div>
+          <span className="text-slate-400 block text-[11px]">商户联系手机</span>
+          <span className="font-mono text-slate-700 dark:text-zinc-300">{item.merchantPhone || '—'}</span>
+        </div>
+
+        <div>
+          <span className="text-slate-400 block text-[11px]">{type === 'app' ? '关联商品' : '关联机具/SN'}</span>
+          <span className="font-semibold text-slate-800 dark:text-zinc-200">
+            {item.deviceType || '—'}
+            {item.deviceNo && item.deviceNo !== item.merchantNo && (
+              <span className="text-[11px] text-slate-400 font-normal ml-1">({item.deviceNo})</span>
+            )}
+          </span>
+        </div>
+        <div>
+          <span className="text-slate-400 block text-[11px]">原始订单金额</span>
+          <span className="font-semibold text-slate-700 dark:text-zinc-300">
+            {item.originalAmount ? `¥${item.originalAmount.toFixed(2)}` : `¥${item.amount.toFixed(2)}`}
+          </span>
+        </div>
+        <div>
+          <span className="text-slate-400 block text-[11px]">退款方式</span>
+          <span className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold border ${REFUND_METHOD_MAP[item.refundMethod].color}`}>
+            {REFUND_METHOD_MAP[item.refundMethod].label}
+          </span>
+        </div>
+
+        <div>
+          <span className="text-slate-400 block text-[11px]">申请人</span>
+          <span className="font-medium text-slate-800 dark:text-zinc-200">{item.applicant}</span>
+        </div>
+        <div>
+          <span className="text-slate-400 block text-[11px]">申请时间</span>
+          <span className="font-mono text-slate-600 dark:text-zinc-400 text-[11px]">{item.applyTime}</span>
+        </div>
+        <div>
+          <span className="text-slate-400 block text-[11px]">所属团队</span>
+          <span className="text-slate-800 dark:text-zinc-200">{item.teamName || '—'}</span>
+        </div>
+
+        <div>
+          <span className="text-slate-400 block text-[11px]">所属分公司</span>
+          <span className="text-slate-800 dark:text-zinc-200">{item.branchOffice || '—'}</span>
+        </div>
+        <div>
+          <span className="text-slate-400 block text-[11px]">所属运营中心</span>
+          <span className="text-slate-800 dark:text-zinc-200">{item.opsCenter || '—'}</span>
+        </div>
+        <div>
+          <span className="text-slate-400 block text-[11px]">所属鑫战友/业务员</span>
+          <span className="text-slate-800 dark:text-zinc-200">{item.partnerName || item.partnerAccount || '—'}</span>
+        </div>
+
+        <div>
+          <span className="text-slate-400 block text-[11px]">支付通道</span>
+          <span className="text-slate-800 dark:text-zinc-200">{item.payChannel || '—'}</span>
+        </div>
+        <div>
+          <span className="text-slate-400 block text-[11px]">支付时间</span>
+          <span className="font-mono text-slate-600 dark:text-zinc-400 text-[11px]">{item.payTime || '—'}</span>
+        </div>
+        <div>
+          <span className="text-slate-400 block text-[11px]">退款订单号</span>
+          <span className="font-mono text-slate-700 dark:text-zinc-300">{item.refundOrderNo || '—'}</span>
+        </div>
+
+        {item.refundMethod === 'offline' && item.bankInfo && (
+          <div className="col-span-2 sm:col-span-3 p-3 bg-blue-50/70 dark:bg-blue-950/40 rounded-xl border border-blue-200/70 dark:border-blue-800/60 space-y-1">
+            <div className="font-bold text-blue-800 dark:text-blue-300 text-xs flex items-center gap-1.5">
+              <CreditCard size={14} />
+              <span>线下退款银行账户资料</span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-blue-900 dark:text-blue-200 pt-1">
+              <div><span className="text-blue-600/80 dark:text-blue-400">开户银行：</span>{item.bankInfo.bankName}</div>
+              <div><span className="text-blue-600/80 dark:text-blue-400">银行卡号：</span>{item.bankInfo.bankCardNo}</div>
+              <div><span className="text-blue-600/80 dark:text-blue-400">账户名：</span>{item.bankInfo.accountName}</div>
+              <div><span className="text-blue-600/80 dark:text-blue-400">联系电话：</span>{item.bankInfo.contactPhone}</div>
+            </div>
+          </div>
+        )}
+
+        <div className="col-span-2 sm:col-span-3">
+          <span className="text-slate-400 block text-[11px] mb-1">退款申请原因 / 备注说明</span>
+          <div className="text-slate-700 dark:text-zinc-300 font-sans bg-white dark:bg-zinc-900 p-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 leading-relaxed">
+            {item.refundReason || item.remark || '无备注信息'}
+          </div>
+        </div>
+
+        {item.auditStatus !== 'pending' && (
+          <div className="col-span-2 sm:col-span-3 grid grid-cols-1 sm:grid-cols-3 gap-2 p-3 bg-amber-50/60 dark:bg-amber-950/40 rounded-xl border border-amber-200/60 dark:border-amber-800/60">
+            <div>
+              <span className="text-amber-700/80 dark:text-amber-400 text-[11px] block">审核人</span>
+              <span className="font-medium text-slate-800 dark:text-zinc-200">{item.auditor || '—'}</span>
+            </div>
+            <div>
+              <span className="text-amber-700/80 dark:text-amber-400 text-[11px] block">审核时间</span>
+              <span className="font-mono text-slate-800 dark:text-zinc-200">{item.auditTime || '—'}</span>
+            </div>
+            <div>
+              <span className="text-amber-700/80 dark:text-amber-400 text-[11px] block">审核意见</span>
+              <span className="text-slate-800 dark:text-zinc-200">{item.auditOpinion || '—'}</span>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function RefundAuditView({ type, title }: RefundAuditViewProps) {
   const pageTitle = type === 'app' ? '智慧经营退款审核' : title;
   const { records, approveRefund, rejectRefund, batchApproveRefund, batchRejectRefund } = useRefundStore();
+  const { hasButton } = usePermission();
+
+  const canDetail = type === 'app' ? hasButton('btn:finance:app-refund:detail') : hasButton('btn:finance:service-refund:detail');
+  const canApprove = type === 'app' ? hasButton('btn:finance:app-refund:approve') : hasButton('btn:finance:service-refund:approve');
+  const canReject = type === 'app' ? hasButton('btn:finance:app-refund:reject') : hasButton('btn:finance:service-refund:reject');
+  const canExport = type === 'app' ? hasButton('btn:finance:app-refund:download') : hasButton('btn:finance:service-refund:download');
 
   // 需求 4.2: 拆分为独立的筛选项
   const [merchantNameInput, setMerchantNameInput] = useState('');
@@ -490,37 +635,43 @@ export default function RefundAuditView({ type, title }: RefundAuditViewProps) {
               <RotateCcw size={14} />
               重置
             </button>
-            <button
-              onClick={handleDownload}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold transition-colors cursor-pointer shadow-xs"
-            >
-              <Download size={14} />
-              导出退款明细
-            </button>
+            {canExport && (
+              <button
+                onClick={handleDownload}
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold transition-colors cursor-pointer shadow-xs"
+              >
+                <Download size={14} />
+                导出退款明细
+              </button>
+            )}
           </div>
         </div>
       </div>
 
       {/* Batch Operations Bar */}
-      {selectedIds.length > 0 && (
+      {selectedIds.length > 0 && (canApprove || canReject) && (
         <div className="p-3.5 bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-800/80 rounded-2xl flex items-center justify-between animate-in fade-in duration-200 text-xs">
           <div className="flex items-center gap-2 font-semibold text-primary-700 dark:text-primary-300">
             <Check size={16} />
             <span>已勾选 {selectedIds.length} 项待审核的退款单据</span>
           </div>
           <div className="flex items-center gap-3">
-            <button
-              onClick={handleBatchApprove}
-              className="px-3.5 py-1.5 bg-emerald-600 text-white hover:bg-emerald-700 rounded-xl font-semibold shadow-xs cursor-pointer"
-            >
-              一键批量审核通过
-            </button>
-            <button
-              onClick={handleBatchReject}
-              className="px-3.5 py-1.5 bg-rose-600 text-white hover:bg-rose-700 rounded-xl font-semibold shadow-xs cursor-pointer"
-            >
-              一键批量审核拒绝
-            </button>
+            {canApprove && (
+              <button
+                onClick={handleBatchApprove}
+                className="px-3.5 py-1.5 bg-emerald-600 text-white hover:bg-emerald-700 rounded-xl font-semibold shadow-xs cursor-pointer"
+              >
+                一键批量审核通过
+              </button>
+            )}
+            {canReject && (
+              <button
+                onClick={handleBatchReject}
+                className="px-3.5 py-1.5 bg-rose-600 text-white hover:bg-rose-700 rounded-xl font-semibold shadow-xs cursor-pointer"
+              >
+                一键批量审核拒绝
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -599,13 +750,15 @@ export default function RefundAuditView({ type, title }: RefundAuditViewProps) {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          onClick={() => setDetailModalItem(r)}
-                          className="px-2 py-1 bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-200 rounded-md text-[11px] font-semibold transition-colors cursor-pointer"
-                        >
-                          详情
-                        </button>
-                        {isPending && (
+                        {canDetail && (
+                          <button
+                            onClick={() => setDetailModalItem(r)}
+                            className="px-2 py-1 bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-200 rounded-md text-[11px] font-semibold transition-colors cursor-pointer"
+                          >
+                            详情
+                          </button>
+                        )}
+                        {isPending && (canApprove || canReject) && (
                           <button
                             onClick={() => {
                               setAuditModalItem(r);
@@ -640,90 +793,112 @@ export default function RefundAuditView({ type, title }: RefundAuditViewProps) {
         </div>
       </div>
 
-      {/* MODAL 1: 单条审核 Modal */}
+      {/* MODAL 1: 单条审核 Modal (全量显示详情页面的单据数据并支持录入审核意见) */}
       {auditModalItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-xl max-w-lg w-full p-6 space-y-4 text-xs">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-zinc-800">
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">退款申请人工审核</h3>
-              <button onClick={() => setAuditModalItem(null)} className="text-slate-400 hover:text-slate-600">
+          <div className="bg-white dark:bg-zinc-900 rounded-3xl border border-slate-200/90 dark:border-zinc-800 shadow-2xl max-w-3xl w-full p-6 space-y-4 text-xs max-h-[92vh] flex flex-col">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800 shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 bg-primary-500/10 text-primary-600 rounded-xl">
+                  <ShieldCheck size={20} />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">退款申请人工审核</h3>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    请核对下方退款单据全量明细后，填写审核意见并确认审核结果
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setAuditModalItem(null)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 p-1"
+              >
                 <X size={18} />
               </button>
             </div>
 
-            <div className="space-y-3 p-3.5 bg-slate-50 dark:bg-zinc-800/60 rounded-xl font-mono text-xs">
-              <div className="flex justify-between">
-                <span className="text-slate-500">退款编号:</span>
-                <span className="font-bold text-slate-900 dark:text-white">{auditModalItem.id}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">商户名称:</span>
-                <span className="font-bold">{auditModalItem.merchantName} ({auditModalItem.merchantNo})</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">申请退款金额:</span>
-                <span className="font-extrabold text-rose-600 text-sm">¥{auditModalItem.amount.toFixed(2)}</span>
+            <div className="flex-1 overflow-y-auto space-y-4 pr-1 custom-scrollbar">
+              <RefundBillDetailSection item={auditModalItem} type={type} />
+
+              <div className="space-y-1.5 p-3.5 bg-slate-50 dark:bg-zinc-800/40 rounded-2xl border border-slate-200/80 dark:border-zinc-700">
+                <label className="block font-bold text-slate-800 dark:text-zinc-200">
+                  审核意见 / 审批备注
+                </label>
+                <textarea
+                  rows={3}
+                  value={auditOpinion}
+                  onChange={(e) => setAuditOpinion(e.target.value)}
+                  placeholder="请输入审核意见（审核驳回建议详细说明原因）..."
+                  className="w-full p-3 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 text-xs"
+                />
               </div>
             </div>
 
-            <div>
-              <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">审核意见 / 备注</label>
-              <textarea
-                rows={3}
-                value={auditOpinion}
-                onChange={(e) => setAuditOpinion(e.target.value)}
-                placeholder="请输入审核意见（选填）..."
-                className="w-full p-3 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500"
-              />
-            </div>
-
-            <div className="flex justify-end gap-3 pt-3 border-t border-slate-100 dark:border-zinc-800">
+            <div className="flex justify-end gap-3 pt-3 border-t border-slate-100 dark:border-zinc-800 shrink-0">
               <button
                 type="button"
-                onClick={() => handleSingleAudit(false)}
-                className="px-4 py-2 bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 rounded-xl font-semibold cursor-pointer"
+                onClick={() => setAuditModalItem(null)}
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-300 rounded-xl font-semibold cursor-pointer transition-colors"
               >
-                拒绝退款
+                取消
               </button>
-              <button
-                type="button"
-                onClick={() => handleSingleAudit(true)}
-                className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold shadow-xs cursor-pointer"
-              >
-                审核通过
-              </button>
+              {canReject && (
+                <button
+                  type="button"
+                  onClick={() => handleSingleAudit(false)}
+                  className="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-xl font-semibold cursor-pointer transition-colors"
+                >
+                  拒绝退款
+                </button>
+              )}
+              {canApprove && (
+                <button
+                  type="button"
+                  onClick={() => handleSingleAudit(true)}
+                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold shadow-xs cursor-pointer transition-colors"
+                >
+                  审核通过
+                </button>
+              )}
             </div>
           </div>
         </div>
       )}
 
-      {/* MODAL 2: 单条详情 Modal */}
+      {/* MODAL 2: 单条详情 Modal (全量展示退款单据数据) */}
       {detailModalItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-xl max-w-xl w-full p-6 space-y-4 text-xs">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-zinc-800">
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">退款申请单据详情</h3>
-              <button onClick={() => setDetailModalItem(null)} className="text-slate-400 hover:text-slate-600">
+          <div className="bg-white dark:bg-zinc-900 rounded-3xl border border-slate-200/90 dark:border-zinc-800 shadow-2xl max-w-3xl w-full p-6 space-y-4 text-xs max-h-[92vh] flex flex-col">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800 shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 bg-blue-500/10 text-blue-600 rounded-xl">
+                  <FileText size={20} />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">退款申请单据详情</h3>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    查看退款单据完整业务流转、商户信息、商品/设备及支付数据
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setDetailModalItem(null)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 p-1"
+              >
                 <X size={18} />
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 p-4 bg-slate-50 dark:bg-zinc-800/60 rounded-xl font-mono text-xs leading-relaxed">
-              <div><span className="text-slate-500">退款编号：</span>{detailModalItem.id}</div>
-              <div><span className="text-slate-500">申请类型：</span>{detailModalItem.type === 'app' ? '智慧经营商品退款' : '机具/押金退款'}</div>
-              <div><span className="text-slate-500">商户名称：</span>{detailModalItem.merchantName}</div>
-              <div><span className="text-slate-500">聚合商户号：</span>{detailModalItem.merchantNo}</div>
-              <div><span className="text-slate-500">关联商品/SN：</span>{detailModalItem.deviceType}</div>
-              <div><span className="text-slate-500">退款金额：</span><span className="font-bold text-rose-600">¥{detailModalItem.amount.toFixed(2)}</span></div>
-              <div><span className="text-slate-500">退款方式：</span>{detailModalItem.refundMethod === 'online' ? '线上退款' : '线下退款'}</div>
-              <div><span className="text-slate-500">申请人：</span>{detailModalItem.applicant}</div>
-              <div><span className="text-slate-500">所属分公司：</span>{detailModalItem.branchOffice || '—'}</div>
-              <div><span className="text-slate-500">所属团队：</span>{detailModalItem.teamName || '—'}</div>
-              <div className="col-span-2"><span className="text-slate-500">退款申请原因：</span>{detailModalItem.remark || '—'}</div>
+            <div className="flex-1 overflow-y-auto pr-1 custom-scrollbar">
+              <RefundBillDetailSection item={detailModalItem} type={type} />
             </div>
 
-            <div className="flex justify-end pt-2">
-              <button onClick={() => setDetailModalItem(null)} className="px-5 py-2 bg-primary-500 text-white rounded-xl font-semibold">
+            <div className="flex justify-end pt-3 border-t border-slate-100 dark:border-zinc-800 shrink-0">
+              <button
+                type="button"
+                onClick={() => setDetailModalItem(null)}
+                className="px-5 py-2 bg-primary-500 text-white rounded-xl font-semibold shadow-xs hover:bg-primary-600 transition-colors cursor-pointer"
+              >
                 关闭
               </button>
             </div>
