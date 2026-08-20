@@ -184,6 +184,7 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
       { key: 'btn:merchant:unbind-terminal', name: '发起终端解绑' },
       { key: 'btn:merchant:update-third-party-sub-mchid', name: '更新三方子商户号' },
       { key: 'btn:merchant:refresh-location', name: '刷新经纬度' },
+      { key: 'btn:merchant:record:edit', name: '查看操作日志/编辑商户资料' },
     ],
     fields: [
       { key: 'id', name: '商户ID' },
@@ -209,23 +210,6 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
       { key: 'merchantStatus', name: '商户状态' },
       { key: 'onboardingTime', name: '入网时间' },
       { key: 'wechatPush', name: '微信推送' },
-    ],
-  },
-  {
-    path: '/merchant/status-update-records',
-    name: '商户操作记录',
-    module: '商户管理',
-    buttons: [
-      { key: 'btn:merchant:log:export', name: '导出操作记录' },
-    ],
-    fields: [
-      { key: 'merchantNo', name: '聚合商户号' },
-      { key: 'merchantName', name: '商户名称' },
-      { key: 'optType', name: '变更操作' },
-      { key: 'beforeVal', name: '变更前状态' },
-      { key: 'afterVal', name: '变更后状态' },
-      { key: 'operator', name: '经办人' },
-      { key: 'operateTime', name: '操作时间' },
     ],
   },
   {

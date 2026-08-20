@@ -86,6 +86,8 @@ const getFinancePermissionsPayload = () => {
     '/order',
     '/data-analysis/network-entry',
     '/data-analysis/deposit-cashback',
+    '/merchant',
+    '/merchant/list',
   ];
   const buttons = [
     'btn:finance:service-refund:approve',
@@ -107,6 +109,7 @@ const getFinancePermissionsPayload = () => {
     'btn:finance:withdraw:detail',
     'btn:order:export',
     'btn:order:detail',
+    'btn:merchant:record:edit',
   ];
   const fields = getAllSystemFieldsMap();
   return { menus, buttons, fields };
@@ -118,7 +121,6 @@ const getOpsPermissionsPayload = () => {
     '/',
     '/merchant',
     '/merchant/list',
-    '/merchant/status-update-records',
     '/app-device',
     '/app-device/list',
     '/app-device/software-market',
@@ -196,8 +198,8 @@ const INITIAL_ROLES: RoleItem[] = [
     updatedAt: '2026-08-16 16:30:00',
     operator: 'admin',
     permissions: {
-      menus: ['/', '/audit', '/merchant/initial-review', '/merchant/review-records', '/risk', '/risk/fence', '/risk/interception', '/risk/anomaly', '/risk/device'],
-      buttons: ['btn:audit:initial:approve', 'btn:audit:initial:reject', 'btn:audit:initial:detail', 'btn:risk:intercept:release', 'btn:risk:fence:add'],
+      menus: ['/', '/audit', '/merchant', '/merchant/list', '/merchant/initial-review', '/merchant/review-records', '/risk', '/risk/fence', '/risk/interception', '/risk/anomaly', '/risk/device'],
+      buttons: ['btn:audit:initial:approve', 'btn:audit:initial:reject', 'btn:audit:initial:detail', 'btn:risk:intercept:release', 'btn:risk:fence:add', 'btn:merchant:record:edit'],
       fields: getAllSystemFieldsMap(),
     },
   },

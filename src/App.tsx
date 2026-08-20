@@ -13,7 +13,6 @@ import MenuManagement from './pages/System/MenuManagement';
 import RoleManagement from './pages/System/RoleManagement';
 import UserManagement from './pages/System/UserManagement';
 import MerchantList from './pages/Merchant/MerchantList';
-import MerchantStatusUpdateRecord from './pages/Merchant/MerchantStatusUpdateRecord';
 import DepositModeConfig from './pages/Deposit/DepositModeConfig';
 import ChannelAccess from './pages/Deposit/ChannelAccess';
 import MerchantManagement from './pages/Deposit/MerchantManagement';
@@ -81,7 +80,6 @@ export default function App() {
           <Route path="merchant">
             <Route index element={<Navigate to="list" replace />} />
             <Route path="list" element={<MerchantList />} />
-            <Route path="status-update-records" element={<MerchantStatusUpdateRecord />} />
             <Route path="initial-review" element={<Placeholder />} />
             <Route path="review-records" element={<Placeholder />} />
             <Route path="clear-records" element={<Placeholder />} />

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   X,
   UploadCloud,
@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { Merchant } from './MerchantDetailModal';
 import { useAuthStore } from '../../store/useAuthStore';
+import { getMerchantSignupActivity } from '../../utils/merchantActivity';
 
 export interface CsvImportModalProps {
   open: boolean;
@@ -30,8 +31,7 @@ interface ThirdPartyRecord {
   wechatMerchantId: string; // 微信子商户号
   alipayMerchantId: string; // 支付宝子商户号
   unionpayMerchantId: string; // 银联商户号
-  /** 未匹配原因标注（非 999 开头 / 总行查无此商户） */
-  skipReason?: string;
+  signupActivity?: string; // 报名银行活动
 }
 
 /** 匹配结果分类 */
@@ -86,12 +86,12 @@ const mockHeadOfficeData: Record<string, ThirdPartyRecord> = {
     unionpayMerchantId: '802000000068',
   },
   // [TEST-DATA] 自测导入三方商户信息用，覆盖匹配/异常/未匹配各类分支，详见测试 CSV
-  '999800000101': { merchantId999: '999800000101', merchantName: '儋州热带农业公司', businessLicense: 'L101TESTCODE', legalPerson: '人101', onboardingTime: '2026-08-01 10:00:00', aggregatedMerchantId: '1928374659192837', wechatMerchantId: 'wx1010000001', alipayMerchantId: '208800000000101', unionpayMerchantId: '802000000101' },
-  '999800000102': { merchantId999: '999800000102', merchantName: '商户102名称不符', businessLicense: 'L102TESTCODE', legalPerson: '人102', onboardingTime: '2026-08-02 10:00:00', aggregatedMerchantId: '6574839209657483', wechatMerchantId: 'wx1020000002', alipayMerchantId: '208800000000102', unionpayMerchantId: '802000000102' },
-  '999800000103': { merchantId999: '999800000103', merchantName: '五指山生态旅游公司', businessLicense: 'L103TESTCODE', legalPerson: '人103', onboardingTime: '2026-08-03 10:00:00', aggregatedMerchantId: '3849201764384920', wechatMerchantId: 'wx1030000003', alipayMerchantId: '208800000000103', unionpayMerchantId: '802000000103' },
-  '999800000104': { merchantId999: '999800000104', merchantName: '文昌航天旅游公司', businessLicense: 'L104TESTCODE', legalPerson: '人104', onboardingTime: '2026-08-04 10:00:00', aggregatedMerchantId: '7260918382726091', wechatMerchantId: 'wx1040000004', alipayMerchantId: '208800000000104', unionpayMerchantId: '802000000104' },
-  '999800000105': { merchantId999: '999800000105', merchantName: '北海海洋渔业公司', businessLicense: 'L105TESTCODE', legalPerson: '人105', onboardingTime: '2026-08-05 10:00:00', aggregatedMerchantId: '5647382919564738', wechatMerchantId: 'wx1050000005', alipayMerchantId: '208800000000105', unionpayMerchantId: '802000000105' },
-  '999800000106': { merchantId999: '999800000106', merchantName: '万宁冲浪旅游开发公司', businessLicense: 'L106TESTCODE', legalPerson: '人106', onboardingTime: '2026-08-06 10:00:00', aggregatedMerchantId: '5647382920564738', wechatMerchantId: 'wx1060000006', alipayMerchantId: '208800000000106', unionpayMerchantId: '802000000106' },
+  '999800000101': { merchantId999: '999800000101', merchantName: '儋州热带农业公司', businessLicense: 'L101TESTCODE', legalPerson: '人101', onboardingTime: '2026-08-01 10:00:00', aggregatedMerchantId: '1928374659192837', wechatMerchantId: 'wx1010000001', alipayMerchantId: '208800000000101', unionpayMerchantId: '802000000101', signupActivity: '兴业银行海口分行' },
+  '999800000102': { merchantId999: '999800000102', merchantName: '商户102名称不符', businessLicense: 'L102TESTCODE', legalPerson: '人102', onboardingTime: '2026-08-02 10:00:00', aggregatedMerchantId: '6574839209657483', wechatMerchantId: 'wx1020000002', alipayMerchantId: '208800000000102', unionpayMerchantId: '802000000102', signupActivity: '兴业银行三亚分行' },
+  '999800000103': { merchantId999: '999800000103', merchantName: '五指山生态旅游公司', businessLicense: 'L103TESTCODE', legalPerson: '人103', onboardingTime: '2026-08-03 10:00:00', aggregatedMerchantId: '3849201764384920', wechatMerchantId: 'wx1030000003', alipayMerchantId: '208800000000103', unionpayMerchantId: '802000000103', signupActivity: '兴业银行三亚分行' },
+  '999800000104': { merchantId999: '999800000104', merchantName: '文昌航天旅游公司', businessLicense: 'L104TESTCODE', legalPerson: '人104', onboardingTime: '2026-08-04 10:00:00', aggregatedMerchantId: '7260918382726091', wechatMerchantId: 'wx1040000004', alipayMerchantId: '208800000000104', unionpayMerchantId: '802000000104', signupActivity: '兴业银行海口分行' },
+  '999800000105': { merchantId999: '999800000105', merchantName: '北海海洋渔业公司', businessLicense: 'L105TESTCODE', legalPerson: '人105', onboardingTime: '2026-08-05 10:00:00', aggregatedMerchantId: '5647382919564738', wechatMerchantId: 'wx1050000005', alipayMerchantId: '208800000000105', unionpayMerchantId: '802000000105', signupActivity: '兴业银行海口分行' },
+  '999800000106': { merchantId999: '999800000106', merchantName: '万宁冲浪旅游开发公司', businessLicense: 'L106TESTCODE', legalPerson: '人106', onboardingTime: '2026-08-06 10:00:00', aggregatedMerchantId: '5647382920564738', wechatMerchantId: 'wx1060000006', alipayMerchantId: '208800000000106', unionpayMerchantId: '802000000106', signupActivity: '兴业银行海口分行' },
 };
 
 /** 轮询调用总行商户信息同步接口（模拟，随机延迟） */
@@ -124,7 +124,6 @@ interface SyncResult {
   xingye: TaskStatus;
   alipay: TaskStatus;
   needAlipay: boolean; // 设备类型是否包含「碰一下云音箱」
-  selected: boolean;
 }
 type SyncResultMap = Record<string, SyncResult>;
 
@@ -194,11 +193,6 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
   const [syncing, setSyncing] = useState(false);
   const [coverDone, setCoverDone] = useState(false);
 
-  // 异常数据勾选（用于导出）
-  const [selectedAbnormalIds, setSelectedAbnormalIds] = useState<Set<string>>(new Set());
-  // 未匹配数据勾选（用于导出）
-  const [selectedUnmatchedIds, setSelectedUnmatchedIds] = useState<Set<string>>(new Set());
-
   // 规则说明展开/收起
   const [rulesExpanded, setRulesExpanded] = useState(true);
 
@@ -211,8 +205,6 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
   const [syncPage, setSyncPage] = useState(1);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  if (!open) return null;
 
   /** 解析 CSV 文本，按表头别名映射到 ThirdPartyRecord */
   function parseCsv(text: string): ThirdPartyRecord[] {
@@ -236,25 +228,9 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
     const out: ThirdPartyRecord[] = [];
     for (let r = 1; r < lines.length; r++) {
       const arr = lines[r].split(',');
-      const merchantId999 = get(arr, idx.merchantId999);
-      // 非 999 开头商户号不再静默跳过：标注原因，计入未匹配列表（不轮询总行）
-      if (!merchantId999.startsWith('999')) {
-        out.push({
-          merchantId999,
-          merchantName: get(arr, idx.merchantName),
-          businessLicense: get(arr, idx.businessLicense),
-          legalPerson: get(arr, idx.legalPerson),
-          onboardingTime: get(arr, idx.onboardingTime),
-          aggregatedMerchantId: get(arr, idx.aggregatedMerchantId),
-          wechatMerchantId: get(arr, idx.wechatMerchantId),
-          alipayMerchantId: get(arr, idx.alipayMerchantId),
-          unionpayMerchantId: get(arr, idx.unionpayMerchantId),
-          skipReason: '商户号非 999 开头，无法查询总行数据',
-        });
-        continue;
-      }
+      // 导入数据均来自总行，不再校验商户号是否 999 开头，统一进入总行查询与三维度匹配
       out.push({
-        merchantId999,
+        merchantId999: get(arr, idx.merchantId999),
         merchantName: get(arr, idx.merchantName),
         businessLicense: get(arr, idx.businessLicense),
         legalPerson: get(arr, idx.legalPerson),
@@ -279,18 +255,9 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
     const parsed = parseCsv(text);
     const polled: ThirdPartyRecord[] = [];
     for (const rec of parsed) {
-      // 非 999 开头记录已标注原因，直接计入，无需轮询总行
-      if (rec.skipReason) {
-        polled.push(rec);
-        continue;
-      }
+      // 直接轮询总行接口查询商户信息；查不到时使用 CSV 原始数据继续三维度匹配
       const res = await fetchHeadOfficeMerchant(rec.merchantId999);
-      if (res) {
-        polled.push(res);
-      } else {
-        // 总行查无此商户：标注原因，计入未匹配列表
-        polled.push({ ...rec, skipReason: '总行查无此商户' });
-      }
+      polled.push(res ?? rec);
     }
     setRecords(polled);
     setPolling(false);
@@ -310,18 +277,15 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
    */
   function buildMatchResults(recs: ThirdPartyRecord[]) {
     const results: MatchResult[] = recs.map((rec, i) => {
-      // 无法从总行获取数据的记录（非 999 开头 / 总行查无）直接归为未匹配并标注原因
-      if (rec.skipReason) {
-        return { id: `r${i}`, record: rec, type: 'unmatched', unmatchedFields: [rec.skipReason] };
-      }
-
-      // 对每条系统商户计算三维度匹配情况
-      const merchantMatches = merchants.map((m) => {
-        const nameMatch = m.merchantName === rec.merchantName;
-        const licenseMatch = m.businessLicense === rec.businessLicense;
-        const statusMatch = m.auditStatus === '终审中';
-        return { merchant: m, nameMatch, licenseMatch, statusMatch };
-      });
+      // 对每条系统商户计算三维度匹配情况（仅限兴业自收单通道的商户）
+      const merchantMatches = merchants
+        .filter((m) => m.channel === '兴业自收单')
+        .map((m) => {
+          const nameMatch = m.merchantName === rec.merchantName;
+          const licenseMatch = m.businessLicense === rec.businessLicense;
+          const statusMatch = m.auditStatus === '终审中';
+          return { merchant: m, nameMatch, licenseMatch, statusMatch };
+        });
 
       // 完全匹配
       const fullHit = merchantMatches.find(
@@ -331,9 +295,12 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
         return { id: `r${i}`, record: rec, type: 'matched', matchedMerchant: fullHit.merchant };
       }
 
-      // 至少匹配1个维度的商户
+      // 至少匹配1个维度的商户（手动匹配候选排除「未提交」「审核驳回」状态的商户）
       const partialMatches = merchantMatches.filter(
-        (mm) => mm.nameMatch || mm.licenseMatch || mm.statusMatch
+        (mm) =>
+          (mm.nameMatch || mm.licenseMatch || mm.statusMatch) &&
+          mm.merchant.auditStatus !== '未提交' &&
+          mm.merchant.auditStatus !== '审核驳回'
       );
 
       // 分类：异常候选（排除两个例外）
@@ -421,6 +388,12 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
   }
 
   const matchedList = getCoverableList();
+  const allSync = useMemo(() => {
+    const map = new Map(Object.entries(syncResults));
+    return matchedList
+      .map((r) => map.get(r.matchedMerchant!.id))
+      .filter(Boolean) as SyncResult[];
+  }, [matchedList, syncResults]);
   const autoMatchedList = matchResults.filter((r) => r.type === 'matched'); // 仅自动匹配，用于「匹配成功」展示
   const abnormalList = matchResults.filter((r) => r.type === 'abnormal');
   const unmatchedList = matchResults.filter((r) => r.type === 'unmatched');
@@ -428,55 +401,19 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
   /** 已手动匹配的异常数据数量 */
   const abnormalManualCount = abnormalList.filter((r) => r.manualMatched).length;
 
-  /** 异常数据勾选切换 */
-  function toggleAbnormalSelection(id: string) {
-    setSelectedAbnormalIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
-  }
-
-  /** 异常数据全选/取消全选 */
-  function toggleSelectAllAbnormal() {
-    setSelectedAbnormalIds((prev) => {
-      if (prev.size === abnormalList.length) return new Set();
-      return new Set(abnormalList.map((r) => r.id));
-    });
-  }
-
   /** 从异常数据中移除一条记录 */
   function removeAbnormalRecord(id: string) {
     setMatchResults((prev) => prev.filter((r) => r.id !== id));
-    setSelectedAbnormalIds((prev) => { const next = new Set(prev); next.delete(id); return next; });
   }
 
-  /** 导出未匹配商户数据 */
+  /** 导出全部未匹配商户数据（步骤2，一键导出） */
   function exportUnmatched() {
-    const selected = unmatchedList.filter((r) => selectedUnmatchedIds.has(r.id));
-    if (selected.length === 0) return;
-    const rows: string[][] = [['999商户号', '商户全称', '统一社会信用代码', '原因']];
-    selected.forEach((r) =>
+    if (unmatchedList.length === 0) return;
+    const rows: string[][] = [['三方商户号', '商户全称', '统一社会信用代码', '原因']];
+    unmatchedList.forEach((r) =>
       rows.push([r.record.merchantId999, r.record.merchantName, r.record.businessLicense, r.unmatchedFields?.join('；') ?? ''])
     );
     downloadCsv(`未匹配商户数据_${nowStr().replace(/[:\s]/g, '-')}.csv`, rows);
-  }
-
-  /** 未匹配数据勾选切换 */
-  function toggleUnmatchedSelection(id: string) {
-    setSelectedUnmatchedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
-  }
-
-  /** 未匹配数据全选/取消全选 */
-  function toggleSelectAllUnmatched() {
-    setSelectedUnmatchedIds((prev) => {
-      if (prev.size === unmatchedList.length) return new Set();
-      return new Set(unmatchedList.map((r) => r.id));
-    });
   }
 
   /** 分页组件（始终渲染，total<=1时仅显示条数） */
@@ -542,7 +479,6 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
         xingye: { status: 'pending' },
         alipay: { status: 'pending' },
         needAlipay: (m.deviceInfo ?? '').includes('碰一下云音箱'),
-        selected: false,
       };
     });
     setSyncResults(init);
@@ -579,47 +515,32 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
     setStep(3);
   }
 
-  function toggleSelect(id: string) {
-    setSyncResults((prev) => ({ ...prev, [id]: { ...prev[id], selected: !prev[id].selected } }));
-  }
-  function toggleSelectFailed() {
-    setSyncResults((prev) => {
-      const allFailedSelected = (Object.values(prev) as SyncResult[]).every(
-        (r) => (r.wechat.status === 'failed' || r.xingye.status === 'failed' || (r.needAlipay && r.alipay.status === 'failed')) ? r.selected : true
-      );
-      const next: SyncResultMap = {};
-      for (const [k, v] of Object.entries(prev) as [string, SyncResult][]) {
-        const failed = v.wechat.status === 'failed' || v.xingye.status === 'failed' || (v.needAlipay && v.alipay.status === 'failed');
-        next[k] = { ...v, selected: failed ? !allFailedSelected : v.selected };
-      }
-      return next;
-    });
-  }
+  /** 导出覆盖/配置失败的数据（步骤3/4，一键导出，不包含商户ID） */
   function exportFailed() {
-    const failed = (Object.values(syncResults) as SyncResult[]).filter(
+    const failed = allSync.filter(
       (r) => r.wechat.status === 'failed' || r.xingye.status === 'failed' || (r.needAlipay && r.alipay.status === 'failed')
     );
-    const selected = failed.filter((r) => r.selected);
-    if (selected.length === 0) return;
-    const rows = selected.map((r) => [
-      r.merchant.id,
+    if (failed.length === 0) return;
+    const rows = failed.map((r) => [
       r.merchant.merchantName,
       r.merchant.aggregatedMerchantId,
       r.wechat.status === 'failed' ? `微信AppID配置失败：${r.wechat.reason ?? ''}` : '',
       r.xingye.status === 'failed' ? `兴业报备失败：${r.xingye.reason ?? ''}` : '',
       r.needAlipay && r.alipay.status === 'failed' ? `支付宝终端绑定失败：${r.alipay.reason ?? ''}` : '',
     ]);
-    downloadCsv('三方配置异常数据.csv', [['商户ID', '商户名称', '聚合商户号', '微信配置异常', '兴业报备异常', '支付宝绑定异常'], ...rows]);
+    downloadCsv('三方配置异常数据.csv', [['商户名称', '聚合商户号', '微信配置异常', '兴业报备异常', '支付宝绑定异常'], ...rows]);
   }
 
-  /** 异常/未匹配数据导出（步骤2） */
+  /** 导出未手动匹配的异常商户数据（步骤2，一键导出） */
   function exportExceptions() {
-    const selected = abnormalList.filter((r) => selectedAbnormalIds.has(r.id));
+    const selected = abnormalList.filter((r) => !r.manualMatched);
     if (selected.length === 0) return;
     const rows: (string | null)[][] = [];
     selected.forEach((r) => {
       const cands = r.candidates ?? [];
       if (cands.length === 0) {
+        // 无系统候选商户时，报名银行活动以三方返回数据为准
+        const signupActivity = r.record.signupActivity ?? '';
         rows.push([
           r.record.merchantId999,
           r.record.merchantName,
@@ -627,11 +548,20 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
           '',
           '',
           r.unmatchedFields?.join('、') ?? '',
+          signupActivity,
+          '',
+          '',
           operator,
         ]);
       } else {
-        // 每个候选商户单独一行
+        // 每个候选商户单独一行（含报名银行活动、业务员信息、所属团队）
         cands.forEach((c) => {
+          // 报名银行活动取系统商户的值，与系统内（商户详情）展示口径保持一致
+          const signupActivity = getMerchantSignupActivity(c.merchant);
+          // 业务员信息括号内的数字账号取哆鑫宝账号（duoxinbaoAccount），与系统内（商户列表/详情）展示口径保持一致
+          const salesInfo = c.merchant.salesPerson
+            ? `${c.merchant.salesPerson}（${c.merchant.duoxinbaoAccount ?? ''}）`
+            : '';
           rows.push([
             r.record.merchantId999,
             r.record.merchantName,
@@ -639,12 +569,15 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
             c.merchant.merchantName,
             c.merchant.aggregatedMerchantId,
             c.reasons.join('、'),
+            signupActivity,
+            salesInfo,
+            c.merchant.teamName ?? '',
             operator,
           ]);
         });
       }
     });
-    downloadCsv('异常商户数据.csv', [['三方商户号', '三方商户名称', '统一社会信用代码', '多鑫商户名称', '聚合商户号', '异常原因', '操作账号'], ...rows]);
+    downloadCsv('异常商户数据.csv', [['三方商户号', '三方商户名称', '统一社会信用代码', '多鑫商户名称', '聚合商户号', '异常原因', '报名银行活动', '业务员信息', '所属团队', '操作账号'], ...rows]);
   }
 
   function resetAndClose() {
@@ -755,13 +688,13 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
                 <div>
                   <h4 className="text-sm font-semibold text-red-600">异常数据</h4>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    勾选需要导出的异常商户数据（仅用于导出，不影响是否覆盖），再点击右上角「导出异常商户数据」
+                    一键导出未手动匹配的异常商户数据，用于线下核实处理
                   </p>
                 </div>
                 <button
                   onClick={exportExceptions}
-                  disabled={selectedAbnormalIds.size === 0}
-                  className={`shrink-0 inline-flex items-center rounded-full px-4 py-1.5 text-xs font-medium transition-all ${selectedAbnormalIds.size === 0 ? 'cursor-not-allowed border border-slate-200 text-slate-400' : 'border border-slate-800 bg-slate-800 text-white shadow-sm hover:bg-slate-700'}`}
+                  disabled={abnormalList.filter((r) => !r.manualMatched).length === 0}
+                  className={`shrink-0 inline-flex items-center rounded-full px-4 py-1.5 text-xs font-medium transition-all ${abnormalList.filter((r) => !r.manualMatched).length === 0 ? 'cursor-not-allowed border border-slate-200 text-slate-400' : 'border border-slate-800 bg-slate-800 text-white shadow-sm hover:bg-slate-700'}`}
                 >
                   导出异常商户数据
                 </button>
@@ -774,7 +707,6 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
                     <table className="w-full text-left text-xs">
                       <thead className="sticky top-0 bg-slate-50/80 backdrop-blur-sm dark:bg-zinc-800/80">
                         <tr>
-                          <th className="w-10 px-3 py-3"><input type="checkbox" checked={selectedAbnormalIds.size === abnormalList.length && abnormalList.length > 0} onChange={toggleSelectAllAbnormal} className="rounded" /></th>
                           <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">三方商户号</th>
                           <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">三方商户名称</th>
                           <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">多鑫商户名称</th>
@@ -785,7 +717,6 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
                       <tbody>
                         {abnormalList.slice((abnormalPage - 1) * PAGE_SIZE, abnormalPage * PAGE_SIZE).map((r) => (
                           <tr key={r.id} className={`border-t transition-colors ${r.manualMatched ? 'border-l-4 border-l-emerald-500 bg-emerald-100/70 dark:bg-emerald-900/30' : 'border-slate-100 hover:bg-slate-50 dark:border-zinc-800 dark:hover:bg-zinc-800/50'}`}>
-                            <td className="px-3 py-3 text-center"><input type="checkbox" checked={selectedAbnormalIds.has(r.id)} onChange={() => toggleAbnormalSelection(r.id)} className="rounded" /></td>
                             <td className="px-4 py-3 whitespace-nowrap font-medium">{r.record.merchantId999}</td>
                             <td className="px-4 py-3 max-w-[200px] truncate" title={r.record.merchantName}>{r.record.merchantName}</td>
                             <td className="px-4 py-3">
@@ -833,13 +764,13 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
                     <div>
                       <h5 className="text-sm font-medium text-amber-600">未匹配数据</h5>
                       <p className="mt-0.5 text-xs text-slate-500">
-                        勾选需要导出的未匹配商户数据，再点击右上角「导出未匹配商户数据」
+                        一键导出全部未匹配商户数据，用于线下核实处理
                       </p>
                     </div>
                     <button
                       onClick={exportUnmatched}
-                      disabled={selectedUnmatchedIds.size === 0}
-                      className={`shrink-0 inline-flex items-center rounded-full px-4 py-1.5 text-xs font-medium transition-all ${selectedUnmatchedIds.size === 0 ? 'cursor-not-allowed border border-slate-200 text-slate-400' : 'border border-slate-800 bg-slate-800 text-white shadow-sm hover:bg-slate-700'}`}
+                      disabled={unmatchedList.length === 0}
+                      className={`shrink-0 inline-flex items-center rounded-full px-4 py-1.5 text-xs font-medium transition-all ${unmatchedList.length === 0 ? 'cursor-not-allowed border border-slate-200 text-slate-400' : 'border border-slate-800 bg-slate-800 text-white shadow-sm hover:bg-slate-700'}`}
                     >
                       导出未匹配商户数据
                     </button>
@@ -848,7 +779,6 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
                     <table className="w-full text-left text-xs">
                       <thead className="sticky top-0 bg-slate-50/80 backdrop-blur-sm dark:bg-zinc-800/80">
                         <tr>
-                          <th className="w-10 px-3 py-3"><input type="checkbox" checked={selectedUnmatchedIds.size === unmatchedList.length && unmatchedList.length > 0} onChange={toggleSelectAllUnmatched} className="rounded" /></th>
                           <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">三方商户号</th>
                           <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">三方商户名称</th>
                           <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">统一社会信用代码</th>
@@ -858,7 +788,6 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
                       <tbody>
                         {unmatchedList.slice((unmatchedPage - 1) * PAGE_SIZE, unmatchedPage * PAGE_SIZE).map((r) => (
                           <tr key={r.id} className="border-t border-slate-100 transition-colors hover:bg-slate-50 dark:hover:bg-zinc-800/50">
-                            <td className="px-3 py-3 text-center"><input type="checkbox" checked={selectedUnmatchedIds.has(r.id)} onChange={() => toggleUnmatchedSelection(r.id)} className="rounded" /></td>
                             <td className="px-4 py-3 font-medium">{r.record.merchantId999}</td>
                             <td className="px-4 py-3 max-w-[200px] truncate" title={r.record.merchantName}>{r.record.merchantName}</td>
                             <td className="px-4 py-3">{r.record.businessLicense}</td>
@@ -882,20 +811,10 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
     }
 
     if (step === 2 || step === 3) {
-      const allSync = Object.values(syncResults) as SyncResult[];
       const list = allSync.slice((syncPage - 1) * PAGE_SIZE, syncPage * PAGE_SIZE);
-      const selectedCount = list.filter((r) => r.selected).length;
-      const allSelected = list.length > 0 && selectedCount === list.length;
-      function toggleSelectAll() {
-        const nextSelected = !allSelected;
-        setSyncResults((prev) => {
-          const next: SyncResultMap = {};
-          for (const [k, v] of Object.entries(prev) as [string, SyncResult][]) {
-            next[k] = { ...v, selected: nextSelected };
-          }
-          return next;
-        });
-      }
+      const failedCount = allSync.filter(
+        (r) => r.wechat.status === 'failed' || r.xingye.status === 'failed' || (r.needAlipay && r.alipay.status === 'failed')
+      ).length;
       return (
         <div className="space-y-5">
           {step === 2 && (
@@ -921,9 +840,6 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
             <table className="w-full text-left text-xs">
               <thead className="sticky top-0 bg-slate-50/80 backdrop-blur-sm dark:bg-zinc-800/80">
                 <tr>
-                  <th className="px-4 py-3">
-                    <input type="checkbox" checked={allSelected} onChange={toggleSelectAll} className="rounded" />
-                  </th>
                   <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">商户</th>
                   <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">微信AppID配置</th>
                   <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">兴业报备</th>
@@ -936,9 +852,6 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
                     r.wechat.status === 'failed' || r.xingye.status === 'failed' || (r.needAlipay && r.alipay.status === 'failed');
                   return (
                     <tr key={r.merchant.id} className={`border-t border-slate-100 transition-colors ${failed ? 'bg-red-50/70' : 'hover:bg-slate-50 dark:hover:bg-zinc-800/50'}`}>
-                      <td className="px-4 py-3">
-                        <input type="checkbox" checked={r.selected} onChange={() => toggleSelect(r.merchant.id)} className="rounded" />
-                      </td>
                       <td className="px-4 py-3 max-w-[200px] truncate font-medium" title={r.merchant.merchantName}>{`${r.merchant.merchantName}（${r.merchant.aggregatedMerchantId}）`}</td>
                       <td className="px-4 py-3">
                         <TaskCell s={r.wechat} label="微信AppID配置" />
@@ -958,12 +871,15 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
           </div>
 
           {step === 3 && (
-            <div className="flex items-center justify-end">
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-slate-500">
+                {failedCount > 0 ? `共 ${failedCount} 条失败数据，可一键导出用于线下处理` : '全部覆盖与配置成功，无需导出'}
+              </span>
               <button
                 onClick={exportFailed}
-                disabled={selectedCount === 0}
+                disabled={failedCount === 0}
                 className={`inline-flex items-center rounded-full px-4 py-1.5 text-xs font-medium transition-all ${
-                  selectedCount === 0
+                  failedCount === 0
                     ? 'cursor-not-allowed border border-slate-200 text-slate-400'
                     : 'border border-slate-800 bg-slate-800 text-white shadow-sm hover:bg-slate-700'
                 }`}
@@ -977,6 +893,10 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
     }
     return null;
   }
+
+  // 注意：所有 hooks 必须在此条件 return 之前调用，否则切换 open 状态会触发
+  // 「Rendered more hooks than during the previous render」导致白屏
+  if (!open) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
@@ -1016,7 +936,7 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
                 </p>
                 <p>
                   <span className="font-semibold text-slate-800 dark:text-zinc-200">未匹配商户：</span>
-                  三方商户号异常、总行查无此商户，或系统内找不到对应商户信息（商户名称、统一社会信用代码均不一致），无法自动覆盖，需线下核实。
+                  系统内找不到对应商户信息（商户名称、统一社会信用代码均不一致），无法自动覆盖，需线下核实。
                 </p>
               </div>
             )}

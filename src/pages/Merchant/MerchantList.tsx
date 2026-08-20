@@ -1,14 +1,18 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Search, Download, UploadCloud, RefreshCw, ChevronLeft, ChevronRight, ChevronDown, MoreHorizontal, AlertCircle, CheckCircle2, Info, ArrowRight, XCircle, X } from 'lucide-react';
+import { Search, Download, UploadCloud, RefreshCw, ChevronLeft, ChevronRight, ChevronDown, MoreHorizontal, AlertCircle, CheckCircle2, Info, ArrowRight, XCircle, X, History } from 'lucide-react';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import MultiSelect from '../../components/ui/MultiSelect';
 import MerchantDetailModal from '../../components/merchant/MerchantDetailModal';
 import CsvImportModal from '../../components/merchant/CsvImportModal';
+import MerchantOperationLogModal from '../../components/merchant/MerchantOperationLogModal';
 import { useAuthStore } from '../../store/useAuthStore';
+import { appendStatusUpdateRecord, applyMerchantOverrides } from '../../utils/merchantStorage';
+import { usePermission } from '../../hooks/usePermission';
+import { getMerchantSignupActivity } from '../../utils/merchantActivity';
 import RuleInfoModal from '../../components/ui/RuleInfoModal';
 
-interface Merchant {
+export interface Merchant {
   id: string;
   createTime: string;
   merchantName: string;
@@ -37,6 +41,7 @@ interface Merchant {
   alipayMerchantId?: string;     // 支付宝子商户号
   unionpayMerchantId?: string;   // 银联商户号
   salesPerson?: string;
+  salesPersonAccount?: string;
   teamName?: string;
   signupActivity?: string; // 报名活动
   deviceInfo?: string; // 设备信息
@@ -62,7 +67,7 @@ interface BatchAuditModalState {
   revealedCount: number;
 }
 
-const MOCK_MERCHANTS: Merchant[] = [
+export const MOCK_MERCHANTS: Merchant[] = [
   // 易生
   { id: '1', createTime: '2026-05-27 10:00:00', merchantName: '北京恒通商贸有限公司', merchantAbbr: 'S1', merchantType: '企业', operatingName: '经营1', contactPerson: '人1', contactPhone: '13900000001', aggregatedMerchantId: '8392017564839201', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13900000001', channel: '易生', auditStatus: '未提交', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人1' },
   { id: '2', createTime: '2026-05-27 10:01:00', merchantName: '上海鑫源科技发展有限公司', merchantAbbr: 'S2', merchantType: '企业', operatingName: '经营2', contactPerson: '人2', contactPhone: '13900000002', aggregatedMerchantId: '5728491036284759', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13900000002', channel: '易生', auditStatus: '待预检', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人2' },
@@ -127,8 +132,8 @@ const MOCK_MERCHANTS: Merchant[] = [
   { id: '54', createTime: '2026-05-30 10:11:00', merchantName: '汕头经济特区贸易公司', merchantAbbr: 'S54', merchantType: '个体户', operatingName: '经营54', contactPerson: '人54', contactPhone: '13200000054', aggregatedMerchantId: '3849201761384920', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13200000054', channel: '拉卡拉', auditStatus: '审核通过', thirdPartyMerchantId: '800000054', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-30 10:12:00', wechatPush: '绑定', legalPerson: '人54' },
   { id: '55', createTime: '2026-05-30 10:13:00', merchantName: '湛江海洋资源开发公司', merchantAbbr: 'S55', merchantType: '个体户', operatingName: '经营55', contactPerson: '人55', contactPhone: '13200000055', aggregatedMerchantId: '7260918379726091', merchantNature: '个体户', accountType: '对私非法人', duoxinbaoAccount: '13200000055', channel: '拉卡拉', auditStatus: '未提交', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人55' },
   { id: '56', createTime: '2026-05-30 10:14:00', merchantName: '茂名石油化工公司', merchantAbbr: 'S56', merchantType: '个人', operatingName: '经营56', contactPerson: '人56', contactPhone: '13200000056', aggregatedMerchantId: '5647382917564738', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13200000056', channel: '拉卡拉', auditStatus: '待预检', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人56' },
-  // 兴业自收单（仅个体户+对私法人）
-  { id: '57', createTime: '2026-06-01 10:00:00', merchantName: '肇庆端砚文化产业公司', merchantAbbr: 'S57', merchantType: '个体户', operatingName: '经营57', contactPerson: '人57', contactPhone: '13100000057', aggregatedMerchantId: '9182736457918273', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13100000057', channel: '兴业自收单', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人57' },
+  // 兴业自收单（仅个体户+对私法人）；报名活动为兴业银行西安分行，可用于「批量修改审核状态」测试
+  { id: '57', createTime: '2026-06-01 10:00:00', merchantName: '肇庆端砚文化产业公司', merchantAbbr: 'S57', merchantType: '个体户', operatingName: '经营57', contactPerson: '人57', contactPhone: '13100000057', aggregatedMerchantId: '9182736457918273', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13100000057', channel: '兴业自收单', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人57', signupActivity: '兴业银行西安分行' },
   // 平安自收单（仅个体户+对私法人）
   { id: '58', createTime: '2026-06-01 10:01:00', merchantName: '清远生态旅游公司', merchantAbbr: 'S58', merchantType: '个体户', operatingName: '经营58', contactPerson: '人58', contactPhone: '13000000058', aggregatedMerchantId: '8374609757837460', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13000000058', channel: '平安自收单', auditStatus: '审核通过', thirdPartyMerchantId: '800000058', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-01 10:02:00', wechatPush: '绑定', legalPerson: '人58' },
   // 兴业自收单（14条：7种审核状态各2条；报名活动郑州/西安各7条；设备信息碰一下云音箱/扫码王各7条）
@@ -147,15 +152,15 @@ const MOCK_MERCHANTS: Merchant[] = [
   { id: '71', createTime: '2026-06-02 09:12:00', merchantName: '三亚热带旅游开发公司', merchantAbbr: 'S71', merchantType: '个体户', operatingName: '经营71', contactPerson: '人71', contactPhone: '13500000071', aggregatedMerchantId: '9182736459918273', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13500000071', channel: '兴业自收单', auditStatus: '审核通过', thirdPartyMerchantId: '800000071', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-02 09:13:00', wechatPush: '绑定', legalPerson: '人71', signupActivity: '兴业银行郑州分行', deviceInfo: '碰一下云音箱' },
   { id: '72', createTime: '2026-06-02 09:14:00', merchantName: '三沙海洋资源开发公司', merchantAbbr: 'S72', merchantType: '个体户', operatingName: '经营72', contactPerson: '人72', contactPhone: '13500000072', aggregatedMerchantId: '8374609759837460', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13500000072', channel: '兴业自收单', auditStatus: '审核通过', thirdPartyMerchantId: '800000072', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-02 09:15:00', wechatPush: '绑定', legalPerson: '人72', signupActivity: '兴业银行西安分行', deviceInfo: '扫码王' },
   // [TEST-DATA] 自测导入三方商户信息用（与 CsvImportModal mockHeadOfficeData 的 101-104 对应）
-  { id: '101', createTime: '2026-08-01 10:00:00', merchantName: '儋州热带农业公司', merchantAbbr: 'S101', merchantType: '企业', operatingName: '经营101', contactPerson: '人101', contactPhone: '13500000101', aggregatedMerchantId: '1928374659192837', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000101', channel: '易生', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人101', businessLicense: 'L101TESTCODE', deviceInfo: '碰一下云音箱' },
-  { id: '102', createTime: '2026-08-02 10:00:00', merchantName: '儋州热带农业分公司', merchantAbbr: 'S102', merchantType: '企业', operatingName: '经营102', contactPerson: '人102', contactPhone: '13500000102', aggregatedMerchantId: '6574839209657483', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000102', channel: '易生', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人102', businessLicense: 'L102TESTCODE', deviceInfo: '碰一下云音箱' },
-  { id: '103', createTime: '2026-08-03 10:00:00', merchantName: '五指山生态旅游公司', merchantAbbr: 'S103', merchantType: '企业', operatingName: '经营103', contactPerson: '人103', contactPhone: '13500000103', aggregatedMerchantId: '3849201764384920', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000103', channel: '易生', auditStatus: '审核通过', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人103', businessLicense: 'L103TESTCODE', deviceInfo: '扫码王' },
-  { id: '104', createTime: '2026-08-04 10:00:00', merchantName: '文昌航天旅游公司', merchantAbbr: 'S104', merchantType: '企业', operatingName: '经营104', contactPerson: '人104', contactPhone: '13500000104', aggregatedMerchantId: '7260918382726091', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000104', channel: '易生', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人104', businessLicense: 'L104错误代码', deviceInfo: '碰一下云音箱' },
-  { id: '106', createTime: '2026-08-06 10:00:00', merchantName: '万宁冲浪旅游开发公司', merchantAbbr: 'S106', merchantType: '企业', operatingName: '经营106', contactPerson: '人106', contactPhone: '13500000106', aggregatedMerchantId: '5647382920564738', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000106', channel: '易生', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人106', businessLicense: 'L106TESTCODE', deviceInfo: '碰一下云音箱' },
+  { id: '101', createTime: '2026-08-01 10:00:00', merchantName: '儋州热带农业公司', merchantAbbr: 'S101', merchantType: '企业', operatingName: '经营101', contactPerson: '人101', contactPhone: '13500000101', aggregatedMerchantId: '1928374659192837', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000101', channel: '兴业自收单', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人101', businessLicense: 'L101TESTCODE', signupActivity: '兴业银行西安分行', deviceInfo: '碰一下云音箱' },
+  { id: '102', createTime: '2026-08-02 10:00:00', merchantName: '儋州热带农业分公司', merchantAbbr: 'S102', merchantType: '企业', operatingName: '经营102', contactPerson: '人102', contactPhone: '13500000102', aggregatedMerchantId: '6574839209657483', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000102', channel: '兴业自收单', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人102', businessLicense: 'L102TESTCODE', signupActivity: '兴业银行西安分行', deviceInfo: '碰一下云音箱' },
+  { id: '103', createTime: '2026-08-03 10:00:00', merchantName: '五指山生态旅游公司', merchantAbbr: 'S103', merchantType: '企业', operatingName: '经营103', contactPerson: '人103', contactPhone: '13500000103', aggregatedMerchantId: '3849201764384920', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000103', channel: '兴业自收单', auditStatus: '审核通过', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人103', businessLicense: 'L103TESTCODE', signupActivity: '兴业银行郑州分行', deviceInfo: '扫码王' },
+  { id: '104', createTime: '2026-08-04 10:00:00', merchantName: '文昌航天旅游公司', merchantAbbr: 'S104', merchantType: '企业', operatingName: '经营104', contactPerson: '人104', contactPhone: '13500000104', aggregatedMerchantId: '7260918382726091', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000104', channel: '兴业自收单', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人104', businessLicense: 'L104错误代码', signupActivity: '兴业银行西安分行', deviceInfo: '碰一下云音箱' },
+  { id: '106', createTime: '2026-08-06 10:00:00', merchantName: '万宁冲浪旅游开发公司', merchantAbbr: 'S106', merchantType: '企业', operatingName: '经营106', contactPerson: '人106', contactPhone: '13500000106', aggregatedMerchantId: '5647382920564738', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000106', channel: '兴业自收单', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人106', businessLicense: 'L106TESTCODE', signupActivity: '兴业银行郑州分行', deviceInfo: '碰一下云音箱' },
   // [TEST-DATA] 重复商户：演示多条异常候选（同名称/证件号不同聚合商户号）
-  { id: '201', createTime: '2026-08-03 11:00:00', merchantName: '五指山生态旅游公司', merchantAbbr: 'S201', merchantType: '企业', operatingName: '经营201', contactPerson: '人201', contactPhone: '13500000201', aggregatedMerchantId: '9182736451123456', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000201', channel: '易生', auditStatus: '审核驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人201', businessLicense: 'L103TESTCODE', deviceInfo: '碰一下云音箱' },
-  { id: '202', createTime: '2026-08-03 12:00:00', merchantName: '五指山生态旅游公司', merchantAbbr: 'S202', merchantType: '企业', operatingName: '经营202', contactPerson: '人202', contactPhone: '13500000202', aggregatedMerchantId: '8374609752234567', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000202', channel: '易生', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人202', businessLicense: 'L202TESTCODE', deviceInfo: '扫码王' },
-  { id: '203', createTime: '2026-08-04 11:00:00', merchantName: '文昌航天旅游公司', merchantAbbr: 'S203', merchantType: '企业', operatingName: '经营203', contactPerson: '人203', contactPhone: '13500000203', aggregatedMerchantId: '1928374653345678', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000203', channel: '易生', auditStatus: '审核驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人203', businessLicense: 'L104TESTCODE', deviceInfo: '碰一下云音箱' },
+  { id: '201', createTime: '2026-08-03 11:00:00', merchantName: '五指山生态旅游公司', merchantAbbr: 'S201', merchantType: '企业', operatingName: '经营201', contactPerson: '人201', contactPhone: '13500000201', aggregatedMerchantId: '9182736451123456', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000201', channel: '兴业自收单', auditStatus: '审核驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人201', businessLicense: 'L103TESTCODE', signupActivity: '兴业银行郑州分行', deviceInfo: '碰一下云音箱' },
+  { id: '202', createTime: '2026-08-03 12:00:00', merchantName: '五指山生态旅游公司', merchantAbbr: 'S202', merchantType: '企业', operatingName: '经营202', contactPerson: '人202', contactPhone: '13500000202', aggregatedMerchantId: '8374609752234567', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000202', channel: '兴业自收单', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人202', businessLicense: 'L202TESTCODE', signupActivity: '兴业银行郑州分行', deviceInfo: '扫码王' },
+  { id: '203', createTime: '2026-08-04 11:00:00', merchantName: '文昌航天旅游公司', merchantAbbr: 'S203', merchantType: '企业', operatingName: '经营203', contactPerson: '人203', contactPhone: '13500000203', aggregatedMerchantId: '1928374653345678', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000203', channel: '兴业自收单', auditStatus: '审核驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人203', businessLicense: 'L104TESTCODE', signupActivity: '兴业银行西安分行', deviceInfo: '碰一下云音箱' },
 ];
 
 /** 当前时间字符串 yyyy-MM-dd HH:mm:ss */
@@ -298,21 +303,31 @@ function ModifyPhoneModal({ merchant, onClose }: { merchant: Merchant, onClose: 
   );
 }
 
+/** 批量修改审核状态资格：兴业自收单通道 + 终审中 + 报名银行活动非兴业银行郑州分行 */
+const isBatchAuditEligible = (m: Merchant): boolean =>
+  m.channel === '兴业自收单' &&
+  m.auditStatus === '终审中' &&
+  getMerchantSignupActivity(m) !== '兴业银行郑州分行';
+
 export default function MerchantList() {
   const operator = useAuthStore((s) => s.user?.username) ?? '系统管理员';
 
-  const [merchants, setMerchants] = useState<Merchant[]>(() => {
-    // 不持久化商户数据：每次进入/刷新都使用初始 mock 数据，
-    // 导入覆盖、审核驳回等操作仅存在于本次会话内存中，刷新即恢复，便于演示文件重复使用。
-    return MOCK_MERCHANTS.map((m, i) => ({
-      ...m,
-      salesPerson: m.salesPerson || `业务员${(i % 10) + 1}`,
-      teamName: m.teamName || `团队${Math.floor(i / 6) + 1}`,
-      settlementType: m.settlementType || SETTLEMENT_TYPES[i % 3],
-      d0ApplySource: m.d0ApplySource || D0_APPLY_SOURCES[i % D0_APPLY_SOURCES.length],
-      d0ChangeStatus: m.d0ChangeStatus || D0_CHANGE_STATUS[i % D0_CHANGE_STATUS.length],
-    }));
-  });
+  // 不持久化商户数据：每次进入/刷新都使用初始 mock 数据，
+  // 导入覆盖、审核驳回等操作仅存在于本次会话内存中，刷新即恢复，便于演示文件重复使用。
+  // 「编辑资料」保存的覆盖数据（MERCHANT_EDIT_OVERRIDES）会在此处合并，保证修改后的数据在列表页可见。
+  const buildMerchants = () =>
+    applyMerchantOverrides(
+      MOCK_MERCHANTS.map((m, i) => ({
+        ...m,
+        salesPerson: m.salesPerson || `业务员${(i % 10) + 1}`,
+        salesPersonAccount: m.salesPersonAccount || `13500000${String((i % 10) + 1).padStart(2, '0')}`,
+        teamName: m.teamName || `团队${Math.floor(i / 6) + 1}`,
+        settlementType: m.settlementType || SETTLEMENT_TYPES[i % 3],
+        d0ApplySource: m.d0ApplySource || D0_APPLY_SOURCES[i % D0_APPLY_SOURCES.length],
+        d0ChangeStatus: m.d0ChangeStatus || D0_CHANGE_STATUS[i % D0_CHANGE_STATUS.length],
+      }))
+    );
+  const [merchants, setMerchants] = useState<Merchant[]>(buildMerchants);
   const [filters, setFilters] = useState({
     merchantName: '',
     operatingName: '',
@@ -342,6 +357,9 @@ export default function MerchantList() {
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const [modifyPhoneMerchant, setModifyPhoneMerchant] = useState<Merchant | null>(null);
   const [detailMerchant, setDetailMerchant] = useState<Merchant | null>(null);
+  const [logOpen, setLogOpen] = useState(false);
+  const { hasButton } = usePermission();
+  const canViewLog = hasButton('btn:merchant:record:edit');
   const [confirmModal, setConfirmModal] = useState<{
     id: string;
     merchantName: string;
@@ -351,6 +369,11 @@ export default function MerchantList() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [batchAuditModal, setBatchAuditModal] = useState<BatchAuditModalState | null>(null);
+  /** 勾选商户中符合批量修改条件的部分（兴业自收单 + 终审中 + 报名银行活动非兴业银行郑州分行） */
+  const batchAuditEligibleItems = useMemo(
+    () => (batchAuditModal ? batchAuditModal.items.filter(item => isBatchAuditEligible(item.merchant)) : []),
+    [batchAuditModal],
+  );
   const [rowAuditModal, setRowAuditModal] = useState<{ merchant: Merchant; reason: string } | null>(null);
   const [changeModal, setChangeModal] = useState<Merchant | null>(null);
   const [toastMsg, setToastMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
@@ -358,30 +381,28 @@ export default function MerchantList() {
   const menuRef = useRef<HTMLDivElement>(null);
 
   const handleStatusChange = (id: string, newMerchantStatus: string, newTransactionStatus: string) => {
-    setMerchants(prev => {
-      const updated = prev.map(m => m.id === id ? { ...m, merchantStatus: newMerchantStatus, transactionStatus: newTransactionStatus } : m);
-      
-      const target = prev.find(m => m.id === id);
-      if (target) {
-        const savedRecords = localStorage.getItem('STATUS_UPDATE_RECORDS');
-        const records = savedRecords ? JSON.parse(savedRecords) : [];
-        const newRecord = {
-          id: Date.now().toString(),
-          merchantName: target.merchantName,
-          operatingName: target.operatingName,
-          merchantNature: target.merchantNature,
-          contactPerson: target.contactPerson,
-          contactPhone: target.contactPhone,
-          aggregatedMerchantId: target.aggregatedMerchantId,
-          channel: target.channel,
-          operationType: newTransactionStatus === '关闭' ? '关闭商户交易' : '恢复商户交易',
-          operator: 'admin',
-          operationTime: new Date().toISOString().replace('T', ' ').substring(0, 19)
-        };
-        localStorage.setItem('STATUS_UPDATE_RECORDS', JSON.stringify([newRecord, ...records]));
-      }
-      return updated;
-    });
+    const target = merchants.find(m => m.id === id);
+    if (target) {
+      appendStatusUpdateRecord({
+        id: Date.now().toString(),
+        merchantId: target.id,
+        merchantName: target.merchantName,
+        operatingName: target.operatingName,
+        merchantNature: target.merchantNature,
+        contactPerson: target.contactPerson,
+        contactPhone: target.contactPhone,
+        aggregatedMerchantId: target.aggregatedMerchantId,
+        channel: target.channel,
+        operationType: newTransactionStatus === '关闭' ? '关闭商户交易' : '恢复商户交易',
+        operator: operator,
+        operationTime: nowStr(),
+        changes: [
+          { field: '商户状态', oldValue: target.merchantStatus, newValue: newMerchantStatus },
+          { field: '交易状态', oldValue: target.transactionStatus, newValue: newTransactionStatus },
+        ].filter(c => c.oldValue !== c.newValue),
+      });
+    }
+    setMerchants(prev => prev.map(m => m.id === id ? { ...m, merchantStatus: newMerchantStatus, transactionStatus: newTransactionStatus } : m));
     setOpenMenuId(null);
   };
 
@@ -563,24 +584,49 @@ export default function MerchantList() {
     setBatchAuditModal(prev => prev && { ...prev, items: prev.items.filter(i => i.merchant.id !== id) });
   };
 
-  /** 确认并逐条处理：成功更新状态，失败标注原因，逐条展示结果 */
+  /** 确认并逐条处理：仅处理符合批量修改条件的商户，失败标注原因，逐条展示结果 */
   const handleBatchAuditConfirm = () => {
     if (!batchAuditModal || batchAuditModal.phase !== 'confirm') return;
     const reason = batchAuditModal.reason.trim();
-    if (reason.length < 5 || batchAuditModal.items.length === 0) return;
+    // 仅处理符合批量修改条件的商户，不符合的商户不参与变更
+    const eligibleItems = batchAuditModal.items.filter(item => isBatchAuditEligible(item.merchant));
+    if (reason.length < 5 || eligibleItems.length === 0) return;
 
-    // 逐条判断资格
-    const processed: BatchAuditItem[] = batchAuditModal.items.map(item => {
+    // 逐条判断资格（防御性校验，结果应与弹窗展示一致）
+    const processed: BatchAuditItem[] = eligibleItems.map(item => {
       const failReasons: string[] = [];
       if (item.merchant.channel !== '兴业自收单') failReasons.push('非兴业自收单通道商户');
       if (item.merchant.auditStatus !== '终审中') failReasons.push('非终审中商户');
+      if (getMerchantSignupActivity(item.merchant) === '兴业银行郑州分行') failReasons.push('报名银行活动为兴业银行郑州分行');
       if (failReasons.length > 0) return { ...item, status: 'failed', failReasons };
       return { ...item, status: 'success' };
     });
 
-    // 成功项更新审核状态并写审计记录
+    // 成功项更新审核状态并写审计记录 + 操作记录（供高级角色查看覆盖记录）
     const successIds = new Set(processed.filter(i => i.status === 'success').map(i => i.merchant.id));
     const record = { time: nowStr(), content: `审核状态由终审中变更为终审驳回（驳回原因：${reason}）`, operator };
+    processed.filter(i => i.status === 'success').forEach(item => {
+      const old = merchants.find(m => m.id === item.merchant.id);
+      if (!old) return;
+      appendStatusUpdateRecord({
+        id: `${Date.now()}-${item.merchant.id}`,
+        merchantId: item.merchant.id,
+        merchantName: item.merchant.merchantName,
+        operatingName: item.merchant.operatingName,
+        merchantNature: item.merchant.merchantNature,
+        contactPerson: item.merchant.contactPerson,
+        contactPhone: item.merchant.contactPhone,
+        aggregatedMerchantId: item.merchant.aggregatedMerchantId,
+        channel: item.merchant.channel,
+        operationType: '批量审核状态变更',
+        operator,
+        operationTime: nowStr(),
+        changes: [
+          { field: '审核状态', oldValue: old.auditStatus, newValue: '终审驳回' },
+          { field: '驳回原因', oldValue: '—', newValue: reason },
+        ],
+      });
+    });
     setMerchants(prev => prev.map(m => (successIds.has(m.id) ? { ...m, auditStatus: '终审驳回', auditRecords: [...(m.auditRecords ?? []), record] } : m)));
     setSelectedIds([]);
 
@@ -606,6 +652,27 @@ export default function MerchantList() {
       return;
     }
     const record = { time: nowStr(), content: `审核状态由终审中变更为终审驳回（驳回原因：${reason}）`, operator };
+    const old = merchants.find(m => m.id === target.id);
+    if (old) {
+      appendStatusUpdateRecord({
+        id: `${Date.now()}-${target.id}`,
+        merchantId: target.id,
+        merchantName: target.merchantName,
+        operatingName: target.operatingName,
+        merchantNature: target.merchantNature,
+        contactPerson: target.contactPerson,
+        contactPhone: target.contactPhone,
+        aggregatedMerchantId: target.aggregatedMerchantId,
+        channel: target.channel,
+        operationType: '批量审核状态变更',
+        operator,
+        operationTime: nowStr(),
+        changes: [
+          { field: '审核状态', oldValue: old.auditStatus, newValue: '终审驳回' },
+          { field: '驳回原因', oldValue: '—', newValue: reason },
+        ],
+      });
+    }
     setMerchants(prev => prev.map(m => (m.id === target.id ? { ...m, auditStatus: '终审驳回', auditRecords: [...(m.auditRecords ?? []), record] } : m)));
     setRowAuditModal(null);
     showToast(`商户「${target.merchantName}」的审核状态已由「终审中」修改为「终审驳回」。`, 'success');
@@ -921,6 +988,18 @@ export default function MerchantList() {
             ]} iconOnly />
           </div>
           <div className="flex items-center space-x-3">
+            {canViewLog && (
+              <button
+                onClick={() => {
+                  setOpenMenuId(null);
+                  setLogOpen(true);
+                }}
+                className="border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-1.5 rounded text-sm transition-colors flex items-center"
+              >
+                <History size={14} className="mr-1.5" />
+                操作日志
+              </button>
+            )}
             <button
               onClick={() => setCsvImportOpen(true)}
               className="border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-1.5 rounded text-sm transition-colors flex items-center"
@@ -1367,18 +1446,57 @@ export default function MerchantList() {
             onClose={() => setDetailMerchant(null)}
           />
         )}
+        {logOpen && (
+          <MerchantOperationLogModal
+            allMerchants={merchants}
+            onClose={() => setLogOpen(false)}
+            onDataChanged={() => setMerchants(buildMerchants())}
+          />
+        )}
         <CsvImportModal
           open={csvImportOpen}
           onClose={() => setCsvImportOpen(false)}
           merchants={merchants}
           onBatchUpdate={(updated) => {
+            // 记录三方商户信息覆盖操作（供高级角色在操作记录页查看覆盖记录）
+            updated.forEach((u) => {
+              const old = merchants.find((m) => m.id === u.id);
+              if (!old) return;
+              const changes: { field: string; oldValue: string; newValue: string }[] = [];
+              if (old.merchantName !== u.merchantName) changes.push({ field: '商户名称', oldValue: old.merchantName, newValue: u.merchantName });
+              if (old.operatingName !== u.operatingName) changes.push({ field: '经营名称', oldValue: old.operatingName, newValue: u.operatingName });
+              if (old.contactPerson !== u.contactPerson) changes.push({ field: '联系人', oldValue: old.contactPerson, newValue: u.contactPerson });
+              if (old.contactPhone !== u.contactPhone) changes.push({ field: '联系电话', oldValue: old.contactPhone, newValue: u.contactPhone });
+              if (old.aggregatedMerchantId !== u.aggregatedMerchantId) changes.push({ field: '聚合商户号', oldValue: old.aggregatedMerchantId, newValue: u.aggregatedMerchantId });
+              if (old.merchantNature !== u.merchantNature) changes.push({ field: '商户性质', oldValue: old.merchantNature, newValue: u.merchantNature });
+              if (old.accountType !== u.accountType) changes.push({ field: '账户类型', oldValue: old.accountType, newValue: u.accountType });
+              if (old.channel !== u.channel) changes.push({ field: '所属通道', oldValue: old.channel, newValue: u.channel });
+              if (old.auditStatus !== u.auditStatus) changes.push({ field: '审核状态', oldValue: old.auditStatus, newValue: u.auditStatus });
+              if (changes.length === 0) return;
+              appendStatusUpdateRecord({
+                id: `${Date.now()}-${u.id}`,
+                merchantId: u.id,
+                merchantName: u.merchantName,
+                operatingName: u.operatingName,
+                merchantNature: u.merchantNature,
+                contactPerson: u.contactPerson,
+                contactPhone: u.contactPhone,
+                aggregatedMerchantId: u.aggregatedMerchantId,
+                channel: u.channel,
+                operationType: '三方商户信息覆盖',
+                operator,
+                operationTime: nowStr(),
+                changes,
+              });
+            });
             // 批量覆盖更新系统商户数据（三方字段覆盖系统字段，审核状态置为审核通过）
-            setMerchants((prev) =>
-              prev.map((m) => {
+            setMerchants((prev) => {
+              const next = prev.map((m) => {
                 const found = updated.find((u) => u.id === m.id);
                 return found || m;
-              })
-            );
+              });
+              return next;
+            });
             if (updated.length > 0) {
               // 跳转至第一个被覆盖商户所在页，便于用户立即看到更新结果
               const firstIdx = filteredData.findIndex((m) => m.id === updated[0].id);
@@ -1478,16 +1596,16 @@ export default function MerchantList() {
                       </span>
                     </div>
                     <div className="text-sm mt-4 flex items-center gap-2">
-                      <span className="text-gray-400 font-medium">涉及商户: </span>
-                      <span className="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full bg-amber-500 text-white text-[11px] font-bold">
-                        {batchAuditModal.items.length}
+                      <span className="text-gray-400 font-medium">符合条件可变更: </span>
+                      <span className="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full bg-emerald-500 text-white text-[11px] font-bold">
+                        {batchAuditEligibleItems.length}
                       </span>
                     </div>
                     <div className="mt-3 max-h-52 overflow-y-auto bg-white rounded-xl border border-slate-100 p-2 space-y-0.5 shadow-inner">
-                      {batchAuditModal.items.length === 0 ? (
-                        <div className="px-3 py-4 text-center text-xs text-gray-400">已全部移除，请先勾选需要变更的商户</div>
+                      {batchAuditEligibleItems.length === 0 ? (
+                        <div className="px-3 py-4 text-center text-xs text-gray-400">勾选的商户均不符合批量修改条件</div>
                       ) : (
-                        batchAuditModal.items.map((item, idx) => (
+                        batchAuditEligibleItems.map((item, idx) => (
                           <div key={item.merchant.id} className="flex items-center justify-between gap-3 text-sm px-3 py-2 rounded-lg hover:bg-slate-50 transition-colors">
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center gap-2">
@@ -1500,6 +1618,7 @@ export default function MerchantList() {
                             <div className="flex items-center gap-2 shrink-0">
                               <span className="text-[11px] text-gray-500">{item.merchant.channel}</span>
                               <span className="text-[11px] text-gray-500">{item.merchant.auditStatus}</span>
+                              <span className="text-[11px] text-emerald-600">{getMerchantSignupActivity(item.merchant)}</span>
                               <button
                                 onClick={() => handleBatchAuditRemove(item.merchant.id)}
                                 className="ml-1 rounded-full p-1 text-gray-400 hover:bg-red-50 hover:text-red-500 transition-colors"
@@ -1512,6 +1631,14 @@ export default function MerchantList() {
                         ))
                       )}
                     </div>
+
+                    {/* 不符合条件的商户：仅展示数量，不展示商户名称 */}
+                    {batchAuditModal.items.length - batchAuditEligibleItems.length > 0 && (
+                      <div className="mt-3 rounded-xl bg-amber-50 border border-amber-100 px-4 py-3 text-xs text-amber-700">
+                        <span className="font-bold">{batchAuditModal.items.length - batchAuditEligibleItems.length}</span>
+                        {' '}个商户不符合批量修改条件（需为兴业自收单通道、终审中、报名银行活动非兴业银行郑州分行），将不会进行修改。
+                      </div>
+                    )}
                   </div>
 
                   <div className="mb-4">
@@ -1527,7 +1654,9 @@ export default function MerchantList() {
                     />
                   </div>
 
-                  <p className="text-xs text-amber-700 mb-4">审核驳回后不可直接恢复，需通过重新变更流程处理</p>
+                  <p className="text-xs text-amber-700 mb-4">
+                    点击「确认修改」后，仅 {batchAuditEligibleItems.length} 个符合要求的商户会被驳回，其余不符合条件的商户保持原状。审核驳回后不可直接恢复，需通过重新变更流程处理
+                  </p>
 
                   <div className="flex justify-end gap-3 font-medium">
                     <button
@@ -1538,9 +1667,9 @@ export default function MerchantList() {
                     </button>
                     <button
                       onClick={handleBatchAuditConfirm}
-                      disabled={batchAuditModal.reason.trim().length < 5 || batchAuditModal.items.length === 0}
+                      disabled={batchAuditModal.reason.trim().length < 5 || batchAuditEligibleItems.length === 0}
                       className={`px-6 py-2.5 rounded-full text-sm font-semibold transition-all active:scale-[0.97] ${
-                        batchAuditModal.reason.trim().length >= 5 && batchAuditModal.items.length > 0
+                        batchAuditModal.reason.trim().length >= 5 && batchAuditEligibleItems.length > 0
                           ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-md shadow-amber-600/25'
                           : 'bg-gray-100 text-gray-400 cursor-not-allowed shadow-none'
                       }`}

@@ -13,7 +13,6 @@ const routeNames: Record<string, string> = {
   '/merchant/list': '商户列表',
   '/merchant/initial-review': '商户初审',
   '/merchant/review-records': '审核记录',
-  '/merchant/status-update-records': '商户交易状态更新记录',
   '/merchant/clear-records': '清除商户记录',
   '/merchant/info-change-review': '商户资料变更审核',
   '/report': '报表统计',
