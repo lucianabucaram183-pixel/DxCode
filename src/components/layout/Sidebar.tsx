@@ -3,6 +3,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { useLayoutStore } from '../../store/useLayoutStore';
 import { useMenuStore } from '../../store/useMenuStore';
 import { usePermission } from '../../hooks/usePermission';
+import { menuItems } from '../../constants/menu';
 import { cn } from '../../lib/utils';
 import {
   ChevronDown,
@@ -37,10 +38,21 @@ function SidebarItem({
   const isExpanded = expandedMenus[item.path];
   const isActiveParent = location.pathname.startsWith(item.path) && item.path !== '/';
 
+  // 1. 全局隐藏检查（菜单管理中禁用）
+  if (!useMenuStore.getState().isVisible(item.path)) {
+    return null;
+  }
+
+  // 2. 一级根业务模块权限校验：如果当前角色无此模块权限，直接不渲染
+  const isRootModule = menuItems.some((m) => m.path === item.path);
+  if (isRootModule && !isItemVisible(item.path)) {
+    return null;
+  }
+
   if (hasChildren) {
     const visibleChildren = item.children!.filter((child: any) => isItemVisible(child.path));
     
-    // 如果子菜单全部无权限或被隐藏，则不渲染该一级菜单
+    // 如果子菜单全部无权限或被隐藏，则不渲染该父级菜单
     if (visibleChildren.length === 0) {
       return null;
     }

@@ -155,6 +155,233 @@ const getOpsPermissionsPayload = () => {
   return { menus, buttons, fields };
 };
 
+const getGroupPermissionsPayload = (): RoleItem['permissions'] => {
+  const menus = [
+    '/',
+    '/team',
+    '/team/member-log',
+    '/bank-activity',
+    '/merchant',
+    '/merchant/initial-review',
+    '/merchant/review-records',
+    '/merchant/info-change-review',
+    '/merchant/list',
+    '/merchant/status-update-records',
+    '/merchant/clear-records',
+    '/order',
+    '/data-analysis',
+    '/data-analysis/network-entry',
+    '/data-analysis/locked-customer',
+    '/data-analysis/device-activation',
+    '/data-analysis/device-achievement',
+    '/data-analysis/deposit-cashback',
+    '/ops/deposit',
+    '/ops/deposit/mode',
+    '/ops/deposit/channel',
+    '/ops/deposit/merchant',
+    '/ops/deposit/unified',
+    '/ops/deposit/order',
+    '/ops/product-archive',
+    '/ops/product-audit',
+    '/app-device',
+    '/app-device/list',
+    '/app-device/software-market',
+    '/app-device/rewards',
+    '/app-device/records',
+    '/inventory',
+    '/inventory/software',
+    '/inventory/hardware',
+    '/inventory/devices',
+    '/inventory/device-transfer-records',
+    '/inventory/software-transfer-records',
+    '/inventory/hardware-transfer-records',
+    '/inventory/device-bind-records',
+    '/inventory/hardware-bind-records',
+    '/inventory/inbound-audit',
+    '/inventory/inbound-records',
+    '/value-added',
+    '/value-added/products',
+    '/value-added/applications',
+    '/value-added/agent-applications',
+    '/value-added/amap-store',
+    '/value-added/taobao-flowcoin',
+    '/finance',
+    '/finance/refund-service',
+    '/finance/refund-app',
+    '/finance/product-invoice',
+    '/finance/aggregate-reward',
+    '/finance/aggregate-withdraw-audit',
+    '/risk',
+    '/risk/fence',
+    '/risk/interception',
+    '/risk/anomaly',
+    '/risk/device',
+  ];
+  const buttons = getAllSystemButtonKeys().filter((k) => !k.startsWith('btn:system:'));
+  const fields = getAllSystemFieldsMap();
+  return { menus, buttons, fields };
+};
+
+const getOpCenterPermissionsPayload = (): RoleItem['permissions'] => {
+  const menus = [
+    '/',
+    '/team',
+    '/team/member-log',
+    '/merchant',
+    '/merchant/initial-review',
+    '/merchant/review-records',
+    '/merchant/list',
+    '/merchant/status-update-records',
+    '/order',
+    '/data-analysis',
+    '/data-analysis/network-entry',
+    '/data-analysis/locked-customer',
+    '/data-analysis/device-activation',
+    '/data-analysis/device-achievement',
+    '/data-analysis/deposit-cashback',
+    '/app-device',
+    '/app-device/list',
+    '/app-device/software-market',
+    '/app-device/rewards',
+    '/app-device/records',
+    '/inventory',
+    '/inventory/software',
+    '/inventory/hardware',
+    '/inventory/devices',
+    '/inventory/device-transfer-records',
+    '/inventory/software-transfer-records',
+    '/inventory/hardware-transfer-records',
+    '/inventory/device-bind-records',
+    '/inventory/hardware-bind-records',
+    '/value-added',
+    '/value-added/applications',
+    '/value-added/agent-applications',
+    '/value-added/amap-store',
+    '/value-added/taobao-flowcoin',
+    '/finance',
+    '/finance/aggregate-reward',
+    '/finance/aggregate-withdraw-audit',
+  ];
+  const buttons = [
+    'btn:team:add',
+    'btn:team:edit',
+    'btn:team:member-adjust',
+    'btn:team:export',
+    'btn:audit:initial:approve',
+    'btn:audit:initial:reject',
+    'btn:audit:initial:detail',
+    'btn:audit:record:export',
+    'btn:audit:record:detail',
+    'btn:merchant:import',
+    'btn:merchant:export',
+    'btn:merchant:detail',
+    'btn:merchant:change',
+    'btn:merchant:bind-terminal',
+    'btn:merchant:sync-terminal-status',
+    'btn:order:export',
+    'btn:order:detail',
+    'btn:analysis:entry:export',
+    'btn:analysis:locked:export',
+    'btn:analysis:dev-act:export',
+    'btn:analysis:dev-achieve:export',
+    'btn:analysis:cashback:export',
+    'btn:app-device:order:detail',
+    'btn:app-device:order:export',
+    'btn:app-device:reward:export',
+    'btn:inv-soft:transfer',
+    'btn:inv-soft:export',
+    'btn:inv-hard:transfer',
+    'btn:inv-hard:export',
+    'btn:inv-dev:transfer',
+    'btn:inv-dev:export',
+    'btn:inv-rec:dev:export',
+    'btn:inv-rec:soft:export',
+    'btn:inv-rec:hard:export',
+    'btn:inv-bind:dev:export',
+    'btn:inv-bind:hard:export',
+    'btn:va:app:export',
+    'btn:va:app:detail',
+    'btn:va:amap:export',
+    'btn:va:amap:detail',
+    'btn:va:tb:export',
+    'btn:va:tb:detail',
+    'btn:finance:withdraw:approve',
+    'btn:finance:withdraw:export',
+    'btn:finance:withdraw:detail',
+    'btn:finance:reward:grant',
+    'btn:finance:reward:export',
+  ];
+  const fields = getAllSystemFieldsMap();
+  return { menus, buttons, fields };
+};
+
+const getBranchPermissionsPayload = (): RoleItem['permissions'] => {
+  const menus = [
+    '/',
+    '/team',
+    '/merchant',
+    '/merchant/initial-review',
+    '/merchant/list',
+    '/merchant/status-update-records',
+    '/order',
+    '/data-analysis',
+    '/data-analysis/network-entry',
+    '/data-analysis/locked-customer',
+    '/data-analysis/device-activation',
+    '/data-analysis/device-achievement',
+    '/data-analysis/deposit-cashback',
+    '/app-device',
+    '/app-device/list',
+    '/app-device/rewards',
+    '/app-device/records',
+    '/inventory',
+    '/inventory/software',
+    '/inventory/hardware',
+    '/inventory/devices',
+    '/inventory/device-transfer-records',
+    '/inventory/device-bind-records',
+    '/value-added',
+    '/value-added/applications',
+    '/value-added/amap-store',
+    '/value-added/taobao-flowcoin',
+  ];
+  const buttons = [
+    'btn:team:edit',
+    'btn:team:export',
+    'btn:audit:initial:approve',
+    'btn:audit:initial:detail',
+    'btn:merchant:export',
+    'btn:merchant:detail',
+    'btn:merchant:change',
+    'btn:order:export',
+    'btn:order:detail',
+    'btn:analysis:entry:export',
+    'btn:analysis:locked:export',
+    'btn:analysis:dev-act:export',
+    'btn:analysis:dev-achieve:export',
+    'btn:analysis:cashback:export',
+    'btn:app-device:order:detail',
+    'btn:app-device:order:export',
+    'btn:app-device:reward:export',
+    'btn:inv-soft:transfer',
+    'btn:inv-soft:export',
+    'btn:inv-hard:transfer',
+    'btn:inv-hard:export',
+    'btn:inv-dev:transfer',
+    'btn:inv-dev:export',
+    'btn:inv-rec:dev:export',
+    'btn:inv-bind:dev:export',
+    'btn:va:app:export',
+    'btn:va:app:detail',
+    'btn:va:amap:export',
+    'btn:va:amap:detail',
+    'btn:va:tb:export',
+    'btn:va:tb:detail',
+  ];
+  const fields = getAllSystemFieldsMap();
+  return { menus, buttons, fields };
+};
+
 // 初始默认角色
 const INITIAL_ROLES: RoleItem[] = [
   {
@@ -166,6 +393,36 @@ const INITIAL_ROLES: RoleItem[] = [
     updatedAt: '2026-08-19 12:00:00',
     operator: '系统初始化',
     permissions: getAllPermissionsPayload(),
+  },
+  {
+    id: 'ROLE_006',
+    name: '集团',
+    remark: '拥有集团级全局经营监控、组织架构调配、多维数据分析、商户与库存统筹权限',
+    userCount: 1,
+    createdAt: '2026-01-10 09:00:00',
+    updatedAt: '2026-08-20 12:00:00',
+    operator: '系统初始化',
+    permissions: getGroupPermissionsPayload(),
+  },
+  {
+    id: 'ROLE_007',
+    name: '运营中心',
+    remark: '负责大区运营中心业务统筹、团队协作、商户拓展、数据分析及库存设备划拨',
+    userCount: 1,
+    createdAt: '2026-01-15 10:00:00',
+    updatedAt: '2026-08-20 12:00:00',
+    operator: '系统初始化',
+    permissions: getOpCenterPermissionsPayload(),
+  },
+  {
+    id: 'ROLE_008',
+    name: '分公司',
+    remark: '负责属地分公司商户拓展审核、团队成员管理、设备流转及业务数据统计',
+    userCount: 1,
+    createdAt: '2026-01-20 11:00:00',
+    updatedAt: '2026-08-20 12:00:00',
+    operator: '系统初始化',
+    permissions: getBranchPermissionsPayload(),
   },
   {
     id: 'ROLE_002',
@@ -244,6 +501,42 @@ const INITIAL_USERS: UserItem[] = [
     operator: 'admin',
   },
   {
+    id: 'USR_006',
+    account: 'group_admin',
+    name: '集团负责人',
+    phone: '13800000001',
+    roles: ['集团'],
+    status: '启用',
+    password: '123456',
+    createdAt: '2026-01-10 09:00:00',
+    updatedAt: '2026-08-20 12:00:00',
+    operator: '系统初始化',
+  },
+  {
+    id: 'USR_007',
+    account: 'op_center_admin',
+    name: '运营中心负责人',
+    phone: '13800000002',
+    roles: ['运营中心'],
+    status: '启用',
+    password: '123456',
+    createdAt: '2026-01-15 10:00:00',
+    updatedAt: '2026-08-20 12:00:00',
+    operator: '系统初始化',
+  },
+  {
+    id: 'USR_008',
+    account: 'branch_admin',
+    name: '分公司负责人',
+    phone: '13800000003',
+    roles: ['分公司'],
+    status: '启用',
+    password: '123456',
+    createdAt: '2026-01-20 11:00:00',
+    updatedAt: '2026-08-20 12:00:00',
+    operator: '系统初始化',
+  },
+  {
     id: 'USR_003',
     account: 'finance_mgr',
     name: '张财务',
@@ -280,7 +573,7 @@ const INITIAL_USERS: UserItem[] = [
     operator: 'admin',
   },
   {
-    id: 'USR_006',
+    id: 'USR_009',
     account: 'test_disabled',
     name: '赵离职',
     phone: '13800138004',
@@ -322,7 +615,7 @@ export const useRoleUserStore = create<RoleUserState>()(
           permissions: {
             menus: ['/'],
             buttons: [],
-            fields: getAllSystemFieldsMap(),
+            fields: {},
           },
         };
 
@@ -661,7 +954,33 @@ export const useRoleUserStore = create<RoleUserState>()(
       },
     }),
     {
-      name: 'dxcl_role_user_storage_v1',
+      name: 'dxcl_role_user_storage_v2',
+      merge: (persistedState: any, currentState: any) => {
+        if (!persistedState) return currentState;
+
+        const roles: RoleItem[] = [...(persistedState.roles || [])];
+        // 自动增量补充尚未存在的内置角色（如集团、运营中心、分公司等）
+        INITIAL_ROLES.forEach((initRole) => {
+          if (!roles.some((r) => r.id === initRole.id || r.name === initRole.name)) {
+            roles.push(initRole);
+          }
+        });
+
+        const users: UserItem[] = [...(persistedState.users || [])];
+        // 自动增量补充尚未存在的内置用户账号
+        INITIAL_USERS.forEach((initUser) => {
+          if (!users.some((u) => u.id === initUser.id || u.account.toLowerCase() === initUser.account.toLowerCase())) {
+            users.push(initUser);
+          }
+        });
+
+        return {
+          ...currentState,
+          ...persistedState,
+          roles,
+          users,
+        };
+      },
     }
   )
 );

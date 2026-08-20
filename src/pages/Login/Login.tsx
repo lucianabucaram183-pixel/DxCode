@@ -183,34 +183,34 @@ export default function Login() {
                 className="p-2 bg-amber-50/80 hover:bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 rounded-xl text-left border border-amber-200/60 dark:border-amber-800/40 transition-colors cursor-pointer"
               >
                 <div className="font-bold">admin (超级管理员)</div>
-                <div className="text-[10px] text-amber-600 dark:text-amber-400 opacity-80">全量最高权限</div>
+                <div className="text-[10px] text-amber-600 dark:text-amber-400 opacity-80">全量最高管理权限</div>
               </button>
 
               <button
                 type="button"
-                onClick={() => vm.quickFillAccount('finance_mgr', '123456')}
+                onClick={() => vm.quickFillAccount('group_admin', '123456')}
                 className="p-2 bg-emerald-50/80 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 rounded-xl text-left border border-emerald-200/60 dark:border-emerald-800/40 transition-colors cursor-pointer"
               >
-                <div className="font-bold">finance_mgr (财务主管)</div>
-                <div className="text-[10px] text-emerald-600 dark:text-emerald-400 opacity-80">财务与退款审核权限</div>
+                <div className="font-bold">group_admin (集团)</div>
+                <div className="text-[10px] text-emerald-600 dark:text-emerald-400 opacity-80">集团全局经营管控</div>
               </button>
 
               <button
                 type="button"
-                onClick={() => vm.quickFillAccount('ops_user', '123456')}
+                onClick={() => vm.quickFillAccount('op_center_admin', '123456')}
                 className="p-2 bg-blue-50/80 hover:bg-blue-100 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300 rounded-xl text-left border border-blue-200/60 dark:border-blue-800/40 transition-colors cursor-pointer"
               >
-                <div className="font-bold">ops_user (运营专员)</div>
-                <div className="text-[10px] text-blue-600 dark:text-blue-400 opacity-80">智慧经营与库存权限</div>
+                <div className="font-bold">op_center_admin (运营中心)</div>
+                <div className="text-[10px] text-blue-600 dark:text-blue-400 opacity-80">大区运营统筹与调配</div>
               </button>
 
               <button
                 type="button"
-                onClick={() => vm.quickFillAccount('risk_user', '123456')}
+                onClick={() => vm.quickFillAccount('branch_admin', '123456')}
                 className="p-2 bg-purple-50/80 hover:bg-purple-100 dark:bg-purple-950/40 text-purple-800 dark:text-purple-300 rounded-xl text-left border border-purple-200/60 dark:border-purple-800/40 transition-colors cursor-pointer"
               >
-                <div className="font-bold">risk_user (风控专员)</div>
-                <div className="text-[10px] text-purple-600 dark:text-purple-400 opacity-80">风控与商户初审权限</div>
+                <div className="font-bold">branch_admin (分公司)</div>
+                <div className="text-[10px] text-purple-600 dark:text-purple-400 opacity-80">属地业务与商户管理</div>
               </button>
             </div>
           </div>

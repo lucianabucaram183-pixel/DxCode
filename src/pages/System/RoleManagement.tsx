@@ -86,6 +86,7 @@ export default function RoleManagement() {
     toggleAllModulesExpand,
     filteredUnifiedModules,
     openPermissionModal,
+    toggleModuleMenuSelection,
     toggleMenuSelection,
     toggleButtonSelection,
     toggleFieldSelection,
@@ -698,7 +699,7 @@ export default function RoleManagement() {
                           </button>
 
                           <div
-                            onClick={() => toggleMenuSelection(mod.modulePath)}
+                            onClick={() => toggleModuleMenuSelection(mod)}
                             className="flex items-center gap-2 font-bold text-slate-900 dark:text-white cursor-pointer select-none text-sm"
                           >
                             <div className="text-primary-500">

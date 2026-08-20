@@ -181,15 +181,24 @@ export function useRoleViewModel() {
   const allUnifiedModules = useMemo(() => getUnifiedPermissionModules(), []);
 
   const openPermissionModal = (role: RoleItem) => {
-    setPermModalRole(role);
+    // 始终从 store 获取最新的该角色完整数据
+    const latestRole = useRoleUserStore.getState().roles.find((r) => r.id === role.id) || role;
+    setPermModalRole(latestRole);
     setPermSearchKeyword('');
-    setSelectedMenuPaths(new Set(role.permissions.menus || ['/']));
-    setSelectedButtonKeys(new Set(role.permissions.buttons || []));
+    
+    // 还原已保存的菜单勾选
+    setSelectedMenuPaths(new Set(latestRole.permissions?.menus || ['/']));
+    
+    // 还原已保存的按钮勾选
+    setSelectedButtonKeys(new Set(latestRole.permissions?.buttons || []));
 
+    // 还原已保存的数据列字段勾选（精准加载，不被默认值意外覆盖）
     const fieldsMap: Record<string, Set<string>> = {};
-    const rawFields = role.permissions.fields || getAllSystemFieldsMap();
+    const rawFields = latestRole.permissions?.fields || {};
     Object.keys(rawFields).forEach((path) => {
-      fieldsMap[path] = new Set(rawFields[path]);
+      if (Array.isArray(rawFields[path])) {
+        fieldsMap[path] = new Set(rawFields[path]);
+      }
     });
     setSelectedFieldKeysMap(fieldsMap);
 
@@ -217,19 +226,81 @@ export function useRoleViewModel() {
     }
   };
 
-  // 勾选 / 取消单个菜单
-  const toggleMenuSelection = (path: string, parentPath?: string) => {
+  // 勾选 / 取消整个一级模块菜单（级联控制其所有子页面菜单、按钮及字段）
+  const toggleModuleMenuSelection = (mod: UnifiedModulePermission) => {
     const nextMenus = new Set(selectedMenuPaths);
-    if (nextMenus.has(path)) {
-      nextMenus.delete(path);
+    const nextBtns = new Set(selectedButtonKeys);
+    const nextMap = { ...selectedFieldKeysMap };
+
+    const isModChecked = nextMenus.has(mod.modulePath);
+
+    if (isModChecked) {
+      // 取消勾选本模块：彻底移除该模块路径及所有子页面路径、按钮和字段
+      nextMenus.delete(mod.modulePath);
+      mod.items.forEach((it) => {
+        nextMenus.delete(it.path);
+        it.buttons.forEach((b) => nextBtns.delete(b.key));
+        delete nextMap[it.path];
+      });
     } else {
-      nextMenus.add(path);
-      if (parentPath) nextMenus.add(parentPath);
+      // 勾选本模块：添加该模块路径及所有子页面路径，并赋予默认字段
+      nextMenus.add(mod.modulePath);
+      mod.items.forEach((it) => {
+        nextMenus.add(it.path);
+        nextMap[it.path] = new Set(it.fields.map((f) => f.key));
+      });
     }
+
     setSelectedMenuPaths(nextMenus);
+    setSelectedButtonKeys(nextBtns);
+    setSelectedFieldKeysMap(nextMap);
   };
 
-  // 勾选 / 取消单个功能按钮（勾选按钮时自动确保菜单被勾选）
+  // 勾选 / 取消单个子菜单
+  const toggleMenuSelection = (path: string, parentPath?: string) => {
+    const nextMenus = new Set(selectedMenuPaths);
+    const nextBtns = new Set(selectedButtonKeys);
+    const nextMap = { ...selectedFieldKeysMap };
+
+    if (nextMenus.has(path)) {
+      // 取消该子菜单
+      nextMenus.delete(path);
+      // 清空该子菜单对应的按钮和字段
+      const currentItem = allUnifiedModules.flatMap((m) => m.items).find((it) => it.path === path);
+      if (currentItem) {
+        currentItem.buttons.forEach((b) => nextBtns.delete(b.key));
+      }
+      delete nextMap[path];
+
+      // 如果当前模块下的所有子菜单都已被取消，则自动取消父级模块勾选
+      if (parentPath) {
+        const parentMod = allUnifiedModules.find((m) => m.modulePath === parentPath);
+        if (parentMod) {
+          const hasAnyChildChecked = parentMod.items.some((it) => nextMenus.has(it.path));
+          if (!hasAnyChildChecked) {
+            nextMenus.delete(parentPath);
+          }
+        }
+      }
+    } else {
+      // 勾选该子菜单
+      nextMenus.add(path);
+      if (parentPath) {
+        nextMenus.add(parentPath);
+      }
+      // 默认勾选该子菜单下的所有字段
+      const currentItem = allUnifiedModules.flatMap((m) => m.items).find((it) => it.path === path);
+      if (currentItem && currentItem.fields.length > 0) {
+        nextMap[path] = new Set(currentItem.fields.map((f) => f.key));
+      }
+    }
+
+    setSelectedMenuPaths(nextMenus);
+    setSelectedButtonKeys(nextBtns);
+    setSelectedFieldKeysMap(nextMap);
+  };
+
+  // 勾选 / 取消单个功能按钮（勾选按钮时自动确保菜单及父级模块被勾选）
   const toggleButtonSelection = (key: string, pagePath: string, parentPath?: string) => {
     const nextBtns = new Set(selectedButtonKeys);
     const nextMenus = new Set(selectedMenuPaths);
@@ -245,7 +316,7 @@ export function useRoleViewModel() {
     setSelectedMenuPaths(nextMenus);
   };
 
-  // 勾选 / 取消单个数据字段（勾选字段时自动确保菜单被勾选）
+  // 勾选 / 取消单个数据字段（勾选字段时自动确保菜单及父级模块被勾选）
   const toggleFieldSelection = (pagePath: string, fieldKey: string, parentPath?: string) => {
     const nextMap = { ...selectedFieldKeysMap };
     const fieldSet = new Set(nextMap[pagePath] || []);
@@ -324,7 +395,7 @@ export function useRoleViewModel() {
       mod.items.forEach((it) => {
         nextMenus.delete(it.path);
         it.buttons.forEach((b) => nextBtns.delete(b.key));
-        nextMap[it.path] = new Set();
+        delete nextMap[it.path];
       });
     } else {
       // 全部选中本模块
@@ -370,7 +441,10 @@ export function useRoleViewModel() {
 
     const fieldsPayload: Record<string, string[]> = {};
     Object.keys(selectedFieldKeysMap).forEach((p) => {
-      fieldsPayload[p] = Array.from(selectedFieldKeysMap[p]);
+      const set = selectedFieldKeysMap[p];
+      if (set && set.size > 0) {
+        fieldsPayload[p] = Array.from(set);
+      }
     });
 
     updateRolePermissions(permModalRole.id, {
@@ -473,6 +547,7 @@ export function useRoleViewModel() {
     toggleAllModulesExpand,
     filteredUnifiedModules,
     openPermissionModal,
+    toggleModuleMenuSelection,
     toggleMenuSelection,
     toggleButtonSelection,
     toggleFieldSelection,

@@ -317,9 +317,9 @@ export default function HardwareList() {
     const transferred = transferRecords
       .filter((r) => r.category === '硬件' && r.transferType === '下拨')
       .reduce((sum, r) => sum + r.count, 0);
-    const pendingTransfer = Math.max(0, total - (transferred % (total || 1)));
+    const availableTransfer = Math.max(0, total - (transferred % (total || 1)));
 
-    return { total, used, unused, pendingTransfer };
+    return { total, used, unused, availableTransfer };
   }, [hardwareInventoryList, transferRecords]);
 
   // 导出列表
@@ -705,9 +705,9 @@ export default function HardwareList() {
           </div>
 
           <div className="bg-purple-50/50 dark:bg-purple-950/20 p-4 rounded-xl border border-purple-200/60 dark:border-purple-800/60 space-y-1">
-            <div className="text-xs text-purple-700 dark:text-purple-400 font-semibold">待划拨</div>
+            <div className="text-xs text-purple-700 dark:text-purple-400 font-semibold">可划拨数</div>
             <div className="text-2xl font-black text-purple-600 dark:text-purple-400 font-mono">
-              {summaryStats.pendingTransfer} <span className="text-xs font-normal text-purple-500/70">台</span>
+              {summaryStats.availableTransfer} <span className="text-xs font-normal text-purple-500/70">台</span>
             </div>
           </div>
         </div>
@@ -1064,9 +1064,9 @@ export default function HardwareList() {
               </div>
 
               <div className="p-3 bg-purple-50/60 dark:bg-purple-950/30 rounded-xl border border-purple-200/60 dark:border-purple-800/60 space-y-1">
-                <div className="font-bold text-purple-800 dark:text-purple-300">4. 待划拨</div>
+                <div className="font-bold text-purple-800 dark:text-purple-300">4. 可划拨数</div>
                 <div className="text-[11px] text-purple-700 dark:text-purple-400">
-                  指处于待划拨或者下拨给团队流动中的硬件台数。
+                  指当前可分配下拨给团队或渠道流转的硬件配额台数。计算规则：<span className="font-mono font-bold">可划拨数 = 库存总数 - 已下拨数量</span>。
                 </div>
               </div>
             </div>
