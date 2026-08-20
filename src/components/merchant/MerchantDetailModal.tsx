@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X, Smartphone, CreditCard, Percent, FileText, Info, ZoomIn } from 'lucide-react';
+import { getMerchantSignupActivity } from '../../utils/merchantActivity';
 
 export interface Merchant {
   id: string;
@@ -71,8 +72,6 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
   const isGuotong = merchant.channel === '国通';
   const isYisheng = merchant.channel === '易生' || merchant.channel === '易生特殊费率';
 
-  const bankActivities = ['中原银行活动', '民生南京分行活动', '招商银行活动', '工商银行活动', '兴业银行郑州分行', '兴业银行西安分行'];
-
   const tabs = [
     { id: 'subject', label: '主体信息', icon: Info },
     { id: 'settlement', label: '结算信息', icon: CreditCard },
@@ -100,7 +99,7 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
                { label: '审核状态', value: merchant.auditStatus, highlight: true },
                { label: '入网时间', value: merchant.onboardingTime || '-' },
                { label: '所属通道', value: merchant.channel || '-' },
-               { label: '报名银行活动', value: bankActivities[parseInt(merchant.id) % bankActivities.length] },
+               { label: '报名银行活动', value: getMerchantSignupActivity(merchant) },
              ].map((item, idx) => (
                 <div key={idx}>
                     <div className="text-xs text-gray-500 mb-1">{item.label}</div>
