@@ -16,6 +16,7 @@ export interface StatusUpdateRecord {
   merchantNature?: string;
   contactPerson?: string;
   contactPhone?: string;
+  thirdPartyMerchantId?: string;
   aggregatedMerchantId?: string;
   channel?: string;
   deviceType?: string;
@@ -24,6 +25,8 @@ export interface StatusUpdateRecord {
   operationType: string;
   operator: string;
   operationTime: string;
+  auditStatus?: string;
+  merchantStatus?: string;
   changes?: StatusUpdateChange[];
 }
 
@@ -64,6 +67,17 @@ export function appendStatusUpdateRecord(record: StatusUpdateRecord): void {
     localStorage.setItem(STATUS_RECORDS_KEY, JSON.stringify(records.slice(0, 500)));
   } catch (e) {
     console.error('Failed to append status update record to localStorage', e);
+  }
+}
+
+/**
+ * 填充演示记录（仅当本地无记录时调用，不影响真实操作记录）
+ */
+export function seedStatusUpdateRecords(records: StatusUpdateRecord[]): void {
+  try {
+    localStorage.setItem(STATUS_RECORDS_KEY, JSON.stringify(records));
+  } catch (e) {
+    console.error('Failed to seed status update records to localStorage', e);
   }
 }
 

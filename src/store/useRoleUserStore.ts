@@ -91,6 +91,7 @@ const getFinancePermissionsPayload = () => {
     '/data-analysis/deposit-cashback',
     '/merchant',
     '/merchant/list',
+    '/merchant/operation-log',
   ];
   const buttons = [
     'btn:finance:service-refund:approve',
@@ -112,7 +113,7 @@ const getFinancePermissionsPayload = () => {
     'btn:finance:withdraw:detail',
     'btn:order:export',
     'btn:order:detail',
-    'btn:merchant:record:edit',
+    'btn:merchant:operation-log:view-detail',
   ];
   const fields = getAllSystemFieldsMap();
   const maskedFields: Record<string, string[]> = {};
@@ -494,8 +495,8 @@ const INITIAL_ROLES: RoleItem[] = [
     updatedAt: '2026-08-16 16:30:00',
     operator: 'admin',
     permissions: {
-      menus: ['/', '/audit', '/merchant', '/merchant/list', '/merchant/initial-review', '/merchant/review-records', '/risk', '/risk/fence', '/risk/interception', '/risk/anomaly', '/risk/device'],
-      buttons: ['btn:audit:initial:approve', 'btn:audit:initial:reject', 'btn:audit:initial:detail', 'btn:risk:intercept:release', 'btn:risk:fence:add', 'btn:merchant:record:edit'],
+      menus: ['/', '/audit', '/merchant', '/merchant/list', '/merchant/operation-log', '/merchant/initial-review', '/merchant/review-records', '/risk', '/risk/fence', '/risk/interception', '/risk/anomaly', '/risk/device'],
+      buttons: ['btn:audit:initial:approve', 'btn:audit:initial:reject', 'btn:audit:initial:detail', 'btn:risk:intercept:release', 'btn:risk:fence:add', 'btn:merchant:operation-log:view-detail'],
       fields: getAllSystemFieldsMap(),
     },
   },
@@ -520,7 +521,7 @@ const INITIAL_USERS: UserItem[] = [
   {
     id: 'USR_001',
     account: 'admin',
-    name: '系统超级管理员',
+    name: '陈志远',
     phone: '18888888888',
     roles: ['超级管理员'],
     status: '启用',
@@ -544,7 +545,7 @@ const INITIAL_USERS: UserItem[] = [
   {
     id: 'USR_006',
     account: 'group_admin',
-    name: '集团负责人',
+    name: '刘建军',
     phone: '13800000001',
     roles: ['集团'],
     status: '启用',
@@ -556,7 +557,7 @@ const INITIAL_USERS: UserItem[] = [
   {
     id: 'USR_007',
     account: 'op_center_admin',
-    name: '运营中心负责人',
+    name: '王丽华',
     phone: '13800000002',
     roles: ['运营中心'],
     status: '启用',
@@ -568,7 +569,7 @@ const INITIAL_USERS: UserItem[] = [
   {
     id: 'USR_008',
     account: 'branch_admin',
-    name: '分公司负责人',
+    name: '张伟民',
     phone: '13800000003',
     roles: ['分公司'],
     status: '启用',
@@ -1018,10 +1019,15 @@ export const useRoleUserStore = create<RoleUserState>()(
         });
 
         const users: UserItem[] = [...(persistedState.users || [])];
-        // 自动增量补充尚未存在的内置用户账号
+        // 自动增量补充尚未存在的内置用户账号，并同步内置账号的展示姓名（保证操作人显示真实人名）
         INITIAL_USERS.forEach((initUser) => {
-          if (!users.some((u) => u.id === initUser.id || u.account.toLowerCase() === initUser.account.toLowerCase())) {
+          const existed = users.find(
+            (u) => u.id === initUser.id || u.account.toLowerCase() === initUser.account.toLowerCase(),
+          );
+          if (!existed) {
             users.push(initUser);
+          } else if (existed.name !== initUser.name) {
+            users[users.indexOf(existed)] = { ...existed, name: initUser.name };
           }
         });
 

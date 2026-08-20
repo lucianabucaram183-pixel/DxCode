@@ -1,14 +1,14 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Search, Download, UploadCloud, RefreshCw, ChevronLeft, ChevronRight, ChevronDown, MoreHorizontal, AlertCircle, CheckCircle2, Info, ArrowRight, XCircle, X, History } from 'lucide-react';
+import { Search, Download, UploadCloud, RefreshCw, ChevronLeft, ChevronRight, ChevronDown, MoreHorizontal, AlertCircle, CheckCircle2, Info, ArrowRight, XCircle, X } from 'lucide-react';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import MultiSelect from '../../components/ui/MultiSelect';
 import MerchantDetailModal from '../../components/merchant/MerchantDetailModal';
+import MerchantBasicInfoChangeModal from '../../components/merchant/MerchantBasicInfoChangeModal';
 import CsvImportModal from '../../components/merchant/CsvImportModal';
-import MerchantOperationLogModal from '../../components/merchant/MerchantOperationLogModal';
 import { useAuthStore } from '../../store/useAuthStore';
-import { appendStatusUpdateRecord, applyMerchantOverrides } from '../../utils/merchantStorage';
 import { usePermission } from '../../hooks/usePermission';
+import { appendStatusUpdateRecord, applyMerchantOverrides } from '../../utils/merchantStorage';
 import { getMerchantSignupActivity } from '../../utils/merchantActivity';
 import RuleInfoModal from '../../components/ui/RuleInfoModal';
 
@@ -47,6 +47,32 @@ export interface Merchant {
   deviceInfo?: string; // 设备信息
   /** 审核/覆盖操作审计记录（只写不展示，为将来审计留底） */
   auditRecords?: { time: string; content: string; operator: string }[];
+  // ===== 商户基本信息变更弹窗扩展字段 =====
+  networkTime?: string;
+  businessHours?: string;
+  category1?: string;
+  category2?: string;
+  expansionMethod?: string;
+  serviceProviderCode?: string;
+  salesPersonPhone?: string;
+  bankManagerName?: string;
+  bankManagerPhone?: string;
+  businessType?: string;
+  registeredName?: string;
+  registeredAddress?: string;
+  merchantRegion?: string;
+  actualAddress?: string;
+  licenseExpiry?: string;
+  bankName?: string;
+  unionPayCode?: string;
+  branchName?: string;
+  branchRegion?: string;
+  accountHolderName?: string;
+  accountNumber?: string;
+  idType?: string;
+  idNumber?: string;
+  reservedPhone?: string;
+  idAddress?: string;
 }
 
 /** 批量修改审核状态：弹窗内单个商户的处理状态 */
@@ -162,6 +188,158 @@ export const MOCK_MERCHANTS: Merchant[] = [
   { id: '202', createTime: '2026-08-03 12:00:00', merchantName: '五指山生态旅游公司', merchantAbbr: 'S202', merchantType: '企业', operatingName: '经营202', contactPerson: '人202', contactPhone: '13500000202', aggregatedMerchantId: '8374609752234567', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000202', channel: '兴业自收单', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人202', businessLicense: 'L202TESTCODE', signupActivity: '兴业银行郑州分行', deviceInfo: '扫码王' },
   { id: '203', createTime: '2026-08-04 11:00:00', merchantName: '文昌航天旅游公司', merchantAbbr: 'S203', merchantType: '企业', operatingName: '经营203', contactPerson: '人203', contactPhone: '13500000203', aggregatedMerchantId: '1928374653345678', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000203', channel: '兴业自收单', auditStatus: '审核驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人203', businessLicense: 'L104TESTCODE', signupActivity: '兴业银行西安分行', deviceInfo: '碰一下云音箱' },
 ];
+
+/** 城市 -> 省份/区域 映射（用于商户基本信息变更弹窗的地址类字段填充） */
+const CITY_REGION_MAP: Record<string, { province: string; region: string }> = {
+  北京: { province: '北京市', region: '朝阳区' },
+  上海: { province: '上海市', region: '浦东新区' },
+  广州: { province: '广东省', region: '天河区' },
+  深圳: { province: '广东省', region: '南山区' },
+  杭州: { province: '浙江省', region: '西湖区' },
+  南京: { province: '江苏省', region: '江宁区' },
+  成都: { province: '四川省', region: '高新区' },
+  武汉: { province: '湖北省', region: '洪山区' },
+  西安: { province: '陕西省', region: '雁塔区' },
+  重庆: { province: '重庆市', region: '渝北区' },
+  天津: { province: '天津市', region: '滨海新区' },
+  苏州: { province: '江苏省', region: '工业园区' },
+  青岛: { province: '山东省', region: '市南区' },
+  厦门: { province: '福建省', region: '思明区' },
+  长沙: { province: '湖南省', region: '岳麓区' },
+  郑州: { province: '河南省', region: '金水区' },
+  济南: { province: '山东省', region: '历下区' },
+  沈阳: { province: '辽宁省', region: '浑南区' },
+  大连: { province: '辽宁省', region: '甘井子区' },
+  哈尔滨: { province: '黑龙江省', region: '南岗区' },
+  长春: { province: '吉林省', region: '朝阳区' },
+  石家庄: { province: '河北省', region: '长安区' },
+  太原: { province: '山西省', region: '小店区' },
+  呼和浩特: { province: '内蒙古自治区', region: '赛罕区' },
+  乌鲁木齐: { province: '新疆维吾尔自治区', region: '天山区' },
+  兰州: { province: '甘肃省', region: '城关区' },
+  银川: { province: '宁夏回族自治区', region: '金凤区' },
+  西宁: { province: '青海省', region: '城西区' },
+  拉萨: { province: '西藏自治区', region: '城关区' },
+  昆明: { province: '云南省', region: '五华区' },
+  南宁: { province: '广西壮族自治区', region: '青秀区' },
+  贵阳: { province: '贵州省', region: '观山湖区' },
+  海口: { province: '海南省', region: '龙华区' },
+  福州: { province: '福建省', region: '鼓楼区' },
+  南昌: { province: '江西省', region: '红谷滩区' },
+  合肥: { province: '安徽省', region: '蜀山区' },
+  无锡: { province: '江苏省', region: '新吴区' },
+  宁波: { province: '浙江省', region: '鄞州区' },
+  温州: { province: '浙江省', region: '鹿城区' },
+  嘉兴: { province: '浙江省', region: '南湖区' },
+  绍兴: { province: '浙江省', region: '越城区' },
+  金华: { province: '浙江省', region: '婺城区' },
+  台州: { province: '浙江省', region: '椒江区' },
+  湖州: { province: '浙江省', region: '吴兴区' },
+  衢州: { province: '浙江省', region: '柯城区' },
+  丽水: { province: '浙江省', region: '莲都区' },
+  舟山: { province: '浙江省', region: '定海区' },
+  珠海: { province: '广东省', region: '香洲区' },
+  东莞: { province: '广东省', region: '南城街道' },
+  佛山: { province: '广东省', region: '禅城区' },
+  中山: { province: '广东省', region: '东区街道' },
+  惠州: { province: '广东省', region: '惠城区' },
+  江门: { province: '广东省', region: '蓬江区' },
+  汕头: { province: '广东省', region: '龙湖区' },
+  湛江: { province: '广东省', region: '赤坎区' },
+  茂名: { province: '广东省', region: '茂南区' },
+  肇庆: { province: '广东省', region: '端州区' },
+  清远: { province: '广东省', region: '清城区' },
+  韶关: { province: '广东省', region: '浈江区' },
+  阳江: { province: '广东省', region: '江城区' },
+  云浮: { province: '广东省', region: '云城区' },
+  汕尾: { province: '广东省', region: '城区' },
+  河源: { province: '广东省', region: '源城区' },
+  梅州: { province: '广东省', region: '梅江区' },
+  潮州: { province: '广东省', region: '湘桥区' },
+  揭阳: { province: '广东省', region: '榕城区' },
+  柳州: { province: '广西壮族自治区', region: '城中区' },
+  桂林: { province: '广西壮族自治区', region: '七星区' },
+  北海: { province: '广西壮族自治区', region: '海城区' },
+  三亚: { province: '海南省', region: '吉阳区' },
+  三沙: { province: '海南省', region: '西沙区' },
+  儋州: { province: '海南省', region: '那大镇' },
+  五指山: { province: '海南省', region: '通什镇' },
+  文昌: { province: '海南省', region: '文城镇' },
+  万宁: { province: '海南省', region: '万城镇' },
+  洛阳: { province: '河南省', region: '洛龙区' },
+};
+
+const STREETS = ['望京路', '创新大道', '商务大道', '科技园路', '滨江路', '文华路', '工业路', '人民路'];
+const STREET_NOS = ['12号', '88号', '156号', '230号', '301号', '56号', '99号', '168号'];
+const BANKS = ['中国建设银行', '中国工商银行', '中国农业银行', '招商银行', '兴业银行'];
+
+/** 根据商户名称推断行业类目 */
+function inferCategory(name: string): { category1: string; category2: string } {
+  const rules: [RegExp, string, string][] = [
+    [/餐饮|美食|酒馆|咖啡/, '餐饮', '餐饮服务'],
+    [/科技|网络|信息|智能|数据|软件|电子|精密/, '科技', '信息技术服务'],
+    [/商贸|贸易|进出口|供应链|批发|零售|超市|市场|百货/, '批发零售', '批发零售业'],
+    [/物流|运输|快递|航运|货运|港口/, '物流', '运输服务'],
+    [/文化|传媒|影视|广告|旅游|旅行/, '文化', '文化艺术服务'],
+    [/制造|机械|重工|汽车|五金|建材|石化|石油|化工/, '制造', '制造业'],
+    [/农业|牧业|渔业|林业|种植|养殖|粮食|水产/, '农业', '农林牧渔业'],
+    [/建设|工程|建筑|水利/, '建筑', '建筑业'],
+    [/金融|保险|基金|投资|资本/, '金融', '金融服务'],
+    [/医药|医疗|健康|连锁/, '医药', '医药零售'],
+  ];
+  for (const [re, category1, category2] of rules) {
+    if (re.test(name)) return { category1, category2 };
+  }
+  return { category1: '零售', category2: '综合零售' };
+}
+
+/**
+ * 为商户补充「商户基本信息变更」弹窗所需的扩展字段。
+ * 生成规则基于已有字段推导，保证与系统内展示的数据保持一致：
+ * - 注册名称 = 商户名称、开户人 = 联系人、预留电话 = 联系人电话、账号类型 = 既有账号类型、入网时间 = 创建时间
+ */
+function buildMerchantDetailFields(m: Merchant, i: number) {
+  const city = Object.keys(CITY_REGION_MAP).find((c) => m.merchantName.includes(c)) || '北京';
+  const { province, region } = CITY_REGION_MAP[city];
+  const street = STREETS[i % STREETS.length];
+  const streetNo = STREET_NOS[i % STREET_NOS.length];
+  const addr = `${province}${region}${street}${streetNo}`;
+  const regionName = `${province}${city}`;
+  const { category1, category2 } = inferCategory(m.merchantName);
+  const year = 1970 + (i % 30);
+  const month = String((i % 12) + 1).padStart(2, '0');
+  const day = String((i % 28) + 1).padStart(2, '0');
+  const bankName = BANKS[i % BANKS.length];
+
+  return {
+    networkTime: m.networkTime ?? m.createTime,
+    businessHours: m.businessHours ?? '08:30-21:00',
+    category1: m.category1 ?? category1,
+    category2: m.category2 ?? category2,
+    expansionMethod: m.expansionMethod ?? ['业务员拓展', '三方商户推荐报备', '银行客户推荐'][i % 3],
+    serviceProviderCode: m.serviceProviderCode ?? `SP${String(i + 1).padStart(6, '0')}`,
+    salesPersonPhone: m.salesPersonPhone ?? `13500000${String((i % 10) + 1).padStart(2, '0')}`,
+    bankManagerName: m.bankManagerName ?? `客户经理${(i % 8) + 1}`,
+    bankManagerPhone: m.bankManagerPhone ?? `13800000${String((i % 8) + 1).padStart(2, '0')}`,
+    businessType: m.businessType ?? m.merchantNature,
+    registeredName: m.registeredName ?? m.merchantName,
+    registeredAddress: m.registeredAddress ?? addr,
+    merchantRegion: m.merchantRegion ?? regionName,
+    actualAddress: m.actualAddress ?? addr,
+    licenseExpiry: m.licenseExpiry ?? '2036-12-31',
+    bankName: m.bankName ?? bankName,
+    unionPayCode: m.unionPayCode ?? `105${String(5000 + i * 31).padStart(8, '0')}`,
+    branchName: m.branchName ?? `${bankName}${city}${region}支行`,
+    branchRegion: m.branchRegion ?? regionName,
+    accountHolderName: m.accountHolderName ?? m.contactPerson,
+    accountType: m.accountType,
+    accountNumber: m.accountNumber ?? `6217${String(38000000 + i * 1317).padStart(10, '0')}`,
+    idType: m.idType ?? '身份证',
+    idNumber: m.idNumber ?? `410101${year}${month}${day}${String(100 + i).padStart(3, '0')}${i % 10}`,
+    reservedPhone: m.reservedPhone ?? m.contactPhone,
+    idAddress: m.idAddress ?? addr,
+  };
+}
 
 /** 当前时间字符串 yyyy-MM-dd HH:mm:ss */
 function nowStr() {
@@ -314,11 +492,12 @@ export default function MerchantList() {
 
   // 不持久化商户数据：每次进入/刷新都使用初始 mock 数据，
   // 导入覆盖、审核驳回等操作仅存在于本次会话内存中，刷新即恢复，便于演示文件重复使用。
-  // 「编辑资料」保存的覆盖数据（MERCHANT_EDIT_OVERRIDES）会在此处合并，保证修改后的数据在列表页可见。
+  // 「变更基础信息」保存的覆盖数据（MERCHANT_EDIT_OVERRIDES）会在此处合并，保证修改后的数据在列表页可见。
   const buildMerchants = () =>
     applyMerchantOverrides(
       MOCK_MERCHANTS.map((m, i) => ({
         ...m,
+        ...buildMerchantDetailFields(m, i),
         salesPerson: m.salesPerson || `业务员${(i % 10) + 1}`,
         salesPersonAccount: m.salesPersonAccount || `13500000${String((i % 10) + 1).padStart(2, '0')}`,
         teamName: m.teamName || `团队${Math.floor(i / 6) + 1}`,
@@ -357,9 +536,6 @@ export default function MerchantList() {
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const [modifyPhoneMerchant, setModifyPhoneMerchant] = useState<Merchant | null>(null);
   const [detailMerchant, setDetailMerchant] = useState<Merchant | null>(null);
-  const [logOpen, setLogOpen] = useState(false);
-  const { hasButton } = usePermission();
-  const canViewLog = hasButton('btn:merchant:record:edit');
   const [confirmModal, setConfirmModal] = useState<{
     id: string;
     merchantName: string;
@@ -376,9 +552,11 @@ export default function MerchantList() {
   );
   const [rowAuditModal, setRowAuditModal] = useState<{ merchant: Merchant; reason: string } | null>(null);
   const [changeModal, setChangeModal] = useState<Merchant | null>(null);
+  const [editMerchant, setEditMerchant] = useState<Merchant | null>(null);
   const [toastMsg, setToastMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [d0AuditModal, setD0AuditModal] = useState<{ merchant: Merchant; meets3090: boolean; reason?: string } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const { hasButton } = usePermission();
 
   const handleStatusChange = (id: string, newMerchantStatus: string, newTransactionStatus: string) => {
     const target = merchants.find(m => m.id === id);
@@ -602,31 +780,9 @@ export default function MerchantList() {
       return { ...item, status: 'success' };
     });
 
-    // 成功项更新审核状态并写审计记录 + 操作记录（供高级角色查看覆盖记录）
+    // 成功项更新审核状态并写审计记录
     const successIds = new Set(processed.filter(i => i.status === 'success').map(i => i.merchant.id));
     const record = { time: nowStr(), content: `审核状态由终审中变更为终审驳回（驳回原因：${reason}）`, operator };
-    processed.filter(i => i.status === 'success').forEach(item => {
-      const old = merchants.find(m => m.id === item.merchant.id);
-      if (!old) return;
-      appendStatusUpdateRecord({
-        id: `${Date.now()}-${item.merchant.id}`,
-        merchantId: item.merchant.id,
-        merchantName: item.merchant.merchantName,
-        operatingName: item.merchant.operatingName,
-        merchantNature: item.merchant.merchantNature,
-        contactPerson: item.merchant.contactPerson,
-        contactPhone: item.merchant.contactPhone,
-        aggregatedMerchantId: item.merchant.aggregatedMerchantId,
-        channel: item.merchant.channel,
-        operationType: '批量审核状态变更',
-        operator,
-        operationTime: nowStr(),
-        changes: [
-          { field: '审核状态', oldValue: old.auditStatus, newValue: '终审驳回' },
-          { field: '驳回原因', oldValue: '—', newValue: reason },
-        ],
-      });
-    });
     setMerchants(prev => prev.map(m => (successIds.has(m.id) ? { ...m, auditStatus: '终审驳回', auditRecords: [...(m.auditRecords ?? []), record] } : m)));
     setSelectedIds([]);
 
@@ -652,27 +808,6 @@ export default function MerchantList() {
       return;
     }
     const record = { time: nowStr(), content: `审核状态由终审中变更为终审驳回（驳回原因：${reason}）`, operator };
-    const old = merchants.find(m => m.id === target.id);
-    if (old) {
-      appendStatusUpdateRecord({
-        id: `${Date.now()}-${target.id}`,
-        merchantId: target.id,
-        merchantName: target.merchantName,
-        operatingName: target.operatingName,
-        merchantNature: target.merchantNature,
-        contactPerson: target.contactPerson,
-        contactPhone: target.contactPhone,
-        aggregatedMerchantId: target.aggregatedMerchantId,
-        channel: target.channel,
-        operationType: '批量审核状态变更',
-        operator,
-        operationTime: nowStr(),
-        changes: [
-          { field: '审核状态', oldValue: old.auditStatus, newValue: '终审驳回' },
-          { field: '驳回原因', oldValue: '—', newValue: reason },
-        ],
-      });
-    }
     setMerchants(prev => prev.map(m => (m.id === target.id ? { ...m, auditStatus: '终审驳回', auditRecords: [...(m.auditRecords ?? []), record] } : m)));
     setRowAuditModal(null);
     showToast(`商户「${target.merchantName}」的审核状态已由「终审中」修改为「终审驳回」。`, 'success');
@@ -988,18 +1123,6 @@ export default function MerchantList() {
             ]} iconOnly />
           </div>
           <div className="flex items-center space-x-3">
-            {canViewLog && (
-              <button
-                onClick={() => {
-                  setOpenMenuId(null);
-                  setLogOpen(true);
-                }}
-                className="border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-1.5 rounded text-sm transition-colors flex items-center"
-              >
-                <History size={14} className="mr-1.5" />
-                操作日志
-              </button>
-            )}
             <button
               onClick={() => setCsvImportOpen(true)}
               className="border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-1.5 rounded text-sm transition-colors flex items-center"
@@ -1188,6 +1311,7 @@ export default function MerchantList() {
                             变更
                           </button>
                         )}
+
                         {item.auditStatus.trim() === '终审拒绝' && <button className="hover:text-primary-900">重新进件</button>}
                         <button onClick={() => setDetailMerchant(item)} className="hover:text-primary-900">详情</button>
                         <div className="relative">
@@ -1446,11 +1570,14 @@ export default function MerchantList() {
             onClose={() => setDetailMerchant(null)}
           />
         )}
-        {logOpen && (
-          <MerchantOperationLogModal
-            allMerchants={merchants}
-            onClose={() => setLogOpen(false)}
-            onDataChanged={() => setMerchants(buildMerchants())}
+        {editMerchant && (
+          <MerchantBasicInfoChangeModal
+            merchant={editMerchant}
+            onClose={() => setEditMerchant(null)}
+            onSaved={() => {
+              // 商户基本信息变更保存后，重新加载商户列表（合并覆盖数据）
+              setMerchants(buildMerchants());
+            }}
           />
         )}
         <CsvImportModal
@@ -1458,21 +1585,23 @@ export default function MerchantList() {
           onClose={() => setCsvImportOpen(false)}
           merchants={merchants}
           onBatchUpdate={(updated) => {
-            // 记录三方商户信息覆盖操作（供高级角色在操作记录页查看覆盖记录）
+            // 记录三方商户信息覆盖操作（供高级角色在操作记录页查看覆盖记录），
+            // 变更明细固定 7 项：商户名称、统一社会信用代码、审核状态、三方商户号、
+            // 微信子商户号、支付宝子商户号、银联商户号（前后一致也展示）。
             updated.forEach((u) => {
               const old = merchants.find((m) => m.id === u.id);
               if (!old) return;
-              const changes: { field: string; oldValue: string; newValue: string }[] = [];
-              if (old.merchantName !== u.merchantName) changes.push({ field: '商户名称', oldValue: old.merchantName, newValue: u.merchantName });
-              if (old.operatingName !== u.operatingName) changes.push({ field: '经营名称', oldValue: old.operatingName, newValue: u.operatingName });
-              if (old.contactPerson !== u.contactPerson) changes.push({ field: '联系人', oldValue: old.contactPerson, newValue: u.contactPerson });
-              if (old.contactPhone !== u.contactPhone) changes.push({ field: '联系电话', oldValue: old.contactPhone, newValue: u.contactPhone });
-              if (old.aggregatedMerchantId !== u.aggregatedMerchantId) changes.push({ field: '聚合商户号', oldValue: old.aggregatedMerchantId, newValue: u.aggregatedMerchantId });
-              if (old.merchantNature !== u.merchantNature) changes.push({ field: '商户性质', oldValue: old.merchantNature, newValue: u.merchantNature });
-              if (old.accountType !== u.accountType) changes.push({ field: '账户类型', oldValue: old.accountType, newValue: u.accountType });
-              if (old.channel !== u.channel) changes.push({ field: '所属通道', oldValue: old.channel, newValue: u.channel });
-              if (old.auditStatus !== u.auditStatus) changes.push({ field: '审核状态', oldValue: old.auditStatus, newValue: u.auditStatus });
-              if (changes.length === 0) return;
+              const changes: { field: string; oldValue: string; newValue: string }[] = [
+                { field: '商户名称', oldValue: old.merchantName, newValue: u.merchantName },
+                { field: '统一社会信用代码', oldValue: old.businessLicense || '', newValue: u.businessLicense || '' },
+                { field: '审核状态', oldValue: old.auditStatus, newValue: u.auditStatus },
+                { field: '三方商户号', oldValue: old.thirdPartyMerchantId || '', newValue: u.thirdPartyMerchantId || '' },
+                { field: '微信子商户号', oldValue: old.wechatMerchantId || '', newValue: u.wechatMerchantId || '' },
+                { field: '支付宝子商户号', oldValue: old.alipayMerchantId || '', newValue: u.alipayMerchantId || '' },
+                { field: '银联商户号', oldValue: old.unionpayMerchantId || '', newValue: u.unionpayMerchantId || '' },
+              ];
+              // 7 项均无变化则不产生记录；否则固定展示全部 7 项
+              if (!changes.some((c) => c.oldValue !== c.newValue)) return;
               appendStatusUpdateRecord({
                 id: `${Date.now()}-${u.id}`,
                 merchantId: u.id,
@@ -1827,7 +1956,10 @@ export default function MerchantList() {
 
               {/* 按钮区域 */}
               <div className="px-7 py-7 flex flex-wrap gap-3">
-                <button className="px-5 py-2.5 rounded-full bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-all shadow-md shadow-blue-600/20 active:scale-[0.97]">
+                <button
+                  onClick={() => { setChangeModal(null); setEditMerchant(changeModal); }}
+                  className="px-5 py-2.5 rounded-full bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-all shadow-md shadow-blue-600/20 active:scale-[0.97]"
+                >
                   商户基本信息变更
                 </button>
                 <button className="px-5 py-2.5 rounded-full bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-all shadow-md shadow-blue-600/20 active:scale-[0.97]">
