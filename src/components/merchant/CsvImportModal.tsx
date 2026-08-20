@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Check,
   XCircle,
+  ChevronDown,
 } from 'lucide-react';
 import type { Merchant } from './MerchantDetailModal';
 import { useAuthStore } from '../../store/useAuthStore';
@@ -197,6 +198,9 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
   const [selectedAbnormalIds, setSelectedAbnormalIds] = useState<Set<string>>(new Set());
   // 未匹配数据勾选（用于导出）
   const [selectedUnmatchedIds, setSelectedUnmatchedIds] = useState<Set<string>>(new Set());
+
+  // 规则说明展开/收起
+  const [rulesExpanded, setRulesExpanded] = useState(true);
 
   // 分页状态
   const PAGE_SIZE = 5;
@@ -707,23 +711,35 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
 
           {autoMatchedList.length > 0 && (
             <div>
-              <h4 className="mb-1 text-sm font-semibold text-slate-800 dark:text-zinc-200">匹配成功（可覆盖）</h4>
-              <p className="mb-3 text-xs text-slate-500">匹配成功条件：商户名称、统一社会信用代码一致，并且审核状态是终审中</p>
-              <div className="overflow-auto rounded-2xl border border-slate-200 shadow-sm dark:border-zinc-700">
+              <div className="mb-3 flex items-center gap-2">
+                <div className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900/30">
+                  <Check size={14} className="text-emerald-600" />
+                </div>
+                <h4 className="text-sm font-semibold text-slate-800 dark:text-zinc-200">匹配成功（可覆盖）</h4>
+                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400">
+                  共 {autoMatchedList.length} 条
+                </span>
+              </div>
+              <div className="overflow-hidden rounded-2xl border border-emerald-100 shadow-sm dark:border-emerald-900/30">
                 <table className="w-full text-left text-xs">
-                  <thead className="sticky top-0 bg-slate-50/80 backdrop-blur-sm dark:bg-zinc-800/80">
+                  <thead className="bg-emerald-50/60 dark:bg-emerald-900/15">
                     <tr>
-                      <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">三方商户号</th>
-                      <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">三方商户名称</th>
-                      <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">多鑫商户名称（聚合商户号）</th>
+                      <th className="px-4 py-3 font-semibold text-emerald-800 dark:text-emerald-300">三方商户号</th>
+                      <th className="px-4 py-3 font-semibold text-emerald-800 dark:text-emerald-300">三方商户名称</th>
+                      <th className="px-4 py-3 font-semibold text-emerald-800 dark:text-emerald-300">多鑫商户名称（聚合商户号）</th>
                     </tr>
                   </thead>
                   <tbody>
                     {autoMatchedList.slice((autoMatchedPage - 1) * PAGE_SIZE, autoMatchedPage * PAGE_SIZE).map((r) => (
-                      <tr key={r.id} className="border-t">
-                        <td className="px-3 py-2">{r.record.merchantId999}</td>
-                        <td className="px-3 py-2">{r.record.merchantName}</td>
-                        <td className="px-3 py-2">{`${r.matchedMerchant!.merchantName}（${r.matchedMerchant!.aggregatedMerchantId}）`}</td>
+                      <tr key={r.id} className="border-t border-emerald-50 transition-colors hover:bg-emerald-50/40 dark:border-emerald-900/15 dark:hover:bg-emerald-900/10">
+                        <td className="px-4 py-3 font-mono text-slate-700 dark:text-zinc-300">{r.record.merchantId999}</td>
+                        <td className="px-4 py-3 font-medium text-slate-800 dark:text-zinc-200">{r.record.merchantName}</td>
+                        <td className="px-4 py-3 text-slate-600 dark:text-zinc-400">
+                          <span className="font-medium text-slate-700 dark:text-zinc-300">{r.matchedMerchant!.merchantName}</span>
+                          <span className="ml-1.5 rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-500 dark:bg-zinc-800 dark:text-zinc-400">
+                            {r.matchedMerchant!.aggregatedMerchantId}
+                          </span>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -735,12 +751,17 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
 
           {(abnormalList.length > 0 || unmatchedList.length > 0) && (
             <div>
-              <div className="mb-3 flex items-center justify-between">
-                <h4 className="text-sm font-semibold text-red-600">异常数据</h4>
+              <div className="mb-3 flex items-start justify-between gap-4">
+                <div>
+                  <h4 className="text-sm font-semibold text-red-600">异常数据</h4>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    勾选需要导出的异常商户数据（仅用于导出，不影响是否覆盖），再点击右上角「导出异常商户数据」
+                  </p>
+                </div>
                 <button
                   onClick={exportExceptions}
                   disabled={selectedAbnormalIds.size === 0}
-                  className={`inline-flex items-center rounded-full px-4 py-1.5 text-xs font-medium transition-all ${selectedAbnormalIds.size === 0 ? 'cursor-not-allowed border border-slate-200 text-slate-400' : 'border border-slate-800 bg-slate-800 text-white shadow-sm hover:bg-slate-700'}`}
+                  className={`shrink-0 inline-flex items-center rounded-full px-4 py-1.5 text-xs font-medium transition-all ${selectedAbnormalIds.size === 0 ? 'cursor-not-allowed border border-slate-200 text-slate-400' : 'border border-slate-800 bg-slate-800 text-white shadow-sm hover:bg-slate-700'}`}
                 >
                   导出异常商户数据
                 </button>
@@ -763,7 +784,7 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
                       </thead>
                       <tbody>
                         {abnormalList.slice((abnormalPage - 1) * PAGE_SIZE, abnormalPage * PAGE_SIZE).map((r) => (
-                          <tr key={r.id} className={`border-t border-slate-100 transition-colors ${r.manualMatched ? 'bg-emerald-50/60 dark:bg-emerald-900/15' : 'hover:bg-slate-50 dark:hover:bg-zinc-800/50'}`}>
+                          <tr key={r.id} className={`border-t transition-colors ${r.manualMatched ? 'border-l-4 border-l-emerald-500 bg-emerald-100/70 dark:bg-emerald-900/30' : 'border-slate-100 hover:bg-slate-50 dark:border-zinc-800 dark:hover:bg-zinc-800/50'}`}>
                             <td className="px-3 py-3 text-center"><input type="checkbox" checked={selectedAbnormalIds.has(r.id)} onChange={() => toggleAbnormalSelection(r.id)} className="rounded" /></td>
                             <td className="px-4 py-3 whitespace-nowrap font-medium">{r.record.merchantId999}</td>
                             <td className="px-4 py-3 max-w-[200px] truncate" title={r.record.merchantName}>{r.record.merchantName}</td>
@@ -808,12 +829,17 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
               {/* 未匹配数据（完全无匹配） */}
               {unmatchedList.length > 0 && (
                 <div>
-                  <div className="mb-3 flex items-center justify-between">
-                    <h5 className="text-sm font-medium text-amber-600">未匹配数据</h5>
+                  <div className="mb-3 flex items-start justify-between gap-4">
+                    <div>
+                      <h5 className="text-sm font-medium text-amber-600">未匹配数据</h5>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        勾选需要导出的未匹配商户数据，再点击右上角「导出未匹配商户数据」
+                      </p>
+                    </div>
                     <button
                       onClick={exportUnmatched}
                       disabled={selectedUnmatchedIds.size === 0}
-                      className={`inline-flex items-center rounded-full px-4 py-1.5 text-xs font-medium transition-all ${selectedUnmatchedIds.size === 0 ? 'cursor-not-allowed border border-slate-200 text-slate-400' : 'border border-slate-800 bg-slate-800 text-white shadow-sm hover:bg-slate-700'}`}
+                      className={`shrink-0 inline-flex items-center rounded-full px-4 py-1.5 text-xs font-medium transition-all ${selectedUnmatchedIds.size === 0 ? 'cursor-not-allowed border border-slate-200 text-slate-400' : 'border border-slate-800 bg-slate-800 text-white shadow-sm hover:bg-slate-700'}`}
                     >
                       导出未匹配商户数据
                     </button>
@@ -957,12 +983,45 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
       <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-[28px] bg-white shadow-2xl dark:bg-zinc-900">
         {/* 头部 + 步骤条 */}
         <div className="border-b border-slate-100 px-8 py-5 dark:border-zinc-800">
-          <div className="mb-4 flex items-center justify-between">
+          <div className="mb-3 flex items-center justify-between">
             <h3 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-zinc-50">导入三方商户信息</h3>
             <button onClick={resetAndClose} className="rounded-full p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-300">
               <X size={20} />
             </button>
           </div>
+
+          {/* 规则说明 */}
+          <div className="mb-4 rounded-xl bg-blue-50/70 dark:bg-blue-900/15">
+            <button
+              onClick={() => setRulesExpanded((v) => !v)}
+              className="flex w-full items-center justify-between px-4 py-2.5 text-left transition-colors hover:bg-blue-100/50 dark:hover:bg-blue-900/25"
+            >
+              <span className="text-xs font-semibold text-blue-700 dark:text-blue-400">
+                使用范围：该功能仅限「兴业自收单通道」的商户，将审核状态从「终审中」更新为「终审通过」时使用。
+              </span>
+              <ChevronDown
+                size={16}
+                className={`shrink-0 text-blue-600 transition-transform dark:text-blue-400 ${rulesExpanded ? 'rotate-180' : ''}`}
+              />
+            </button>
+            {rulesExpanded && (
+              <div className="space-y-1.5 px-4 pb-3 text-xs leading-relaxed text-slate-700 dark:text-zinc-300">
+                <p>
+                  <span className="font-semibold text-slate-800 dark:text-zinc-200">已匹配：</span>
+                  三方商户名称、统一社会信用代码与系统商户完全一致，且系统商户的审核状态为「终审中」，可直接覆盖更新。
+                </p>
+                <p>
+                  <span className="font-semibold text-slate-800 dark:text-zinc-200">异常数据：</span>
+                  三方商户名称或统一社会信用代码与系统商户存在部分差异，但审核状态为「终审中」，需要人工确认匹配关系后方可覆盖。
+                </p>
+                <p>
+                  <span className="font-semibold text-slate-800 dark:text-zinc-200">未匹配商户：</span>
+                  三方商户号异常、总行查无此商户，或系统内找不到对应商户信息（商户名称、统一社会信用代码均不一致），无法自动覆盖，需线下核实。
+                </p>
+              </div>
+            )}
+          </div>
+
           {/* MD3 步骤指示器 */}
           <div className="flex items-center gap-2">
             {STEPS.map((s, i) => (
