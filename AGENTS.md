@@ -1,6 +1,6 @@
 # Project Instructions
 
-1.  **Design System**: All UI components MUST be implemented using Material Design 3 (MD3) style guidelines.
+1.  **Design System**: All UI components (including single-select dropdowns, multi-select dropdowns, radio buttons, checkboxes, text inputs, textareas, tables, buttons, switches, and modals) MUST strictly be implemented using Material Design 3 (MD3) style guidelines. NEVER use unstyled native HTML elements (such as raw `<select>`, raw `<input type="radio">`, or raw checkbox). All components must share unified rounded corners (`rounded-xl`/`rounded-2xl`), elevation shadows, focus rings (`ring-2 ring-primary-500/20`), smooth transitions, state layers, and dark mode support.
 2.  **Date Controls**: All date range filtering components MUST use a unified standardized picker.
 3.  **Architecture**: The project MUST strictly follow the MVVM (Model-View-ViewModel) architectural pattern.
 4.  **Breadcrumbs**: Breadcrumb components MUST display the currently selected menu pathway explicitly.

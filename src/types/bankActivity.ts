@@ -76,28 +76,32 @@ export interface BankPolicyItem {
   activityName: string; // 活动/政策名称
   bankActivityTag?: string; // 银行活动标签
   institution: string; // 合作银行机构
-  targetAudience: string; // 适用对象
-  subsidyMode: string; // 补贴模式 (立减 / 先收后返 / 立减&先收后返)
-  scope: string; // 适用范围
-  validityPeriod: string; // 有效期
-  type: string; // 政策类型
-  status: 'not_registered' | 'registering' | 'success' | 'failed'; // 状态
-  region: string; // 省份/区域
+  targetAudience?: string; // 适用对象
+  subsidyMode?: string; // 补贴模式 (立减 / 先收后返 / 立减&先收后返)
+  scope?: string; // 适用范围
+  validityPeriod?: string; // 有效期
+  type?: string; // 政策类型
+  status?: '进行中' | '未开始' | '已暂停' | '已结束' | 'not_registered' | 'registering' | 'success' | 'failed' | string; // 状态
+  region?: string; // 省份/区域
   city?: string; // 城市
   cities?: string[]; // 覆盖城市列表
+  provinces?: string; // 适用省份
   channel?: string; // 所属通道
+  channels?: string[]; // 支付通道列表 (如 微信支付, 支付宝, 银联二维码)
   bank?: string; // 银行名称
-  subsidyCycle?: string; // 手续费补贴周期 (如 按月结算)
-  subsidyRateMethod?: string; // 补贴费率及方式 (如 0.2% 返还)
+  tags?: string[]; // 活动标签列表 (如 满减立减, 刷卡返现, 爆款引流, 积分加倍)
+  subsidyCycle?: string; // 手续费补贴周期 (如 日结T+1自动划扣打款)
+  subsidyRateMethod?: string; // 补贴费率及方式 (如 单笔交易全额补贴0.38%手续费)
   subsidyType?: string; // 补贴类型
   newCustomerPolicy?: string; // 新客活动政策
   tieredAssessments?: TieredAssessment[]; // 商户月日均阶梯考核
   effectiveTime?: string; // 生效时间
-  policyNotes?: string; // 政策须知
-  registrationNotes?: string; // 报名须知
-  configProcess?: string; // 配置流程
+  effectiveTimeDesc?: string; // 生效参考时间 (如 审核通过后 24 小时内实时生效)
+  policyNotes?: string; // 政策须知 / 政策注意事项
+  registrationNotes?: string; // 报名须知 / 报活动注意事项
+  configProcess?: string; // 配置流程 / 活动配置流程及注意事项
   dateRange?: [string, string]; // 日期范围
-  remarks?: string; // 备注
+  remarks?: string; // 备注 / 备注说明
   introduction?: string; // 政策简介
   updateTime: string; // 更新时间
   operator?: string; // 操作人
@@ -106,11 +110,27 @@ export interface BankPolicyItem {
 export interface CustomFieldConfig {
   id: string;
   fieldName: string; // 字段名称
-  fieldType: 'text' | 'number' | 'select' | 'multi_select' | 'date' | 'image'; // 字段类型
+  fieldType: '文本' | '数字' | '日期' | '图片' | '下拉多选' | 'text' | 'number' | 'select' | 'multi_select' | 'date' | 'image' | string; // 字段类型
   isRequired: boolean; // 是否必填
-  options?: string[]; // 下拉选项（用于单选/多选）
-  linkSystemField?: string; // 关联系统字段
-  linkBankField?: string; // 关联银行字段
+  isLinkSystemField?: boolean; // 是否关联系统字段
+  linkSystemFieldName?: string; // 关联字段名
+  guotongReturn?: '是' | '否' | string; // 国通返回 (单选)
+  options?: string[]; // 下拉选项
+}
+
+export interface BankNoticeItemConfig {
+  id: string;
+  name: string; // 机构名称 (总行或分行名称)
+  isHeadBank: boolean; // 是否总行
+  isPushNotice: boolean; // 是否推送政策告知书
+  noticeImageUrl?: string; // 告知书图片预览URL/文件名
+}
+
+export interface NoticeModalConfig {
+  bankName: string; // 所属银行 (例如 中原银行股份有限公司)
+  branches: string[]; // 总行对应分行名称 (例如 中原银行股份有限公司南阳分行, 中原银行股份有限公司商丘分行)
+  headNotice: BankNoticeItemConfig; // 银行级别告知书
+  branchNotices: BankNoticeItemConfig[]; // 各分行级别告知书
 }
 
 export interface BranchNoticeConfig {
@@ -127,19 +147,37 @@ export interface ActivityTagItem {
   key: string;
   tagName: string; // 标签名称
   tagCode: string; // 标签编码
-  supportedChannel: string; // 所属通道
-  isZhongyuanBank: boolean; // 是否中原银行
-  is18ActivityTag: boolean; // 是否18活动标签
-  isPushNotification: boolean; // 是否推送通知
+  supportedChannel: string; // 支持通道 (单选: 国通, 易生, 银盛, 乐刷, 富友, 拉卡拉, 中投, 兴业自收单)
+  channelActivityCode?: string; // 通道活动编号
+  headOfficeBankCode?: string; // 总行联行号
+  isZhongyuanBank: boolean; // 是否中原银行活动
+  isNeedAdditionalInfo?: boolean; // 是否需要附加信息 (是/否)
+  isExportConfig?: boolean; // 活动导出字段配置 (是/否)
+  exportFields?: string[]; // 导出字段 (多选)
+  
+  // 适用范围
+  merchantTypes?: string[]; // 商户性质 (个体户, 企业, 小微)
+  accountTypes?: string[]; // 账户类型 (对公, 对私法人, 对私非法人)
+  settlementCycles?: string[]; // 结算周期 (T1, D1, D0)
+  region?: string[]; // 适用地区 (两级省市多选)
+
+  // 附加信息自定义字段
+  customFields?: CustomFieldConfig[];
+
+  // 是否推送告知书
+  isPushNotification: boolean; // 是否推送告知书
+  noticeConfig?: NoticeModalConfig; // 配置告知书结构化数据
+
   status: 'active' | 'inactive'; // 状态
   creator: string; // 创建人
   createdAt: string; // 创建时间
-  region?: string[]; // 适用地区
-  channelActivityCode?: string; // 通道活动编号
-  headOfficeBankCode?: string; // 总行银行编码
+  updateTime?: string; // 更新时间
+  updatedAt?: string; // 更新时间兼容别名
+
+  // 兼容旧字段
+  is18ActivityTag?: boolean; // 是否18活动标签
   headOfficeBankName?: string; // 适配总行名称
-  customFields?: CustomFieldConfig[]; // 附加信息自定义字段
-  branchNotices?: BranchNoticeConfig[]; // 各机构告知书配置
+  branchNotices?: BranchNoticeConfig[]; // 旧版各机构告知书配置
 }
 
 export interface HistorySubsidyPeriod {

@@ -69,80 +69,103 @@ export default function MultiSelect({ options, value, onChange, placeholder = '�
     .filter((o): o is Option => !!o);
 
   return (
-    <div className="relative" ref={containerRef}>
+    <div className="relative text-xs" ref={containerRef}>
       <div
-        className="flex items-center justify-between w-full border border-gray-300 rounded px-2 py-1 text-sm bg-white cursor-pointer min-h-[32px] hover:border-primary-500 transition-colors"
+        className={`flex items-center justify-between w-full border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-1.5 min-h-[34px] bg-slate-50 dark:bg-zinc-800 cursor-pointer transition-all hover:border-primary-400 focus-within:border-primary-500 focus-within:ring-2 focus-within:ring-primary-500/20 ${
+          isOpen ? 'ring-2 ring-primary-500/20 border-primary-500' : ''
+        }`}
         onClick={() => setIsOpen(!isOpen)}
       >
-        <div className="flex flex-wrap gap-1 items-center flex-1 pr-2 overflow-hidden">
+        <div className="flex flex-wrap gap-1.5 items-center flex-1 pr-2 overflow-hidden">
           {selectedOptions.length > 0 ? (
             selectedOptions.map(option => (
               <span 
                 key={option.value}
-                className="inline-flex items-center bg-gray-100 text-gray-700 px-1.5 py-0.5 rounded text-xs group"
+                className="inline-flex items-center gap-1 bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 border border-primary-200/60 dark:border-primary-800/60 px-2 py-0.5 rounded-lg text-[11px] font-semibold group"
               >
                 {option.label}
                 <button
+                  type="button"
                   onClick={(e) => removeOption(e, option.value)}
-                  className="ml-1 text-gray-400 hover:text-gray-600"
+                  className="text-primary-400 hover:text-rose-500 cursor-pointer ml-0.5"
                 >
-                  <X size={12} />
+                  <X size={11} />
                 </button>
               </span>
             ))
           ) : (
-            <span className="text-gray-400">{placeholder}</span>
+            <span className="text-slate-400 dark:text-zinc-500">{placeholder}</span>
           )}
         </div>
-        <div className="flex items-center text-gray-400 shrink-0">
-          <ChevronDown size={14} className={`transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
+        <div className="flex items-center gap-1 text-slate-400 dark:text-zinc-500 shrink-0">
+          {selectedOptions.length > 0 && (
+            <button
+              type="button"
+              onClick={clearAll}
+              className="p-0.5 hover:text-slate-600 dark:hover:text-zinc-300 cursor-pointer rounded"
+              title="清空已选"
+            >
+              <X size={13} />
+            </button>
+          )}
+          <ChevronDown size={14} className={`transition-transform duration-200 ${isOpen ? 'rotate-180 text-primary-500' : ''}`} />
         </div>
       </div>
 
       {isOpen && (
-        <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg">
+        <div className="absolute z-[80] w-full mt-1.5 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-2xl shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
           {searchable && (
-            <div className="p-2 border-b border-gray-100">
-              <div className="flex items-center bg-gray-50 rounded px-2 py-1">
-                <Search size={14} className="text-gray-400 mr-1" />
+            <div className="p-2 border-b border-slate-100 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-800/40">
+              <div className="flex items-center bg-white dark:bg-zinc-800 rounded-xl px-2.5 py-1 border border-slate-200/80 dark:border-zinc-700">
+                <Search size={13} className="text-slate-400 mr-1.5 shrink-0" />
                 <input
                   ref={searchInputRef}
                   type="text"
-                  placeholder="输入搜索..."
+                  placeholder="输入关键字搜索..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="flex-1 bg-transparent text-sm outline-none text-gray-700 placeholder-gray-400"
+                  className="flex-1 bg-transparent text-xs outline-none text-slate-700 dark:text-zinc-200 placeholder-slate-400"
                   onClick={(e) => e.stopPropagation()}
                 />
                 {searchQuery && (
-                  <button onClick={(e) => { e.stopPropagation(); setSearchQuery(''); }} className="text-gray-400 hover:text-gray-600">
+                  <button onClick={(e) => { e.stopPropagation(); setSearchQuery(''); }} className="text-slate-400 hover:text-slate-600 cursor-pointer">
                     <X size={12} />
                   </button>
                 )}
               </div>
             </div>
           )}
-          <div className="max-h-48 overflow-auto">
+          <div className="max-h-52 overflow-y-auto p-1.5 space-y-0.5">
             {filteredOptions.length > 0 ? (
               filteredOptions.map((option) => {
                 const isSelected = value.includes(option.value);
                 return (
                   <div
                     key={option.value}
-                    className="flex items-center px-3 py-2 cursor-pointer hover:bg-gray-50 text-sm"
+                    className={`flex items-center px-2.5 py-1.5 rounded-xl cursor-pointer transition-colors text-xs ${
+                      isSelected
+                        ? 'bg-primary-50 dark:bg-primary-950/40 text-primary-700 dark:text-primary-300 font-semibold'
+                        : 'hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300'
+                    }`}
                     onClick={() => toggleOption(option.value)}
                   >
-                    <div className={`w-4 h-4 border rounded mr-2 flex items-center justify-center ${isSelected ? 'bg-primary-500 border-primary-500 text-white' : 'border-gray-300'}`}>
-                      {isSelected && <Check size={12} />}
+                    <div className={`w-4 h-4 rounded-md mr-2 flex items-center justify-center border transition-all ${
+                      isSelected
+                        ? 'bg-primary-500 border-primary-500 text-white'
+                        : 'border-slate-300 dark:border-zinc-600 bg-white dark:bg-zinc-800'
+                    }`}>
+                      {isSelected && <Check size={11} strokeWidth={3} />}
                     </div>
-                    <span className={isSelected ? 'text-primary-600 font-medium' : 'text-gray-700'}>
+                    <span className="truncate flex-1">
                       {option.label}
                     </span>
                   </div>
                 );
               })
             ) : (
-              <div className="px-3 py-4 text-center text-gray-400 text-sm">未找到匹配项</div>
+              <div className="px-3 py-4 text-center text-slate-400 dark:text-zinc-500 text-xs italic">
+                未找到匹配项
+              </div>
             )}
           </div>
         </div>
