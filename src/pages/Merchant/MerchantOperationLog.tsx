@@ -6,7 +6,6 @@ import dayjs from 'dayjs';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
 import { readStatusUpdateRecords, seedStatusUpdateRecords, StatusUpdateRecord, StatusUpdateChange } from '../../utils/merchantStorage';
-import { useRoleUserStore } from '../../store/useRoleUserStore';
 
 const Card: any = AntdCard;
 const { Text } = Typography;
@@ -127,37 +126,11 @@ const MerchantOperationLog: React.FC = () => {
   const [thirdPartyMerchantId, setThirdPartyMerchantId] = useState('');
   const [aggMerchantId, setAggMerchantId] = useState('');
   const [operationType, setOperationType] = useState<string | undefined>(undefined);
-  const [operator, setOperator] = useState<string | undefined>(undefined);
+  const [operator, setOperator] = useState('');
   const [dateRange, setDateRange] = useState<[string, string]>(['', '']);
   const [detailRecord, setDetailRecord] = useState<StatusUpdateRecord | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-
-  /** 可触发操作记录的四类按钮权限 */
-  const REQUIRED_BUTTON_KEYS = useMemo(
-    () => ['btn:merchant:import', 'btn:merchant:batch-audit-status', 'btn:merchant:change', 'btn:merchant:edit-info'],
-    [],
-  );
-
-  const { users, getUserEffectivePermissions } = useRoleUserStore();
-
-  const operatorOptions = useMemo(() => {
-    // 1. 从角色系统筛选出拥有上述任一按钮权限的启用用户
-    const permOperators = new Set<string>();
-    users.forEach((u) => {
-      if (u.status !== '启用') return;
-      const effective = getUserEffectivePermissions(u.id);
-      const hasAny = REQUIRED_BUTTON_KEYS.some((k) => effective.buttons.has(k) || effective.isSuperAdmin);
-      if (hasAny) {
-        permOperators.add(u.name);
-      }
-    });
-    // 2. 同时合并当前已有记录中的操作人（兼容历史数据与外部系统写入）
-    records.forEach((r) => {
-      if (r.operator) permOperators.add(r.operator);
-    });
-    return Array.from(permOperators).map((op) => ({ value: op, label: op }));
-  }, [records, users, getUserEffectivePermissions, REQUIRED_BUTTON_KEYS]);
 
   const operationTypeOptions = useMemo(() => {
     const types = new Set(records.map((r) => r.operationType).filter(Boolean));
@@ -187,8 +160,9 @@ const MerchantOperationLog: React.FC = () => {
     if (operationType) {
       result = result.filter((r) => r.operationType === operationType);
     }
-    if (operator) {
-      result = result.filter((r) => r.operator === operator);
+    if (operator.trim()) {
+      const kw = operator.trim();
+      result = result.filter((r) => (r.operator || '').includes(kw));
     }
     if (dateRange[0] && dateRange[1]) {
       result = result.filter((r) => r.operationTime >= `${dateRange[0]} 00:00:00` && r.operationTime <= `${dateRange[1]} 23:59:59`);
@@ -202,7 +176,7 @@ const MerchantOperationLog: React.FC = () => {
     setThirdPartyMerchantId('');
     setAggMerchantId('');
     setOperationType(undefined);
-    setOperator(undefined);
+    setOperator('');
     setDateRange(['', '']);
     setFilteredData(records);
     setCurrentPage(1);
@@ -388,15 +362,12 @@ const MerchantOperationLog: React.FC = () => {
           </Space>
           <Space>
             <Text type="secondary">操作人：</Text>
-            <Select
-              placeholder="全部"
+            <Input
+              placeholder="请输入操作人"
               value={operator}
-              onChange={setOperator}
-              options={operatorOptions}
+              onChange={(e) => setOperator(e.target.value)}
               style={{ width: 180 }}
               allowClear
-              showSearch
-              optionFilterProp="label"
             />
           </Space>
           <Space>
