@@ -1,15 +1,15 @@
 import React, { useState, useMemo } from 'react';
-import { Card as AntdCard, Table, Button, Input, Select, DatePicker, Space, Tag, Typography, Empty, Modal, message } from 'antd';
-import zhCN from 'antd/es/date-picker/locale/zh_CN';
+import { Card as AntdCard, Table, Button, Input, Select, Space, Tag, Typography, Empty, Modal, message } from 'antd';
 import { SearchOutlined, ReloadOutlined, HistoryOutlined, DownloadOutlined } from '@ant-design/icons';
 import * as XLSX from 'xlsx';
-import dayjs, { Dayjs } from 'dayjs';
+import dayjs from 'dayjs';
+import DateRangePicker from '../../components/ui/DateRangePicker';
+import Pagination from '../../components/ui/Pagination';
 import { readStatusUpdateRecords, seedStatusUpdateRecords, StatusUpdateRecord, StatusUpdateChange } from '../../utils/merchantStorage';
 import { useRoleUserStore } from '../../store/useRoleUserStore';
 
 const Card: any = AntdCard;
 const { Text } = Typography;
-const { RangePicker } = DatePicker;
 
 /** 操作类型 → 标签映射（仅供查阅展示） */
 const operationTypeMap: Record<string, { label: string; color: string }> = {
@@ -128,9 +128,10 @@ const MerchantOperationLog: React.FC = () => {
   const [aggMerchantId, setAggMerchantId] = useState('');
   const [operationType, setOperationType] = useState<string | undefined>(undefined);
   const [operator, setOperator] = useState<string | undefined>(undefined);
-  const [dateRange, setDateRange] = useState<[Dayjs | null, Dayjs | null] | null>(null);
+  const [dateRange, setDateRange] = useState<[string, string]>(['', '']);
   const [detailRecord, setDetailRecord] = useState<StatusUpdateRecord | null>(null);
-  const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   /** 可触发操作记录的四类按钮权限 */
   const REQUIRED_BUTTON_KEYS = useMemo(
@@ -189,15 +190,11 @@ const MerchantOperationLog: React.FC = () => {
     if (operator) {
       result = result.filter((r) => r.operator === operator);
     }
-    if (dateRange && dateRange[0] && dateRange[1]) {
-      const start = dateRange[0].startOf('day');
-      const end = dateRange[1].endOf('day');
-      result = result.filter((r) => {
-        const logTime = dayjs(r.operationTime);
-        return !logTime.isBefore(start) && !logTime.isAfter(end);
-      });
+    if (dateRange[0] && dateRange[1]) {
+      result = result.filter((r) => r.operationTime >= `${dateRange[0]} 00:00:00` && r.operationTime <= `${dateRange[1]} 23:59:59`);
     }
     setFilteredData(result);
+    setCurrentPage(1);
   };
 
   const handleReset = () => {
@@ -206,47 +203,53 @@ const MerchantOperationLog: React.FC = () => {
     setAggMerchantId('');
     setOperationType(undefined);
     setOperator(undefined);
-    setDateRange(null);
+    setDateRange(['', '']);
     setFilteredData(records);
+    setCurrentPage(1);
   };
 
-  /** 导出勾选的记录：表头全部字段 + 详细变更内容 */
+  /** 导出筛选后的全部记录：表头全部字段 + 变更明细每项占一列 */
   const handleExport = () => {
-    if (selectedRowKeys.length === 0) {
-      message.warning('请先勾选需要导出的记录');
+    if (filteredData.length === 0) {
+      message.warning('暂无可导出的记录');
       return;
     }
-    const rows = filteredData.filter((r) => selectedRowKeys.includes(r.id));
-    const exportRows = rows.map((r) => ({
-      商户名称: r.merchantName || '—',
-      三方商户号: r.thirdPartyMerchantId || '—',
-      聚合商户号: r.aggregatedMerchantId || '—',
-      审核状态: r.auditStatus || '—',
-      商户状态: r.merchantStatus || '—',
-      操作类型: operationTypeMap[r.operationType]?.label || r.operationType || '—',
-      操作人: r.operator || '—',
-      操作时间: r.operationTime || '—',
-      变更明细: (r.changes || []).map((c) => {
+    const maxChanges = Math.max(0, ...filteredData.map((r) => r.changes?.length || 0));
+    const exportRows = filteredData.map((r) => {
+      const row: Record<string, string> = {
+        商户名称: r.merchantName || '—',
+        三方商户号: r.thirdPartyMerchantId || '—',
+        聚合商户号: r.aggregatedMerchantId || '—',
+        审核状态: r.auditStatus || '—',
+        商户状态: r.merchantStatus || '—',
+        操作类型: operationTypeMap[r.operationType]?.label || r.operationType || '—',
+        操作人: r.operator || '—',
+        操作时间: r.operationTime || '—',
+      };
+      (r.changes || []).forEach((c, i) => {
         const same = c.oldValue === c.newValue;
-        return `${c.field}：${c.oldValue || '空'} → ${c.newValue || '空'}${same ? '（前后一致，未变更）' : ''}`;
-      }).join('\n') || '—',
-    }));
+        row[`变更明细${i + 1}`] = `${c.field}：${c.oldValue || '空'} → ${c.newValue || '空'}${same ? '（前后一致，未变更）' : ''}`;
+      });
+      return row;
+    });
     const ws = XLSX.utils.json_to_sheet(exportRows);
+    // 前 8 列固定宽度 + 变更明细逐列分配宽度
     ws['!cols'] = [
       { wch: 30 }, { wch: 20 }, { wch: 22 }, { wch: 12 }, { wch: 12 },
-      { wch: 18 }, { wch: 12 }, { wch: 22 }, { wch: 70 },
+      { wch: 18 }, { wch: 12 }, { wch: 22 },
+      ...Array.from({ length: maxChanges }, () => ({ wch: 46 })),
     ];
-    // 变更明细列开启自动换行
-    const range = XLSX.utils.decode_range(ws['!ref'] || 'A1');
-    for (let R = 1; R <= range.e.r; R++) {
-      const cell = ws[XLSX.utils.encode_cell({ r: R, c: 8 })];
-      if (cell) cell.s = { alignment: { wrapText: true, vertical: 'top' } };
-    }
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, '审核状态修改记录');
-    XLSX.writeFile(wb, `兴业通道审核状态修改记录_${dayjs().format('YYYYMMDDHHmmss')}.xlsx`, { cellStyles: true });
-    message.success(`已导出 ${rows.length} 条记录`);
+    XLSX.writeFile(wb, `兴业通道审核状态修改记录_${dayjs().format('YYYYMMDDHHmmss')}.xlsx`);
+    message.success(`已导出 ${exportRows.length} 条记录`);
   };
+
+  /** 当前分页展示的数据 */
+  const paginatedData = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredData.slice(start, start + pageSize);
+  }, [filteredData, currentPage, pageSize]);
 
   const columns = [
     {
@@ -340,7 +343,7 @@ const MerchantOperationLog: React.FC = () => {
 
   return (
     <div>
-      <Card style={{ marginBottom: 16 }}>
+      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 mb-4">
         <Space wrap size="large">
           <Space>
             <Text type="secondary">商户名称：</Text>
@@ -398,11 +401,12 @@ const MerchantOperationLog: React.FC = () => {
           </Space>
           <Space>
             <Text type="secondary">操作时间：</Text>
-            <RangePicker
-              locale={zhCN}
-              placeholder={['开始日期', '结束日期']}
-              value={dateRange}
-              onChange={(dates) => setDateRange(dates as [Dayjs | null, Dayjs | null] | null)}
+            <DateRangePicker
+              startDate={dateRange[0] || undefined}
+              endDate={dateRange[1] || undefined}
+              onChange={(start, end) => {
+                setDateRange([start || '', end || '']);
+              }}
             />
           </Space>
           <Button type="primary" icon={<SearchOutlined />} onClick={handleSearch}>
@@ -412,7 +416,7 @@ const MerchantOperationLog: React.FC = () => {
             重置
           </Button>
         </Space>
-      </Card>
+      </div>
 
       <Card
         title={
@@ -423,32 +427,31 @@ const MerchantOperationLog: React.FC = () => {
           </Space>
         }
         extra={
-          <Space>
-            {selectedRowKeys.length > 0 && (
-              <Text type="secondary">已选 {selectedRowKeys.length} 条</Text>
-            )}
-            <Button type="primary" icon={<DownloadOutlined />} onClick={handleExport}>
-              导出
-            </Button>
-          </Space>
+          <Button type="primary" icon={<DownloadOutlined />} onClick={handleExport}>
+            导出
+          </Button>
         }
       >
         <Table
-          dataSource={filteredData}
+          dataSource={paginatedData}
           columns={columns}
           rowKey="id"
-          rowSelection={{
-            selectedRowKeys,
-            onChange: (keys) => setSelectedRowKeys(keys),
-          }}
           locale={{ emptyText: <Empty description="暂无记录" /> }}
-          pagination={{
-            pageSize: 10,
-            showSizeChanger: true,
-            showTotal: (total) => `共 ${total} 条`,
-          }}
+          pagination={false}
           scroll={{ x: 'max-content' }}
         />
+        <div style={{ marginTop: 16, display: 'flex', justifyContent: 'flex-end' }}>
+          <Pagination
+            currentPage={currentPage}
+            pageSize={pageSize}
+            totalItems={filteredData.length}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setCurrentPage(1);
+            }}
+          />
+        </div>
       </Card>
 
       <Modal

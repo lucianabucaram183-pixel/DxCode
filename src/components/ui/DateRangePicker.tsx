@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
@@ -14,6 +14,28 @@ interface DateRangePickerProps {
 export default function DateRangePicker({ startDate, endDate, onChange, placeholder = '请选择日期范围', alignRight, align }: DateRangePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
+  /** 弹窗展开方向：默认向下，下方空间不足时自动向上 */
+  const [popupDir, setPopupDir] = useState<'down' | 'up'>('down');
+  /** fixed 定位坐标，避免 absolute 撑开祖先容器 */
+  const [popupPos, setPopupPos] = useState<{ top?: number; bottom?: number; left?: number; right?: number }>({});
+
+  // 打开时根据触发框视口位置计算 fixed 坐标，同步执行避免闪烁
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    const containerRect = containerRef.current?.getBoundingClientRect();
+    if (!containerRect) return;
+    const isUp = containerRect.bottom + 420 > window.innerHeight - 8;
+    setPopupDir(isUp ? 'up' : 'down');
+    setPopupPos({
+      ...(isUp
+        ? { bottom: window.innerHeight - containerRect.top + 4 }
+        : { top: containerRect.bottom + 4 }),
+      ...(alignRight || align === 'right'
+        ? { right: window.innerWidth - containerRect.right }
+        : { left: containerRect.left }),
+    });
+  }, [isOpen, align, alignRight]);
 
   // Use current date or start date for initial calendar view
   const initialDate = startDate ? new Date(startDate) : new Date();
@@ -34,7 +56,12 @@ export default function DateRangePicker({ startDate, endDate, onChange, placehol
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node) &&
+        popupRef.current &&
+        !popupRef.current.contains(event.target as Node)
+      ) {
         setIsOpen(false);
       }
     };
@@ -221,10 +248,9 @@ export default function DateRangePicker({ startDate, endDate, onChange, placehol
 
       {isOpen && (
         <div
-          className={cn(
-            "absolute z-50 mt-1 bg-white border border-gray-200 shadow-lg rounded-md flex w-[600px]",
-            alignRight || align === 'right' ? "right-0 left-auto" : "left-0 right-auto"
-          )}
+          ref={popupRef}
+          style={{ position: 'fixed', zIndex: 9999, ...popupPos }}
+          className="bg-white border border-gray-200 shadow-lg rounded-md flex w-[600px]"
         >
           {/* Quick Select Sidebar */}
           <div className="w-24 border-r border-gray-100 py-2 flex flex-col">
