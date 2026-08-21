@@ -774,6 +774,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
   // ──────────────────────────────────────────────────────────────────────────
   // Tab 3: 智慧经营商品订单 State (需求 3.1 - 3.5)
   // ──────────────────────────────────────────────────────────────────────────
+  const [recordAppName, setRecordAppName] = useState('');
   const [recordMerchantName, setRecordMerchantName] = useState('');
   const [recordMerchantNo, setRecordMerchantNo] = useState('');
   const [recordInstMchNo, setRecordInstMchNo] = useState('');
@@ -789,6 +790,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
   const [recordInvoiceStatus, setRecordInvoiceStatus] = useState('');
 
   // Temp Filter States
+  const [tempRecordAppName, setTempRecordAppName] = useState('');
   const [tempRecordMerchantName, setTempRecordMerchantName] = useState('');
   const [tempRecordMerchantNo, setTempRecordMerchantNo] = useState('');
   const [tempRecordInstMchNo, setTempRecordInstMchNo] = useState('');
@@ -826,6 +828,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
   const [refundApplyError, setRefundApplyError] = useState('');
 
   const handleSearchRecords = () => {
+    setRecordAppName(tempRecordAppName);
     setRecordMerchantName(tempRecordMerchantName);
     setRecordMerchantNo(tempRecordMerchantNo);
     setRecordInstMchNo(tempRecordInstMchNo);
@@ -843,6 +846,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
   };
 
   const handleResetRecords = () => {
+    setTempRecordAppName('');
     setTempRecordMerchantName('');
     setTempRecordMerchantNo('');
     setTempRecordInstMchNo('');
@@ -857,6 +861,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
     setTempRecordPayStatus('');
     setTempRecordInvoiceStatus('');
 
+    setRecordAppName('');
     setRecordMerchantName('');
     setRecordMerchantNo('');
     setRecordInstMchNo('');
@@ -875,6 +880,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
 
   const filteredRecords = useMemo(() => {
     return records.filter((r) => {
+      if (recordAppName && !(r.appName || '').toLowerCase().includes(recordAppName.toLowerCase())) return false;
       if (recordMerchantName && !r.merchantName.toLowerCase().includes(recordMerchantName.toLowerCase())) return false;
       if (recordMerchantNo && !(r.merchantNo || '').toLowerCase().includes(recordMerchantNo.toLowerCase())) return false;
       if (recordInstMchNo && !(r.institutionMerchantNo || '').toLowerCase().includes(recordInstMchNo.toLowerCase())) return false;
@@ -896,8 +902,11 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
     });
   }, [
     records,
+    recordAppName,
     recordMerchantName,
     recordMerchantNo,
+    recordInstMchNo,
+    recordPaymentDateRange,
     recordSalesmanPhone,
     recordBranch,
     recordOpsCenter,
@@ -927,6 +936,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
   const handleDownloadRecords = () => {
     const headers = [
       '商品订单号',
+      '商品名称',
       '商户名称',
       '聚合商户号',
       '业务员姓名',
@@ -949,6 +959,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
       const remaining = r.paidAmount - (r.refundedAmount || 0);
       return [
         r.id,
+        r.appName || '—',
         r.merchantName,
         r.merchantNo || '—',
         r.salesmanName,
@@ -1596,9 +1607,20 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
             </div>
           </div>
 
-          {/* 需求 3.3: 11个筛选项 + 下载 Excel 按钮 */}
+          {/* 需求 3.3: 12个筛选项 + 下载 Excel 按钮 */}
           <div className="bg-white dark:bg-zinc-900 p-5 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-xs space-y-4 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">商品名称</label>
+                <input
+                  type="text"
+                  value={tempRecordAppName}
+                  onChange={(e) => setTempRecordAppName(e.target.value)}
+                  placeholder="搜索商品名称"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500"
+                />
+              </div>
+
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">商户名称</label>
                 <input
@@ -1787,13 +1809,14 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
             </div>
           </div>
 
-          {/* 需求 3.1 & 3.2: 18列扩展字段表格 */}
+          {/* 需求 3.1 & 3.2: 19列扩展字段表格 */}
           <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 dark:bg-zinc-800/50 text-slate-500 dark:text-zinc-400 font-semibold border-b border-slate-200/80 dark:border-zinc-800">
                   <tr>
                     <th className="px-3.5 py-3.5 whitespace-nowrap">商品订单号</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">商品名称</th>
                     <th className="px-3.5 py-3.5 whitespace-nowrap">商户名称</th>
                     <th className="px-3.5 py-3.5 whitespace-nowrap">聚合商户号</th>
                     <th className="px-3.5 py-3.5 whitespace-nowrap">机构商户号</th>
@@ -1824,6 +1847,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
                     return (
                       <tr key={rec.id} className="hover:bg-slate-50/50 dark:hover:bg-zinc-800/30 transition-colors">
                         <td className="px-3.5 py-3 font-mono font-semibold text-slate-900 dark:text-white whitespace-nowrap">{rec.id}</td>
+                        <td className="px-3.5 py-3 font-bold text-slate-800 dark:text-zinc-200 whitespace-nowrap">{rec.appName || '—'}</td>
                         <td className="px-3.5 py-3 font-bold whitespace-nowrap">{rec.merchantName}</td>
                         <td className="px-3.5 py-3 font-mono text-slate-500 whitespace-nowrap">{rec.merchantNo || '—'}</td>
                         <td className="px-3.5 py-3 font-mono text-slate-500 whitespace-nowrap">{rec.institutionMerchantNo || '—'}</td>

@@ -206,6 +206,24 @@ export default function BankPolicyEditPage() {
 
           <div className="sm:col-span-2">
             <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
+              活动起止日期
+            </label>
+            <DateRangePicker
+              startDate={form.dateRange?.[0] || (form.validityPeriod ? form.validityPeriod.match(/\d{4}-\d{2}-\d{2}/g)?.[0] || '' : '')}
+              endDate={form.dateRange?.[1] || (form.validityPeriod ? form.validityPeriod.match(/\d{4}-\d{2}-\d{2}/g)?.[1] || '' : '')}
+              onChange={(start, end) => {
+                setForm({
+                  ...form,
+                  dateRange: [start, end],
+                  validityPeriod: start && end ? `${start} 至 ${end}` : start ? `${start} 起` : '',
+                });
+              }}
+              placeholder="请选择活动起止日期范围"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
               政策简介说明
             </label>
             <textarea

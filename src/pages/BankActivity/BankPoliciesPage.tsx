@@ -491,6 +491,22 @@ export default function BankPoliciesPage() {
     remarks: '',
   });
 
+  // 解析表单当前起止日期
+  const [formStartDate, formEndDate] = useMemo(() => {
+    if (editForm.dateRange && editForm.dateRange.length === 2 && (editForm.dateRange[0] || editForm.dateRange[1])) {
+      return [editForm.dateRange[0] || '', editForm.dateRange[1] || ''];
+    }
+    if (editForm.validityPeriod) {
+      const matches = editForm.validityPeriod.match(/\d{4}-\d{2}-\d{2}/g);
+      if (matches && matches.length >= 2) {
+        return [matches[0], matches[1]];
+      } else if (matches && matches.length === 1) {
+        return [matches[0], ''];
+      }
+    }
+    return ['', ''];
+  }, [editForm.validityPeriod, editForm.dateRange]);
+
   // 2. 打开新增抽屉（默认内容全为空，每个字段自己填写）
   const handleOpenCreateDrawer = () => {
     setEditTargetId(null);
@@ -506,6 +522,7 @@ export default function BankPoliciesPage() {
       tags: [],
       introduction: '',
       validityPeriod: '',
+      dateRange: ['', ''],
       effectiveTimeDesc: '',
       subsidyType: '',
       subsidyRateMethod: '',
@@ -525,6 +542,9 @@ export default function BankPoliciesPage() {
     setEditTargetId(policy.id);
     const parsedCities = policy.cities || (policy.city ? policy.city.split(/[,，、 ]+/).filter(Boolean) : []);
     const parsedChannels = policy.channels || (policy.channel ? policy.channel.split(/[,，、 ]+/).filter(Boolean) : []);
+    const dateMatches = (policy.validityPeriod || '').match(/\d{4}-\d{2}-\d{2}/g);
+    const parsedStartDate = policy.dateRange?.[0] || (dateMatches && dateMatches[0]) || '';
+    const parsedEndDate = policy.dateRange?.[1] || (dateMatches && dateMatches[1]) || '';
 
     setEditForm({
       activityName: policy.activityName || '',
@@ -537,7 +557,8 @@ export default function BankPoliciesPage() {
       status: (policy.status || '未开始') as any,
       tags: policy.tags || (policy.bankActivityTag ? [policy.bankActivityTag] : []),
       introduction: policy.introduction || '',
-      validityPeriod: policy.validityPeriod || '',
+      dateRange: [parsedStartDate, parsedEndDate],
+      validityPeriod: policy.validityPeriod || (parsedStartDate && parsedEndDate ? `${parsedStartDate} 至 ${parsedEndDate}` : ''),
       effectiveTimeDesc: policy.effectiveTimeDesc || '',
       subsidyType: policy.subsidyType || '',
       subsidyRateMethod: policy.subsidyRateMethod || '',
@@ -1829,12 +1850,18 @@ export default function BankPoliciesPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-slate-700 dark:text-zinc-300 mb-1 font-medium">活动起止日期</label>
-                    <input
-                      type="text"
-                      value={editForm.validityPeriod || ''}
-                      onChange={(e) => setEditForm({ ...editForm, validityPeriod: e.target.value })}
-                      placeholder="如：2026-06-01 至 2026-08-31"
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-800 rounded-xl border border-slate-200 dark:border-zinc-700 outline-none focus:ring-2 focus:ring-primary-500 font-mono text-xs"
+                    <DateRangePicker
+                      startDate={formStartDate}
+                      endDate={formEndDate}
+                      onChange={(start, end) => {
+                        const period = start && end ? `${start} 至 ${end}` : start ? `${start} 起` : '';
+                        setEditForm({
+                          ...editForm,
+                          validityPeriod: period,
+                          dateRange: [start, end],
+                        });
+                      }}
+                      placeholder="请选择活动起止日期范围"
                     />
                   </div>
                   <div>

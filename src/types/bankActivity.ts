@@ -181,31 +181,37 @@ export interface ActivityTagItem {
 }
 
 export interface HistorySubsidyPeriod {
-  subsidyCycleStartTime: string;
-  subsidyCycleEndTime: string;
-  subsidyEffectiveTime: string;
-  currentCycleTotalQuota: string;
-  currentCycleUsedQuota: string;
+  id?: string;
+  subsidyCycleStartTime: string; // 补贴周期起始时间
+  subsidyEffectiveTime: string; // 商户补贴生效时间
+  subsidyCycleEndTime: string; // 补贴周期结束时间
+  currentCycleTotalQuota: string; // 当期总额度
+  currentCycleUsedQuota: string; // 当期使用额度
 }
 
 export interface MerchantSubsidyItem {
   id: string;
   key: string;
-  thirdPartyMerchantNo: string; // 第三方商户号
+  thirdPartyMerchantNo: string; // 三方商户号
   merchantName: string; // 商户名称
-  channel?: string; // 所属通道
-  activityTag?: string; // 活动标签
-  merchantStatus: 'normal' | 'abnormal'; // 商户状态
-  team?: string; // 所属团队
-  battalionCommander?: string; // 所属营长
-  companyCommander?: string; // 所属连长
-  subsidyCycleStartTime: string; // 补贴周期开始时间
-  subsidyCycleEndTime: string; // 补贴周期结束时间
-  merchantParticipationTime: string; // 商户参与补贴时间
-  currentCycleTotalQuota: string; // 当前周期总额度
-  currentCycleRemainingQuota: string; // 当前周期剩余额度
-  salespersonName: string; // 业务员姓名
-  salespersonAccount: string; // 业务员账号
+  channel: string; // 所属通道 (国通, 银盛, 拉卡拉, 乐刷, 易生, 富友, 中投, 兴业自收单)
+  subsidyCycleStartTime: string; // 补贴周期起始
+  subsidyCycleEndTime: string; // 补贴周期结束
+  subsidyEffectiveTime: string; // 商户补贴生效 (商户活动生效时间)
+  currentCycleTotalQuota: string; // 周期总额度
+  currentCycleRemainingQuota: string; // 周期剩余额度
+  activityTag: string; // 活动标签
+  merchantStatus: 'normal' | 'cleared' | 'migrated' | string; // 商户状态 (正常 / 已清除)
+  subsidyStatus: 'active' | 'inactive' | 'pending' | string; // 商户补贴状态 (生效中 / 失效 / 未生效)
+  team: string; // 团队
+  battalionCommander?: string; // 营长
+  companyCommander?: string; // 连长
+  salespersonName: string; // 所属业务员
+  salespersonPhone?: string; // 业务员手机号
+  salespersonAccount?: string; // 业务员账号
+  updateMethod: '文件导入' | 'API接口获取' | '人工调整' | string; // 更新方式
+  updateTime?: string; // 更新时间
+  merchantParticipationTime?: string; // 参与时间兼容字段
   historySubsidy?: HistorySubsidyPeriod[]; // 历史补贴记录
 }
 

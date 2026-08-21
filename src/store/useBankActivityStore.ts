@@ -45,6 +45,10 @@ interface BankActivityState {
     rows: Array<{ thirdPartyMerchantNo: string; channel?: string; newTotalQuota: string; reason?: string }>,
     operator?: string
   ) => { updatedCount: number; mismatchedCount: number; previewList: SubsidyPreviewItem[] };
+  batchImportSubsidyFiles: (
+    files: Array<{ fileName: string; channel: string; rowCount?: number; customItems?: Partial<MerchantSubsidyItem>[] }>,
+    operator?: string
+  ) => { successCount: number; failCount: number; totalCount: number; message: string };
 
   // ─── 5. 额度包变更记录 ───
   quotaRecords: QuotaChangeRecord[];
@@ -660,35 +664,74 @@ const INITIAL_TAGS: ActivityTagItem[] = [
 // 初始商户补贴
 const INITIAL_SUBSIDIES: MerchantSubsidyItem[] = [
   {
+    id: 'SUB_000',
+    key: 'SUB_000',
+    thirdPartyMerchantNo: 'LS882019004',
+    merchantName: '永辉超市（望京店）',
+    channel: '乐刷',
+    subsidyCycleStartTime: '2026-03-01',
+    subsidyCycleEndTime: '2026-08-31',
+    subsidyEffectiveTime: '2026-03-01 00:00',
+    currentCycleTotalQuota: '60000.00',
+    currentCycleRemainingQuota: '23000.00',
+    activityTag: '品牌联名',
+    merchantStatus: 'cleared',
+    subsidyStatus: 'active',
+    team: '华东二区',
+    battalionCommander: '赵营长',
+    companyCommander: '孙连长',
+    salespersonName: '李小红',
+    salespersonPhone: '13800002222',
+    salespersonAccount: '13800002222',
+    updateMethod: '文件导入',
+    updateTime: '2026-08-20 14:00:00',
+    historySubsidy: [
+      {
+        id: 'HP_001',
+        subsidyCycleStartTime: '2022-01-01',
+        subsidyEffectiveTime: '2022-01-15',
+        subsidyCycleEndTime: '2022-12-31',
+        currentCycleTotalQuota: '4000.00',
+        currentCycleUsedQuota: '4000.00',
+      },
+    ],
+  },
+  {
     id: 'SUB_001',
     key: 'SUB_001',
-    thirdPartyMerchantNo: '848100294819001',
+    thirdPartyMerchantNo: 'GT662019001',
     merchantName: '郑州市金水区豫味轩餐饮店',
     channel: '国通',
+    subsidyCycleStartTime: '2026-08-01',
+    subsidyCycleEndTime: '2026-08-31',
+    subsidyEffectiveTime: '2026-08-01 09:30',
+    currentCycleTotalQuota: '2000.00',
+    currentCycleRemainingQuota: '1430.50',
     activityTag: '新客立减',
     merchantStatus: 'normal',
+    subsidyStatus: 'active',
     team: '华中运营一部',
     battalionCommander: '李振华',
     companyCommander: '陈大勇',
-    subsidyCycleStartTime: '2026-08-01',
-    subsidyCycleEndTime: '2026-08-31',
-    merchantParticipationTime: '2026-08-11 09:30:00',
-    currentCycleTotalQuota: '2000.00',
-    currentCycleRemainingQuota: '1430.50',
     salespersonName: '张晓峰',
+    salespersonPhone: '13911112233',
     salespersonAccount: 'zhangxf01',
+    updateMethod: 'API接口获取',
+    updateTime: '2026-08-21 08:30:00',
     historySubsidy: [
       {
+        id: 'HP_002',
         subsidyCycleStartTime: '2026-07-01',
-        subsidyCycleEndTime: '2026-07-31',
         subsidyEffectiveTime: '2026-07-01 00:00:00',
+        subsidyCycleEndTime: '2026-07-31',
         currentCycleTotalQuota: '2000.00',
         currentCycleUsedQuota: '1890.20',
       },
       {
+        id: 'HP_003',
         subsidyCycleStartTime: '2026-06-01',
-        subsidyCycleEndTime: '2026-06-30',
         subsidyEffectiveTime: '2026-06-01 00:00:00',
+        subsidyCycleEndTime: '2026-06-30',
         currentCycleTotalQuota: '1500.00',
         currentCycleUsedQuota: '1500.00',
       },
@@ -697,46 +740,64 @@ const INITIAL_SUBSIDIES: MerchantSubsidyItem[] = [
   {
     id: 'SUB_002',
     key: 'SUB_002',
-    thirdPartyMerchantNo: '822300192847102',
-    merchantName: '洛阳市涧西区盛世家电城',
+    thirdPartyMerchantNo: 'YS822300192',
+    merchantName: '洛阳市盛世家电城',
     channel: '易生',
+    subsidyCycleStartTime: '2026-08-01',
+    subsidyCycleEndTime: '2026-08-31',
+    subsidyEffectiveTime: '2026-08-01 00:00',
+    currentCycleTotalQuota: '5000.00',
+    currentCycleRemainingQuota: '3850.00',
     activityTag: '中信银行绿色家电惠民补贴',
     merchantStatus: 'normal',
+    subsidyStatus: 'active',
     team: '华中运营二部',
     battalionCommander: '李振华',
     companyCommander: '郭海军',
-    subsidyCycleStartTime: '2026-08-01',
-    subsidyCycleEndTime: '2026-08-31',
-    merchantParticipationTime: '2026-08-12 10:15:00',
-    currentCycleTotalQuota: '5000.00',
-    currentCycleRemainingQuota: '3850.00',
     salespersonName: '赵立强',
+    salespersonPhone: '13500007788',
     salespersonAccount: 'zhaolq02',
-    historySubsidy: [],
+    updateMethod: '文件导入',
+    updateTime: '2026-08-20 16:30:00',
+    historySubsidy: [
+      {
+        id: 'HP_004',
+        subsidyCycleStartTime: '2026-01-01',
+        subsidyEffectiveTime: '2026-01-10',
+        subsidyCycleEndTime: '2026-06-30',
+        currentCycleTotalQuota: '3000.00',
+        currentCycleUsedQuota: '2800.00',
+      },
+    ],
   },
   {
     id: 'SUB_003',
     key: 'SUB_003',
-    thirdPartyMerchantNo: '855200192837482',
+    thirdPartyMerchantNo: 'YS8552001928',
     merchantName: '武汉市江汉区楚风日用百货商行',
     channel: '银盛',
+    subsidyCycleStartTime: '2026-08-01',
+    subsidyCycleEndTime: '2026-08-31',
+    subsidyEffectiveTime: '2026-08-01 10:00',
+    currentCycleTotalQuota: '800.00',
+    currentCycleRemainingQuota: '520.00',
     activityTag: '汉口银行小微商户纾困补贴',
     merchantStatus: 'normal',
+    subsidyStatus: 'active',
     team: '华中长江战队',
     battalionCommander: '李振华',
     companyCommander: '高德民',
-    subsidyCycleStartTime: '2026-08-01',
-    subsidyCycleEndTime: '2026-08-31',
-    merchantParticipationTime: '2026-08-14 15:30:00',
-    currentCycleTotalQuota: '800.00',
-    currentCycleRemainingQuota: '520.00',
     salespersonName: '吴敏',
+    salespersonPhone: '13700003344',
     salespersonAccount: 'wumin04',
+    updateMethod: 'API接口获取',
+    updateTime: '2026-08-21 09:00:00',
     historySubsidy: [
       {
+        id: 'HP_005',
         subsidyCycleStartTime: '2026-07-01',
-        subsidyCycleEndTime: '2026-07-31',
         subsidyEffectiveTime: '2026-07-01 00:00:00',
+        subsidyCycleEndTime: '2026-07-31',
         currentCycleTotalQuota: '800.00',
         currentCycleUsedQuota: '785.40',
       },
@@ -745,21 +806,97 @@ const INITIAL_SUBSIDIES: MerchantSubsidyItem[] = [
   {
     id: 'SUB_004',
     key: 'SUB_004',
-    thirdPartyMerchantNo: '877300192837465',
+    thirdPartyMerchantNo: 'LKL877300192',
     merchantName: '成都市锦江区蜀韵川味火锅店',
     channel: '拉卡拉',
+    subsidyCycleStartTime: '2026-08-01',
+    subsidyCycleEndTime: '2026-08-31',
+    subsidyEffectiveTime: '2026-08-01 12:00',
+    currentCycleTotalQuota: '-',
+    currentCycleRemainingQuota: '-',
     activityTag: '成都农商行天府美食消费券',
     merchantStatus: 'normal',
+    subsidyStatus: 'active',
     team: '西南大区运营部',
     battalionCommander: '李振华',
     companyCommander: '徐东升',
+    salespersonName: '黄雅婷',
+    salespersonPhone: '13600005566',
+    salespersonAccount: 'huangyt06',
+    updateMethod: 'API接口获取',
+    updateTime: '2026-08-21 10:00:00',
+    historySubsidy: [],
+  },
+  {
+    id: 'SUB_005',
+    key: 'SUB_005',
+    thirdPartyMerchantNo: 'FY992100341',
+    merchantName: '西安市大雁塔古韵茶庄',
+    channel: '富友',
     subsidyCycleStartTime: '2026-08-01',
     subsidyCycleEndTime: '2026-08-31',
-    merchantParticipationTime: '2026-08-16 17:10:00',
-    currentCycleTotalQuota: '3000.00',
-    currentCycleRemainingQuota: '2100.00',
-    salespersonName: '黄雅婷',
-    salespersonAccount: 'huangyt06',
+    subsidyEffectiveTime: '2026-08-01 00:00',
+    currentCycleTotalQuota: '3500.00',
+    currentCycleRemainingQuota: '1200.00',
+    activityTag: '秦农银行古城美食惠民季',
+    merchantStatus: 'cleared',
+    subsidyStatus: 'inactive',
+    team: '西北大区运营部',
+    battalionCommander: '周建国',
+    companyCommander: '王少平',
+    salespersonName: '周倩',
+    salespersonPhone: '13400008899',
+    salespersonAccount: 'zhouqian08',
+    updateMethod: '文件导入',
+    updateTime: '2026-08-19 11:00:00',
+    historySubsidy: [],
+  },
+  {
+    id: 'SUB_006',
+    key: 'SUB_006',
+    thirdPartyMerchantNo: 'ZT771029481',
+    merchantName: '广州市天河区悦享咖啡厅',
+    channel: '中投',
+    subsidyCycleStartTime: '2026-07-15',
+    subsidyCycleEndTime: '2026-10-15',
+    subsidyEffectiveTime: '2026-07-15 00:00',
+    currentCycleTotalQuota: '12000.00',
+    currentCycleRemainingQuota: '8600.00',
+    activityTag: '品牌联名',
+    merchantStatus: 'normal',
+    subsidyStatus: 'active',
+    team: '华南大区运营部',
+    battalionCommander: '张建军',
+    companyCommander: '刘伟',
+    salespersonName: '陈丽',
+    salespersonPhone: '13811223344',
+    salespersonAccount: 'chenli09',
+    updateMethod: '文件导入',
+    updateTime: '2026-08-18 15:20:00',
+    historySubsidy: [],
+  },
+  {
+    id: 'SUB_007',
+    key: 'SUB_007',
+    thirdPartyMerchantNo: 'CIB662019482',
+    merchantName: '福州市鼓楼区闽味海鲜大排档',
+    channel: '兴业自收单',
+    subsidyCycleStartTime: '2026-06-01',
+    subsidyCycleEndTime: '2026-12-31',
+    subsidyEffectiveTime: '2026-06-01 00:00',
+    currentCycleTotalQuota: '25000.00',
+    currentCycleRemainingQuota: '14200.00',
+    activityTag: '浦发银行文旅商圈专项满减',
+    merchantStatus: 'normal',
+    subsidyStatus: 'active',
+    team: '华东二区',
+    battalionCommander: '赵营长',
+    companyCommander: '孙连长',
+    salespersonName: '李小红',
+    salespersonPhone: '13800002222',
+    salespersonAccount: '13800002222',
+    updateMethod: '文件导入',
+    updateTime: '2026-08-15 14:00:00',
     historySubsidy: [],
   },
 ];
@@ -1229,6 +1366,103 @@ export const useBankActivityStore = create<BankActivityState>()(
         return { updatedCount, mismatchedCount, previewList };
       },
 
+      batchImportSubsidyFiles: (files, operator = 'admin') => {
+        const now = formatNow();
+        let totalSuccess = 0;
+        let totalFail = 0;
+        const currentSubsidies = [...get().subsidies];
+
+        files.forEach((fileConfig) => {
+          if (!fileConfig.fileName || !fileConfig.channel) return;
+          if (fileConfig.customItems && fileConfig.customItems.length > 0) {
+            fileConfig.customItems.forEach((item) => {
+              if (item.thirdPartyMerchantNo) {
+                const idx = currentSubsidies.findIndex((s) => s.thirdPartyMerchantNo === item.thirdPartyMerchantNo);
+                if (idx >= 0) {
+                  currentSubsidies[idx] = {
+                    ...currentSubsidies[idx],
+                    ...item,
+                    channel: fileConfig.channel,
+                    updateMethod: '文件导入',
+                    updateTime: now,
+                  };
+                  totalSuccess++;
+                } else {
+                  currentSubsidies.push({
+                    id: `SUB_IMP_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                    key: `SUB_IMP_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                    thirdPartyMerchantNo: item.thirdPartyMerchantNo,
+                    merchantName: item.merchantName || '导入商户',
+                    channel: fileConfig.channel,
+                    subsidyCycleStartTime: item.subsidyCycleStartTime || '2026-08-01',
+                    subsidyCycleEndTime: item.subsidyCycleEndTime || '2026-08-31',
+                    subsidyEffectiveTime: item.subsidyEffectiveTime || '2026-08-01 00:00',
+                    currentCycleTotalQuota: item.currentCycleTotalQuota || '5000.00',
+                    currentCycleRemainingQuota: item.currentCycleRemainingQuota || '3500.00',
+                    activityTag: item.activityTag || '品牌联名',
+                    merchantStatus: item.merchantStatus || 'normal',
+                    subsidyStatus: item.subsidyStatus || 'active',
+                    team: item.team || '华东二区',
+                    battalionCommander: item.battalionCommander || '赵营长',
+                    companyCommander: item.companyCommander || '孙连长',
+                    salespersonName: item.salespersonName || '李小红',
+                    salespersonPhone: item.salespersonPhone || '13800002222',
+                    salespersonAccount: item.salespersonAccount || '13800002222',
+                    updateMethod: '文件导入',
+                    updateTime: now,
+                    historySubsidy: item.historySubsidy || [],
+                  });
+                  totalSuccess++;
+                }
+              } else {
+                totalFail++;
+              }
+            });
+          } else {
+            const simulatedSuccess = Math.floor(Math.random() * 30) + 45;
+            const simulatedFail = Math.floor(Math.random() * 3) + 1;
+            totalSuccess += simulatedSuccess;
+            totalFail += simulatedFail;
+
+            for (let i = 0; i < Math.min(simulatedSuccess, 2); i++) {
+              const randNo = `${fileConfig.channel.toUpperCase().slice(0, 2)}${Math.floor(10000000 + Math.random() * 90000000)}`;
+              currentSubsidies.unshift({
+                id: `SUB_IMP_${Date.now()}_${i}`,
+                key: `SUB_IMP_${Date.now()}_${i}`,
+                thirdPartyMerchantNo: randNo,
+                merchantName: `${fileConfig.channel}直联合作优质商户${i + 1}店`,
+                channel: fileConfig.channel,
+                subsidyCycleStartTime: '2026-08-01',
+                subsidyCycleEndTime: '2026-08-31',
+                subsidyEffectiveTime: '2026-08-01 00:00',
+                currentCycleTotalQuota: `${(Math.floor(Math.random() * 50) + 10) * 1000}.00`,
+                currentCycleRemainingQuota: `${(Math.floor(Math.random() * 20) + 5) * 1000}.00`,
+                activityTag: '品牌联名',
+                merchantStatus: 'normal',
+                subsidyStatus: 'active',
+                team: '华东二区',
+                battalionCommander: '赵营长',
+                companyCommander: '孙连长',
+                salespersonName: '李小红',
+                salespersonPhone: '13800002222',
+                salespersonAccount: '13800002222',
+                updateMethod: '文件导入',
+                updateTime: now,
+                historySubsidy: [],
+              });
+            }
+          }
+        });
+
+        set({ subsidies: currentSubsidies });
+        return {
+          successCount: totalSuccess,
+          failCount: totalFail,
+          totalCount: totalSuccess + totalFail,
+          message: `导入完成：成功 ${totalSuccess} 条，失败 ${totalFail} 条`,
+        };
+      },
+
       // ─── 5. 额度包流水记录 ───
       addQuotaRecord: (record) => {
         const now = formatNow();
@@ -1245,7 +1479,7 @@ export const useBankActivityStore = create<BankActivityState>()(
       },
     }),
     {
-      name: 'dxcl_bank_activity_storage_v8',
+      name: 'dxcl_bank_activity_storage_v9',
     }
   )
 );
