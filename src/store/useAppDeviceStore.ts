@@ -99,6 +99,9 @@ export interface ActivationRecord {
   merchantName: string; // 商户名称
   merchantNo: string; // 聚合商户号
   institutionMerchantNo?: string; // 机构商户号 (新增)
+  thirdPartyOrderNo?: string; // 三方订单号
+  legalPerson?: string; // 商户法人
+  settlePerson?: string; // 商户结算人
   salesmanName: string; // 业务员姓名
   salesmanPhone: string; // 业务员账号
   branchName: string; // 所属分公司
@@ -260,6 +263,9 @@ const initialRecords: ActivationRecord[] = [
     merchantName: '快乐柠檬加盟店',
     merchantNo: '3732832837238328',
     institutionMerchantNo: 'INST-MCH-88001',
+    thirdPartyOrderNo: 'TP-20260625-9001',
+    legalPerson: '张建国',
+    settlePerson: '张建国',
     salesmanName: '张伟',
     salesmanPhone: '13812345678',
     branchName: '华东分公司',
@@ -283,6 +289,9 @@ const initialRecords: ActivationRecord[] = [
     merchantName: '华联超市便利店',
     merchantNo: '8093692581470369',
     institutionMerchantNo: 'INST-MCH-88002',
+    thirdPartyOrderNo: 'TP-20260629-9002',
+    legalPerson: '刘秀英',
+    settlePerson: '王海滨',
     salesmanName: '王强',
     salesmanPhone: '13711112222',
     branchName: '华北分公司',
@@ -305,6 +314,10 @@ const initialRecords: ActivationRecord[] = [
     id: 'ORD-20260115-003',
     merchantName: '蜀香阁火锅店',
     merchantNo: '8092468135790246',
+    institutionMerchantNo: 'INST-MCH-88003',
+    thirdPartyOrderNo: 'TP-20260115-9003',
+    legalPerson: '陈大明',
+    settlePerson: '陈大明',
     salesmanName: '张伟',
     salesmanPhone: '13812345678',
     branchName: '华东分公司',
@@ -326,6 +339,10 @@ const initialRecords: ActivationRecord[] = [
     id: 'ORD-20250601-004',
     merchantName: '佳美便利店',
     merchantNo: '8091472583690147',
+    institutionMerchantNo: 'INST-MCH-88004',
+    thirdPartyOrderNo: 'TP-20250601-9004',
+    legalPerson: '赵志刚',
+    settlePerson: '赵志刚',
     salesmanName: '李娜',
     salesmanPhone: '13987654321',
     branchName: '华南分公司',

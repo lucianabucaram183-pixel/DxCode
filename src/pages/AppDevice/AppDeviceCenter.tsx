@@ -778,6 +778,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
   const [recordMerchantName, setRecordMerchantName] = useState('');
   const [recordMerchantNo, setRecordMerchantNo] = useState('');
   const [recordInstMchNo, setRecordInstMchNo] = useState('');
+  const [recordThirdPartyOrderNo, setRecordThirdPartyOrderNo] = useState('');
   const [recordPaymentDateRange, setRecordPaymentDateRange] = useState({ startDate: '', endDate: '' });
   const [recordSalesmanPhone, setRecordSalesmanPhone] = useState('');
   const [recordBranch, setRecordBranch] = useState('');
@@ -794,6 +795,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
   const [tempRecordMerchantName, setTempRecordMerchantName] = useState('');
   const [tempRecordMerchantNo, setTempRecordMerchantNo] = useState('');
   const [tempRecordInstMchNo, setTempRecordInstMchNo] = useState('');
+  const [tempRecordThirdPartyOrderNo, setTempRecordThirdPartyOrderNo] = useState('');
   const [tempRecordPaymentDateRange, setTempRecordPaymentDateRange] = useState({ startDate: '', endDate: '' });
   const [tempRecordSalesmanPhone, setTempRecordSalesmanPhone] = useState('');
   const [tempRecordBranch, setTempRecordBranch] = useState('');
@@ -832,6 +834,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
     setRecordMerchantName(tempRecordMerchantName);
     setRecordMerchantNo(tempRecordMerchantNo);
     setRecordInstMchNo(tempRecordInstMchNo);
+    setRecordThirdPartyOrderNo(tempRecordThirdPartyOrderNo);
     setRecordPaymentDateRange(tempRecordPaymentDateRange);
     setRecordSalesmanPhone(tempRecordSalesmanPhone);
     setRecordBranch(tempRecordBranch);
@@ -850,6 +853,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
     setTempRecordMerchantName('');
     setTempRecordMerchantNo('');
     setTempRecordInstMchNo('');
+    setTempRecordThirdPartyOrderNo('');
     setTempRecordPaymentDateRange({ startDate: '', endDate: '' });
     setTempRecordSalesmanPhone('');
     setTempRecordBranch('');
@@ -865,6 +869,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
     setRecordMerchantName('');
     setRecordMerchantNo('');
     setRecordInstMchNo('');
+    setRecordThirdPartyOrderNo('');
     setRecordPaymentDateRange({ startDate: '', endDate: '' });
     setRecordSalesmanPhone('');
     setRecordBranch('');
@@ -884,6 +889,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
       if (recordMerchantName && !r.merchantName.toLowerCase().includes(recordMerchantName.toLowerCase())) return false;
       if (recordMerchantNo && !(r.merchantNo || '').toLowerCase().includes(recordMerchantNo.toLowerCase())) return false;
       if (recordInstMchNo && !(r.institutionMerchantNo || '').toLowerCase().includes(recordInstMchNo.toLowerCase())) return false;
+      if (recordThirdPartyOrderNo && !(r.thirdPartyOrderNo || '').toLowerCase().includes(recordThirdPartyOrderNo.toLowerCase())) return false;
       const payTime = r.paymentTime || r.activationTime || '';
       if (recordPaymentDateRange.startDate && payTime < recordPaymentDateRange.startDate) return false;
       if (recordPaymentDateRange.endDate && payTime > recordPaymentDateRange.endDate + ' 23:59:59') return false;
@@ -906,6 +912,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
     recordMerchantName,
     recordMerchantNo,
     recordInstMchNo,
+    recordThirdPartyOrderNo,
     recordPaymentDateRange,
     recordSalesmanPhone,
     recordBranch,
@@ -945,6 +952,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
       '所属运营中心',
       '所属团队',
       '支付单号',
+      '三方订单号',
       '支付渠道',
       '支付方式',
       '支付状态',
@@ -968,6 +976,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
         r.opsCenterName || '—',
         r.teamName || '—',
         r.payOrderNo || '—',
+        r.thirdPartyOrderNo || '—',
         r.payChannel || '国通',
         r.payMethod || '微信',
         r.payStatus || '支付成功',
@@ -1010,10 +1019,11 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
     setIsOver180Days(isOver);
     setRefundApplyMethod(isOver ? 'offline' : 'online');
 
-    // 默认商户收款银行卡数据
+    // 默认商户收款银行卡数据: 收款账户名默认读取商户的结算人名称 (或法人)
     setBankName('招商银行深圳分行光谷支行');
     setBankCardNo('6214830199882211');
-    setAccountName(rec.merchantName || '商户主体卡号');
+    const defaultAccountName = rec.settlePerson || rec.legalPerson || rec.merchantName || '';
+    setAccountName(defaultAccountName);
     setContactPhone(rec.salesmanPhone || '13800138000');
 
     setRefundApplyReason('');
@@ -1021,7 +1031,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
     setRefundApplyModalOpen(true);
   };
 
-  // 需求 3.5: 提交退款申请（校验退款金额与线下退款银行卡必填项）
+  // 需求 3.5: 提交退款申请（校验退款金额与线下退款银行卡必填项，以及收款账户名与商户结算人/法人一致性）
   const handleConfirmRefundApply = () => {
     if (!refundApplyRecord) return;
     const remaining = refundApplyRecord.paidAmount - (refundApplyRecord.refundedAmount || 0);
@@ -1040,6 +1050,18 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
     if (refundApplyMethod === 'offline') {
       if (!bankName.trim() || !bankCardNo.trim() || !accountName.trim() || !contactPhone.trim()) {
         setRefundApplyError('线下退款必须填写真实完整的开户银行、银行卡号、账户名与联系电话！');
+        return;
+      }
+
+      // 校验读取的法人/结算人 和 填写的收款账户名 是否一致
+      const trimmedAccountName = accountName.trim();
+      const validNames = [
+        (refundApplyRecord.settlePerson || '').trim(),
+        (refundApplyRecord.legalPerson || '').trim(),
+      ].filter(Boolean);
+
+      if (validNames.length > 0 && !validNames.includes(trimmedAccountName)) {
+        setRefundApplyError('收款账户名和商户结算人/法人信息不一致，请修改后重新提交');
         return;
       }
     }
@@ -1655,6 +1677,17 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
               </div>
 
               <div>
+                <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">三方订单号</label>
+                <input
+                  type="text"
+                  value={tempRecordThirdPartyOrderNo}
+                  onChange={(e) => setTempRecordThirdPartyOrderNo(e.target.value)}
+                  placeholder="搜索三方订单号"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 font-mono"
+                />
+              </div>
+
+              <div>
                 <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">支付时间</label>
                 <DateRangePicker
                   startDate={tempRecordPaymentDateRange.startDate}
@@ -1809,7 +1842,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
             </div>
           </div>
 
-          {/* 需求 3.1 & 3.2: 19列扩展字段表格 */}
+          {/* 需求 3.1 & 3.2: 20列扩展字段表格 */}
           <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
@@ -1826,6 +1859,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
                     <th className="px-3.5 py-3.5 whitespace-nowrap">所属运营中心</th>
                     <th className="px-3.5 py-3.5 whitespace-nowrap">所属团队</th>
                     <th className="px-3.5 py-3.5 whitespace-nowrap">支付单号</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">三方订单号</th>
                     <th className="px-3.5 py-3.5 whitespace-nowrap">支付渠道</th>
                     <th className="px-3.5 py-3.5 whitespace-nowrap">支付方式</th>
                     <th className="px-3.5 py-3.5 whitespace-nowrap">支付状态</th>
@@ -1857,6 +1891,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
                         <td className="px-3.5 py-3 text-slate-600 whitespace-nowrap">{rec.opsCenterName || '—'}</td>
                         <td className="px-3.5 py-3 font-semibold text-primary-600 whitespace-nowrap">{rec.teamName || '—'}</td>
                         <td className="px-3.5 py-3 font-mono text-slate-500 text-[11px] whitespace-nowrap">{rec.payOrderNo || '—'}</td>
+                        <td className="px-3.5 py-3 font-mono text-slate-500 text-[11px] whitespace-nowrap">{rec.thirdPartyOrderNo || '—'}</td>
                         <td className="px-3.5 py-3 font-semibold whitespace-nowrap">{rec.payChannel || '国通'}</td>
                         <td className="px-3.5 py-3 font-semibold whitespace-nowrap">{rec.payMethod || '微信'}</td>
                         <td className="px-3.5 py-3 whitespace-nowrap">
@@ -2082,12 +2117,15 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
               <div><span className="text-slate-500">商户名称：</span>{recordDetailModalItem.merchantName}</div>
               <div><span className="text-slate-500">聚合商户号：</span>{recordDetailModalItem.merchantNo || '—'}</div>
               <div><span className="text-slate-500">机构商户号：</span>{recordDetailModalItem.institutionMerchantNo || '—'}</div>
+              <div><span className="text-slate-500">商户法人：</span>{recordDetailModalItem.legalPerson || '—'}</div>
+              <div><span className="text-slate-500">商户结算人：</span>{recordDetailModalItem.settlePerson || '—'}</div>
               <div><span className="text-slate-500">业务员姓名：</span>{recordDetailModalItem.salesmanName}</div>
               <div><span className="text-slate-500">业务员账号：</span>{recordDetailModalItem.salesmanPhone}</div>
               <div><span className="text-slate-500">所属分公司：</span>{recordDetailModalItem.branchName || '—'}</div>
               <div><span className="text-slate-500">所属运营中心：</span>{recordDetailModalItem.opsCenterName || '—'}</div>
               <div><span className="text-slate-500">所属团队：</span>{recordDetailModalItem.teamName || '—'}</div>
               <div><span className="text-slate-500">支付单号：</span>{recordDetailModalItem.payOrderNo || '—'}</div>
+              <div><span className="text-slate-500">三方订单号：</span>{recordDetailModalItem.thirdPartyOrderNo || '—'}</div>
               <div><span className="text-slate-500">支付渠道：</span>{recordDetailModalItem.payChannel || '国通'}</div>
               <div><span className="text-slate-500">支付方式：</span>{recordDetailModalItem.payMethod || '微信'}</div>
               <div><span className="text-slate-500">支付状态：</span>{recordDetailModalItem.payStatus || '支付成功'}</div>
@@ -2231,8 +2269,13 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
 
               {refundApplyMethod === 'offline' && (
                 <div className="p-3.5 bg-blue-50/60 dark:bg-blue-950/30 rounded-xl border border-blue-200 dark:border-blue-800 space-y-3 animate-in fade-in duration-150">
-                  <div className="font-bold text-blue-900 dark:text-blue-300 text-xs flex items-center gap-1">
-                    <CreditCard size={14} /> 线下退款打款银行卡账户信息
+                  <div className="flex flex-wrap items-center justify-between gap-1 pb-1 border-b border-blue-200/60 dark:border-blue-800/60">
+                    <div className="font-bold text-blue-900 dark:text-blue-300 text-xs flex items-center gap-1">
+                      <CreditCard size={14} /> 线下退款打款银行卡账户信息
+                    </div>
+                    <div className="text-[11px] text-slate-600 dark:text-zinc-300 font-normal">
+                      商户法人/结算人: <span className="font-bold text-blue-700 dark:text-blue-300 font-mono">{refundApplyRecord.settlePerson === refundApplyRecord.legalPerson || !refundApplyRecord.legalPerson ? (refundApplyRecord.settlePerson || refundApplyRecord.legalPerson || '—') : `${refundApplyRecord.legalPerson}（法人）/ ${refundApplyRecord.settlePerson}（结算人）`}</span>
+                    </div>
                   </div>
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
