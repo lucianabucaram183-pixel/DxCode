@@ -12,9 +12,10 @@ interface MultiSelectProps {
   onChange: (value: string[]) => void;
   placeholder?: string;
   searchable?: boolean;
+  disabled?: boolean;
 }
 
-export default function MultiSelect({ options, value, onChange, placeholder = '请选择', searchable = false }: MultiSelectProps) {
+export default function MultiSelect({ options, value, onChange, placeholder = '请选择', searchable = false, disabled = false }: MultiSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
@@ -71,10 +72,12 @@ export default function MultiSelect({ options, value, onChange, placeholder = '�
   return (
     <div className="relative text-xs" ref={containerRef}>
       <div
-        className={`flex items-center justify-between w-full border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-1.5 min-h-[34px] bg-slate-50 dark:bg-zinc-800 cursor-pointer transition-all hover:border-primary-400 focus-within:border-primary-500 focus-within:ring-2 focus-within:ring-primary-500/20 ${
-          isOpen ? 'ring-2 ring-primary-500/20 border-primary-500' : ''
-        }`}
-        onClick={() => setIsOpen(!isOpen)}
+        className={`flex items-center justify-between w-full border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-1.5 min-h-[34px] bg-slate-50 dark:bg-zinc-800 transition-all ${
+          disabled
+            ? 'opacity-50 cursor-not-allowed'
+            : 'cursor-pointer hover:border-primary-400 focus-within:border-primary-500 focus-within:ring-2 focus-within:ring-primary-500/20'
+        } ${isOpen ? 'ring-2 ring-primary-500/20 border-primary-500' : ''}`}
+        onClick={() => { if (!disabled) setIsOpen(!isOpen); }}
       >
         <div className="flex flex-wrap gap-1.5 items-center flex-1 pr-2 overflow-hidden">
           {selectedOptions.length > 0 ? (

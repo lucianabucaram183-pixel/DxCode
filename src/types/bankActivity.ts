@@ -150,6 +150,7 @@ export interface ActivityTagItem {
   supportedChannel: string; // 支持通道 (单选: 国通, 易生, 银盛, 乐刷, 富友, 拉卡拉, 中投, 兴业自收单)
   channelActivityCode?: string; // 通道活动编号
   headOfficeBankCode?: string; // 总行联行号
+  bankBranches?: string[]; // 银行合作分行 (多选)
   isZhongyuanBank: boolean; // 是否中原银行活动
   isNeedAdditionalInfo?: boolean; // 是否需要附加信息 (是/否)
   isExportConfig?: boolean; // 活动导出字段配置 (是/否)
