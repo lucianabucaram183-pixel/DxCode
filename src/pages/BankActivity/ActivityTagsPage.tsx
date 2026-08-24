@@ -1947,8 +1947,15 @@ export default function ActivityTagsPage() {
                     />
                     {(() => {
                       const branches = tagFormData.bankBranches || [];
-                      if (branches.length <= 1) return null;
+                      if (branches.length === 0) return null;
                       const provinces = new Set(branches.map((b) => getBranchProvince(b)).filter(Boolean));
+                      if (provinces.size === 1) {
+                        return (
+                          <span className="text-[11px] text-slate-400 mt-1 block">
+                            所属省份：{Array.from(provinces)[0]}
+                          </span>
+                        );
+                      }
                       if (provinces.size > 1) {
                         return (
                           <span className="text-[11px] text-amber-500 mt-1 block">
