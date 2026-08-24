@@ -326,12 +326,21 @@ const getBranchProvince = (branchName: string): string | undefined => {
   return undefined;
 };
 
-// 从标签名称中解析所属省份（标签名称含「某某（省份）」字样，如「平安银行青岛（山东）」）
+// 从标签名称中解析所属省份
+// 支持两种格式：
+//   1. 标签名称含「（省份）」字样，如「平安银行青岛（山东）」→ 山东
+//   2. 标签名称含城市名，如「平安银行青岛分行」→ 由城市映射反推山东
 const getTagNameProvince = (tagName: string): string | undefined => {
+  if (!tagName) return undefined;
+  // 1. 优先从括号中提取省份
   const m = tagName.match(/（([^（）]+)）/);
   if (m) return m[1];
   const m2 = tagName.match(/\(([^()]+)\)/);
   if (m2) return m2[1];
+  // 2. 从城市名反推省份
+  for (const [city, province] of Object.entries(CITY_TO_PROVINCE)) {
+    if (tagName.includes(city)) return province;
+  }
   return undefined;
 };
 
