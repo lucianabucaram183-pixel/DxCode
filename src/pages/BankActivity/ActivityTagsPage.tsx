@@ -257,6 +257,74 @@ const CHANNEL_OPTIONS = [
   { value: '兴业自收单', label: '兴业自收单' },
 ];
 
+// 银行合作分行数据源（来自「商户进件码表说明」分行编码表）
+const BANK_PARTNER_BRANCH_OPTIONS = [
+  { value: '平安银行青岛分行', label: '平安银行青岛分行' },
+  { value: '平安银行海口分行', label: '平安银行海口分行' },
+  { value: '平安银行杭州分行', label: '平安银行杭州分行' },
+  { value: '平安银行广州分行', label: '平安银行广州分行' },
+  { value: '平安银行福州分行', label: '平安银行福州分行' },
+  { value: '平安银行大连分行', label: '平安银行大连分行' },
+  { value: '平安银行南昌分行', label: '平安银行南昌分行' },
+  { value: '平安银行惠州分行', label: '平安银行惠州分行' },
+  { value: '平安银行合肥分行', label: '平安银行合肥分行' },
+  { value: '平安银行佛山分行', label: '平安银行佛山分行' },
+  { value: '平安银行北京分行', label: '平安银行北京分行' },
+  { value: '平安银行石家庄分行', label: '平安银行石家庄分行' },
+  { value: '平安银行泉州分行', label: '平安银行泉州分行' },
+  { value: '平安银行南宁分行', label: '平安银行南宁分行' },
+  { value: '平安银行厦门分行', label: '平安银行厦门分行' },
+  { value: '平安银行宁波分行', label: '平安银行宁波分行' },
+  { value: '平安银行深圳分行', label: '平安银行深圳分行' },
+  { value: '平安银行温州分行', label: '平安银行温州分行' },
+  { value: '平安银行西安分行', label: '平安银行西安分行' },
+  { value: '平安银行上海分行', label: '平安银行上海分行' },
+  { value: '平安银行珠海分行', label: '平安银行珠海分行' },
+  { value: '平安银行东莞分行', label: '平安银行东莞分行' },
+  { value: '平安银行长沙分行', label: '平安银行长沙分行' },
+  { value: '平安银行重庆分行', label: '平安银行重庆分行' },
+  { value: '平安银行太原分行', label: '平安银行太原分行' },
+  { value: '平安银行武汉分行', label: '平安银行武汉分行' },
+  { value: '平安银行呼和浩特分行', label: '平安银行呼和浩特分行' },
+  { value: '平安银行天津分行', label: '平安银行天津分行' },
+  { value: '平安银行南京分行', label: '平安银行南京分行' },
+  { value: '平安银行贵阳分行', label: '平安银行贵阳分行' },
+  { value: '平安银行济南分行', label: '平安银行济南分行' },
+  { value: '平安银行郑州分行', label: '平安银行郑州分行' },
+  { value: '平安银行中山分行', label: '平安银行中山分行' },
+  { value: '平安银行昆明分行', label: '平安银行昆明分行' },
+  { value: '平安银行沈阳分行', label: '平安银行沈阳分行' },
+  { value: '平安银行成都分行', label: '平安银行成都分行' },
+  { value: '乌鲁木齐分行', label: '乌鲁木齐分行' },
+  { value: '平安银行兰州分行', label: '平安银行兰州分行' },
+  { value: '哈尔滨分行', label: '哈尔滨分行' },
+  { value: '平安银行长春分行', label: '平安银行长春分行' },
+  { value: '平安银行银川分行', label: '平安银行银川分行' },
+  { value: '平安银行红河分行', label: '平安银行红河分行' },
+  { value: '平安银行苏州分行', label: '平安银行苏州分行' },
+];
+
+// 城市 → 省份映射（用于校验所选分行是否同属一省）
+const CITY_TO_PROVINCE: Record<string, string> = {
+  青岛: '山东省', 海口: '海南省', 杭州: '浙江省', 广州: '广东省', 福州: '福建省',
+  大连: '辽宁省', 南昌: '江西省', 惠州: '广东省', 合肥: '安徽省', 佛山: '广东省',
+  北京: '北京市', 石家庄: '河北省', 泉州: '福建省', 南宁: '广西', 厦门: '福建省',
+  宁波: '浙江省', 深圳: '广东省', 温州: '浙江省', 西安: '陕西省', 上海: '上海市',
+  珠海: '广东省', 东莞: '广东省', 长沙: '湖南省', 重庆: '重庆市', 太原: '山西省',
+  武汉: '湖北省', 呼和浩特: '内蒙古', 天津: '天津市', 南京: '江苏省', 贵阳: '贵州省',
+  济南: '山东省', 郑州: '河南省', 中山: '广东省', 昆明: '云南省', 沈阳: '辽宁省',
+  成都: '四川省', 乌鲁木齐: '新疆', 兰州: '甘肃省', 哈尔滨: '黑龙江省', 长春: '吉林省',
+  银川: '宁夏', 红河: '云南省', 苏州: '江苏省',
+};
+
+// 从分行名称中解析所属省份
+const getBranchProvince = (branchName: string): string | undefined => {
+  for (const [city, province] of Object.entries(CITY_TO_PROVINCE)) {
+    if (branchName.includes(city)) return province;
+  }
+  return undefined;
+};
+
 // 筛选状态可选项
 const STATUS_FILTER_OPTIONS = [
   { value: '', label: '全部状态' },
@@ -633,6 +701,7 @@ export default function ActivityTagsPage() {
     supportedChannel: '国通',
     channelActivityCode: '',
     headOfficeBankCode: '',
+    bankBranches: [],
     isZhongyuanBank: false,
     isNeedAdditionalInfo: true,
     isExportConfig: false,
@@ -739,6 +808,7 @@ export default function ActivityTagsPage() {
       supportedChannel: '国通',
       channelActivityCode: '',
       headOfficeBankCode: '',
+      bankBranches: [],
       isZhongyuanBank: false,
       isNeedAdditionalInfo: true,
       isExportConfig: false,
@@ -774,6 +844,7 @@ export default function ActivityTagsPage() {
       accountTypes: tag.accountTypes ? [...tag.accountTypes] : ['对公', '对私法人'],
       settlementCycles: tag.settlementCycles ? [...tag.settlementCycles] : ['T1', 'D1'],
       region: tag.region ? [...tag.region] : [],
+      bankBranches: tag.bankBranches ? [...tag.bankBranches] : [],
       customFields: tag.customFields ? tag.customFields.map((f) => ({ ...f })) : [],
     });
     setIsTagModalOpen(true);
@@ -1861,6 +1932,32 @@ export default function ActivityTagsPage() {
                       className="w-full px-3.5 py-2 bg-slate-50 dark:bg-zinc-800 rounded-xl border border-slate-200 dark:border-zinc-700 outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 text-xs font-mono transition-all placeholder:text-slate-400"
                     />
                     <span className="text-[11px] text-slate-400 mt-1 block">支持输入多个，以 | 分隔</span>
+                  </div>
+
+                  {/* 银行合作分行 (多选) */}
+                  <div className="sm:col-span-2">
+                    <label className="block text-slate-700 dark:text-zinc-300 mb-1.5 font-medium">
+                      银行合作分行
+                    </label>
+                    <MultiSelect
+                      options={BANK_PARTNER_BRANCH_OPTIONS}
+                      value={tagFormData.bankBranches || []}
+                      onChange={(vals) => setTagFormData({ ...tagFormData, bankBranches: vals })}
+                      placeholder="请选择银行合作分行（可多选）"
+                    />
+                    {(() => {
+                      const branches = tagFormData.bankBranches || [];
+                      if (branches.length <= 1) return null;
+                      const provinces = new Set(branches.map((b) => getBranchProvince(b)).filter(Boolean));
+                      if (provinces.size > 1) {
+                        return (
+                          <span className="text-[11px] text-amber-500 mt-1 block">
+                            注意：所选分行跨 {provinces.size} 个省份（{Array.from(provinces).join('、')}），请确认标签适用范围。
+                          </span>
+                        );
+                      }
+                      return null;
+                    })()}
                   </div>
 
                   {/* 是否中原银行活动 (MD3 Radio) */}
