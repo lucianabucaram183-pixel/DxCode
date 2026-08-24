@@ -1,0 +1,848 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import {
+  DeviceDepositRecordItem,
+  DeviceDepositStatistics,
+  RefundMethodOption,
+  RefundTypeOption,
+} from '../types/deviceDeposit';
+
+export interface ApplyRefundPayload {
+  refundType: RefundTypeOption;
+  refundMethod: RefundMethodOption;
+  refundReason: string;
+  applicant?: string;
+  bankName?: string;
+  bankCardNo?: string;
+  accountName?: string;
+  contactPhone?: string;
+  advanceTeamName?: string;
+  advanceAmount?: number;
+  advanceVoucher?: string;
+  advanceReason?: string;
+}
+
+interface DeviceDepositState {
+  records: DeviceDepositRecordItem[];
+
+  // Actions
+  applyRefund: (
+    id: string,
+    payload: ApplyRefundPayload
+  ) => { success: boolean; message: string };
+
+  // 财务审核 Actions
+  approveRefund: (id: string, auditor: string, opinion?: string) => { success: boolean; message: string };
+  rejectRefund: (id: string, auditor: string, opinion: string) => { success: boolean; message: string };
+  batchApproveRefund: (ids: string[], auditor: string, opinion?: string) => { approvedCount: number };
+  batchRejectRefund: (ids: string[], auditor: string, opinion: string) => { rejectedCount: number };
+
+  calculateStatistics: (recordsList: DeviceDepositRecordItem[]) => DeviceDepositStatistics;
+}
+
+// ─── Initial High-fidelity Mock Records (30+ items) ─────────────────────────
+const initialRecords: DeviceDepositRecordItem[] = [
+  {
+    id: 'DDR-20260801-001',
+    duoxinbaoAccount: 'DXB13800138001',
+    duoxinbaoNickname: '快乐柠檬万达店',
+    deviceSn: 'SN-YS-88001',
+    deviceType: '碰一下云音箱',
+    payChannel: '易生通道',
+    thirdPartyOrderNo: 'YS-PAY-202608010001',
+    merchantOrderNo: 'MO-20260801-1001',
+    merchantNo: '8093692581470001',
+    merchantName: '快乐柠檬（万达店）',
+    merchantPhone: '13812340001',
+    payMethod: '微信',
+    payTime: '2026-08-01 10:15:30', // ≤ 180 天
+    payAmount: 299.00,
+    payStatus: '支付成功',
+    salesmanAccount: '13800138000',
+    salesmanName: '张明峰',
+    branchOffice: '广东分公司',
+    opsCenter: '深圳运营中心',
+    teamName: '华南先锋团队',
+    policyName: '2026全省微小商户拓客补贴政策',
+    auditStatus: '待审核',
+    refundStatus: '未退款',
+    refundType: '常规退款',
+    refundMethod: '线上退款',
+    refundReason: '商户合同期满退还音箱，申请线上原路退回押金',
+    refundApplyTime: '2026-08-20 14:30:00',
+    refundApplicant: '张明峰',
+    isDeviceUnbound: true,
+    payerOpenid: 'wx_openid_98765432001',
+    legalPersonName: '张建国',
+    bankName: '中国工商银行郑州金水支行',
+    bankCardNo: '6222021234567890123',
+    accountName: '张建国',
+    contactPhone: '13812340001',
+  },
+  {
+    id: 'DDR-20260115-002', // 超过 180 天测试记录
+    duoxinbaoAccount: 'DXB13800138002',
+    duoxinbaoNickname: '蜀香阁火锅店',
+    deviceSn: 'SN-GT-88002',
+    deviceType: '华智融云音响',
+    payChannel: '国通通道',
+    thirdPartyOrderNo: 'GT-PAY-202601150002',
+    merchantOrderNo: 'MO-20260115-1002',
+    merchantNo: '8093692581470002',
+    merchantName: '蜀香阁老火锅（正弘城店）',
+    merchantPhone: '13812340002',
+    payMethod: '支付宝',
+    payTime: '2026-01-15 11:20:15', // > 180 天
+    payAmount: 399.00,
+    payStatus: '支付成功',
+    salesmanAccount: '13612345678',
+    salesmanName: '周美玲',
+    branchOffice: '河南分公司',
+    opsCenter: '郑州运营中心',
+    teamName: '华中精英团队',
+    policyName: '2026餐饮行业商户优选政策',
+    auditStatus: '待审核',
+    refundStatus: '未退款',
+    refundType: '常规退款',
+    refundMethod: '线下退款',
+    refundReason: '缴费超过180天无法线上原路退回，商户申请打款至法人结算银行卡',
+    refundApplyTime: '2026-08-21 09:15:20',
+    refundApplicant: '周美玲',
+    isDeviceUnbound: true,
+    payerOpenid: 'alipay_uid_20880002',
+    legalPersonName: '李蜀香',
+    bankName: '中国建设银行郑州花园路支行',
+    bankCardNo: '6217001234567890333',
+    accountName: '李蜀香',
+    contactPhone: '13812340002',
+  },
+  {
+    id: 'DDR-20260801-003',
+    duoxinbaoAccount: 'DXB13800138003',
+    duoxinbaoNickname: '百果园生鲜超市',
+    deviceSn: 'SN-CJ-88003',
+    deviceType: '哆鑫宝碰码牌',
+    payChannel: '畅捷通道',
+    thirdPartyOrderNo: 'CJ-PAY-202608010003',
+    merchantOrderNo: 'MO-20260801-1003',
+    merchantNo: '8093692581470003',
+    merchantName: '百果园生鲜（花园路店）',
+    merchantPhone: '13812340003',
+    payMethod: '微信',
+    payTime: '2026-08-01 14:05:40',
+    payAmount: 199.00,
+    payStatus: '已退款',
+    salesmanAccount: '1763931429',
+    salesmanName: '苏晓东',
+    branchOffice: '上海分公司',
+    opsCenter: '华东运营中心',
+    teamName: '华东雷霆团队',
+    policyName: '2026连锁便利店扶持政策',
+    auditStatus: '审核通过',
+    refundStatus: '已退款',
+    refundType: '常规退款',
+    refundReason: '商户门店升级换新设备，押金按流程全额原路退还',
+    refundMethod: '线上退款',
+    isDeviceUnbound: true,
+    payerOpenid: 'wx_openid_98765432003',
+    refundApplyTime: '2026-08-05 09:30:00',
+    refundApplicant: '苏晓东',
+    auditor: '刘风管',
+    auditTime: '2026-08-05 11:00:00',
+    auditOpinion: '设备已核验入库，同意原路退还押金。',
+    refundAmount: 199.00,
+    refundTime: '2026-08-05 11:05:22',
+    legalPersonName: '王百果',
+    bankName: '招商银行郑州农业路支行',
+    bankCardNo: '6225881234567890444',
+    accountName: '王百果',
+    contactPhone: '13812340003',
+  },
+  {
+    id: 'DDR-20260802-004',
+    duoxinbaoAccount: 'DXB13800138004',
+    duoxinbaoNickname: '蜜雪冰城西区店',
+    deviceSn: 'SN-YS-88004',
+    deviceType: '扫码王',
+    payChannel: '易生通道',
+    thirdPartyOrderNo: 'YS-PAY-202608020004',
+    merchantOrderNo: 'MO-20260802-1004',
+    merchantNo: '8093692581470004',
+    merchantName: '蜜雪冰城（西区旗舰店）',
+    merchantPhone: '13812340004',
+    payMethod: '云闪付',
+    payTime: '2026-08-02 09:45:10',
+    payAmount: 299.00,
+    payStatus: '支付成功',
+    salesmanAccount: '15045678901',
+    salesmanName: '王大壮',
+    branchOffice: '黑龙江分公司',
+    opsCenter: '哈尔滨运营中心',
+    teamName: '北方战友团队',
+    policyName: '2026新茶饮专属立减返佣方案',
+    auditStatus: '待审核',
+    refundStatus: '未退款',
+    refundType: '团队垫付',
+    advanceTeamName: '北方战友团队',
+    advanceAmount: 299.00,
+    advanceVoucher: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=60',
+    advanceReason: '商户合同到期退回机具，团队先行全额垫付服务费，申请财务线下结算至团队公户',
+    refundReason: '商户合同到期退回机具，团队已先行垫付',
+    refundMethod: '线下退款',
+    isDeviceUnbound: true,
+    payerOpenid: 'union_uid_620004',
+    refundApplyTime: '2026-08-22 16:20:00',
+    refundApplicant: '王大壮',
+    legalPersonName: '张蜜雪',
+    bankName: '招商银行郑州东风路支行',
+    bankCardNo: '6225881234567899999',
+    accountName: '郑州北方战友信息技术有限公司',
+    contactPhone: '15045678901',
+  },
+  {
+    id: 'DDR-20260802-005',
+    duoxinbaoAccount: 'DXB13800138005',
+    duoxinbaoNickname: '老街坊面馆',
+    deviceSn: 'SN-GT-88005',
+    deviceType: '碰一下',
+    payChannel: '国通通道',
+    thirdPartyOrderNo: 'GT-PAY-202608020005',
+    merchantOrderNo: 'MO-20260802-1005',
+    merchantNo: '8093692581470005',
+    merchantName: '老街坊传统牛肉面馆',
+    merchantPhone: '13812340005',
+    payMethod: '微信',
+    payTime: '2026-08-02 12:30:00',
+    payAmount: 199.00,
+    payStatus: '支付成功',
+    salesmanAccount: '13988887777',
+    salesmanName: '陈志远',
+    branchOffice: '四川分公司',
+    opsCenter: '成都运营中心',
+    teamName: '西南领航团队',
+    policyName: '2026全省微小商户拓客补贴政策',
+    auditStatus: '审核通过',
+    refundStatus: '未退款',
+    isDeviceUnbound: false,
+    payerOpenid: 'wx_openid_98765432005',
+    legalPersonName: '赵老街',
+    bankName: '中国银行郑州未来路支行',
+    bankCardNo: '6216611234567890666',
+    accountName: '赵老街',
+    contactPhone: '13812340005',
+  },
+  {
+    id: 'DDR-20251210-006', // 超过 180 天测试记录
+    duoxinbaoAccount: 'DXB13800138006',
+    duoxinbaoNickname: '瑞幸咖啡中原店',
+    deviceSn: 'SN-CJ-88006',
+    deviceType: '碰一下云音箱',
+    payChannel: '畅捷通道',
+    thirdPartyOrderNo: 'CJ-PAY-202512100006',
+    merchantOrderNo: 'MO-20251210-1006',
+    merchantNo: '8093692581470006',
+    merchantName: '瑞幸咖啡（中原科技城店）',
+    merchantPhone: '13812340006',
+    payMethod: '微信',
+    payTime: '2025-12-10 08:30:18', // 超过 180 天
+    payAmount: 299.00,
+    payStatus: '支付成功',
+    salesmanAccount: '13800138000',
+    salesmanName: '张明峰',
+    branchOffice: '广东分公司',
+    opsCenter: '深圳运营中心',
+    teamName: '华南先锋团队',
+    policyName: '2026餐饮行业商户优选政策',
+    auditStatus: '审核通过',
+    refundStatus: '未退款',
+    isDeviceUnbound: false,
+    payerOpenid: 'wx_openid_98765432006',
+    legalPersonName: '钱瑞幸',
+    bankName: '交通银行郑州桐柏路支行',
+    bankCardNo: '6222621234567890777',
+    accountName: '钱瑞幸',
+    contactPhone: '13812340006',
+  },
+  {
+    id: 'DDR-20260803-007',
+    duoxinbaoAccount: 'DXB13800138007',
+    duoxinbaoNickname: '良品铺子旗舰店',
+    deviceSn: 'SN-GT-88007',
+    deviceType: '扫码王',
+    payChannel: '国通通道',
+    thirdPartyOrderNo: 'GT-PAY-202608030007',
+    merchantOrderNo: 'MO-20260803-1007',
+    merchantNo: '8093692581470007',
+    merchantName: '良品铺子（二七万达店）',
+    merchantPhone: '13812340007',
+    payMethod: '支付宝',
+    payTime: '2026-08-03 15:40:22',
+    payAmount: 399.00,
+    payStatus: '已退款',
+    salesmanAccount: '13612345678',
+    salesmanName: '周美玲',
+    branchOffice: '河南分公司',
+    opsCenter: '郑州运营中心',
+    teamName: '华中精英团队',
+    policyName: '2026连锁便利店扶持政策',
+    auditStatus: '审核通过',
+    refundStatus: '已退款',
+    refundType: '常规退款',
+    refundReason: '商户业务转型退还扫码设备，设备完好原路返还押金',
+    refundMethod: '线上退款',
+    isDeviceUnbound: true,
+    payerOpenid: 'alipay_uid_20880007',
+    refundApplyTime: '2026-08-07 10:15:00',
+    refundApplicant: '周美玲',
+    auditor: '赵审计',
+    auditTime: '2026-08-07 13:45:00',
+    auditOpinion: '核对原交易单号一致，准予退款',
+    refundAmount: 399.00,
+    refundTime: '2026-08-07 13:50:11',
+    legalPersonName: '孙良品',
+    bankName: '中信银行郑州分行营业部',
+    bankCardNo: '6226961234567890888',
+    accountName: '孙良品',
+    contactPhone: '13812340007',
+  },
+  {
+    id: 'DDR-20260804-008',
+    duoxinbaoAccount: 'DXB13800138008',
+    duoxinbaoNickname: '绝味鸭脖南阳路店',
+    deviceSn: 'SN-WX-88008',
+    deviceType: '哆鑫宝碰码牌',
+    payChannel: '微信通道',
+    thirdPartyOrderNo: 'WX-PAY-202608040008',
+    merchantOrderNo: 'MO-20260804-1008',
+    merchantNo: '8093692581470008',
+    merchantName: '绝味鸭脖（南阳路专卖店）',
+    merchantPhone: '13812340008',
+    payMethod: '微信',
+    payTime: '2026-08-04 16:10:00',
+    payAmount: 199.00,
+    payStatus: '支付成功',
+    salesmanAccount: '1763931429',
+    salesmanName: '苏晓东',
+    branchOffice: '上海分公司',
+    opsCenter: '华东运营中心',
+    teamName: '华东雷霆团队',
+    policyName: '2026全省微小商户拓客补贴政策',
+    auditStatus: '审核通过',
+    refundStatus: '未退款',
+    isDeviceUnbound: false,
+    payerOpenid: 'wx_openid_98765432008',
+    legalPersonName: '周绝味',
+    bankName: '中国民生银行郑州分行',
+    bankCardNo: '6226221234567890999',
+    accountName: '周绝味',
+    contactPhone: '13812340008',
+  },
+  {
+    id: 'DDR-20260804-009',
+    duoxinbaoAccount: 'DXB13800138009',
+    duoxinbaoNickname: '永辉超市生鲜便利',
+    deviceSn: 'SN-GTCAS-88009',
+    deviceType: '碰一下',
+    payChannel: '国通收银台',
+    thirdPartyOrderNo: 'GTCAS-PAY-202608040009',
+    merchantOrderNo: 'MO-20260804-1009',
+    merchantNo: '8093692581470009',
+    merchantName: '永辉超市便利店（郑东新区店）',
+    merchantPhone: '13812340009',
+    payMethod: '支付宝',
+    payTime: '2026-08-04 17:50:33',
+    payAmount: 299.00,
+    payStatus: '支付成功',
+    salesmanAccount: '15045678901',
+    salesmanName: '王大壮',
+    branchOffice: '黑龙江分公司',
+    opsCenter: '哈尔滨运营中心',
+    teamName: '北方战友团队',
+    policyName: '2026商超收银台提效补贴政策',
+    auditStatus: '审核通过',
+    refundStatus: '未退款',
+    isDeviceUnbound: false,
+    payerOpenid: 'alipay_uid_20880009',
+    legalPersonName: '吴永辉',
+    bankName: '兴业银行郑州经开区支行',
+    bankCardNo: '6229081234567890111',
+    accountName: '吴永辉',
+    contactPhone: '13812340009',
+  },
+  {
+    id: 'DDR-20260805-010',
+    duoxinbaoAccount: 'DXB13800138010',
+    duoxinbaoNickname: '老北京炸酱面',
+    deviceSn: 'SN-YS-88010',
+    deviceType: '碰一下云音箱',
+    payChannel: '易生通道',
+    thirdPartyOrderNo: 'YS-PAY-202608050010',
+    merchantOrderNo: 'MO-20260805-1010',
+    merchantNo: '8093692581470010',
+    merchantName: '正宗老北京炸酱面馆',
+    merchantPhone: '13812340010',
+    payMethod: '微信',
+    payTime: '2026-08-05 11:15:20',
+    payAmount: 299.00,
+    payStatus: '待支付',
+    salesmanAccount: '13988887777',
+    salesmanName: '陈志远',
+    branchOffice: '四川分公司',
+    opsCenter: '成都运营中心',
+    teamName: '西南领航团队',
+    policyName: '2026餐饮行业商户优选政策',
+    auditStatus: '待审核',
+    refundStatus: '未退款',
+    isDeviceUnbound: false,
+    legalPersonName: '郑京华',
+    bankName: '华夏银行郑州分行',
+    bankCardNo: '6226361234567890222',
+    accountName: '郑京华',
+    contactPhone: '13812340010',
+  },
+  {
+    id: 'DDR-20260805-011',
+    duoxinbaoAccount: 'DXB13800138011',
+    duoxinbaoNickname: '华莱士汉堡店',
+    deviceSn: 'SN-GT-88011',
+    deviceType: '华智融云音响',
+    payChannel: '国通通道',
+    thirdPartyOrderNo: 'GT-PAY-202608050011',
+    merchantOrderNo: 'MO-20260805-1011',
+    merchantNo: '8093692581470011',
+    merchantName: '华莱士快餐（金水路店）',
+    merchantPhone: '13812340011',
+    payMethod: '微信',
+    payTime: '2026-08-05 12:45:00',
+    payAmount: 399.00,
+    payStatus: '支付成功',
+    salesmanAccount: '13800138000',
+    salesmanName: '张明峰',
+    branchOffice: '广东分公司',
+    opsCenter: '深圳运营中心',
+    teamName: '华南先锋团队',
+    policyName: '2026全省微小商户拓客补贴政策',
+    auditStatus: '审核通过',
+    refundStatus: '未退款',
+    isDeviceUnbound: false,
+    payerOpenid: 'wx_openid_98765432011',
+    legalPersonName: '冯华莱',
+    bankName: '广发银行郑州分行',
+    bankCardNo: '6225681234567890333',
+    accountName: '冯华莱',
+    contactPhone: '13812340011',
+  },
+  {
+    id: 'DDR-20260806-012',
+    duoxinbaoAccount: 'DXB13800138012',
+    duoxinbaoNickname: '正新鸡排嵩山路店',
+    deviceSn: 'SN-CJ-88012',
+    deviceType: '哆鑫宝碰码牌',
+    payChannel: '畅捷通道',
+    thirdPartyOrderNo: 'CJ-PAY-202608060012',
+    merchantOrderNo: 'MO-20260806-1012',
+    merchantNo: '8093692581470012',
+    merchantName: '正新鸡排（嵩山路专卖店）',
+    merchantPhone: '13812340012',
+    payMethod: '支付宝',
+    payTime: '2026-08-06 18:20:10',
+    payAmount: 199.00,
+    payStatus: '已退款',
+    salesmanAccount: '13612345678',
+    salesmanName: '周美玲',
+    branchOffice: '河南分公司',
+    opsCenter: '郑州运营中心',
+    teamName: '华中精英团队',
+    policyName: '2026新茶饮专属立减返佣方案',
+    auditStatus: '审核通过',
+    refundStatus: '已退款',
+    refundType: '常规退款',
+    refundReason: '商户搬迁关店，设备完成注销与回库验收',
+    refundMethod: '线下退款',
+    isDeviceUnbound: true,
+    payerOpenid: 'alipay_uid_20880012',
+    refundApplyTime: '2026-08-08 09:10:00',
+    refundApplicant: '周美玲',
+    auditor: '刘风管',
+    auditTime: '2026-08-08 11:30:00',
+    auditOpinion: '线下打款凭据已核销',
+    refundAmount: 199.00,
+    refundTime: '2026-08-08 14:00:00',
+    legalPersonName: '陈正新',
+    bankName: '中国光大银行郑州分行',
+    bankCardNo: '6226601234567890444',
+    accountName: '陈正新',
+    contactPhone: '13812340012',
+  },
+  {
+    id: 'DDR-20260806-013',
+    duoxinbaoAccount: 'DXB13800138013',
+    duoxinbaoNickname: '好想你红枣专卖店',
+    deviceSn: 'SN-YS-88013',
+    deviceType: '碰一下云音箱',
+    payChannel: '易生通道',
+    thirdPartyOrderNo: 'YS-PAY-202608060013',
+    merchantOrderNo: 'MO-20260806-1013',
+    merchantNo: '8093692581470013',
+    merchantName: '好想你高端红枣专营店',
+    merchantPhone: '13812340013',
+    payMethod: '微信',
+    payTime: '2026-08-06 19:10:45',
+    payAmount: 299.00,
+    payStatus: '支付成功',
+    salesmanAccount: '1763931429',
+    salesmanName: '苏晓东',
+    branchOffice: '上海分公司',
+    opsCenter: '华东运营中心',
+    teamName: '华东雷霆团队',
+    policyName: '2026连锁便利店扶持政策',
+    auditStatus: '审核通过',
+    refundStatus: '未退款',
+    isDeviceUnbound: false,
+    payerOpenid: 'wx_openid_98765432013',
+    legalPersonName: '韩枣园',
+    bankName: '平安银行郑州分行',
+    bankCardNo: '6229381234567890555',
+    accountName: '韩枣园',
+    contactPhone: '13812340013',
+  },
+  {
+    id: 'DDR-20260807-014',
+    duoxinbaoAccount: 'DXB13800138014',
+    duoxinbaoNickname: '书亦烧仙草文化路店',
+    deviceSn: 'SN-GT-88014',
+    deviceType: '扫码王',
+    payChannel: '国通通道',
+    thirdPartyOrderNo: 'GT-PAY-202608070014',
+    merchantOrderNo: 'MO-20260807-1014',
+    merchantNo: '8093692581470014',
+    merchantName: '书亦烧仙草（文化路分店）',
+    merchantPhone: '13812340014',
+    payMethod: '微信',
+    payTime: '2026-08-07 14:15:30',
+    payAmount: 399.00,
+    payStatus: '取消支付',
+    salesmanAccount: '15045678901',
+    salesmanName: '王大壮',
+    branchOffice: '黑龙江分公司',
+    opsCenter: '哈尔滨运营中心',
+    teamName: '北方战友团队',
+    policyName: '2026新茶饮专属立减返佣方案',
+    auditStatus: '审核驳回',
+    refundStatus: '未退款',
+    refundType: '常规退款',
+    refundMethod: '线上退款',
+    refundReason: '商户机具遗失申请全额退还押金',
+    refundApplyTime: '2026-08-10 11:20:00',
+    refundApplicant: '王大壮',
+    auditor: '赵审计',
+    auditTime: '2026-08-10 14:00:00',
+    auditOpinion: '商户机具遗失未回库验收，不符合押金退还政策，予以驳回',
+    isDeviceUnbound: false,
+    legalPersonName: '杨仙草',
+    bankName: '上海浦东发展银行郑州分行',
+    bankCardNo: '6222201234567890666',
+    accountName: '杨仙草',
+    contactPhone: '13812340014',
+  },
+  {
+    id: 'DDR-20260807-015',
+    duoxinbaoAccount: 'DXB13800138015',
+    duoxinbaoNickname: '巴奴毛肚火锅经三路店',
+    deviceSn: 'SN-CJ-88015',
+    deviceType: '碰一下云音箱',
+    payChannel: '畅捷通道',
+    thirdPartyOrderNo: 'CJ-PAY-202608070015',
+    merchantOrderNo: 'MO-20260807-1015',
+    merchantNo: '8093692581470015',
+    merchantName: '巴奴毛肚火锅（经三路旗舰店）',
+    merchantPhone: '13812340015',
+    payMethod: '云闪付',
+    payTime: '2026-08-07 18:40:00',
+    payAmount: 299.00,
+    payStatus: '支付成功',
+    salesmanAccount: '13988887777',
+    salesmanName: '陈志远',
+    branchOffice: '四川分公司',
+    opsCenter: '成都运营中心',
+    teamName: '西南领航团队',
+    policyName: '2026餐饮行业商户优选政策',
+    auditStatus: '审核通过',
+    refundStatus: '未退款',
+    isDeviceUnbound: false,
+    payerOpenid: 'union_uid_620015',
+    legalPersonName: '杜毛肚',
+    bankName: '招商银行郑州东风路支行',
+    bankCardNo: '6225881234567890777',
+    accountName: '杜毛肚',
+    contactPhone: '13812340015',
+  }
+];
+
+export const useDeviceDepositStore = create<DeviceDepositState>()(
+  persist(
+    (set, get) => ({
+      records: initialRecords,
+
+      applyRefund: (id, payload) => {
+        const { records } = get();
+        const target = records.find((r) => r.id === id);
+        if (!target) {
+          return { success: false, message: '未找到该笔押金记录！' };
+        }
+        if (target.refundStatus === '已退款') {
+          return { success: false, message: '该记录已完成退款，不可重复申请！' };
+        }
+
+        const reason = payload.refundReason.trim();
+        if (reason.length < 5) {
+          return { success: false, message: '退款原因字数必须不少于5个字！' };
+        }
+
+        // 线下退款校验
+        if (payload.refundMethod === '线下退款') {
+          if (!payload.accountName || !payload.accountName.trim()) {
+            return { success: false, message: payload.refundType === '团队垫付' ? '团队垫付请填写团队收款账户名！' : '线下退款请填写收款账户名！' };
+          }
+          // 常规退款才校验：收款账户名与商户法人/结算人名称是否一致
+          if (payload.refundType === '常规退款') {
+            if (payload.accountName.trim() !== target.legalPersonName.trim()) {
+              return {
+                success: false,
+                message: `收款账户名【${payload.accountName.trim()}】与商户法人/结算人名称【${target.legalPersonName}】不一致，无法提交！`,
+              };
+            }
+          }
+          if (!payload.bankName || !payload.bankName.trim()) {
+            return { success: false, message: payload.refundType === '团队垫付' ? '请填写团队结算开户银行！' : '线下退款请填写开户银行！' };
+          }
+          if (!payload.bankCardNo || !payload.bankCardNo.trim()) {
+            return { success: false, message: payload.refundType === '团队垫付' ? '请填写团队结算银行卡号！' : '线下退款请填写银行卡号！' };
+          }
+          if (!payload.contactPhone || !payload.contactPhone.trim()) {
+            return { success: false, message: payload.refundType === '团队垫付' ? '请填写团队联系电话！' : '线下退款请填写联系电话！' };
+          }
+        }
+
+        // 团队垫付校验
+        if (payload.refundType === '团队垫付') {
+          if (!payload.advanceTeamName || !payload.advanceTeamName.trim()) {
+            return { success: false, message: '团队垫付请指定垫付团队名称！' };
+          }
+          if (!payload.advanceAmount || payload.advanceAmount <= 0) {
+            return { success: false, message: '团队垫付金额必须大于0元！' };
+          }
+          if (payload.advanceAmount > target.payAmount) {
+            return { success: false, message: `垫付金额不可大于押金缴纳金额（¥${target.payAmount.toFixed(2)}）！` };
+          }
+          if (!payload.advanceVoucher) {
+            return { success: false, message: '团队垫付必须上传垫付凭证！' };
+          }
+        }
+
+        const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
+        const updatedRecords = records.map((r) => {
+          if (r.id === id) {
+            return {
+              ...r,
+              refundType: payload.refundType,
+              refundMethod: payload.refundType === '团队垫付' ? '线下退款' : payload.refundMethod,
+              refundReason: reason,
+              refundApplyTime: now,
+              refundApplicant: payload.applicant || '当前操作人',
+              auditStatus: '待审核' as const,
+              // 线下退款信息
+              bankName: payload.bankName,
+              bankCardNo: payload.bankCardNo,
+              accountName: payload.accountName,
+              contactPhone: payload.contactPhone,
+              // 团队垫付信息
+              advanceTeamName: payload.advanceTeamName,
+              advanceAmount: payload.advanceAmount,
+              advanceVoucher: payload.advanceVoucher,
+              advanceReason: payload.advanceReason || reason,
+            };
+          }
+          return r;
+        });
+
+        set({ records: updatedRecords });
+        return {
+          success: true,
+          message: `${payload.refundType === '团队垫付' ? '团队垫付' : ''}退款申请已提交，待财务审核！`,
+        };
+      },
+
+      // 审核通过
+      approveRefund: (id, auditor, opinion) => {
+        const { records } = get();
+        const target = records.find((r) => r.id === id);
+        if (!target) {
+          return { success: false, message: '未找到该笔退款单据！' };
+        }
+        if (target.auditStatus !== '待审核') {
+          return { success: false, message: '该单据已审核，不可重复操作！' };
+        }
+
+        const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
+        const refundAmt = target.refundType === '团队垫付' && target.advanceAmount ? target.advanceAmount : target.payAmount;
+
+        const updated = records.map((r) => {
+          if (r.id === id) {
+            return {
+              ...r,
+              auditStatus: '审核通过' as const,
+              refundStatus: '已退款' as const,
+              auditor,
+              auditTime: now,
+              auditOpinion: opinion || '审核通过，准予退款。',
+              refundAmount: refundAmt,
+              refundTime: now,
+            };
+          }
+          return r;
+        });
+
+        set({ records: updated });
+        return { success: true, message: `退款单据 [${id}] 审核通过，已完成退款处理！` };
+      },
+
+      // 审核驳回
+      rejectRefund: (id, auditor, opinion) => {
+        const { records } = get();
+        const target = records.find((r) => r.id === id);
+        if (!target) {
+          return { success: false, message: '未找到该笔退款单据！' };
+        }
+        if (target.auditStatus !== '待审核') {
+          return { success: false, message: '该单据已审核，不可重复操作！' };
+        }
+        if (!opinion || !opinion.trim()) {
+          return { success: false, message: '审核驳回必须填写驳回原因！' };
+        }
+
+        const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
+        const updated = records.map((r) => {
+          if (r.id === id) {
+            return {
+              ...r,
+              auditStatus: '审核驳回' as const,
+              refundStatus: '未退款' as const,
+              auditor,
+              auditTime: now,
+              auditOpinion: opinion.trim(),
+            };
+          }
+          return r;
+        });
+
+        set({ records: updated });
+        return { success: true, message: `退款单据 [${id}] 已审核驳回！` };
+      },
+
+      // 批量审核通过
+      batchApproveRefund: (ids, auditor, opinion) => {
+        const { records } = get();
+        const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
+        let count = 0;
+
+        const updated = records.map((r) => {
+          if (ids.includes(r.id) && r.auditStatus === '待审核') {
+            count++;
+            const refundAmt = r.refundType === '团队垫付' && r.advanceAmount ? r.advanceAmount : r.payAmount;
+            return {
+              ...r,
+              auditStatus: '审核通过' as const,
+              refundStatus: '已退款' as const,
+              auditor,
+              auditTime: now,
+              auditOpinion: opinion || '批量审核通过。',
+              refundAmount: refundAmt,
+              refundTime: now,
+            };
+          }
+          return r;
+        });
+
+        set({ records: updated });
+        return { approvedCount: count };
+      },
+
+      // 批量审核驳回
+      batchRejectRefund: (ids, auditor, opinion) => {
+        const { records } = get();
+        const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
+        let count = 0;
+
+        const updated = records.map((r) => {
+          if (ids.includes(r.id) && r.auditStatus === '待审核') {
+            count++;
+            return {
+              ...r,
+              auditStatus: '审核驳回' as const,
+              refundStatus: '未退款' as const,
+              auditor,
+              auditTime: now,
+              auditOpinion: opinion || '批量审核驳回。',
+            };
+          }
+          return r;
+        });
+
+        set({ records: updated });
+        return { rejectedCount: count };
+      },
+
+      // 统计计算规则
+      calculateStatistics: (recordsList: DeviceDepositRecordItem[]) => {
+        const statsHelper = (channel: string) => {
+          const paySuccessNonRefunded = recordsList.filter(
+            (r) => r.payChannel === channel && r.payStatus === '支付成功' && r.refundStatus !== '已退款'
+          );
+          const payCount = paySuccessNonRefunded.length;
+          const payAmount = paySuccessNonRefunded.reduce((sum, r) => sum + r.payAmount, 0);
+
+          const refundSuccess = recordsList.filter(
+            (r) => r.payChannel === channel && r.refundStatus === '已退款'
+          );
+          const refundCount = refundSuccess.length;
+          const refundAmount = refundSuccess.reduce((sum, r) => sum + (r.refundAmount || r.payAmount), 0);
+
+          return { payCount, payAmount, refundCount, refundAmount };
+        };
+
+        const yisheng = statsHelper('易生通道');
+        const guotong = statsHelper('国通通道');
+        const changjie = statsHelper('畅捷通道');
+
+        const totalPayCount =
+          yisheng.payCount + yisheng.refundCount +
+          guotong.payCount + guotong.refundCount +
+          changjie.payCount + changjie.refundCount;
+
+        const totalPayAmount =
+          yisheng.payAmount + yisheng.refundAmount +
+          guotong.payAmount + guotong.refundAmount +
+          changjie.payAmount + changjie.refundAmount;
+
+        const totalRefundCount = yisheng.refundCount + guotong.refundCount + changjie.refundCount;
+        const totalRefundAmount = yisheng.refundAmount + guotong.refundAmount + changjie.refundAmount;
+
+        return {
+          yisheng,
+          guotong,
+          changjie,
+          total: {
+            payCount: totalPayCount,
+            payAmount: totalPayAmount,
+            refundCount: totalRefundCount,
+            refundAmount: totalRefundAmount,
+          },
+        };
+      },
+    }),
+    {
+      name: 'dxcl_device_deposit_records_storage_v5',
+    }
+  )
+);

@@ -456,22 +456,7 @@ export default function RefundAuditView({ type, title }: RefundAuditViewProps) {
         </div>
       )}
 
-      {/* 需求 4.1: 智慧经营退款审核页面的标题栏去除 */}
-      {type !== 'app' && (
-        <div className="bg-white dark:bg-zinc-900 rounded-2xl p-5 border border-slate-200/80 dark:border-zinc-800 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
-              <div className="p-2 bg-primary-500/10 text-primary-500 rounded-xl">
-                <Receipt size={22} />
-              </div>
-              {title}
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 pl-11">
-              审核商户机具押金与激活服务费退还申请
-            </p>
-          </div>
-        </div>
-      )}
+
 
       {/* Top Statistic Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

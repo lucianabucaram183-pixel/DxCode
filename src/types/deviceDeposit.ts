@@ -1,0 +1,73 @@
+export type DeviceTypeOption = '碰一下云音箱' | '哆鑫宝碰码牌' | '华智融云音响' | '扫码王' | '碰一下';
+export type PayChannelOption = '畅捷通道' | '易生通道' | '国通通道' | '微信通道' | '国通收银台';
+export type PayMethodOption = '微信' | '支付宝' | '云闪付';
+export type PayStatusOption = '待支付' | '支付成功' | '取消支付' | '已退款';
+export type AuditStatusOption = '待审核' | '审核通过' | '审核驳回';
+export type RefundStatusOption = '未退款' | '退款失败' | '已退款';
+export type RefundMethodOption = '线上退款' | '线下退款';
+export type RefundTypeOption = '常规退款' | '团队垫付';
+
+export interface DeviceDepositRecordItem {
+  id: string; // 内部唯一标识 (如: DDR-20260801-001)
+  duoxinbaoAccount: string; // 哆鑫宝账号
+  duoxinbaoNickname: string; // 哆鑫宝昵称
+  deviceSn: string; // 设备SN
+  deviceType: DeviceTypeOption; // 设备类型
+  payChannel: PayChannelOption; // 支付通道
+  thirdPartyOrderNo: string; // 三方订单号
+  merchantOrderNo: string; // 商户订单号
+  merchantNo: string; // 聚合商户号
+  merchantName: string; // 商户名称
+  merchantPhone: string; // 商户手机号
+  payMethod: PayMethodOption; // 支付渠道
+  payTime: string; // 支付时间 (YYYY-MM-DD HH:mm:ss)
+  payAmount: number; // 支付金额 (元)
+  payStatus: PayStatusOption; // 支付状态
+  salesmanAccount: string; // 所属鑫战友账号
+  salesmanName: string; // 所属鑫战友名称
+  teamName: string; // 所属团队
+  branchOffice: string; // 所属分公司
+  opsCenter: string; // 所属运营中心
+  policyName: string; // 所属政策
+  auditStatus: AuditStatusOption; // 审核状态
+  refundStatus: RefundStatusOption; // 退款状态
+  refundReason?: string; // 退款原因 (字数需≥5个字)
+  refundMethod?: RefundMethodOption; // 退款方式
+  isDeviceUnbound: boolean; // 商户是否已解绑设备 (用于退款前置判定)
+  payerOpenid?: string; // 付款人 openid
+  refundApplyTime?: string; // 退款申请时间
+  refundApplicant?: string; // 退款申请人
+  auditor?: string; // 审核人
+  auditTime?: string; // 审核时间
+  refundAmount?: number; // 退款金额
+  refundTime?: string; // 退款时间
+  auditOpinion?: string; // 财务审核意见/驳回原因
+
+  // ─── 新增：商户结算信息与线下退款关联 ───
+  legalPersonName: string; // 商户法人/结算人姓名
+  bankName?: string; // 开户银行
+  bankCardNo?: string; // 银行卡号
+  accountName?: string; // 收款账户名
+  contactPhone?: string; // 联系电话
+
+  // ─── 新增：团队垫付与退款类型 ───
+  refundType?: RefundTypeOption; // 退款类型 ('常规退款' | '团队垫付')
+  advanceTeamName?: string; // 垫付团队名称
+  advanceAmount?: number; // 垫付金额
+  advanceVoucher?: string; // 垫付凭证图片URL/名称
+  advanceReason?: string; // 垫付原因
+}
+
+export interface DepositStatisticsGroup {
+  payCount: number;
+  payAmount: number;
+  refundCount: number;
+  refundAmount: number;
+}
+
+export interface DeviceDepositStatistics {
+  yisheng: DepositStatisticsGroup;
+  guotong: DepositStatisticsGroup;
+  changjie: DepositStatisticsGroup;
+  total: DepositStatisticsGroup;
+}

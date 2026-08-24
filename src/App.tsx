@@ -48,6 +48,7 @@ import InboundAudit from './pages/Inventory/InboundAudit';
 import InboundRecords from './pages/Inventory/InboundRecords';
 import TransferRecords from './pages/Inventory/TransferRecords';
 import BindRecords from './pages/Inventory/BindRecords';
+import DeviceDepositRecordsPage from './pages/Inventory/DeviceDepositRecordsPage';
 import { useAuthStore } from './store/useAuthStore';
 import TeamManagement from './pages/TeamManagement/TeamManagement';
 import MemberOperationLog from './pages/MemberOperationLog';
@@ -168,6 +169,7 @@ export default function App() {
             <Route path="hardware-transfer-records" element={<TransferRecords category="硬件" />} />
             <Route path="device-bind-records" element={<BindRecords category="设备" />} />
             <Route path="hardware-bind-records" element={<BindRecords category="硬件" />} />
+            <Route path="device-deposit-records" element={<DeviceDepositRecordsPage />} />
             <Route path="inbound-audit" element={<InboundAudit />} />
             <Route path="inbound-records" element={<InboundRecords />} />
           </Route>

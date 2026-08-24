@@ -172,6 +172,7 @@ export const menuItems: MenuItem[] = [
       { path: '/inventory/hardware-transfer-records', name: '硬件划拨记录', icon: ArrowRightLeft },
       { path: '/inventory/device-bind-records', name: '设备绑定与解绑记录', icon: QrCode },
       { path: '/inventory/hardware-bind-records', name: '硬件绑定与解绑记录', icon: QrCode },
+      { path: '/inventory/device-deposit-records', name: '支付设备押金记录表', icon: Receipt },
       { path: '/inventory/inbound-audit', name: '入库审核', icon: ClipboardCheck },
       { path: '/inventory/inbound-records', name: '入库记录', icon: ClipboardList },
     ]
