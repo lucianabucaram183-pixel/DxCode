@@ -305,32 +305,6 @@ const BANK_PARTNER_BRANCH_OPTIONS = [
   { value: '平安银行苏州分行', label: '平安银行苏州分行' },
 ];
 
-// 从分行名称中解析所属省份（分行仅来自「商户进件码表」中的 42 个城市，使用全国城市→省份映射）
-const getBranchProvince = (branchName: string): string | undefined => {
-  for (const [city, province] of Object.entries(NATIONWIDE_CITY_TO_PROVINCE)) {
-    if (branchName.includes(city)) return province;
-  }
-  return undefined;
-};
-
-// 从标签名称中解析所属省份（标签名称可包含全国任意城市，使用全国城市→省份映射）
-// 支持两种格式：
-//   1. 标签名称含「（省份）」字样，如「平安银行青岛（山东）」→ 山东
-//   2. 标签名称含城市名，如「平安银行郑州分行」→ 由城市映射反推河南省
-const getTagNameProvince = (tagName: string): string | undefined => {
-  if (!tagName) return undefined;
-  // 1. 优先从括号中提取省份
-  const m = tagName.match(/（([^（）]+)）/);
-  if (m) return m[1];
-  const m2 = tagName.match(/\(([^()]+)\)/);
-  if (m2) return m2[1];
-  // 2. 从城市名反推省份（覆盖全国所有地级市）
-  for (const [city, province] of Object.entries(NATIONWIDE_CITY_TO_PROVINCE)) {
-    if (tagName.includes(city)) return province;
-  }
-  return undefined;
-};
-
 // 筛选状态可选项
 const STATUS_FILTER_OPTIONS = [
   { value: '', label: '全部状态' },
@@ -627,24 +601,9 @@ const PROVINCE_CITY_DATA = [
   },
 ];
 
-// 全国城市 → 省份映射（由 PROVINCE_CITY_DATA 构建，去掉「市/地区/自治州」等后缀，覆盖全国所有地级市）
-// 用于：标签名称省份解析（全国任意市）、银行合作分行省份解析（表中 42 个城市均包含在内）
-const NATIONWIDE_CITY_TO_PROVINCE: Record<string, string> = (() => {
-  const map: Record<string, string> = {};
-  PROVINCE_CITY_DATA.forEach(({ province, cities }) => {
-    cities.forEach((c) => {
-      const key = c.replace(/(市|地区|自治州|自治县|特别行政区)$/, '');
-      if (key) map[key] = province;
-    });
-  });
-  // 分行表中存在、但省级数据源使用全称的特例补充（如「红河分行」）
-  map['红河'] = '云南省';
-  return map;
-})();
-
 export default function ActivityTagsPage() {
   const { tags, addTag, updateTag, toggleTagStatus, deleteTag } = useBankActivityStore();
-  const { hasButton, currentUser } = usePermission();
+  const { hasButton, currentUser, currentUserAccount } = usePermission();
 
   // ─── 1.2 筛选区域状态 ───
   const [nameFilter, setNameFilter] = useState('');
@@ -855,6 +814,71 @@ export default function ActivityTagsPage() {
     setIsTagModalOpen(true);
   };
 
+  // ─── 打开详情弹窗 ───
+  const [detailTarget, setDetailTarget] = useState<ActivityTagItem | null>(null);
+  const handleOpenDetailModal = (tag: ActivityTagItem) => {
+    setDetailTarget(tag);
+  };
+
+  // 详情弹窗字段行（label + value）
+  const DetailItem = ({
+    label,
+    value,
+    mono,
+    sm,
+    chips,
+    yesNo,
+  }: {
+    label: string;
+    value?: React.ReactNode;
+    mono?: boolean;
+    sm?: boolean;
+    chips?: string[];
+    yesNo?: boolean;
+    key?: React.Key;
+  }) => (
+    <div className="flex items-start gap-3">
+      <span className="text-slate-500 dark:text-zinc-400 shrink-0 w-24 leading-6">{label}</span>
+      <span
+        className={`text-slate-700 dark:text-zinc-200 font-medium break-all ${
+          mono ? 'font-mono text-[11px]' : sm ? 'text-[12px]' : ''
+        }`}
+      >
+        {yesNo ? (
+          <span
+            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+              value ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400'
+                    : 'bg-slate-100 dark:bg-zinc-800 text-slate-500'
+            }`}
+          >
+            {value ? '是' : '否'}
+          </span>
+        ) : chips && chips.length > 0 ? (
+          <span className="flex flex-wrap gap-1.5">
+            {chips.map((c) => (
+              <span
+                key={c}
+                className="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-zinc-700/80 border border-slate-200 dark:border-zinc-600 text-slate-600 dark:text-zinc-300"
+              >
+                {c}
+              </span>
+            ))}
+          </span>
+        ) : (
+          value
+        )}
+      </span>
+    </div>
+  );
+
+  // 详情弹窗分区标题（左侧主色竖条）
+  const SectionTitle = ({ children }: { children: React.ReactNode }) => (
+    <div className="flex items-center gap-2 mb-3">
+      <span className="w-1 h-4 rounded-full bg-primary-500" />
+      <h4 className="text-[13px] font-bold text-slate-700 dark:text-zinc-200">{children}</h4>
+    </div>
+  );
+
   // ─── 打开编辑标签弹窗 (3. 编辑活动标签) ───
   const handleOpenEditModal = (tag: ActivityTagItem) => {
     setEditingTag(tag);
@@ -881,16 +905,20 @@ export default function ActivityTagsPage() {
       showToast('适配通道为必填项！', 'error');
       return;
     }
+    if (tagFormData.supportedChannel === '平安自收单' && (!tagFormData.bankBranches || tagFormData.bankBranches.length === 0)) {
+      showToast('适配通道为平安自收单时，银行合作分行为必选项！', 'error');
+      return;
+    }
     if (tagFormData.isExportConfig && (!tagFormData.exportFields || tagFormData.exportFields.length === 0)) {
       showToast('开启活动导出字段配置时，导出字段为必选！', 'error');
       return;
     }
 
     if (editingTag) {
-      updateTag(editingTag.id, tagFormData, currentUser?.name || 'admin');
+      updateTag(editingTag.id, tagFormData, currentUserAccount || 'admin');
       showToast(`活动标签【${tagFormData.tagName}】已成功更新！`, 'success');
     } else {
-      addTag(tagFormData, currentUser?.name || 'admin');
+      addTag(tagFormData, currentUserAccount || 'admin');
       showToast(`已成功创建活动标签【${tagFormData.tagName}】！`, 'success');
     }
 
@@ -1077,7 +1105,7 @@ export default function ActivityTagsPage() {
       },
     };
 
-    updateTag(noticeTargetTag.id, updatedPayload, currentUser?.name || 'admin');
+    updateTag(noticeTargetTag.id, updatedPayload, currentUserAccount || 'admin');
     showToast(`活动标签【${noticeTargetTag.tagName}】政策告知书配置已保存！`, 'success');
     setIsNoticeModalOpen(false);
   };
@@ -1490,6 +1518,15 @@ export default function ActivityTagsPage() {
                       {/* 10. 操作 (1.4 编辑、停用/启用、删除、配置告知书) */}
                       <td className="p-3 text-center sticky right-0 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xs shadow-l">
                         <div className="flex items-center justify-center gap-2">
+                          {/* 详情 */}
+                          <button
+                            type="button"
+                            onClick={() => handleOpenDetailModal(tag)}
+                            className="text-slate-600 hover:text-slate-700 dark:text-zinc-300 dark:hover:text-white font-semibold text-[11px] hover:underline cursor-pointer"
+                          >
+                            详情
+                          </button>
+
                           {/* 编辑 */}
                           {hasButton('btn:bank-act:tag:edit') && (
                             <button
@@ -1908,12 +1945,6 @@ export default function ActivityTagsPage() {
                       placeholder="请输入标签名称"
                       className="w-full px-3.5 py-2 bg-slate-50 dark:bg-zinc-800 rounded-xl border border-slate-200 dark:border-zinc-700 outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 text-xs transition-all placeholder:text-slate-400"
                     />
-                    {tagFormData.supportedChannel === '平安自收单' && (() => {
-                      const p = getTagNameProvince(tagFormData.tagName || '');
-                      return p ? (
-                        <span className="text-[11px] text-slate-400 mt-1 block">所属省份：{p}</span>
-                      ) : null;
-                    })()}
                   </div>
 
                   {/* * 适配通道 (MD3 风格单选) */}
@@ -1971,6 +2002,7 @@ export default function ActivityTagsPage() {
                   {/* 银行合作分行 (多选，仅平安自收单通道可用) */}
                   <div className="sm:col-span-2">
                     <label className="block text-slate-700 dark:text-zinc-300 mb-1.5 font-medium">
+                      {tagFormData.supportedChannel === '平安自收单' && <span className="text-rose-500 mr-0.5">*</span>}
                       银行合作分行
                       {tagFormData.supportedChannel !== '平安自收单' && (
                         <span className="ml-2 text-[11px] text-slate-400 font-normal">（仅适配通道为平安自收单时可选）</span>
@@ -1982,40 +2014,11 @@ export default function ActivityTagsPage() {
                       onChange={(vals) => setTagFormData({ ...tagFormData, bankBranches: vals })}
                       placeholder={
                         tagFormData.supportedChannel === '平安自收单'
-                          ? '请选择银行合作分行（可多选）'
+                          ? '请选择银行合作分行（必选，可多选）'
                           : '请先选择适配通道为「平安自收单」'
                       }
                       disabled={tagFormData.supportedChannel !== '平安自收单'}
                     />
-                    {tagFormData.supportedChannel === '平安自收单' && (() => {
-                      const branches = tagFormData.bankBranches || [];
-                      if (branches.length === 0) return null;
-                      const provinces = new Set(branches.map((b) => getBranchProvince(b)).filter(Boolean));
-                      const tagProvince = getTagNameProvince(tagFormData.tagName || '');
-                      // 分行省份与标签名称省份不一致 → 警告
-                      if (tagProvince && provinces.size > 0 && !provinces.has(tagProvince)) {
-                        return (
-                          <span className="text-[11px] text-amber-500 mt-1 block">
-                            注意：当前选择的银行合作分行（{Array.from(provinces).join('、')}）与标签名称所属省份（{tagProvince}）不属于同一省份，请确认。
-                          </span>
-                        );
-                      }
-                      if (provinces.size === 1) {
-                        return (
-                          <span className="text-[11px] text-slate-400 mt-1 block">
-                            所属省份：{Array.from(provinces)[0]}
-                          </span>
-                        );
-                      }
-                      if (provinces.size > 1) {
-                        return (
-                          <span className="text-[11px] text-amber-500 mt-1 block">
-                            注意：所选分行跨 {provinces.size} 个省份（{Array.from(provinces).join('、')}），请确认标签适用范围。
-                          </span>
-                        );
-                      }
-                      return null;
-                    })()}
                   </div>
 
                   {/* 是否中原银行活动 (MD3 Radio) */}
@@ -2496,6 +2499,176 @@ export default function ActivityTagsPage() {
                   确定
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ────────────────────────────────────────────────────────────────────────── */}
+      {/* 活动标签详情弹窗（只读） */}
+      {/* ────────────────────────────────────────────────────────────────────────── */}
+      {detailTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-zinc-900 rounded-3xl border border-slate-200/90 dark:border-zinc-800 shadow-2xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden">
+            {/* 弹窗头部 */}
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-zinc-800">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">活动标签详情</h3>
+              <button
+                type="button"
+                onClick={() => setDetailTarget(null)}
+                className="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 cursor-pointer transition-colors"
+                title="关闭"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* 详情内容 */}
+            <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5 text-xs">
+              {/* 基础信息 */}
+              <section className="rounded-2xl border border-slate-100 dark:border-zinc-800 bg-white dark:bg-zinc-900/40 p-4">
+                <SectionTitle>基础信息</SectionTitle>
+                <div className="grid grid-cols-2 gap-x-6 gap-y-3">
+                  <DetailItem label="标签名称" value={detailTarget.tagName} />
+                  <DetailItem label="标签编码" value={detailTarget.tagCode} mono />
+                  <DetailItem label="支持通道" value={detailTarget.supportedChannel} />
+                  <DetailItem label="通道活动编号" value={detailTarget.channelActivityCode || '-'} />
+                  <DetailItem label="总行联行号" value={detailTarget.headOfficeBankCode || '-'} />
+                  <DetailItem
+                    label="状态"
+                    yesNo={false}
+                    value={
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                        detailTarget.status === 'active'
+                          ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400'
+                          : 'bg-slate-100 dark:bg-zinc-800 text-slate-500'
+                      }`}>
+                        {detailTarget.status === 'active' ? '启用' : '停用'}
+                      </span>
+                    }
+                  />
+                </div>
+              </section>
+
+              {/* 银行合作与导出 */}
+              <section className="rounded-2xl border border-slate-100 dark:border-zinc-800 bg-white dark:bg-zinc-900/40 p-4">
+                <SectionTitle>银行合作与导出</SectionTitle>
+                <div className="grid grid-cols-1 gap-y-3">
+                  <DetailItem
+                    label="银行合作分行"
+                    chips={detailTarget.bankBranches && detailTarget.bankBranches.length > 0 ? detailTarget.bankBranches : undefined}
+                  />
+                  <DetailItem label="是否中原银行活动" yesNo value={detailTarget.isZhongyuanBank} />
+                  <DetailItem label="是否需附加信息" yesNo value={detailTarget.isNeedAdditionalInfo} />
+                  <DetailItem label="是否导出字段配置" yesNo value={detailTarget.isExportConfig} />
+                  <DetailItem
+                    label="导出字段"
+                    chips={detailTarget.exportFields && detailTarget.exportFields.length > 0 ? detailTarget.exportFields : undefined}
+                  />
+                </div>
+              </section>
+
+              {/* 适用范围 */}
+              <section className="rounded-2xl border border-slate-100 dark:border-zinc-800 bg-white dark:bg-zinc-900/40 p-4">
+                <SectionTitle>适用范围</SectionTitle>
+                <div className="grid grid-cols-1 gap-y-3">
+                  <DetailItem
+                    label="商户性质"
+                    chips={detailTarget.merchantTypes && detailTarget.merchantTypes.length > 0 ? detailTarget.merchantTypes : undefined}
+                  />
+                  <DetailItem
+                    label="账户类型"
+                    chips={detailTarget.accountTypes && detailTarget.accountTypes.length > 0 ? detailTarget.accountTypes : undefined}
+                  />
+                  <DetailItem
+                    label="结算周期"
+                    chips={detailTarget.settlementCycles && detailTarget.settlementCycles.length > 0 ? detailTarget.settlementCycles : undefined}
+                  />
+                  <DetailItem
+                    label="适用地区"
+                    chips={detailTarget.region && detailTarget.region.length > 0 ? detailTarget.region : undefined}
+                  />
+                </div>
+              </section>
+
+              {/* 附加信息自定义字段 */}
+              {detailTarget.customFields && detailTarget.customFields.length > 0 && (
+                <section className="rounded-2xl border border-slate-100 dark:border-zinc-800 bg-white dark:bg-zinc-900/40 p-4">
+                  <SectionTitle>附加信息自定义字段</SectionTitle>
+                  <div className="space-y-2.5">
+                    {detailTarget.customFields.map((f) => {
+                      const gtLabel = f.guotongReturn
+                        ? GUOTONG_RETURN_OPTIONS.find((o) => o.value === f.guotongReturn)?.label || f.guotongReturn
+                        : null;
+                      return (
+                        <div key={f.id} className="rounded-xl border border-slate-100 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-800/50 p-3.5">
+                          {/* 字段名 + 类型行 */}
+                          <div className="flex items-center justify-between gap-3 mb-2.5 pb-2.5 border-b border-slate-200/70 dark:border-zinc-700/60">
+                            <span className="text-[13px] font-semibold text-slate-800 dark:text-zinc-100">{f.fieldName}</span>
+                            <span className="shrink-0 text-[11px] px-2 py-0.5 rounded-full bg-primary-50 dark:bg-primary-950/40 text-primary-600 dark:text-primary-400 font-medium">
+                              {f.fieldType}
+                              {f.isRequired && <span className="ml-1 text-rose-500">*</span>}
+                            </span>
+                          </div>
+
+                          {/* 属性网格 */}
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs">
+                            {f.isLinkSystemField && (
+                              <DetailItem label="关联字段" value={f.linkSystemFieldName || '-'} />
+                            )}
+                            {gtLabel && (
+                              <DetailItem label="国通返回字段" value={gtLabel} />
+                            )}
+                            {f.options && f.options.length > 0 && (
+                              <DetailItem
+                                label="选项"
+                                chips={f.options}
+                              />
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+
+              {/* 告知书 */}
+              <section className="rounded-2xl border border-slate-100 dark:border-zinc-800 bg-white dark:bg-zinc-900/40 p-4">
+                <SectionTitle>告知书</SectionTitle>
+                <div className="grid grid-cols-1 gap-y-3">
+                  <DetailItem label="是否推送告知书" yesNo value={detailTarget.isPushNotification} />
+                  <DetailItem
+                    label="告知书配置"
+                    value={
+                      detailTarget.noticeConfig
+                        ? `${detailTarget.noticeConfig.bankName}（${detailTarget.noticeConfig.branches.length} 个分行）`
+                        : '-'
+                    }
+                  />
+                </div>
+              </section>
+
+              {/* 操作记录 */}
+              <section className="rounded-2xl border border-slate-100 dark:border-zinc-800 bg-white dark:bg-zinc-900/40 p-4">
+                <SectionTitle>操作记录</SectionTitle>
+                <div className="grid grid-cols-2 gap-x-6 gap-y-3">
+                  <DetailItem label="创建人" value={detailTarget.creator} />
+                  <DetailItem label="创建时间" value={detailTarget.createdAt} mono />
+                  <DetailItem label="更新时间" value={detailTarget.updateTime || detailTarget.updatedAt || '-'} mono />
+                </div>
+              </section>
+            </div>
+
+            {/* 弹窗底部 */}
+            <div className="flex justify-end gap-2.5 px-6 py-4 border-t border-slate-100 dark:border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setDetailTarget(null)}
+                className="px-5 py-1.5 bg-primary-500 hover:bg-primary-600 text-white rounded-xl font-semibold shadow-xs cursor-pointer"
+              >
+                关闭
+              </button>
             </div>
           </div>
         </div>

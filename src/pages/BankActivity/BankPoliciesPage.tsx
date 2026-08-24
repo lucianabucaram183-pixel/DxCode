@@ -389,7 +389,7 @@ interface FloatingPopoverData {
 export default function BankPoliciesPage() {
   const PAGE_PATH = '/bank-activity/policies';
   const { policies, tags, deletePolicy, addPolicy, updatePolicy } = useBankActivityStore();
-  const { hasButton, formatFieldValue, currentUser } = usePermission();
+  const { hasButton, formatFieldValue, currentUser, currentUserAccount } = usePermission();
 
   // ─── 4. 从活动标签菜单的数据中提取可选活动标签（不可自行添加） ───
   const availableActivityTags = useMemo(() => {
@@ -590,7 +590,7 @@ export default function BankPoliciesPage() {
       institution: editForm.bank.trim(),
       city: (editForm.cities || []).join('、'),
       channel: (editForm.channels || []).join('、'),
-      operator: currentUser?.name || 'admin',
+      operator: currentUserAccount || 'admin',
     };
 
     if (editTargetId) {
@@ -893,7 +893,7 @@ export default function BankPoliciesPage() {
             remarks: String(r['备注'] || '').trim(),
             tieredAssessments: tieredAssessments.length > 0 ? tieredAssessments : undefined,
             status: '进行中',
-            operator: currentUser?.name || 'admin',
+            operator: currentUserAccount || 'admin',
           };
 
           addPolicy(newPolicy);

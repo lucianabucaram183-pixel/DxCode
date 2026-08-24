@@ -117,6 +117,7 @@ export function usePermission() {
 
   return {
     currentUser: currentUserItem,
+    currentUserAccount,
     userRoles: currentUserItem.roles,
     isSuperAdmin: effectivePermissions.isSuperAdmin,
     effectivePermissions,
