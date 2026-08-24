@@ -202,7 +202,7 @@ export default function ActivityMerchantsPage() {
     importMerchantStatuses,
   } = useBankActivityStore();
 
-  const { hasButton, hasField, formatFieldValue, currentUser } = usePermission();
+  const { hasButton, hasField, formatFieldValue, currentUser, currentUserAccount } = usePermission();
 
   // ─── 1.5 筛选区域状态（共 16 项筛选条件） ───
   const [merchantNameFilter, setMerchantNameFilter] = useState(''); // 1. 商户名称
@@ -480,7 +480,7 @@ export default function ActivityMerchantsPage() {
   // 提交商户报名
   const handleConfirmRegister = () => {
     if (!registerModalItem) return;
-    applyMerchantRegistration(registerModalItem.key, registerForm, currentUser.name);
+    applyMerchantRegistration(registerModalItem.key, registerForm, currentUserAccount);
     showToast(`商户【${registerModalItem.merchantName}】报名已提交，状态更新为报名中！`, 'success');
     setRegisterModalItem(null);
   };
@@ -488,7 +488,7 @@ export default function ActivityMerchantsPage() {
   // 确认取消报名
   const handleConfirmCancel = () => {
     if (!cancelModalItem) return;
-    cancelMerchantRegistration(cancelModalItem.key, currentUser.name);
+    cancelMerchantRegistration(cancelModalItem.key, currentUserAccount);
     showToast(`已成功取消【${cancelModalItem.merchantName}】的报名，状态已更新为未报名！`, 'success');
     setCancelModalItem(null);
   };
@@ -548,7 +548,7 @@ export default function ActivityMerchantsPage() {
           registrationRemark: String(r['报名状态备注'] || r['备注'] || 'Excel 批量导入更新').trim(),
         }));
 
-        const result = importMerchantStatuses(items, currentUser.name);
+        const result = importMerchantStatuses(items, currentUserAccount);
         setImportPreviewList(result.previewList);
         setImportStats({ updated: result.updatedCount, mismatched: result.mismatchedCount });
         setIsImportPreviewModalOpen(true);
