@@ -305,31 +305,18 @@ const BANK_PARTNER_BRANCH_OPTIONS = [
   { value: '平安银行苏州分行', label: '平安银行苏州分行' },
 ];
 
-// 城市 → 省份映射（用于校验所选分行是否同属一省）
-const CITY_TO_PROVINCE: Record<string, string> = {
-  青岛: '山东省', 海口: '海南省', 杭州: '浙江省', 广州: '广东省', 福州: '福建省',
-  大连: '辽宁省', 南昌: '江西省', 惠州: '广东省', 合肥: '安徽省', 佛山: '广东省',
-  北京: '北京市', 石家庄: '河北省', 泉州: '福建省', 南宁: '广西', 厦门: '福建省',
-  宁波: '浙江省', 深圳: '广东省', 温州: '浙江省', 西安: '陕西省', 上海: '上海市',
-  珠海: '广东省', 东莞: '广东省', 长沙: '湖南省', 重庆: '重庆市', 太原: '山西省',
-  武汉: '湖北省', 呼和浩特: '内蒙古', 天津: '天津市', 南京: '江苏省', 贵阳: '贵州省',
-  济南: '山东省', 郑州: '河南省', 中山: '广东省', 昆明: '云南省', 沈阳: '辽宁省',
-  成都: '四川省', 乌鲁木齐: '新疆', 兰州: '甘肃省', 哈尔滨: '黑龙江省', 长春: '吉林省',
-  银川: '宁夏', 红河: '云南省', 苏州: '江苏省',
-};
-
-// 从分行名称中解析所属省份
+// 从分行名称中解析所属省份（分行仅来自「商户进件码表」中的 42 个城市，使用全国城市→省份映射）
 const getBranchProvince = (branchName: string): string | undefined => {
-  for (const [city, province] of Object.entries(CITY_TO_PROVINCE)) {
+  for (const [city, province] of Object.entries(NATIONWIDE_CITY_TO_PROVINCE)) {
     if (branchName.includes(city)) return province;
   }
   return undefined;
 };
 
-// 从标签名称中解析所属省份
+// 从标签名称中解析所属省份（标签名称可包含全国任意城市，使用全国城市→省份映射）
 // 支持两种格式：
 //   1. 标签名称含「（省份）」字样，如「平安银行青岛（山东）」→ 山东
-//   2. 标签名称含城市名，如「平安银行青岛分行」→ 由城市映射反推山东
+//   2. 标签名称含城市名，如「平安银行郑州分行」→ 由城市映射反推河南省
 const getTagNameProvince = (tagName: string): string | undefined => {
   if (!tagName) return undefined;
   // 1. 优先从括号中提取省份
@@ -337,8 +324,8 @@ const getTagNameProvince = (tagName: string): string | undefined => {
   if (m) return m[1];
   const m2 = tagName.match(/\(([^()]+)\)/);
   if (m2) return m2[1];
-  // 2. 从城市名反推省份
-  for (const [city, province] of Object.entries(CITY_TO_PROVINCE)) {
+  // 2. 从城市名反推省份（覆盖全国所有地级市）
+  for (const [city, province] of Object.entries(NATIONWIDE_CITY_TO_PROVINCE)) {
     if (tagName.includes(city)) return province;
   }
   return undefined;
@@ -639,6 +626,21 @@ const PROVINCE_CITY_DATA = [
     cities: ['拉萨市', '日喀则市', '昌都市', '林芝市', '山南市', '那曲市', '阿里地区'],
   },
 ];
+
+// 全国城市 → 省份映射（由 PROVINCE_CITY_DATA 构建，去掉「市/地区/自治州」等后缀，覆盖全国所有地级市）
+// 用于：标签名称省份解析（全国任意市）、银行合作分行省份解析（表中 42 个城市均包含在内）
+const NATIONWIDE_CITY_TO_PROVINCE: Record<string, string> = (() => {
+  const map: Record<string, string> = {};
+  PROVINCE_CITY_DATA.forEach(({ province, cities }) => {
+    cities.forEach((c) => {
+      const key = c.replace(/(市|地区|自治州|自治县|特别行政区)$/, '');
+      if (key) map[key] = province;
+    });
+  });
+  // 分行表中存在、但省级数据源使用全称的特例补充（如「红河分行」）
+  map['红河'] = '云南省';
+  return map;
+})();
 
 export default function ActivityTagsPage() {
   const { tags, addTag, updateTag, toggleTagStatus, deleteTag } = useBankActivityStore();
