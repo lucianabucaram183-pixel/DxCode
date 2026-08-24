@@ -255,6 +255,7 @@ const CHANNEL_OPTIONS = [
   { value: '拉卡拉', label: '拉卡拉' },
   { value: '中投', label: '中投' },
   { value: '兴业自收单', label: '兴业自收单' },
+  { value: '平安自收单', label: '平安自收单' },
 ];
 
 // 银行合作分行数据源（来自「商户进件码表说明」分行编码表）
@@ -322,6 +323,15 @@ const getBranchProvince = (branchName: string): string | undefined => {
   for (const [city, province] of Object.entries(CITY_TO_PROVINCE)) {
     if (branchName.includes(city)) return province;
   }
+  return undefined;
+};
+
+// 从标签名称中解析所属省份（标签名称含「某某（省份）」字样，如「平安银行青岛（山东）」）
+const getTagNameProvince = (tagName: string): string | undefined => {
+  const m = tagName.match(/（([^（）]+)）/);
+  if (m) return m[1];
+  const m2 = tagName.match(/\(([^()]+)\)/);
+  if (m2) return m2[1];
   return undefined;
 };
 
@@ -1887,6 +1897,12 @@ export default function ActivityTagsPage() {
                       placeholder="请输入标签名称"
                       className="w-full px-3.5 py-2 bg-slate-50 dark:bg-zinc-800 rounded-xl border border-slate-200 dark:border-zinc-700 outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 text-xs transition-all placeholder:text-slate-400"
                     />
+                    {tagFormData.supportedChannel === '平安自收单' && (() => {
+                      const p = getTagNameProvince(tagFormData.tagName || '');
+                      return p ? (
+                        <span className="text-[11px] text-slate-400 mt-1 block">所属省份：{p}</span>
+                      ) : null;
+                    })()}
                   </div>
 
                   {/* * 适配通道 (MD3 风格单选) */}
@@ -1897,7 +1913,14 @@ export default function ActivityTagsPage() {
                     <MD3SingleSelect
                       options={CHANNEL_OPTIONS}
                       value={tagFormData.supportedChannel || '国通'}
-                      onChange={(ch) => setTagFormData({ ...tagFormData, supportedChannel: ch })}
+                      onChange={(ch) =>
+                        setTagFormData((prev) => ({
+                          ...prev,
+                          supportedChannel: ch,
+                          // 切换为非平安自收单通道时清空已选分行
+                          bankBranches: ch === '平安自收单' ? prev.bankBranches : [],
+                        }))
+                      }
                       placeholder="请选择适配通道"
                     />
                   </div>
@@ -1934,21 +1957,38 @@ export default function ActivityTagsPage() {
                     <span className="text-[11px] text-slate-400 mt-1 block">支持输入多个，以 | 分隔</span>
                   </div>
 
-                  {/* 银行合作分行 (多选) */}
+                  {/* 银行合作分行 (多选，仅平安自收单通道可用) */}
                   <div className="sm:col-span-2">
                     <label className="block text-slate-700 dark:text-zinc-300 mb-1.5 font-medium">
                       银行合作分行
+                      {tagFormData.supportedChannel !== '平安自收单' && (
+                        <span className="ml-2 text-[11px] text-slate-400 font-normal">（仅适配通道为平安自收单时可选）</span>
+                      )}
                     </label>
                     <MultiSelect
                       options={BANK_PARTNER_BRANCH_OPTIONS}
                       value={tagFormData.bankBranches || []}
                       onChange={(vals) => setTagFormData({ ...tagFormData, bankBranches: vals })}
-                      placeholder="请选择银行合作分行（可多选）"
+                      placeholder={
+                        tagFormData.supportedChannel === '平安自收单'
+                          ? '请选择银行合作分行（可多选）'
+                          : '请先选择适配通道为「平安自收单」'
+                      }
+                      disabled={tagFormData.supportedChannel !== '平安自收单'}
                     />
-                    {(() => {
+                    {tagFormData.supportedChannel === '平安自收单' && (() => {
                       const branches = tagFormData.bankBranches || [];
                       if (branches.length === 0) return null;
                       const provinces = new Set(branches.map((b) => getBranchProvince(b)).filter(Boolean));
+                      const tagProvince = getTagNameProvince(tagFormData.tagName || '');
+                      // 分行省份与标签名称省份不一致 → 警告
+                      if (tagProvince && provinces.size > 0 && !provinces.has(tagProvince)) {
+                        return (
+                          <span className="text-[11px] text-amber-500 mt-1 block">
+                            注意：当前选择的银行合作分行（{Array.from(provinces).join('、')}）与标签名称所属省份（{tagProvince}）不属于同一省份，请确认。
+                          </span>
+                        );
+                      }
                       if (provinces.size === 1) {
                         return (
                           <span className="text-[11px] text-slate-400 mt-1 block">
