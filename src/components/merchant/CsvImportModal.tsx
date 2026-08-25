@@ -551,6 +551,7 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
           signupActivity,
           '',
           '',
+          '',
           operator,
         ]);
       } else {
@@ -558,10 +559,9 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
         cands.forEach((c) => {
           // 报名银行活动取系统商户的值，与系统内（商户详情）展示口径保持一致
           const signupActivity = getMerchantSignupActivity(c.merchant);
-          // 业务员信息括号内的数字账号取哆鑫宝账号（duoxinbaoAccount），与系统内（商户列表/详情）展示口径保持一致
-          const salesInfo = c.merchant.salesPerson
-            ? `${c.merchant.salesPerson}（${c.merchant.duoxinbaoAccount ?? ''}）`
-            : '';
+          // 业务员姓名取 salesPerson，业务员账号取哆鑫宝账号（duoxinbaoAccount），与系统内（商户列表/详情）展示口径保持一致
+          const salesPersonName = c.merchant.salesPerson ?? '';
+          const salesPersonAccount = c.merchant.duoxinbaoAccount ?? '';
           rows.push([
             r.record.merchantId999,
             r.record.merchantName,
@@ -570,14 +570,15 @@ export default function CsvImportModal({ open, onClose, merchants, onBatchUpdate
             c.merchant.aggregatedMerchantId,
             c.reasons.join('、'),
             signupActivity,
-            salesInfo,
+            salesPersonName,
+            salesPersonAccount,
             c.merchant.teamName ?? '',
             operator,
           ]);
         });
       }
     });
-    downloadCsv('异常商户数据.csv', [['三方商户号', '三方商户名称', '统一社会信用代码', '多鑫商户名称', '聚合商户号', '异常原因', '报名银行活动', '业务员信息', '所属团队', '操作账号'], ...rows]);
+    downloadCsv('异常商户数据.csv', [['三方商户号', '三方商户名称', '统一社会信用代码', '多鑫商户名称', '聚合商户号', '异常原因', '报名银行活动', '业务员姓名', '业务员账号', '所属团队', '操作账号'], ...rows]);
   }
 
   function resetAndClose() {
