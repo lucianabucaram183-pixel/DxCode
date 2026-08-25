@@ -29,19 +29,10 @@ import {
   X,
   Receipt,
   Building2,
-  Calendar,
-  Layers,
-  ArrowRight,
   Sparkles,
   HelpCircle,
-  Clock,
-  UserCheck,
-  ShieldAlert,
   Upload,
-  Image as ImageIcon,
   Eye,
-  Check,
-  DollarSign,
   Users,
 } from 'lucide-react';
 
@@ -87,9 +78,10 @@ const REFUND_STATUS_OPTIONS: { value: RefundStatusOption; label: RefundStatusOpt
   { value: '已退款', label: '已退款' },
 ];
 
-const REFUND_METHOD_OPTIONS: { value: RefundMethodOption; label: RefundMethodOption }[] = [
-  { value: '线上退款', label: '线上退款' },
-  { value: '线下退款', label: '线下退款' },
+// 退款方式选项：线上原路退款、线下对私转账
+const REFUND_METHOD_OPTIONS: { value: RefundMethodOption; label: string }[] = [
+  { value: '线上原路退款', label: '线上原路退款' },
+  { value: '线下对私转账', label: '线下对私转账' },
 ];
 
 export default function DeviceDepositRecordsPage() {
@@ -146,19 +138,19 @@ export default function DeviceDepositRecordsPage() {
   const [refundStep, setRefundStep] = useState<1 | 2>(1); // 1: 解绑确认, 2: 填写退款申请信息
   
   // 表单状态
-  const [refundType, setRefundType] = useState<RefundTypeOption>('常规退款');
-  const [refundMethod, setRefundMethod] = useState<RefundMethodOption>('线上退款');
+  const [refundType, setRefundType] = useState<RefundTypeOption>('平台退款');
+  const [refundMethod, setRefundMethod] = useState<RefundMethodOption>('线上原路退款');
   const [refundReasonInput, setRefundReasonInput] = useState('');
   const [isWithin180Days, setIsWithin180Days] = useState(true);
   const [diffDaysCount, setDiffDaysCount] = useState(0);
 
-  // 线下打款结算账户
+  // 商户线下对私转账打款结算账户 (仅平台退款模式且选择线下对私转账时使用)
   const [offlineBankName, setOfflineBankName] = useState('');
   const [offlineBankCardNo, setOfflineBankCardNo] = useState('');
   const [offlineAccountName, setOfflineAccountName] = useState('');
   const [offlineContactPhone, setOfflineContactPhone] = useState('');
 
-  // 团队垫付专属字段
+  // 团队垫付专属字段 (无结算账户区域，仅垫付信息)
   const [advanceTeamName, setAdvanceTeamName] = useState('');
   const [advanceAmount, setAdvanceAmount] = useState<number>(0);
   const [advanceVoucher, setAdvanceVoucher] = useState<string>('');
@@ -222,8 +214,13 @@ export default function DeviceDepositRecordsPage() {
       if (selectedRefundStatuses.length > 0 && !selectedRefundStatuses.includes(r.refundStatus)) {
         return false;
       }
-      if (selectedRefundMethods.length > 0 && (!r.refundMethod || !selectedRefundMethods.includes(r.refundMethod))) {
-        return false;
+      if (selectedRefundMethods.length > 0) {
+        const matchesMethod = selectedRefundMethods.some((m) => {
+          if (m === '线上原路退款') return r.refundMethod === '线上原路退款' || r.refundMethod === '线上退款';
+          if (m === '线下对私转账') return r.refundMethod === '线下对私转账' || r.refundMethod === '线下退款';
+          return r.refundMethod === m;
+        });
+        if (!matchesMethod) return false;
       }
       if (selectedAuditStatuses.length > 0 && !selectedAuditStatuses.includes(r.auditStatus)) {
         return false;
@@ -292,40 +289,52 @@ export default function DeviceDepositRecordsPage() {
     setCurrentPage(1);
   };
 
-  // ─── 导出 Excel（包含所属分公司、所属运营中心） ─────────────────────────
+  // ─── 导出 Excel ──────────────────────────────────────────────────────────
   const handleExportExcel = () => {
     if (filteredRecords.length === 0) {
       showToast('当前暂无数据可导出！', 'info');
       return;
     }
 
-    const data = filteredRecords.map((r, idx) => ({
-      序号: idx + 1,
-      哆鑫宝账号: r.duoxinbaoAccount,
-      哆鑫宝昵称: r.duoxinbaoNickname,
-      设备SN: r.deviceSn,
-      设备类型: r.deviceType,
-      支付通道: r.payChannel,
-      三方订单号: r.thirdPartyOrderNo,
-      商户订单号: r.merchantOrderNo,
-      聚合商户号: r.merchantNo,
-      商户名称: r.merchantName,
-      商户手机号: r.merchantPhone,
-      支付渠道: r.payMethod,
-      支付时间: r.payTime,
-      支付金额: r.payAmount.toFixed(2),
-      支付状态: r.payStatus,
-      所属分公司: r.branchOffice || '—',
-      所属运营中心: r.opsCenter || '—',
-      所属团队: r.teamName,
-      所属鑫战友账号: r.salesmanAccount,
-      所属鑫战友名称: r.salesmanName,
-      所属政策: r.policyName,
-      审核状态: r.auditStatus,
-      退款状态: r.refundStatus,
-      退款原因: r.refundReason || '—',
-      退款方式: r.refundMethod || '—',
-    }));
+    const data = filteredRecords.map((r, idx) => {
+      const displayMethod =
+        r.refundMethod === '线上退款' ? '线上原路退款' :
+        r.refundMethod === '线下退款' ? '线下对私转账' :
+        r.refundMethod || '—';
+
+      const displayType =
+        r.refundType === '常规退款' ? '平台退款' :
+        r.refundType || '—';
+
+      return {
+        序号: idx + 1,
+        哆鑫宝账号: r.duoxinbaoAccount,
+        哆鑫宝昵称: r.duoxinbaoNickname,
+        设备SN: r.deviceSn,
+        设备类型: r.deviceType,
+        支付通道: r.payChannel,
+        三方订单号: r.thirdPartyOrderNo,
+        商户订单号: r.merchantOrderNo,
+        聚合商户号: r.merchantNo,
+        商户名称: r.merchantName,
+        商户手机号: r.merchantPhone,
+        支付渠道: r.payMethod,
+        支付时间: r.payTime,
+        支付金额: r.payAmount.toFixed(2),
+        支付状态: r.payStatus,
+        所属分公司: r.branchOffice || '—',
+        所属运营中心: r.opsCenter || '—',
+        所属团队: r.teamName,
+        所属鑫战友账号: r.salesmanAccount,
+        所属鑫战友名称: r.salesmanName,
+        所属政策: r.policyName,
+        审核状态: r.auditStatus,
+        退款状态: r.refundStatus,
+        退款类型: displayType,
+        退款方式: displayMethod,
+        退款原因: r.refundReason || '—',
+      };
+    });
 
     const ws = XLSX.utils.json_to_sheet(data);
     const wb = XLSX.utils.book_new();
@@ -340,16 +349,12 @@ export default function DeviceDepositRecordsPage() {
     setRefundError('');
 
     if (type === '团队垫付') {
-      setRefundMethod('线下退款');
-      setOfflineBankName('');
-      setOfflineBankCardNo('');
-      setOfflineAccountName('');
-      setOfflineContactPhone('');
+      setRefundMethod('线下对私转账');
     } else {
       if (isWithin180Days) {
-        setRefundMethod('线上退款');
+        setRefundMethod('线上原路退款');
       } else {
-        setRefundMethod('线下退款');
+        setRefundMethod('线下对私转账');
       }
       if (refundTargetItem) {
         setOfflineBankName(refundTargetItem.bankName || '中国工商银行郑州金水支行');
@@ -377,12 +382,12 @@ export default function DeviceDepositRecordsPage() {
     setDiffDaysCount(diffDays);
 
     setRefundTargetItem(item);
-    setRefundType('常规退款');
+    setRefundType('平台退款');
 
     if (!within180) {
-      setRefundMethod('线下退款');
+      setRefundMethod('线下对私转账');
     } else {
-      setRefundMethod('线上退款');
+      setRefundMethod('线上原路退款');
     }
 
     setRefundReasonInput(item.refundReason || '');
@@ -456,30 +461,14 @@ export default function DeviceDepositRecordsPage() {
         setRefundError('团队垫付必须上传垫付凭证！');
         return;
       }
-      if (!offlineBankName.trim()) {
-        setRefundError('请填写团队结算开户银行！');
-        return;
-      }
-      if (!offlineBankCardNo.trim()) {
-        setRefundError('请填写团队结算银行卡号！');
-        return;
-      }
-      if (!offlineAccountName.trim()) {
-        setRefundError('请填写团队收款账户名！');
-        return;
-      }
-      if (!offlineContactPhone.trim()) {
-        setRefundError('请填写团队联系电话！');
-        return;
-      }
     } else {
-      if (refundMethod === '线下退款') {
+      if (refundMethod === '线下对私转账') {
         if (!offlineBankName.trim()) {
-          setRefundError('请填写线下退款开户银行！');
+          setRefundError('请填写开户银行！');
           return;
         }
         if (!offlineBankCardNo.trim()) {
-          setRefundError('请填写线下退款银行卡号！');
+          setRefundError('请填写银行卡号！');
           return;
         }
         if (!offlineAccountName.trim()) {
@@ -501,13 +490,13 @@ export default function DeviceDepositRecordsPage() {
 
     const res = applyRefund(refundTargetItem.id, {
       refundType,
-      refundMethod: refundType === '团队垫付' ? '线下退款' : refundMethod,
+      refundMethod: refundType === '团队垫付' ? '线下对私转账' : refundMethod,
       refundReason: refundReasonInput,
       applicant: user?.username || '当前用户',
-      bankName: offlineBankName,
-      bankCardNo: offlineBankCardNo,
-      accountName: offlineAccountName,
-      contactPhone: offlineContactPhone,
+      bankName: refundType === '平台退款' && refundMethod === '线下对私转账' ? offlineBankName : undefined,
+      bankCardNo: refundType === '平台退款' && refundMethod === '线下对私转账' ? offlineBankCardNo : undefined,
+      accountName: refundType === '平台退款' && refundMethod === '线下对私转账' ? offlineAccountName : undefined,
+      contactPhone: refundType === '平台退款' && refundMethod === '线下对私转账' ? offlineContactPhone : undefined,
       advanceTeamName: refundType === '团队垫付' ? advanceTeamName : undefined,
       advanceAmount: refundType === '团队垫付' ? advanceAmount : undefined,
       advanceVoucher: refundType === '团队垫付' ? advanceVoucher : undefined,
@@ -903,7 +892,7 @@ export default function DeviceDepositRecordsPage() {
             />
           </div>
 
-          {/* 15. 退款方式 */}
+          {/* 15. 退款方式 (改为：线上原路退款、线下对私转账) */}
           <div>
             <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">退款方式</label>
             <MultiSelect
@@ -1006,7 +995,7 @@ export default function DeviceDepositRecordsPage() {
       </div>
 
       {/* ────────────────────────────────────────────────────────────────────────── */}
-      {/* 25 列标准列表（包含所属分公司、所属运营中心） */}
+      {/* 25 列标准列表 */}
       {/* ────────────────────────────────────────────────────────────────────────── */}
       <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
@@ -1036,7 +1025,7 @@ export default function DeviceDepositRecordsPage() {
                 <th className="p-3 text-center w-24">审核状态</th>
                 <th className="p-3 text-center w-24">退款状态</th>
                 <th className="p-3 w-48 truncate max-w-xs">退款原因</th>
-                <th className="p-3 text-center w-24">退款方式</th>
+                <th className="p-3 text-center w-28">退款方式</th>
                 <th className="p-3 text-center sticky right-0 bg-slate-50 dark:bg-zinc-800 shadow-l w-36">操作</th>
               </tr>
             </thead>
@@ -1045,6 +1034,10 @@ export default function DeviceDepositRecordsPage() {
                 paginatedRecords.map((r) => {
                   const isRefunded = r.refundStatus === '已退款';
                   const isUnderAudit = r.auditStatus === '待审核';
+                  const displayRefundMethod =
+                    r.refundMethod === '线上退款' ? '线上原路退款' :
+                    r.refundMethod === '线下退款' ? '线下对私转账' :
+                    r.refundMethod || '—';
 
                   return (
                     <tr key={r.id} className="hover:bg-slate-50/60 dark:hover:bg-zinc-800/30 transition-colors">
@@ -1207,8 +1200,8 @@ export default function DeviceDepositRecordsPage() {
                       </td>
 
                       {/* 24. 退款方式 */}
-                      <td className="p-3 text-center text-slate-600 dark:text-zinc-300">
-                        {r.refundMethod || '—'}
+                      <td className="p-3 text-center text-slate-600 dark:text-zinc-300 font-medium">
+                        {displayRefundMethod}
                       </td>
 
                       {/* 25. 操作 (退款申请、详情) */}
@@ -1362,7 +1355,7 @@ export default function DeviceDepositRecordsPage() {
       )}
 
       {/* ────────────────────────────────────────────────────────────────────────── */}
-      {/* 详情弹窗 (包含所属分公司、所属运营中心展示) */}
+      {/* 详情弹窗 (兼容平台退款、团队垫付、线上原路退款、线下对私转账，团队垫付不展示打款账户) */}
       {/* ────────────────────────────────────────────────────────────────────────── */}
       {detailItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 animate-in fade-in duration-150">
@@ -1492,12 +1485,14 @@ export default function DeviceDepositRecordsPage() {
                         ? 'bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300'
                         : 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300'
                     }`}>
-                      {detailItem.refundType || '常规退款'}
+                      {detailItem.refundType === '团队垫付' ? '团队垫付' : '平台退款'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-slate-500 dark:text-zinc-400">退款方式</span>
-                    <span className="font-semibold text-slate-800 dark:text-zinc-200">{detailItem.refundMethod || '—'}</span>
+                    <span className="font-semibold text-slate-800 dark:text-zinc-200">
+                      {detailItem.refundMethod === '线上退款' ? '线上原路退款' : detailItem.refundMethod === '线下退款' ? '线下对私转账' : detailItem.refundMethod || '—'}
+                    </span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-slate-500 dark:text-zinc-400">申请时间</span>
@@ -1544,17 +1539,15 @@ export default function DeviceDepositRecordsPage() {
                     </span>
                   </div>
 
-                  {/* 线下退款打款结算账户信息 */}
-                  {detailItem.refundMethod === '线下退款' && (
+                  {/* 仅在平台退款且为线下对私转账时展示商户结算账户，团队垫付不展示 */}
+                  {detailItem.refundType !== '团队垫付' && (detailItem.refundMethod === '线下对私转账' || detailItem.refundMethod === '线下退款') && (
                     <div className="sm:col-span-2 p-3 bg-white dark:bg-zinc-900 rounded-xl border border-slate-200/80 dark:border-zinc-700 space-y-2 mt-1">
                       <div className="font-bold text-slate-800 dark:text-zinc-200 text-xs flex items-center gap-1.5 text-blue-600 dark:text-blue-400">
                         <Building2 size={13} />
-                        {detailItem.refundType === '团队垫付' ? '团队打款结算账户信息' : '商户线下打款结算账户信息'}
+                        商户线下打款结算账户信息
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                        {detailItem.refundType !== '团队垫付' && (
-                          <div>商户法人/结算人：<strong className="text-slate-800 dark:text-zinc-200">{detailItem.legalPersonName}</strong></div>
-                        )}
+                        <div>商户法人/结算人：<strong className="text-slate-800 dark:text-zinc-200">{detailItem.legalPersonName}</strong></div>
                         <div>收款账户名：<strong className="text-slate-800 dark:text-zinc-200">{detailItem.accountName || detailItem.legalPersonName}</strong></div>
                         <div>开户银行：<span className="text-slate-700 dark:text-zinc-300">{detailItem.bankName || '—'}</span></div>
                         <div>银行卡号：<span className="font-mono text-slate-700 dark:text-zinc-300">{detailItem.bankCardNo || '—'}</span></div>
@@ -1563,7 +1556,7 @@ export default function DeviceDepositRecordsPage() {
                     </div>
                   )}
 
-                  {/* 团队垫付明细展示 */}
+                  {/* 团队垫付明细展示 (无银行卡信息，仅展示团队垫付明细) */}
                   {detailItem.refundType === '团队垫付' && (
                     <div className="sm:col-span-2 p-3 bg-purple-50/50 dark:bg-purple-950/30 rounded-xl border border-purple-200/80 dark:border-purple-800/60 space-y-2 mt-1">
                       <div className="font-bold text-purple-700 dark:text-purple-300 text-xs flex items-center gap-1.5">
@@ -1718,12 +1711,13 @@ export default function DeviceDepositRecordsPage() {
                   </div>
                 </div>
 
+                {/* 1. 退款类型（标准商户退款 改为 平台退款） */}
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
                     退款类型
                   </label>
                   <div className="grid grid-cols-2 gap-2">
-                    {(['常规退款', '团队垫付'] as RefundTypeOption[]).map((type) => (
+                    {(['平台退款', '团队垫付'] as RefundTypeOption[]).map((type) => (
                       <button
                         key={type}
                         type="button"
@@ -1735,12 +1729,13 @@ export default function DeviceDepositRecordsPage() {
                         }`}
                       >
                         <span className={`w-2 h-2 rounded-full ${refundType === type ? 'bg-purple-600' : 'bg-slate-300'}`} />
-                        {type === '常规退款' ? '标准商户退款' : '团队垫付退款'}
+                        {type}
                       </button>
                     ))}
                   </div>
                 </div>
 
+                {/* 2. 退款方式（改为：线上原路退款 和 线下对私转账） */}
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
                     <label className="font-semibold text-slate-700 dark:text-zinc-300">
@@ -1754,8 +1749,8 @@ export default function DeviceDepositRecordsPage() {
                         : 'text-amber-600'
                     }`}>
                       {refundType === '团队垫付'
-                        ? '团队垫付仅支持线下打款至团队账户'
-                        : `缴纳时间距今 ${diffDaysCount} 天 · ${isWithin180Days ? '支持线上原路退回' : '超180天仅支持线下退款'}`}
+                        ? '团队垫付仅支持线下对私转账'
+                        : `缴纳时间距今 ${diffDaysCount} 天 · ${isWithin180Days ? '支持线上原路退款' : '超180天仅支持线下对私转账'}`}
                     </span>
                   </div>
 
@@ -1763,10 +1758,10 @@ export default function DeviceDepositRecordsPage() {
                     <div className="p-3 bg-purple-50/60 dark:bg-purple-950/30 rounded-xl border border-purple-200/80 dark:border-purple-800/60 flex items-center justify-between">
                       <div className="flex items-center gap-2 text-purple-900 dark:text-purple-200 font-semibold">
                         <span className="w-2.5 h-2.5 rounded-full bg-purple-600" />
-                        <span>线下退款（打款至团队结算账户）</span>
+                        <span>线下对私转账</span>
                       </div>
                       <span className="text-[11px] text-purple-600 dark:text-purple-400 font-medium">
-                        不支持线上原路退回
+                        不支持线上原路退款
                       </span>
                     </div>
                   ) : (
@@ -1775,33 +1770,33 @@ export default function DeviceDepositRecordsPage() {
                         type="button"
                         disabled={!isWithin180Days}
                         onClick={() => {
-                          if (isWithin180Days) setRefundMethod('线上退款');
+                          if (isWithin180Days) setRefundMethod('线上原路退款');
                         }}
                         className={`py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
                           !isWithin180Days
                             ? 'bg-slate-100 dark:bg-zinc-800/40 border-slate-200 dark:border-zinc-700/40 text-slate-400 dark:text-zinc-600 cursor-not-allowed'
-                            : refundMethod === '线上退款'
+                            : refundMethod === '线上原路退款'
                             ? 'bg-primary-50 dark:bg-primary-950/60 border-primary-500 text-primary-600 dark:text-primary-400 ring-2 ring-primary-500/20 cursor-pointer'
                             : 'bg-slate-50 dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 hover:bg-slate-100 cursor-pointer'
                         }`}
                       >
                         <span className={`w-2 h-2 rounded-full ${
-                          !isWithin180Days ? 'bg-slate-300' : refundMethod === '线上退款' ? 'bg-primary-500' : 'bg-slate-300'
+                          !isWithin180Days ? 'bg-slate-300' : refundMethod === '线上原路退款' ? 'bg-primary-500' : 'bg-slate-300'
                         }`} />
-                        线上退款（原路退回）
+                        线上原路退款
                       </button>
 
                       <button
                         type="button"
-                        onClick={() => setRefundMethod('线下退款')}
+                        onClick={() => setRefundMethod('线下对私转账')}
                         className={`py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                          refundMethod === '线下退款'
+                          refundMethod === '线下对私转账'
                             ? 'bg-primary-50 dark:bg-primary-950/60 border-primary-500 text-primary-600 dark:text-primary-400 ring-2 ring-primary-500/20'
                             : 'bg-slate-50 dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 hover:bg-slate-100'
                         }`}
                       >
-                        <span className={`w-2 h-2 rounded-full ${refundMethod === '线下退款' ? 'bg-primary-500' : 'bg-slate-300'}`} />
-                        线下退款（对公/结算卡）
+                        <span className={`w-2 h-2 rounded-full ${refundMethod === '线下对私转账' ? 'bg-primary-500' : 'bg-slate-300'}`} />
+                        线下对私转账
                       </button>
                     </div>
                   )}
@@ -1809,17 +1804,18 @@ export default function DeviceDepositRecordsPage() {
                   {refundType !== '团队垫付' && !isWithin180Days && (
                     <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-400 flex items-center gap-1">
                       <AlertCircle size={12} className="shrink-0" />
-                      当前缴纳押金时间已超 180 天，三方通道限制无法原路退回，已自动锁定为线下退款。
+                      当前缴纳押金时间已超 180 天，三方通道限制无法线上原路退款，已自动锁定为线下对私转账。
                     </p>
                   )}
                 </div>
 
+                {/* 3. 团队垫付配置区域 (已删除打款结算账户区域，仅保留垫付信息) */}
                 {refundType === '团队垫付' && (
                   <div className="p-4 bg-purple-50/70 dark:bg-purple-950/40 rounded-2xl border border-purple-200 dark:border-purple-900 space-y-3 animate-in fade-in">
                     <div className="flex items-center justify-between pb-1.5 border-b border-purple-200/60 dark:border-purple-800">
                       <span className="font-bold text-purple-900 dark:text-purple-200 flex items-center gap-1.5 text-xs">
                         <Users size={14} className="text-purple-600" />
-                        团队垫付配置
+                        团队垫付信息
                       </span>
                       <span className="text-[11px] text-purple-600 dark:text-purple-300">提交后由财务审核</span>
                     </div>
@@ -1971,22 +1967,17 @@ export default function DeviceDepositRecordsPage() {
                   </div>
                 )}
 
-                {(refundType === '团队垫付' || refundMethod === '线下退款') && (
+                {/* 4. 平台退款且为线下对私转账打款结算账户区域 (收款账户名后无提示语) */}
+                {refundType === '平台退款' && refundMethod === '线下对私转账' && (
                   <div className="p-4 bg-slate-50/80 dark:bg-zinc-800/60 rounded-2xl border border-slate-200 dark:border-zinc-700 space-y-3 animate-in fade-in">
                     <div className="flex items-center justify-between pb-1.5 border-b border-slate-200/60 dark:border-zinc-700">
                       <span className="font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5 text-blue-600 dark:text-blue-400">
                         <Building2 size={14} />
-                        {refundType === '团队垫付' ? '团队打款结算账户信息' : '商户线下打款结算账户信息'}
+                        商户线下打款结算账户信息
                       </span>
-                      {refundType === '常规退款' ? (
-                        <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                          商户法人/结算人：<strong className="text-slate-900 dark:text-white">{refundTargetItem.legalPersonName}</strong>
-                        </span>
-                      ) : (
-                        <span className="text-[11px] text-purple-600 dark:text-purple-300">
-                          由操作人添加团队结算卡
-                        </span>
-                      )}
+                      <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                        商户法人/结算人：<strong className="text-slate-900 dark:text-white">{refundTargetItem.legalPersonName}</strong>
+                      </span>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1998,7 +1989,7 @@ export default function DeviceDepositRecordsPage() {
                           type="text"
                           value={offlineBankName}
                           onChange={(e) => setOfflineBankName(e.target.value)}
-                          placeholder={refundType === '团队垫付' ? '请输入团队结算开户银行...' : '请输入商户开户银行...'}
+                          placeholder="请输入商户开户银行..."
                           className="w-full px-3 py-1.5 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 text-xs"
                         />
                       </div>
@@ -2011,28 +2002,28 @@ export default function DeviceDepositRecordsPage() {
                           type="text"
                           value={offlineBankCardNo}
                           onChange={(e) => setOfflineBankCardNo(e.target.value)}
-                          placeholder={refundType === '团队垫付' ? '请输入团队结算卡号...' : '请输入商户银行卡号...'}
+                          placeholder="请输入商户银行卡号..."
                           className="w-full px-3 py-1.5 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 text-xs font-mono"
                         />
                       </div>
 
+                      {/* 收款账户名（已删除“(须与法人一致)”提示语） */}
                       <div>
                         <label className="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">
-                          <span className="text-rose-500 mr-0.5">*</span>
-                          {refundType === '团队垫付' ? '团队收款账户名' : '收款账户名 (须与法人一致)'}
+                          <span className="text-rose-500 mr-0.5">*</span>收款账户名
                         </label>
                         <input
                           type="text"
                           value={offlineAccountName}
                           onChange={(e) => {
                             setOfflineAccountName(e.target.value);
-                            if (refundType === '团队垫付' || e.target.value.trim() === refundTargetItem.legalPersonName.trim()) {
+                            if (e.target.value.trim() === refundTargetItem.legalPersonName.trim()) {
                               setRefundError('');
                             }
                           }}
-                          placeholder={refundType === '团队垫付' ? '请输入团队收款账户名...' : '请输入商户收款账户名...'}
+                          placeholder="请输入商户收款账户名..."
                           className={`w-full px-3 py-1.5 bg-white dark:bg-zinc-900 border rounded-xl outline-none text-xs font-bold ${
-                            refundType === '团队垫付' || offlineAccountName.trim() === refundTargetItem.legalPersonName.trim()
+                            offlineAccountName.trim() === refundTargetItem.legalPersonName.trim()
                               ? 'border-slate-200 dark:border-zinc-700 focus:ring-2 focus:ring-primary-500 text-slate-900 dark:text-white'
                               : 'border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 focus:ring-2 focus:ring-rose-500/20'
                           }`}
@@ -2047,13 +2038,13 @@ export default function DeviceDepositRecordsPage() {
                           type="text"
                           value={offlineContactPhone}
                           onChange={(e) => setOfflineContactPhone(e.target.value)}
-                          placeholder={refundType === '团队垫付' ? '请输入团队联系电话...' : '请输入商户联系手机号...'}
+                          placeholder="请输入商户联系手机号..."
                           className="w-full px-3 py-1.5 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 text-xs font-mono"
                         />
                       </div>
                     </div>
 
-                    {refundType === '常规退款' && offlineAccountName.trim() !== refundTargetItem.legalPersonName.trim() && (
+                    {offlineAccountName.trim() !== refundTargetItem.legalPersonName.trim() && (
                       <p className="text-[11px] text-rose-600 dark:text-rose-400 flex items-center gap-1">
                         <AlertCircle size={12} className="shrink-0" />
                         系统判定：当前收款账户名【{offlineAccountName || '空'}】与商户法人【{refundTargetItem.legalPersonName}】不一致，提交时将拦截。

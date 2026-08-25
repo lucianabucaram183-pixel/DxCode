@@ -4,8 +4,8 @@ export type PayMethodOption = '微信' | '支付宝' | '云闪付';
 export type PayStatusOption = '待支付' | '支付成功' | '取消支付' | '已退款';
 export type AuditStatusOption = '待审核' | '审核通过' | '审核驳回';
 export type RefundStatusOption = '未退款' | '退款失败' | '已退款';
-export type RefundMethodOption = '线上退款' | '线下退款';
-export type RefundTypeOption = '常规退款' | '团队垫付';
+export type RefundMethodOption = '线上原路退款' | '线下对私转账' | '线上退款' | '线下退款';
+export type RefundTypeOption = '平台退款' | '团队垫付' | '常规退款';
 
 export interface DeviceDepositRecordItem {
   id: string; // 内部唯一标识 (如: DDR-20260801-001)

@@ -66,8 +66,8 @@ const initialRecords: DeviceDepositRecordItem[] = [
     policyName: '2026全省微小商户拓客补贴政策',
     auditStatus: '待审核',
     refundStatus: '未退款',
-    refundType: '常规退款',
-    refundMethod: '线上退款',
+    refundType: '平台退款',
+    refundMethod: '线上原路退款',
     refundReason: '商户合同期满退还音箱，申请线上原路退回押金',
     refundApplyTime: '2026-08-20 14:30:00',
     refundApplicant: '张明峰',
@@ -103,8 +103,8 @@ const initialRecords: DeviceDepositRecordItem[] = [
     policyName: '2026餐饮行业商户优选政策',
     auditStatus: '待审核',
     refundStatus: '未退款',
-    refundType: '常规退款',
-    refundMethod: '线下退款',
+    refundType: '平台退款',
+    refundMethod: '线下对私转账',
     refundReason: '缴费超过180天无法线上原路退回，商户申请打款至法人结算银行卡',
     refundApplyTime: '2026-08-21 09:15:20',
     refundApplicant: '周美玲',
@@ -140,9 +140,9 @@ const initialRecords: DeviceDepositRecordItem[] = [
     policyName: '2026连锁便利店扶持政策',
     auditStatus: '审核通过',
     refundStatus: '已退款',
-    refundType: '常规退款',
+    refundType: '平台退款',
     refundReason: '商户门店升级换新设备，押金按流程全额原路退还',
-    refundMethod: '线上退款',
+    refundMethod: '线上原路退款',
     isDeviceUnbound: true,
     payerOpenid: 'wx_openid_98765432003',
     refundApplyTime: '2026-08-05 09:30:00',
@@ -186,18 +186,14 @@ const initialRecords: DeviceDepositRecordItem[] = [
     advanceTeamName: '北方战友团队',
     advanceAmount: 299.00,
     advanceVoucher: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=60',
-    advanceReason: '商户合同到期退回机具，团队先行全额垫付服务费，申请财务线下结算至团队公户',
+    advanceReason: '商户合同到期退回机具，团队先行全额垫付服务费，申请财务核销',
     refundReason: '商户合同到期退回机具，团队已先行垫付',
-    refundMethod: '线下退款',
+    refundMethod: '线下对私转账',
     isDeviceUnbound: true,
     payerOpenid: 'union_uid_620004',
     refundApplyTime: '2026-08-22 16:20:00',
     refundApplicant: '王大壮',
     legalPersonName: '张蜜雪',
-    bankName: '招商银行郑州东风路支行',
-    bankCardNo: '6225881234567899999',
-    accountName: '郑州北方战友信息技术有限公司',
-    contactPhone: '15045678901',
   },
   {
     id: 'DDR-20260802-005',
@@ -287,9 +283,9 @@ const initialRecords: DeviceDepositRecordItem[] = [
     policyName: '2026连锁便利店扶持政策',
     auditStatus: '审核通过',
     refundStatus: '已退款',
-    refundType: '常规退款',
+    refundType: '平台退款',
     refundReason: '商户业务转型退还扫码设备，设备完好原路返还押金',
-    refundMethod: '线上退款',
+    refundMethod: '线上原路退款',
     isDeviceUnbound: true,
     payerOpenid: 'alipay_uid_20880007',
     refundApplyTime: '2026-08-07 10:15:00',
@@ -456,9 +452,9 @@ const initialRecords: DeviceDepositRecordItem[] = [
     policyName: '2026新茶饮专属立减返佣方案',
     auditStatus: '审核通过',
     refundStatus: '已退款',
-    refundType: '常规退款',
+    refundType: '平台退款',
     refundReason: '商户搬迁关店，设备完成注销与回库验收',
-    refundMethod: '线下退款',
+    refundMethod: '线下对私转账',
     isDeviceUnbound: true,
     payerOpenid: 'alipay_uid_20880012',
     refundApplyTime: '2026-08-08 09:10:00',
@@ -530,8 +526,8 @@ const initialRecords: DeviceDepositRecordItem[] = [
     policyName: '2026新茶饮专属立减返佣方案',
     auditStatus: '审核驳回',
     refundStatus: '未退款',
-    refundType: '常规退款',
-    refundMethod: '线上退款',
+    refundType: '平台退款',
+    refundMethod: '线上原路退款',
     refundReason: '商户机具遗失申请全额退还押金',
     refundApplyTime: '2026-08-10 11:20:00',
     refundApplicant: '王大壮',
@@ -599,33 +595,33 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
           return { success: false, message: '退款原因字数必须不少于5个字！' };
         }
 
-        // 线下退款校验
-        if (payload.refundMethod === '线下退款') {
+        const isTeamAdvance = payload.refundType === '团队垫付';
+        const isOffline = payload.refundMethod === '线下对私转账' || payload.refundMethod === '线下退款';
+
+        // 平台退款且为线下对私转账校验
+        if (!isTeamAdvance && isOffline) {
           if (!payload.accountName || !payload.accountName.trim()) {
-            return { success: false, message: payload.refundType === '团队垫付' ? '团队垫付请填写团队收款账户名！' : '线下退款请填写收款账户名！' };
+            return { success: false, message: '线下对私转账请填写收款账户名！' };
           }
-          // 常规退款才校验：收款账户名与商户法人/结算人名称是否一致
-          if (payload.refundType === '常规退款') {
-            if (payload.accountName.trim() !== target.legalPersonName.trim()) {
-              return {
-                success: false,
-                message: `收款账户名【${payload.accountName.trim()}】与商户法人/结算人名称【${target.legalPersonName}】不一致，无法提交！`,
-              };
-            }
+          if (payload.accountName.trim() !== target.legalPersonName.trim()) {
+            return {
+              success: false,
+              message: `收款账户名【${payload.accountName.trim()}】与商户法人/结算人名称【${target.legalPersonName}】不一致，无法提交！`,
+            };
           }
           if (!payload.bankName || !payload.bankName.trim()) {
-            return { success: false, message: payload.refundType === '团队垫付' ? '请填写团队结算开户银行！' : '线下退款请填写开户银行！' };
+            return { success: false, message: '线下对私转账请填写开户银行！' };
           }
           if (!payload.bankCardNo || !payload.bankCardNo.trim()) {
-            return { success: false, message: payload.refundType === '团队垫付' ? '请填写团队结算银行卡号！' : '线下退款请填写银行卡号！' };
+            return { success: false, message: '线下对私转账请填写银行卡号！' };
           }
           if (!payload.contactPhone || !payload.contactPhone.trim()) {
-            return { success: false, message: payload.refundType === '团队垫付' ? '请填写团队联系电话！' : '线下退款请填写联系电话！' };
+            return { success: false, message: '线下对私转账请填写联系电话！' };
           }
         }
 
-        // 团队垫付校验
-        if (payload.refundType === '团队垫付') {
+        // 团队垫付校验 (团队垫付打款结算账户已删除，仅校验垫付信息)
+        if (isTeamAdvance) {
           if (!payload.advanceTeamName || !payload.advanceTeamName.trim()) {
             return { success: false, message: '团队垫付请指定垫付团队名称！' };
           }
@@ -641,26 +637,40 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
         }
 
         const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
+        const resolvedMethod: RefundMethodOption = isTeamAdvance
+          ? '线下对私转账'
+          : payload.refundMethod === '线上退款'
+          ? '线上原路退款'
+          : payload.refundMethod === '线下退款'
+          ? '线下对私转账'
+          : payload.refundMethod;
+
+        const resolvedType: RefundTypeOption = isTeamAdvance
+          ? '团队垫付'
+          : payload.refundType === '常规退款'
+          ? '平台退款'
+          : payload.refundType;
+
         const updatedRecords = records.map((r) => {
           if (r.id === id) {
             return {
               ...r,
-              refundType: payload.refundType,
-              refundMethod: payload.refundType === '团队垫付' ? '线下退款' : payload.refundMethod,
+              refundType: resolvedType,
+              refundMethod: resolvedMethod,
               refundReason: reason,
               refundApplyTime: now,
               refundApplicant: payload.applicant || '当前操作人',
               auditStatus: '待审核' as const,
-              // 线下退款信息
-              bankName: payload.bankName,
-              bankCardNo: payload.bankCardNo,
-              accountName: payload.accountName,
-              contactPhone: payload.contactPhone,
+              // 线下退款信息 (常规平台退款有效，团队垫付不填)
+              bankName: isTeamAdvance ? undefined : payload.bankName,
+              bankCardNo: isTeamAdvance ? undefined : payload.bankCardNo,
+              accountName: isTeamAdvance ? undefined : payload.accountName,
+              contactPhone: isTeamAdvance ? undefined : payload.contactPhone,
               // 团队垫付信息
-              advanceTeamName: payload.advanceTeamName,
-              advanceAmount: payload.advanceAmount,
-              advanceVoucher: payload.advanceVoucher,
-              advanceReason: payload.advanceReason || reason,
+              advanceTeamName: isTeamAdvance ? payload.advanceTeamName : undefined,
+              advanceAmount: isTeamAdvance ? payload.advanceAmount : undefined,
+              advanceVoucher: isTeamAdvance ? payload.advanceVoucher : undefined,
+              advanceReason: isTeamAdvance ? (payload.advanceReason || reason) : undefined,
             };
           }
           return r;
@@ -669,7 +679,7 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
         set({ records: updatedRecords });
         return {
           success: true,
-          message: `${payload.refundType === '团队垫付' ? '团队垫付' : ''}退款申请已提交，待财务审核！`,
+          message: `${isTeamAdvance ? '团队垫付' : '平台退款'}申请已提交，待财务审核！`,
         };
       },
 
@@ -842,7 +852,7 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
       },
     }),
     {
-      name: 'dxcl_device_deposit_records_storage_v5',
+      name: 'dxcl_device_deposit_records_storage_v6',
     }
   )
 );

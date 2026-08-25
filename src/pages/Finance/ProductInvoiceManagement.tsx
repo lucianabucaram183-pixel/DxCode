@@ -337,12 +337,12 @@ export default function ProductInvoiceManagement() {
       <div className="bg-white dark:bg-zinc-900 p-5 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-xs space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
           <div>
-            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">商户号 / 商户名称</label>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">聚合商户号 / 商户名称</label>
             <input
               type="text"
               value={filterMerchant}
               onChange={(e) => setFilterMerchant(e.target.value)}
-              placeholder="搜索商户号或名称"
+              placeholder="搜索聚合商户号或名称"
               className="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-800/50 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500"
             />
           </div>
@@ -442,11 +442,11 @@ export default function ProductInvoiceManagement() {
                     <td className="px-4 py-3 font-mono font-bold text-slate-900 dark:text-white">{r.id}</td>
                     <td className="px-4 py-3">
                       <div className="font-bold text-slate-900 dark:text-white">{r.productName}</div>
-                      <div className="text-[11px] text-slate-400 font-mono">型号: {r.productModel} | ¥{r.productAmount.toFixed(2)}</div>
+                      <div className="text-[11px] text-slate-400 font-mono">¥{r.productAmount.toFixed(2)}</div>
                     </td>
                     <td className="px-4 py-3">
                       <div className="font-bold">{r.merchantName}</div>
-                      <div className="text-[11px] text-slate-400 font-mono">号: {r.merchantNo} | {r.merchantPhone}</div>
+                      <div className="text-[11px] text-slate-400 font-mono">聚合商户号: {r.merchantNo} | {r.merchantPhone}</div>
                     </td>
                     <td className="px-4 py-3">
                       <div className="font-medium">{r.salesmanName}</div>
@@ -771,9 +771,8 @@ export default function ProductInvoiceManagement() {
                   <ShoppingBag size={15} className="text-primary-500" />
                   开通记录关联商品明细
                 </div>
-                <div className="grid grid-cols-3 gap-2 pt-1 text-slate-700 dark:text-zinc-300">
+                <div className="grid grid-cols-2 gap-2 pt-1 text-slate-700 dark:text-zinc-300">
                   <div>商品名称: <span className="font-bold">{detailModalItem.productName}</span></div>
-                  <div>商品型号: <span className="font-mono font-semibold">{detailModalItem.productModel}</span></div>
                   <div>商品金额: <span className="font-mono font-bold text-primary-600">¥{detailModalItem.productAmount.toFixed(2)}</span></div>
                 </div>
               </div>
@@ -785,7 +784,7 @@ export default function ProductInvoiceManagement() {
                     <Building2 size={14} /> 商户信息
                   </span>
                   <div className="text-slate-600 dark:text-zinc-300">名称: {detailModalItem.merchantName}</div>
-                  <div className="text-slate-600 dark:text-zinc-300 font-mono">编号: {detailModalItem.merchantNo}</div>
+                  <div className="text-slate-600 dark:text-zinc-300 font-mono">聚合商户号: {detailModalItem.merchantNo}</div>
                   <div className="text-slate-600 dark:text-zinc-300 font-mono">电话: {detailModalItem.merchantPhone}</div>
                 </div>
 
