@@ -74,24 +74,6 @@ export interface Merchant {
   idAddress?: string;
 }
 
-/** 批量修改审核状态：弹窗内单个商户的处理状态 */
-interface BatchAuditItem {
-  merchant: Merchant;
-  status: 'pending' | 'success' | 'failed';
-  failReasons?: string[];
-}
-
-/** 批量修改审核状态弹窗状态 */
-interface BatchAuditModalState {
-  items: BatchAuditItem[];
-  /** 驳回原因（需 >= 5 字确认按钮才可点击） */
-  reason: string;
-  /** confirm：二次确认阶段；processing：确认后逐条处理结果阶段 */
-  phase: 'confirm' | 'processing';
-  /** processing 阶段已展示处理结果的条数（逐条显示动画） */
-  revealedCount: number;
-}
-
 export const MOCK_MERCHANTS: Merchant[] = [
   // 易生
   { id: '1', createTime: '2026-05-27 10:00:00', merchantName: '北京恒通商贸有限公司', merchantAbbr: 'S1', merchantType: '企业', operatingName: '经营1', contactPerson: '人1', contactPhone: '13900000001', aggregatedMerchantId: '8392017564839201', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13900000001', channel: '易生', auditStatus: '未提交', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人1' },
@@ -488,12 +470,6 @@ function ModifyPhoneModal({ merchant, onClose }: { merchant: Merchant, onClose: 
   );
 }
 
-/** 批量修改审核状态资格：兴业自收单通道 + 终审中 + 报名银行活动非兴业银行郑州分行 */
-const isBatchAuditEligible = (m: Merchant): boolean =>
-  m.channel === '兴业自收单' &&
-  m.auditStatus === '终审中' &&
-  getMerchantSignupActivity(m) !== '兴业银行郑州分行';
-
 export default function MerchantList() {
   const operator = useAuthStore((s) => s.user?.username) ?? '系统管理员';
 
@@ -547,14 +523,7 @@ export default function MerchantList() {
     action: 'open' | 'close';
   } | null>(null);
   const [d0OpenModal, setD0OpenModal] = useState<{ merchant: Merchant; meets9030: boolean } | null>(null);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [csvImportOpen, setCsvImportOpen] = useState(false);
-  const [batchAuditModal, setBatchAuditModal] = useState<BatchAuditModalState | null>(null);
-  /** 勾选商户中符合批量修改条件的部分（兴业自收单 + 终审中 + 报名银行活动非兴业银行郑州分行） */
-  const batchAuditEligibleItems = useMemo(
-    () => (batchAuditModal ? batchAuditModal.items.filter(item => isBatchAuditEligible(item.merchant)) : []),
-    [batchAuditModal],
-  );
   const [rowAuditModal, setRowAuditModal] = useState<{ merchant: Merchant; reason: string } | null>(null);
   const [changeModal, setChangeModal] = useState<Merchant | null>(null);
   const [editMerchant, setEditMerchant] = useState<Merchant | null>(null);
@@ -651,7 +620,6 @@ export default function MerchantList() {
   const handleFilterChange = (key: string, value: any) => {
     setFilters(prev => ({ ...prev, [key]: value }));
     setCurrentPage(1);
-    setSelectedIds([]); // 切换筛选条件时清空勾选，保持所见即所得（翻页保留勾选）
   };
 
   const handleMultiFilterChange = (key: string, values: string[]) => {
@@ -666,7 +634,6 @@ export default function MerchantList() {
     
     setFilters(prev => ({ ...prev, [key]: newValues }));
     setCurrentPage(1);
-    setSelectedIds([]); // 切换筛选条件时清空勾选，保持所见即所得（翻页保留勾选）
   };
 
   const handleReset = () => {
@@ -692,7 +659,6 @@ export default function MerchantList() {
       settlementType: '全部',
     });
     setCurrentPage(1);
-    setSelectedIds([]); // 重置筛选时清空勾选
   };
 
   const filteredData = useMemo(() => {
@@ -743,64 +709,6 @@ export default function MerchantList() {
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
     setToastMsg({ text, type });
     setTimeout(() => setToastMsg(null), 3000);
-  };
-
-  /** 批量修改审核状态：点击按钮后仅打开二次确认弹窗（不在此处判断资格） */
-  const handleBatchAuditClick = () => {
-    const selected = merchants.filter(m => selectedIds.includes(m.id));
-    if (selected.length === 0) {
-      showToast('请先勾选需要批量修改审核状态的商户。', 'error');
-      return;
-    }
-    // 所有勾选商户进入确认弹窗，资格校验延后到点击确认后逐条处理
-    setBatchAuditModal({
-      items: selected.map(m => ({ merchant: m, status: 'pending' })),
-      reason: '',
-      phase: 'confirm',
-      revealedCount: 0,
-    });
-  };
-
-  /** 在确认弹窗中移除某个商户（不再参与批量修改） */
-  const handleBatchAuditRemove = (id: string) => {
-    setBatchAuditModal(prev => prev && { ...prev, items: prev.items.filter(i => i.merchant.id !== id) });
-  };
-
-  /** 确认并逐条处理：仅处理符合批量修改条件的商户，失败标注原因，逐条展示结果 */
-  const handleBatchAuditConfirm = () => {
-    if (!batchAuditModal || batchAuditModal.phase !== 'confirm') return;
-    const reason = batchAuditModal.reason.trim();
-    // 仅处理符合批量修改条件的商户，不符合的商户不参与变更
-    const eligibleItems = batchAuditModal.items.filter(item => isBatchAuditEligible(item.merchant));
-    if (reason.length < 5 || eligibleItems.length === 0) return;
-
-    // 逐条判断资格（防御性校验，结果应与弹窗展示一致）
-    const processed: BatchAuditItem[] = eligibleItems.map(item => {
-      const failReasons: string[] = [];
-      if (item.merchant.channel !== '兴业自收单') failReasons.push('非兴业自收单通道商户');
-      if (item.merchant.auditStatus !== '终审中') failReasons.push('非终审中商户');
-      if (getMerchantSignupActivity(item.merchant) === '兴业银行郑州分行') failReasons.push('报名银行活动为兴业银行郑州分行');
-      if (failReasons.length > 0) return { ...item, status: 'failed', failReasons };
-      return { ...item, status: 'success' };
-    });
-
-    // 成功项更新审核状态并写审计记录
-    const successIds = new Set(processed.filter(i => i.status === 'success').map(i => i.merchant.id));
-    const record = { time: nowStr(), content: `审核状态由终审中变更为终审驳回（驳回原因：${reason}）`, operator };
-    setMerchants(prev => prev.map(m => (successIds.has(m.id) ? { ...m, auditStatus: '终审驳回', auditRecords: [...(m.auditRecords ?? []), record] } : m)));
-    setSelectedIds([]);
-
-    // 进入处理结果阶段，逐条显示
-    setBatchAuditModal(prev => prev && { ...prev, items: processed, phase: 'processing', revealedCount: 0 });
-    let idx = 0;
-    const timer = setInterval(() => {
-      idx += 1;
-      setBatchAuditModal(prev => {
-        if (!prev) return prev;
-        return { ...prev, revealedCount: Math.min(idx, prev.items.length) };
-      });
-      if (idx >= processed.length) clearInterval(timer);
-    }, 350);
   };
 
   const handleRowAuditConfirm = () => {
@@ -991,7 +899,6 @@ export default function MerchantList() {
                 endDate={filters.createDateEnd}
                 onChange={(start, end) => {
                   setFilters(prev => ({ ...prev, createDateStart: start, createDateEnd: end }));
-                  setSelectedIds([]); // 修改创建时间范围时清空勾选
                 }}
               />
             </div>
@@ -1005,7 +912,6 @@ export default function MerchantList() {
                 endDate={filters.onboardingDateEnd}
                 onChange={(start, end) => {
                   setFilters(prev => ({ ...prev, onboardingDateStart: start, onboardingDateEnd: end }));
-                  setSelectedIds([]); // 修改入网时间范围时清空勾选
                 }}
               />
             </div>
@@ -1154,55 +1060,12 @@ export default function MerchantList() {
               <Download size={14} className="mr-1.5" />
               导出数据
             </button>
-            <button
-              onClick={handleBatchAuditClick}
-              disabled={selectedIds.length === 0}
-              className={`px-5 py-2 rounded-full text-sm font-semibold transition-all flex items-center shadow-sm ${
-                selectedIds.length === 0
-                  ? 'bg-gray-100 text-gray-400 cursor-not-allowed shadow-none'
-                  : 'bg-amber-500 hover:bg-amber-600 text-white shadow-amber-600/30 shadow-md active:scale-[0.97]'
-              }`}
-            >
-              <AlertCircle size={15} className="mr-1.5" />
-              批量修改审核状态
-            </button>
           </div>
         </div>
-        {selectedIds.length > 0 && (
-          <div className="flex items-center justify-between px-5 py-2.5 bg-amber-50/90 border border-amber-100 rounded-t-[16px] -mb-px shadow-sm">
-            <span className="text-xs text-amber-700 font-medium flex items-center gap-1.5">
-              <span className="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full bg-amber-500 text-white text-[11px] font-bold">
-                {selectedIds.length}
-              </span>
-              已勾选商户
-            </span>
-            <button
-              onClick={() => setSelectedIds([])}
-              className="text-xs text-amber-600 hover:text-amber-800 font-semibold px-3 py-1 rounded-full hover:bg-amber-100 transition-colors"
-            >
-              取消勾选
-            </button>
-          </div>
-        )}
         <div className="overflow-x-auto min-h-[400px]">
           <table className="min-w-full divide-y divide-gray-200 table-fixed">
             <thead className="bg-[#f8faff]">
               <tr>
-                <th className="w-12 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">
-                  <input
-                    type="checkbox"
-                    className="w-4 h-4 cursor-pointer accent-primary-500"
-                    checked={paginatedData.length > 0 && paginatedData.every((m) => selectedIds.includes(m.id))}
-                    onChange={(e) => {
-                      const ids = paginatedData.map((m) => m.id);
-                      if (e.target.checked) {
-                        setSelectedIds((prev) => Array.from(new Set([...prev, ...ids])));
-                      } else {
-                        setSelectedIds((prev) => prev.filter((id) => !ids.includes(id)));
-                      }
-                    }}
-                  />
-                </th>
                 <th className="w-12 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">ID</th>
                 <th className="w-40 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">创建时间</th>
                 <th className="w-64 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">商户名称</th>
@@ -1230,21 +1093,7 @@ export default function MerchantList() {
             <tbody className="bg-white divide-y divide-gray-200">
               {paginatedData.length > 0 ? (
                 paginatedData.map((item) => (
-                  <tr key={item.id} className={`transition-colors ${selectedIds.includes(item.id) ? 'bg-blue-100 hover:bg-blue-100' : 'hover:bg-blue-50/30'}`}>
-                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-900 border-r border-gray-50 text-center">
-                      <input
-                        type="checkbox"
-                        className="w-4 h-4 cursor-pointer accent-primary-500"
-                        checked={selectedIds.includes(item.id)}
-                        onChange={() => {
-                          setSelectedIds((prev) =>
-                            prev.includes(item.id)
-                              ? prev.filter((id) => id !== item.id)
-                              : [...prev, item.id]
-                          );
-                        }}
-                      />
-                    </td>
+                  <tr key={item.id} className="transition-colors hover:bg-blue-50/30">
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-900 border-r border-gray-50 text-center">{item.id}</td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-500 border-r border-gray-50 text-center">{item.createTime}</td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.merchantName}</td>
@@ -1677,174 +1526,6 @@ export default function MerchantList() {
                   确认
                 </button>
               </div>
-            </div>
-          </div>
-        )}
-
-        {/* 批量修改审核状态弹窗（二次确认 → 逐条处理结果） */}
-        {batchAuditModal && (
-          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[100] p-4 animate-in fade-in duration-200">
-            <div className="bg-white rounded-[28px] shadow-2xl p-7 w-[680px] max-w-full border border-gray-100 animate-in zoom-in-95 duration-200">
-              <h3 className="text-xl font-bold text-gray-900 mb-5 flex items-center gap-3">
-                <span className="w-11 h-11 rounded-full bg-amber-50 flex items-center justify-center text-amber-600 shadow-sm">
-                  <AlertCircle size={22} />
-                </span>
-                批量修改审核状态
-              </h3>
-
-              {batchAuditModal.phase === 'confirm' ? (
-                <>
-                  {/* 二次确认：状态变更说明 + 勾选商户清单 + 驳回原因 */}
-                  <div className="bg-slate-50 rounded-2xl p-5 mb-4 border border-slate-100">
-                    <div className="text-sm flex items-center gap-2">
-                      <span className="text-gray-400 font-medium">状态变更: </span>
-                      <span className="text-gray-800 font-semibold">
-                        终审中
-                        <ArrowRight size={14} className="inline mx-1.5 text-amber-500" />
-                        终审驳回
-                      </span>
-                    </div>
-                    <div className="text-sm mt-4 flex items-center gap-2">
-                      <span className="text-gray-400 font-medium">符合条件可变更: </span>
-                      <span className="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full bg-emerald-500 text-white text-[11px] font-bold">
-                        {batchAuditEligibleItems.length}
-                      </span>
-                    </div>
-                    <div className="mt-3 max-h-52 overflow-y-auto bg-white rounded-xl border border-slate-100 p-2 space-y-0.5 shadow-inner">
-                      {batchAuditEligibleItems.length === 0 ? (
-                        <div className="px-3 py-4 text-center text-xs text-gray-400">勾选的商户均不符合批量修改条件</div>
-                      ) : (
-                        batchAuditEligibleItems.map((item, idx) => (
-                          <div key={item.merchant.id} className="flex items-center justify-between gap-3 text-sm px-3 py-2 rounded-lg hover:bg-slate-50 transition-colors">
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center gap-2">
-                                <span className="text-gray-700 font-medium truncate">{idx + 1}. {item.merchant.merchantName}</span>
-                              </div>
-                              <div className="text-[11px] text-gray-400 mt-0.5 truncate">
-                                聚合商户号: {item.merchant.aggregatedMerchantId}
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-2 shrink-0">
-                              <span className="text-[11px] text-gray-500">{item.merchant.channel}</span>
-                              <span className="text-[11px] text-gray-500">{item.merchant.auditStatus}</span>
-                              <span className="text-[11px] text-emerald-600">{getMerchantSignupActivity(item.merchant)}</span>
-                              <button
-                                onClick={() => handleBatchAuditRemove(item.merchant.id)}
-                                className="ml-1 rounded-full p-1 text-gray-400 hover:bg-red-50 hover:text-red-500 transition-colors"
-                                title="从本次变更中移除"
-                              >
-                                <X size={13} />
-                              </button>
-                            </div>
-                          </div>
-                        ))
-                      )}
-                    </div>
-
-                    {/* 不符合条件的商户：仅展示数量，不展示商户名称 */}
-                    {batchAuditModal.items.length - batchAuditEligibleItems.length > 0 && (
-                      <div className="mt-3 rounded-xl bg-amber-50 border border-amber-100 px-4 py-3 text-xs text-amber-700">
-                        <span className="font-bold">{batchAuditModal.items.length - batchAuditEligibleItems.length}</span>
-                        {' '}个商户不符合批量修改条件（需为兴业自收单通道、终审中、报名银行活动非兴业银行郑州分行），将不会进行修改。
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="mb-4">
-                    <div className="text-sm mb-2 flex items-center">
-                      <span className="text-gray-700 font-medium">驳回原因</span>
-                    </div>
-                    <textarea
-                      value={batchAuditModal.reason}
-                      onChange={(e) => setBatchAuditModal(prev => prev && { ...prev, reason: e.target.value })}
-                      rows={3}
-                      placeholder="请输入驳回原因（至少 5 个字）…"
-                      className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm text-gray-800 outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20 resize-none transition-all"
-                    />
-                  </div>
-
-                  <p className="text-xs text-amber-700 mb-4">
-                    点击「确认修改」后，仅 {batchAuditEligibleItems.length} 个符合要求的商户会被驳回，其余不符合条件的商户保持原状。审核驳回后不可直接恢复，需通过重新变更流程处理
-                  </p>
-
-                  <div className="flex justify-end gap-3 font-medium">
-                    <button
-                      onClick={() => setBatchAuditModal(null)}
-                      className="px-6 py-2.5 rounded-full border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-semibold transition-all shadow-sm"
-                    >
-                      取消
-                    </button>
-                    <button
-                      onClick={handleBatchAuditConfirm}
-                      disabled={batchAuditModal.reason.trim().length < 5 || batchAuditEligibleItems.length === 0}
-                      className={`px-6 py-2.5 rounded-full text-sm font-semibold transition-all active:scale-[0.97] ${
-                        batchAuditModal.reason.trim().length >= 5 && batchAuditEligibleItems.length > 0
-                          ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-md shadow-amber-600/25'
-                          : 'bg-gray-100 text-gray-400 cursor-not-allowed shadow-none'
-                      }`}
-                    >
-                      确认修改
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  {/* 处理结果：逐条展示成功/失败 */}
-                  <div className="bg-slate-50 rounded-2xl p-5 mb-4 border border-slate-100">
-                    <div className="text-sm flex items-center gap-2 mb-3">
-                      <span className="text-gray-400 font-medium">处理结果: </span>
-                      <span className="text-gray-800 font-semibold">
-                        {batchAuditModal.items.filter(i => i.status === 'success').length} 成功
-                        <span className="text-gray-300 mx-1.5">/</span>
-                        {batchAuditModal.items.filter(i => i.status === 'failed').length} 失败
-                      </span>
-                    </div>
-                    <div className="max-h-56 overflow-y-auto bg-white rounded-xl border border-slate-100 p-2 space-y-1 shadow-inner">
-                      {batchAuditModal.items.map((item, idx) => {
-                        const revealed = idx < batchAuditModal.revealedCount;
-                        return (
-                          <div key={item.merchant.id} className={`flex items-start justify-between gap-3 text-sm px-3 py-2 rounded-lg ${revealed && item.status === 'success' ? 'bg-emerald-50/60' : ''} ${revealed && item.status === 'failed' ? 'bg-rose-50/60' : ''}`}>
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center gap-2">
-                                <span className="text-gray-800 font-medium truncate">{item.merchant.merchantName}</span>
-                                <span className="text-[11px] text-gray-400 shrink-0">聚合商户号: {item.merchant.aggregatedMerchantId}</span>
-                              </div>
-                              {revealed && item.status === 'failed' && (
-                                <div className="text-xs text-rose-600 mt-1">失败原因: {item.failReasons?.join('；')}</div>
-                              )}
-                            </div>
-                            <div className="shrink-0">
-                              {!revealed ? (
-                                <span className="inline-flex items-center gap-1.5 text-xs text-gray-400">
-                                  <span className="w-3 h-3 border-2 border-gray-300 border-t-transparent rounded-full animate-spin inline-block" />
-                                  处理中
-                                </span>
-                              ) : item.status === 'success' ? (
-                                <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600">
-                                  <CheckCircle2 size={14} /> 成功
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center gap-1 text-xs font-medium text-rose-600">
-                                  <XCircle size={14} /> 失败
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="flex justify-end gap-3 font-medium">
-                    <button
-                      onClick={() => setBatchAuditModal(null)}
-                      className="px-6 py-2.5 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold shadow-md shadow-amber-600/25 transition-all active:scale-[0.97]"
-                    >
-                      确认
-                    </button>
-                  </div>
-                </>
-              )}
             </div>
           </div>
         )}
