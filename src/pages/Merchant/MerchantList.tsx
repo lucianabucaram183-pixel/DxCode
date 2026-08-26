@@ -9,7 +9,7 @@ import MerchantBasicInfoChangeModal from '../../components/merchant/MerchantBasi
 import CsvImportModal from '../../components/merchant/CsvImportModal';
 import { useAuthStore } from '../../store/useAuthStore';
 import { usePermission } from '../../hooks/usePermission';
-import { appendStatusUpdateRecord, applyMerchantOverrides } from '../../utils/merchantStorage';
+import { appendStatusUpdateRecord, applyMerchantOverrides, saveMerchantOverride } from '../../utils/merchantStorage';
 import { getMerchantSignupActivity } from '../../utils/merchantActivity';
 import RuleInfoModal from '../../components/ui/RuleInfoModal';
 
@@ -329,6 +329,23 @@ function nowStr() {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
+/** 模拟调取三方接口查询返回的商户号（演示用，随机成功/失败并返回失败原因） */
+function fetchThirdPartyMerchantId(): Promise<{ success: boolean; merchantId?: string; reason?: string }> {
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      const success = Math.random() > 0.3;
+      if (success) {
+        const ts = Date.now().toString().slice(-6);
+        const rand = Math.floor(Math.random() * 9000 + 1000);
+        resolve({ success: true, merchantId: `TP${ts}${rand}` });
+      } else {
+        const reasons = ['三方接口超时', '商户未在三方法系统中建档', '通道返回未知错误', '签名校验失败'];
+        resolve({ success: false, reason: reasons[Math.floor(Math.random() * reasons.length)] });
+      }
+    }, 800);
+  });
+}
+
 const MERCHANT_TYPE_OPTIONS = [
   { value: '全部', label: '全部' },
   { value: '企业', label: '企业' },
@@ -528,6 +545,7 @@ export default function MerchantList() {
   const [changeModal, setChangeModal] = useState<Merchant | null>(null);
   const [editMerchant, setEditMerchant] = useState<Merchant | null>(null);
   const [toastMsg, setToastMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+  const [updatingThirdPartyId, setUpdatingThirdPartyId] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const { hasButton } = usePermission();
 
@@ -723,6 +741,35 @@ export default function MerchantList() {
     setMerchants(prev => prev.map(m => (m.id === target.id ? { ...m, auditStatus: '终审驳回', auditRecords: [...(m.auditRecords ?? []), record] } : m)));
     setRowAuditModal(null);
     showToast(`商户「${target.merchantName}」的审核状态已由「终审中」修改为「终审驳回」。`, 'success');
+  };
+
+  /** 更新三方商户号：调取三方接口查询返回的商户号，写回三方商户号字段并提示成功/失败 */
+  const handleUpdateThirdPartyMerchantId = async (item: Merchant) => {
+    if (updatingThirdPartyId) return;
+    setUpdatingThirdPartyId(item.id);
+    setOpenMenuId(null);
+    try {
+      const res = await fetchThirdPartyMerchantId();
+      if (res.success && res.merchantId) {
+        const oldId = item.thirdPartyMerchantId || '空';
+        setMerchants(prev => prev.map(m => (m.id === item.id ? { ...m, thirdPartyMerchantId: res.merchantId as string } : m)));
+        saveMerchantOverride({ id: item.id, thirdPartyMerchantId: res.merchantId });
+        appendStatusUpdateRecord({
+          id: item.id,
+          merchantId: item.aggregatedMerchantId,
+          merchantName: item.merchantName,
+          thirdPartyMerchantId: res.merchantId,
+          operationType: '更新三方商户号',
+          operator,
+          operationTime: nowStr(),
+        });
+        showToast(`商户「${item.merchantName}」的三方商户号已更新为「${res.merchantId}」。`, 'success');
+      } else {
+        showToast(`更新失败：${res.reason ?? '未知错误'}`, 'error');
+      }
+    } finally {
+      setUpdatingThirdPartyId(null);
+    }
   };
 
   // 分页导航 - 生成显示页码
@@ -1309,7 +1356,15 @@ export default function MerchantList() {
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">发起终端绑定</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">同步终端状态</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">发起终端解绑</button>
-                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">更新三方子商户号</button>
+                                    {item.channel === '兴业自收单' && getMerchantSignupActivity(item) === '兴业银行郑州分行' && (
+                                      <button
+                                        onClick={() => handleUpdateThirdPartyMerchantId(item)}
+                                        disabled={updatingThirdPartyId === item.id}
+                                        className="w-full px-4 py-2 hover:bg-gray-50 text-blue-600 text-sm text-left disabled:opacity-50 disabled:cursor-not-allowed"
+                                      >
+                                        {updatingThirdPartyId === item.id ? '更新中…' : '更新三方商户号'}
+                                      </button>
+                                    )}
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">刷新经纬度</button>
                                   </>
                                 )}
