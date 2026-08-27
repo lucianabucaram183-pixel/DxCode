@@ -72,10 +72,12 @@ export interface Merchant {
   idNumber?: string;
   reservedPhone?: string;
   idAddress?: string;
+  needCard?: boolean; // 是否需要开卡，false 时结算信息只显示一行
+  settlementCardImg?: string; // 结算卡照片
 }
 
 export const MOCK_MERCHANTS: Merchant[] = [
-  // 易生
+  // 易生 — 不需要开卡（结算信息只显示一行）
   { id: '1', createTime: '2026-05-27 10:00:00', merchantName: '北京恒通商贸有限公司', merchantAbbr: 'S1', merchantType: '企业', operatingName: '经营1', contactPerson: '人1', contactPhone: '13900000001', aggregatedMerchantId: '8392017564839201', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13900000001', channel: '易生', auditStatus: '未提交', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人1' },
   { id: '2', createTime: '2026-05-27 10:01:00', merchantName: '上海鑫源科技发展有限公司', merchantAbbr: 'S2', merchantType: '企业', operatingName: '经营2', contactPerson: '人2', contactPhone: '13900000002', aggregatedMerchantId: '5728491036284759', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13900000002', channel: '易生', auditStatus: '待预检', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人2' },
   { id: '3', createTime: '2026-05-27 10:02:00', merchantName: '广州百汇电子商务有限公司', merchantAbbr: 'S3', merchantType: '企业', operatingName: '经营3', contactPerson: '人3', contactPhone: '13900000003', aggregatedMerchantId: '1048573291048573', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13900000003', channel: '易生', auditStatus: '预检中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人3' },
@@ -156,7 +158,7 @@ export const MOCK_MERCHANTS: Merchant[] = [
   { id: '68', createTime: '2026-06-02 09:09:00', merchantName: '柳州汽车制造配套公司', merchantAbbr: 'S68', merchantType: '个体户', operatingName: '经营68', contactPerson: '人68', contactPhone: '13500000068', aggregatedMerchantId: '3849201763384920', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13500000068', channel: '兴业自收单', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人68', signupActivity: '兴业银行西安分行', deviceInfo: '扫码王' },
   { id: '69', createTime: '2026-06-02 09:10:00', merchantName: '桂林山水旅游开发公司', merchantAbbr: 'S69', merchantType: '个体户', operatingName: '经营69', contactPerson: '人69', contactPhone: '13500000069', aggregatedMerchantId: '7260918381726091', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13500000069', channel: '兴业自收单', auditStatus: '终审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人69', signupActivity: '兴业银行郑州分行', deviceInfo: '碰一下云音箱' },
   { id: '70', createTime: '2026-06-02 09:11:00', merchantName: '北海远洋深海渔业开发有限公司', merchantAbbr: 'S70', merchantType: '个体户', operatingName: '经营70', contactPerson: '人70', contactPhone: '13500000070', aggregatedMerchantId: '5647382919564738', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13500000070', channel: '兴业自收单', auditStatus: '终审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人70', signupActivity: '兴业银行西安分行', deviceInfo: '扫码王' },
-  { id: '71', createTime: '2026-06-02 09:12:00', merchantName: '三亚热带旅游开发公司', merchantAbbr: 'S71', merchantType: '个体户', operatingName: '经营71', contactPerson: '人71', contactPhone: '13500000071', aggregatedMerchantId: '9182736459918273', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13500000071', channel: '兴业自收单', auditStatus: '审核通过', thirdPartyMerchantId: '800000071', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-02 09:13:00', wechatPush: '绑定', legalPerson: '人71', signupActivity: '兴业银行郑州分行', deviceInfo: '碰一下云音箱' },
+  { id: '71', createTime: '2026-06-02 09:12:00', merchantName: '三亚热带旅游开发公司', merchantAbbr: 'S71', merchantType: '个体户', operatingName: '经营71', contactPerson: '人71', contactPhone: '13500000071', aggregatedMerchantId: '9182736459918273', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13500000071', channel: '兴业自收单', auditStatus: '审核通过', thirdPartyMerchantId: '800000071', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-02 09:13:00', wechatPush: '绑定', legalPerson: '人71', signupActivity: '兴业银行郑州分行', deviceInfo: '碰一下云音箱', needCard: false },
   { id: '72', createTime: '2026-06-02 09:14:00', merchantName: '三沙海洋资源开发公司', merchantAbbr: 'S72', merchantType: '个体户', operatingName: '经营72', contactPerson: '人72', contactPhone: '13500000072', aggregatedMerchantId: '8374609759837460', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13500000072', channel: '兴业自收单', auditStatus: '审核通过', thirdPartyMerchantId: '800000072', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-02 09:15:00', wechatPush: '绑定', legalPerson: '人72', signupActivity: '兴业银行西安分行', deviceInfo: '扫码王' },
   // [TEST-DATA] 自测导入三方商户信息用（与 CsvImportModal mockHeadOfficeData 的 101-104 对应）
   { id: '101', createTime: '2026-08-01 10:00:00', merchantName: '儋州热带农业公司', merchantAbbr: 'S101', merchantType: '企业', operatingName: '经营101', contactPerson: '人101', contactPhone: '13500000101', aggregatedMerchantId: '1928374659192837', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000101', channel: '兴业自收单', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人101', businessLicense: 'L101TESTCODE', signupActivity: '兴业银行西安分行', deviceInfo: '碰一下云音箱' },
@@ -744,6 +746,25 @@ export default function MerchantList() {
     }
     const record = { time: nowStr(), content: `审核状态由终审中变更为终审驳回（驳回原因：${reason}）`, operator };
     setMerchants(prev => prev.map(m => (m.id === target.id ? { ...m, auditStatus: '终审驳回', auditRecords: [...(m.auditRecords ?? []), record] } : m)));
+    appendStatusUpdateRecord({
+      id: Date.now().toString(),
+      merchantId: target.aggregatedMerchantId,
+      merchantName: target.merchantName,
+      operatingName: target.operatingName,
+      merchantNature: target.merchantNature,
+      contactPerson: target.contactPerson,
+      contactPhone: target.contactPhone,
+      aggregatedMerchantId: target.aggregatedMerchantId,
+      channel: target.channel,
+      operationType: '审核状态变更记录',
+      operator,
+      operationTime: nowStr(),
+      auditStatus: '终审驳回',
+      rejectReason: reason,
+      changes: [
+        { field: '审核状态', oldValue: '终审中', newValue: '终审驳回' },
+      ],
+    });
     setRowAuditModal(null);
     showToast(`商户「${target.merchantName}」的审核状态已由「终审中」修改为「终审驳回」。`, 'success');
   };
@@ -760,11 +781,11 @@ export default function MerchantList() {
         setMerchants(prev => prev.map(m => (m.id === item.id ? { ...m, thirdPartyMerchantId: res.merchantId as string } : m)));
         saveMerchantOverride({ id: item.id, thirdPartyMerchantId: res.merchantId });
         appendStatusUpdateRecord({
-          id: item.id,
+          id: `${item.id}-${Date.now()}`,
           merchantId: item.aggregatedMerchantId,
           merchantName: item.merchantName,
           thirdPartyMerchantId: res.merchantId,
-          operationType: '更新三方商户号',
+          operationType: '审核状态变更记录',
           operator,
           operationTime: nowStr(),
         });

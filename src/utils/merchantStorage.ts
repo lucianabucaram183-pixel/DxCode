@@ -28,6 +28,8 @@ export interface StatusUpdateRecord {
   auditStatus?: string;
   merchantStatus?: string;
   changes?: StatusUpdateChange[];
+  /** 审核状态变更记录的驳回原因（独立于变更明细） */
+  rejectReason?: string;
 }
 
 const STATUS_RECORDS_KEY = 'dxcl_merchant_status_update_records';

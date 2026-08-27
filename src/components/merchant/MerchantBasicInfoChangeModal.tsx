@@ -33,55 +33,63 @@ const DISABLED_KEYS: (keyof Merchant)[] = [
   'bankManagerName',
 ];
 
-const BASIC_FIELDS: FieldDef[] = [
+/** 基本信息上半部分——核心字段
+ *  可编辑：商户名称、经营名称、三方商户号；其余全部置灰不可变更 */
+const BASIC_MAIN_FIELDS: FieldDef[] = [
   { key: 'id', label: '商户ID', disabled: true },
   { key: 'merchantName', label: '商户名称', required: true },
   { key: 'operatingName', label: '经营名称', required: true },
-  { key: 'merchantNature', label: '商户性质', type: 'select', options: ['个体户', '企业', '其他'], required: true },
-  { key: 'networkTime', label: '入网时间' },
-  { key: 'businessHours', label: '营业时间' },
-  { key: 'category1', label: '一级类目' },
-  { key: 'category2', label: '二级类目' },
-  { key: 'expansionMethod', label: '拓展方式' },
-  { key: 'serviceProviderCode', label: '服务商编号' },
-  { key: 'wechatPush', label: '微信推送' },
-  { key: 'alipayMerchantId', label: '支付宝子商户号' },
-  { key: 'wechatMerchantId', label: '微信子商户号' },
-  { key: 'channel', label: '所属通道', disabled: true },
+  { key: 'merchantNature', label: '商户性质', type: 'select', options: ['个体户', '企业', '其他'], disabled: true },
+  { key: 'aggregatedMerchantId', label: '聚合商户号', disabled: true },
+  { key: 'thirdPartyMerchantId', label: '三方商户号' },
   { key: 'salesPersonPhone', label: '业务员手机号', disabled: true },
-  { key: 'bankManagerName', label: '银行客户经理姓名', disabled: true },
-  { key: 'bankManagerPhone', label: '银行客户经理联系方式', disabled: true },
+  { key: 'auditStatus', label: '审核状态', disabled: true },
+  { key: 'networkTime', label: '入网时间', disabled: true },
+  { key: 'wechatMerchantId', label: '微信子商户号', disabled: true },
+  { key: 'alipayMerchantId', label: '支付宝子商户号', disabled: true },
+  { key: 'channel', label: '所属通道', disabled: true },
 ];
 
-const CONTRACT_BASIC_FIELDS: FieldDef[] = [
-  { key: 'businessType', label: '商户经营类型', type: 'select', options: ['个体户', '企业', '其他'] },
-  { key: 'contactPhone', label: '联系人电话', required: true },
+/** 基本信息下半部分——其他
+ *  可编辑：报名银行活动；其余全部置灰不可变更 */
+const BASIC_OTHER_FIELDS: FieldDef[] = [
+  { key: 'signupActivity', label: '报名银行活动' },
+  { key: 'businessHours', label: '营业时间', disabled: true },
+  { key: 'category1', label: '一级类目', disabled: true },
+  { key: 'category2', label: '二级类目', disabled: true },
+  { key: 'expansionMethod', label: '拓展方式', disabled: true },
+  { key: 'serviceProviderCode', label: '服务商编号', disabled: true },
 ];
+
+/** 向后兼容：BASIC_FIELDS = 全部基本字段 */
+const BASIC_FIELDS: FieldDef[] = [...BASIC_MAIN_FIELDS, ...BASIC_OTHER_FIELDS];
 
 const CONTRACT_BUSINESS_FIELDS: FieldDef[] = [
-  { key: 'businessLicense', label: '统一社会信用代码', required: true },
-  { key: 'registeredName', label: '注册名称', required: true },
-  { key: 'registeredAddress', label: '注册地址', colSpan: 2 },
-  { key: 'merchantRegion', label: '商户区域' },
-  { key: 'actualAddress', label: '实际经营地址', colSpan: 2 },
-  { key: 'licenseExpiry', label: '营业执照有效期' },
+  { key: 'businessLicense', label: '统一社会信用代码', disabled: true },
+  { key: 'registeredName', label: '注册名称', disabled: true },
+  { key: 'legalPerson', label: '法人姓名', disabled: true },
+  { key: 'registeredAddress', label: '注册地址', colSpan: 2, disabled: true },
+  { key: 'merchantRegion', label: '商户区域', disabled: true },
+  { key: 'actualAddress', label: '实际经营地址', colSpan: 2, disabled: true },
+  { key: 'licenseExpiry', label: '营业执照有效期', disabled: true },
+  { key: 'contactPhone', label: '联系人电话', disabled: true },
 ];
 
 const SETTLEMENT_FIELDS: FieldDef[] = [
-  { key: 'bankName', label: '银行' },
-  { key: 'unionPayCode', label: '联行号' },
-  { key: 'branchName', label: '支行名称' },
-  { key: 'branchRegion', label: '支行所在区域' },
-  { key: 'accountHolderName', label: '开户人名称' },
-  { key: 'accountType', label: '账号类型', type: 'select', options: ['对私法人', '对公'] },
-  { key: 'accountNumber', label: '帐号' },
-  { key: 'idType', label: '证件类型', type: 'select', options: ['身份证', '护照', '其他'] },
-  { key: 'idNumber', label: '证件号' },
-  { key: 'reservedPhone', label: '预留电话' },
-  { key: 'idAddress', label: '证件地址', colSpan: 2 },
+  { key: 'bankName', label: '银行', disabled: true },
+  { key: 'unionPayCode', label: '联行号', disabled: true },
+  { key: 'branchName', label: '支行名称', disabled: true },
+  { key: 'branchRegion', label: '支行所在区域', disabled: true },
+  { key: 'accountHolderName', label: '开户人名称', disabled: true },
+  { key: 'accountType', label: '账号类型', type: 'select', options: ['对私法人', '对公'], disabled: true },
+  { key: 'accountNumber', label: '帐号', disabled: true },
+  { key: 'idType', label: '证件类型', type: 'select', options: ['身份证', '护照', '其他'], disabled: true },
+  { key: 'idNumber', label: '证件号', disabled: true },
+  { key: 'reservedPhone', label: '预留电话', disabled: true },
+  { key: 'idAddress', label: '证件地址', colSpan: 2, disabled: true },
 ];
 
-const ALL_FIELDS = [...BASIC_FIELDS, ...CONTRACT_BASIC_FIELDS, ...CONTRACT_BUSINESS_FIELDS, ...SETTLEMENT_FIELDS];
+const ALL_FIELDS = [...BASIC_FIELDS, ...CONTRACT_BUSINESS_FIELDS, ...SETTLEMENT_FIELDS];
 
 /** 影像资料配置 */
 const IMAGE_MATERIALS = [
@@ -89,6 +97,8 @@ const IMAGE_MATERIALS = [
   { key: 'storefrontImg', label: '门头照', icon: '🏪', gradient: 'from-emerald-100 to-teal-200', iconColor: 'text-emerald-600' },
   { key: 'cashierImg', label: '收银台照', icon: '🛒', gradient: 'from-amber-100 to-orange-200', iconColor: 'text-amber-600' },
   { key: 'interiorImg', label: '店内环境照', icon: '🪑', gradient: 'from-violet-100 to-purple-200', iconColor: 'text-violet-600' },
+  { key: 'idCardFrontImg', label: '身份证正面照', icon: '🪪', gradient: 'from-red-100 to-pink-200', iconColor: 'text-red-600' },
+  { key: 'idCardBackImg', label: '身份证反面照', icon: '🪪', gradient: 'from-gray-100 to-slate-200', iconColor: 'text-slate-600' },
   { key: 'policyNoticeImg', label: '手持政策告知书', icon: '📋', gradient: 'from-rose-100 to-pink-200', iconColor: 'text-rose-600', optional: true },
   { key: 'supplementImg', label: '补充资料', icon: '📎', gradient: 'from-slate-100 to-gray-300', iconColor: 'text-slate-600', optional: true },
 ];
@@ -367,7 +377,7 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
 
         {/* 小心操作提示 */}
         <div className="px-7 pt-4 shrink-0">
-          <div className="flex items-start gap-2.5 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800">
+          <div className="flex items-start gap-2.5 text-amber-800">
             <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-500" />
             <div className="text-xs leading-relaxed">
               <p className="font-semibold">请谨慎操作！</p>
@@ -399,14 +409,18 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
 
         {/* 表单内容 */}
         <div className="flex-1 overflow-y-auto px-7 py-5">
-          {activeTab === 'basic' && <div>{renderFieldRows(BASIC_FIELDS)}</div>}
+          {activeTab === 'basic' && (
+            <div className="space-y-6">
+              <div>{renderFieldRows(BASIC_MAIN_FIELDS)}</div>
+              <div>
+                <h4 className="text-base font-bold text-gray-900 mb-3">其他</h4>
+                {renderFieldRows(BASIC_OTHER_FIELDS)}
+              </div>
+            </div>
+          )}
 
           {activeTab === 'contract' && (
             <div className="space-y-6">
-              <div>
-                <h4 className="text-base font-bold text-gray-900 mb-3">基础信息</h4>
-                {renderFieldRows(CONTRACT_BASIC_FIELDS)}
-              </div>
               <div>
                 <h4 className="text-base font-bold text-gray-900 mb-3">经营信息</h4>
                 {renderFieldRows(CONTRACT_BUSINESS_FIELDS)}
@@ -415,7 +429,40 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
             </div>
           )}
 
-          {activeTab === 'settlement' && <div>{renderFieldRows(SETTLEMENT_FIELDS)}</div>}
+          {activeTab === 'settlement' && (
+            <div className="space-y-6">
+              {merchant.needCard === false ? (
+                <div>
+                  <h4 className="text-base font-bold text-gray-900 mb-3">结算信息</h4>
+                  <div className="grid grid-cols-2 gap-x-6 gap-y-3">
+                    <div className="flex items-center">
+                      <span className="w-[140px] shrink-0 text-sm font-medium text-gray-700">是否需要开卡</span>
+                      <span className="text-sm text-gray-900">是</span>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <h4 className="text-base font-bold text-gray-900 mb-3">结算信息</h4>
+                  {renderFieldRows(SETTLEMENT_FIELDS)}
+                  {/* 结算卡照片 */}
+                  <div className="mt-5">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">结算卡照片</label>
+                    <div className={`aspect-[4/3] rounded-lg border border-gray-200 bg-gradient-to-br from-cyan-100 to-blue-200 flex items-center justify-center relative w-[160px]`}>
+                      {merchant.settlementCardImg ? (
+                        <img src={merchant.settlementCardImg} alt="结算卡照片" className="w-full h-full object-cover rounded-lg" />
+                      ) : (
+                        <>
+                          <span className="text-3xl text-blue-600 drop-shadow-sm">💳</span>
+                          <p className="absolute bottom-2 text-xs text-gray-500">暂无图片</p>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {error && (
             <div className="mt-4 flex items-center gap-2 px-4 py-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-medium">
