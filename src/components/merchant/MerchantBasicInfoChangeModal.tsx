@@ -367,7 +367,7 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
 
         {/* 小心操作提示 */}
         <div className="px-7 pt-4 shrink-0">
-          <div className="flex items-start gap-2.5 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800">
+          <div className="flex items-start gap-2.5 text-amber-800">
             <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-500" />
             <div className="text-xs leading-relaxed">
               <p className="font-semibold">请谨慎操作！</p>
