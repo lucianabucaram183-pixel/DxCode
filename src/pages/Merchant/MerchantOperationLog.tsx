@@ -27,7 +27,7 @@ const operationTypeMap: Record<string, { label: string; color: string }> = {
  * 2. 变更基础信息：明细仅展示有变化的字段，禁改字段（商户ID、业务员手机号、
  *    银行客户经理联系方式、所属通道、银行客户经理姓名）不参与变更。
  */
-const SEED_VERSION = 'v8';
+const SEED_VERSION = 'v9';
 const SEED_VERSION_KEY = 'dxcl_merchant_seed_version';
 
 function buildSeedRecords(): StatusUpdateRecord[] {
@@ -108,6 +108,11 @@ function buildSeedRecords(): StatusUpdateRecord[] {
       { field: '审核状态', oldValue: '终审驳回', newValue: '审核通过' },
       { field: '开户人名称', oldValue: '人S68', newValue: '柳州汽车制造配套有限公司' },
       { field: '帐号', oldValue: '6217000012345678901', newValue: '6217000098765432109' },
+    ]),
+    // 审核状态变更记录：行级「修改审核状态」驳回，明细为审核状态从终审中到终审驳回 + 驳回原因
+    mk('seed-12', { name: '佛山陶瓷家居公司', abbr: 'S72', channel: '兴业自收单', aggId: '9201837465920183', thirdPartyId: 'TP201908012', codeId: 'XY57000012' }, '审核状态变更记录', '李审核', '2026-08-13 15:42:00', '终审驳回', '正常', [
+      { field: '审核状态', oldValue: '终审中', newValue: '终审驳回' },
+      { field: '驳回原因', oldValue: '—', newValue: '商户营业执照经营范围与申报类目不符，需补充特殊资质' },
     ]),
   ];
 }

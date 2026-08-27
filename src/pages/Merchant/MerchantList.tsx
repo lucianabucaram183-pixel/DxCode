@@ -739,6 +739,25 @@ export default function MerchantList() {
     }
     const record = { time: nowStr(), content: `审核状态由终审中变更为终审驳回（驳回原因：${reason}）`, operator };
     setMerchants(prev => prev.map(m => (m.id === target.id ? { ...m, auditStatus: '终审驳回', auditRecords: [...(m.auditRecords ?? []), record] } : m)));
+    appendStatusUpdateRecord({
+      id: Date.now().toString(),
+      merchantId: target.aggregatedMerchantId,
+      merchantName: target.merchantName,
+      operatingName: target.operatingName,
+      merchantNature: target.merchantNature,
+      contactPerson: target.contactPerson,
+      contactPhone: target.contactPhone,
+      aggregatedMerchantId: target.aggregatedMerchantId,
+      channel: target.channel,
+      operationType: '审核状态变更记录',
+      operator,
+      operationTime: nowStr(),
+      auditStatus: '终审驳回',
+      changes: [
+        { field: '审核状态', oldValue: '终审中', newValue: '终审驳回' },
+        { field: '驳回原因', oldValue: '—', newValue: reason },
+      ],
+    });
     setRowAuditModal(null);
     showToast(`商户「${target.merchantName}」的审核状态已由「终审中」修改为「终审驳回」。`, 'success');
   };
