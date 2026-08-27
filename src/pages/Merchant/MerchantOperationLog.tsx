@@ -14,6 +14,7 @@ const { Text } = Typography;
 const operationTypeMap: Record<string, { label: string; color: string }> = {
   变更基础信息: { label: '变更基础信息', color: 'blue' },
   三方商户信息覆盖: { label: '三方商户信息覆盖', color: 'purple' },
+  审核状态变更记录: { label: '审核状态变更记录', color: 'green' },
 };
 
 /**
@@ -406,7 +407,7 @@ const MerchantOperationLog: React.FC = () => {
         <Table
           dataSource={paginatedData}
           columns={columns}
-          rowKey="id"
+          rowKey={(record) => `${record.id}-${record.operationTime}-${record.operationType}`}
           locale={{ emptyText: <Empty description="暂无记录" /> }}
           pagination={false}
           scroll={{ x: 'max-content' }}

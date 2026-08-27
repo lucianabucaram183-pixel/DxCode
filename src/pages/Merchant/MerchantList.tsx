@@ -755,11 +755,11 @@ export default function MerchantList() {
         setMerchants(prev => prev.map(m => (m.id === item.id ? { ...m, thirdPartyMerchantId: res.merchantId as string } : m)));
         saveMerchantOverride({ id: item.id, thirdPartyMerchantId: res.merchantId });
         appendStatusUpdateRecord({
-          id: item.id,
+          id: `${item.id}-${Date.now()}`,
           merchantId: item.aggregatedMerchantId,
           merchantName: item.merchantName,
           thirdPartyMerchantId: res.merchantId,
-          operationType: '更新三方商户号',
+          operationType: '审核状态变更记录',
           operator,
           operationTime: nowStr(),
         });
