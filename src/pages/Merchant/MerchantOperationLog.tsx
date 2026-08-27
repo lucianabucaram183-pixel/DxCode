@@ -457,24 +457,36 @@ const MerchantOperationLog: React.FC = () => {
             </div>
             {/* 审核状态变更记录的驳回原因（独立展示，不属于变更明细） */}
             {(detailRecord.operationType === '审核状态变更记录' ||
-             detailRecord.operationType === '更新三方商户号') &&
-              detailRecord.rejectReason && (
-                <div
-                  style={{
-                    marginBottom: 16,
-                    padding: '10px 14px',
-                    borderRadius: 8,
-                    background: '#fff7ed',
-                    border: '1px solid #fed7aa',
-                  }}
-                >
-                  <Text type="warning" style={{ fontWeight: 600, fontSize: 13 }}>驳回原因</Text>
-                  <div style={{ marginTop: 4, fontSize: 13, color: '#9a3412', lineHeight: 1.6 }}>
-                    {detailRecord.rejectReason}
+             detailRecord.operationType === '更新三方商户号') && (
+              (() => {
+                const reason = detailRecord.rejectReason ||
+                  (detailRecord.changes || []).find(c => c.field === '驳回原因')?.newValue;
+                if (!reason) return null;
+                return (
+                  <div
+                    style={{
+                      marginBottom: 16,
+                      padding: '10px 14px',
+                      borderRadius: 8,
+                      background: '#fff7ed',
+                      border: '1px solid #fed7aa',
+                    }}
+                  >
+                    <Text type="warning" style={{ fontWeight: 600, fontSize: 13 }}>驳回原因</Text>
+                    <div style={{ marginTop: 4, fontSize: 13, color: '#9a3412', lineHeight: 1.6 }}>
+                      {reason}
+                    </div>
                   </div>
-                </div>
-              )}
-            {detailRecord.changes && detailRecord.changes.length > 0 ? (
+                );
+              })()
+            )}
+            {(() => {
+              // 过滤掉「驳回原因」字段，它不属于变更项
+              const displayChanges = (detailRecord.changes || []).filter(c => c.field !== '驳回原因');
+              if (displayChanges.length === 0) {
+                return <Text type="secondary">暂无变更明细</Text>;
+              }
+              return (
               <div style={{ border: '1px solid #f0f0f0', borderRadius: 6, overflow: 'hidden' }}>
                 <div
                   style={{
@@ -493,7 +505,7 @@ const MerchantOperationLog: React.FC = () => {
                   <div>变更后</div>
                   <div style={{ textAlign: 'center' }}>状态</div>
                 </div>
-                {detailRecord.changes.map((c, i) => {
+                {displayChanges.map((c, i) => {
                   const same = c.oldValue === c.newValue;
                   return (
                     <div
@@ -531,9 +543,8 @@ const MerchantOperationLog: React.FC = () => {
                   );
                 })}
               </div>
-            ) : (
-              <Text type="secondary">暂无变更明细</Text>
-            )}
+            );
+          })()}
           </div>
         )}
       </Modal>
