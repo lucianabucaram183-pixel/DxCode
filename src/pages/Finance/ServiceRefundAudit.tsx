@@ -58,6 +58,7 @@ const PAY_CHANNEL_OPTIONS: { value: PayChannelOption; label: PayChannelOption }[
   { value: '国通通道', label: '国通通道' },
   { value: '微信通道', label: '微信通道' },
   { value: '国通收银台', label: '国通收银台' },
+  { value: '华夏自收单-GT', label: '华夏自收单-GT' },
 ];
 
 const AUDIT_STATUS_OPTIONS: { value: AuditStatusOption; label: AuditStatusOption }[] = [

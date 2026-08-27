@@ -168,6 +168,10 @@ export const MOCK_MERCHANTS: Merchant[] = [
   { id: '201', createTime: '2026-08-03 11:00:00', merchantName: '五指山生态旅游公司', merchantAbbr: 'S201', merchantType: '企业', operatingName: '经营201', contactPerson: '人201', contactPhone: '13500000201', aggregatedMerchantId: '9182736451123456', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000201', channel: '兴业自收单', auditStatus: '审核驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人201', businessLicense: 'L103TESTCODE', signupActivity: '兴业银行郑州分行', deviceInfo: '碰一下云音箱' },
   { id: '202', createTime: '2026-08-03 12:00:00', merchantName: '五指山生态旅游公司', merchantAbbr: 'S202', merchantType: '企业', operatingName: '经营202', contactPerson: '人202', contactPhone: '13500000202', aggregatedMerchantId: '8374609752234567', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000202', channel: '兴业自收单', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人202', businessLicense: 'L202TESTCODE', signupActivity: '兴业银行郑州分行', deviceInfo: '扫码王' },
   { id: '203', createTime: '2026-08-04 11:00:00', merchantName: '文昌航天旅游公司', merchantAbbr: 'S203', merchantType: '企业', operatingName: '经营203', contactPerson: '人203', contactPhone: '13500000203', aggregatedMerchantId: '1928374653345678', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000203', channel: '兴业自收单', auditStatus: '审核驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人203', businessLicense: 'L104TESTCODE', signupActivity: '兴业银行西安分行', deviceInfo: '碰一下云音箱' },
+  // 华夏自收单-GT
+  { id: '301', createTime: '2026-08-05 09:00:00', merchantName: '洛阳龙门文旅发展有限公司', merchantAbbr: 'S301', merchantType: '企业', operatingName: '龙门文旅', contactPerson: '李华', contactPhone: '13600000301', aggregatedMerchantId: '9182736450918301', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13600000301', channel: '华夏自收单-GT', auditStatus: '审核通过', thirdPartyMerchantId: 'HX800000301', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-08-05 09:10:00', wechatPush: '绑定', legalPerson: '李华', businessLicense: '91410300MA45HX0101' },
+  { id: '302', createTime: '2026-08-05 09:15:00', merchantName: '开封大宋武侠城商贸公司', merchantAbbr: 'S302', merchantType: '个体户', operatingName: '大宋商贸', contactPerson: '宋江', contactPhone: '13600000302', aggregatedMerchantId: '8374609751838302', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13600000302', channel: '华夏自收单-GT', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '宋江', businessLicense: '92410200MA45HX0202' },
+  { id: '303', createTime: '2026-08-05 09:30:00', merchantName: '安阳殷墟研学文化传播公司', merchantAbbr: 'S303', merchantType: '个体户', operatingName: '殷墟研学', contactPerson: '殷商', contactPhone: '13600000303', aggregatedMerchantId: '1928374650198303', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13600000303', channel: '华夏自收单-GT', auditStatus: '待预检', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '殷商', businessLicense: '92410500MA45HX0303' },
 ];
 
 /** 城市 -> 省份/区域 映射（用于商户基本信息变更弹窗的地址类字段填充） */
@@ -379,6 +383,7 @@ const CHANNEL_OPTIONS = [
   { value: '兴业自收单', label: '兴业自收单' },
   { value: '拉卡拉', label: '拉卡拉' },
   { value: '平安自收单', label: '平安自收单' },
+  { value: '华夏自收单-GT', label: '华夏自收单-GT' },
 ];
 
 

@@ -8,4 +8,5 @@ export const DEPOSIT_CHANNELS = [
   { id: '7', name: '中投', code: 'ZHONGTOU' },
   { id: '8', name: '兴业自收单', code: 'XINGYE' },
   { id: '9', name: '拉卡拉', code: 'LAKALA' },
+  { id: '10', name: '华夏自收单-GT', code: 'HUAXIA_GT' },
 ];

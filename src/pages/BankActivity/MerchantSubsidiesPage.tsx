@@ -35,6 +35,7 @@ const ALL_CHANNEL_OPTIONS = [
   '富友',
   '中投',
   '兴业自收单',
+  '华夏自收单-GT',
 ];
 
 const CHANNEL_OPTIONS = ALL_CHANNEL_OPTIONS.map((c) => ({ value: c, label: c }));
@@ -48,6 +49,7 @@ const NON_API_CHANNEL_OPTIONS = [
   '中投',
   '兴业自收单',
   '银盛',
+  '华夏自收单-GT',
 ];
 
 // 商户状态选项

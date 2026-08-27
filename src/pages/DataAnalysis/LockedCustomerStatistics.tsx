@@ -37,7 +37,7 @@ const MOCK_DATA: LockedCustomer[] = Array.from({ length: 45 }, (_, i) => ({
   auditStatus: AUDIT_STATUSES[i % AUDIT_STATUSES.length],
   merchantType: MERCHANT_TYPES[i % MERCHANT_TYPES.length],
   region: ['北京市朝阳区', '上海市浦东新区', '广州市天河区'][i % 3],
-  channel: ['易生', '乐刷', '富友', '银盛', '国通'][i % 5],
+  channel: ['易生', '乐刷', '富友', '银盛', '国通', '华夏自收单-GT'][i % 6],
   bankActivity: ['是', '否'][i % 2],
   legalPerson: `法人${i + 1}`,
   legalPhone: `139${String(20000000 + i).padStart(8, '0')}`,
@@ -52,6 +52,7 @@ const CHANNEL_OPTIONS = [
   { value: '全部', label: '全部' }, { value: '易生', label: '易生' },
   { value: '乐刷', label: '乐刷' }, { value: '富友', label: '富友' },
   { value: '银盛', label: '银盛' }, { value: '国通', label: '国通' },
+  { value: '华夏自收单-GT', label: '华夏自收单-GT' },
 ];
 
 const STATUS_OPTIONS = [

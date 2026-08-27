@@ -1,5 +1,5 @@
 export type DeviceTypeOption = '碰一下云音箱' | '哆鑫宝碰码牌' | '华智融云音响' | '扫码王' | '碰一下';
-export type PayChannelOption = '畅捷通道' | '易生通道' | '国通通道' | '微信通道' | '国通收银台';
+export type PayChannelOption = '畅捷通道' | '易生通道' | '国通通道' | '微信通道' | '国通收银台' | '华夏自收单-GT';
 export type PayMethodOption = '微信' | '支付宝' | '云闪付';
 export type PayStatusOption = '待支付' | '支付成功' | '取消支付' | '已退款';
 export type AuditStatusOption = '待审核' | '审核通过' | '审核驳回';

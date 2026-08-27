@@ -46,6 +46,7 @@ const CHANNEL_OPTIONS = [
   { value: '拉卡拉', label: '拉卡拉' },
   { value: '中投', label: '中投' },
   { value: '兴业自收单', label: '兴业自收单' },
+  { value: '华夏自收单-GT', label: '华夏自收单-GT' },
 ];
 
 // 6. 活动状态/标签可选项

@@ -34,7 +34,7 @@ interface NetworkEntry {
 
 const MOCK_DATA: NetworkEntry[] = Array.from({ length: 45 }, (_, i) => ({
   id: String(i + 1),
-  channel: ['易生', '乐刷', '富友', '银盛', '国通', '中投', '拉卡拉'][i % 7],
+  channel: ['易生', '乐刷', '富友', '银盛', '国通', '中投', '拉卡拉', '华夏自收单-GT'][i % 8],
   onboardingTime: `2026-0${(i % 6) + 1}-${String((i % 28) + 1).padStart(2, '0')} 10:00:00`,
   merchantName: `测试商户${i + 1}`,
   thirdPartyMerchantId: `TP${String(800000000 + i)}`,
@@ -68,6 +68,7 @@ const CHANNEL_OPTIONS = [
   { value: '国通', label: '国通' },
   { value: '中投', label: '中投' },
   { value: '拉卡拉', label: '拉卡拉' },
+  { value: '华夏自收单-GT', label: '华夏自收单-GT' },
 ];
 
 const MERCHANT_TYPE_OPTIONS = [

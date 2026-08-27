@@ -256,6 +256,7 @@ const CHANNEL_OPTIONS = [
   { value: '中投', label: '中投' },
   { value: '兴业自收单', label: '兴业自收单' },
   { value: '平安自收单', label: '平安自收单' },
+  { value: '华夏自收单-GT', label: '华夏自收单-GT' },
 ];
 
 // 银行合作分行数据源（来自「商户进件码表说明」分行编码表）

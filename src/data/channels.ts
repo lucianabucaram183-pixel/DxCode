@@ -9,4 +9,5 @@ export const CHANNELS = [
   { id: '8', name: '兴业自收单', code: 'XINGYE' },
   { id: '9', name: '拉卡拉', code: 'LAKALA' },
   { id: '10', name: '平安自收单', code: 'PINGAN' },
+  { id: '11', name: '华夏自收单-GT', code: 'HUAXIA_GT' },
 ];
