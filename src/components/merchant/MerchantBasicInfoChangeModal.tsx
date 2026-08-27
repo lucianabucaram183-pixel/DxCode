@@ -33,29 +33,32 @@ const DISABLED_KEYS: (keyof Merchant)[] = [
   'bankManagerName',
 ];
 
-/** 基本信息上半部分——核心字段 */
+/** 基本信息上半部分——核心字段
+ *  可编辑：商户名称、经营名称、三方商户号；其余全部置灰不可变更 */
 const BASIC_MAIN_FIELDS: FieldDef[] = [
   { key: 'id', label: '商户ID', disabled: true },
   { key: 'merchantName', label: '商户名称', required: true },
   { key: 'operatingName', label: '经营名称', required: true },
-  { key: 'merchantNature', label: '商户性质', type: 'select', options: ['个体户', '企业', '其他'], required: true },
+  { key: 'merchantNature', label: '商户性质', type: 'select', options: ['个体户', '企业', '其他'], disabled: true },
   { key: 'aggregatedMerchantId', label: '聚合商户号', disabled: true },
-  { key: 'thirdPartyMerchantId', label: '三方商户号', disabled: true },
+  { key: 'thirdPartyMerchantId', label: '三方商户号' },
   { key: 'salesPersonPhone', label: '业务员手机号', disabled: true },
   { key: 'auditStatus', label: '审核状态', disabled: true },
-  { key: 'networkTime', label: '入网时间' },
-  { key: 'wechatMerchantId', label: '微信子商户号' },
-  { key: 'alipayMerchantId', label: '支付宝子商户号' },
+  { key: 'networkTime', label: '入网时间', disabled: true },
+  { key: 'wechatMerchantId', label: '微信子商户号', disabled: true },
+  { key: 'alipayMerchantId', label: '支付宝子商户号', disabled: true },
   { key: 'channel', label: '所属通道', disabled: true },
 ];
 
-/** 基本信息下半部分——其他 */
+/** 基本信息下半部分——其他
+ *  可编辑：报名银行活动；其余全部置灰不可变更 */
 const BASIC_OTHER_FIELDS: FieldDef[] = [
-  { key: 'businessHours', label: '营业时间' },
-  { key: 'category1', label: '一级类目' },
-  { key: 'category2', label: '二级类目' },
-  { key: 'expansionMethod', label: '拓展方式' },
-  { key: 'serviceProviderCode', label: '服务商编号' },
+  { key: 'signupActivity', label: '报名银行活动' },
+  { key: 'businessHours', label: '营业时间', disabled: true },
+  { key: 'category1', label: '一级类目', disabled: true },
+  { key: 'category2', label: '二级类目', disabled: true },
+  { key: 'expansionMethod', label: '拓展方式', disabled: true },
+  { key: 'serviceProviderCode', label: '服务商编号', disabled: true },
 ];
 
 /** 向后兼容：BASIC_FIELDS = 全部基本字段 */
