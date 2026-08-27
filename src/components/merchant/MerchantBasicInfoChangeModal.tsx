@@ -67,6 +67,7 @@ const BASIC_FIELDS: FieldDef[] = [...BASIC_MAIN_FIELDS, ...BASIC_OTHER_FIELDS];
 const CONTRACT_BUSINESS_FIELDS: FieldDef[] = [
   { key: 'businessLicense', label: '统一社会信用代码', disabled: true },
   { key: 'registeredName', label: '注册名称', disabled: true },
+  { key: 'legalPerson', label: '法人姓名', disabled: true },
   { key: 'registeredAddress', label: '注册地址', colSpan: 2, disabled: true },
   { key: 'merchantRegion', label: '商户区域', disabled: true },
   { key: 'actualAddress', label: '实际经营地址', colSpan: 2, disabled: true },
@@ -96,6 +97,8 @@ const IMAGE_MATERIALS = [
   { key: 'storefrontImg', label: '门头照', icon: '🏪', gradient: 'from-emerald-100 to-teal-200', iconColor: 'text-emerald-600' },
   { key: 'cashierImg', label: '收银台照', icon: '🛒', gradient: 'from-amber-100 to-orange-200', iconColor: 'text-amber-600' },
   { key: 'interiorImg', label: '店内环境照', icon: '🪑', gradient: 'from-violet-100 to-purple-200', iconColor: 'text-violet-600' },
+  { key: 'idCardFrontImg', label: '身份证正面照', icon: '🪪', gradient: 'from-red-100 to-pink-200', iconColor: 'text-red-600' },
+  { key: 'idCardBackImg', label: '身份证反面照', icon: '🪪', gradient: 'from-gray-100 to-slate-200', iconColor: 'text-slate-600' },
   { key: 'policyNoticeImg', label: '手持政策告知书', icon: '📋', gradient: 'from-rose-100 to-pink-200', iconColor: 'text-rose-600', optional: true },
   { key: 'supplementImg', label: '补充资料', icon: '📎', gradient: 'from-slate-100 to-gray-300', iconColor: 'text-slate-600', optional: true },
 ];
