@@ -524,24 +524,22 @@ const MerchantOperationLog: React.FC = () => {
                   })}
                 </div>
               )}
-              {/* 驳回原因独立展示，放在变更明细下方，不属于变更项 */}
+              {/* 驳回原因以引用样式展示，放在变更明细下方，不属于变更项 */}
               {isAuditRecord && rejectReason && (
                 <div
                   style={{
                     marginTop: 8,
                     padding: '10px 14px',
-                    borderRadius: 8,
-                    background: '#fff7ed',
-                    border: '1px solid #fed7aa',
-                    borderTopLeftRadius: 0,
-                    borderTopRightRadius: 0,
-                    borderTop: 'none',
+                    borderLeft: '4px solid #f59e0b',
+                    background: '#fffbeb',
+                    borderRadius: 0,
+                    fontSize: 13,
+                    color: '#92400e',
+                    lineHeight: 1.6,
                   }}
                 >
-                  <Text type="warning" style={{ fontWeight: 600, fontSize: 13 }}>驳回原因</Text>
-                  <div style={{ marginTop: 4, fontSize: 13, color: '#9a3412', lineHeight: 1.6 }}>
-                    {rejectReason}
-                  </div>
+                  <span style={{ fontWeight: 600, marginRight: 6 }}>驳回原因：</span>
+                  {rejectReason}
                 </div>
               )}
             </div>
