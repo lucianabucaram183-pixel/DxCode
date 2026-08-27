@@ -316,7 +316,7 @@ const MerchantOperationLog: React.FC = () => {
         }
         return (
           <Button type="link" size="small" onClick={() => setDetailRecord(record)} style={{ padding: 0 }}>
-            查看 {record.changes.length} 项变更
+            查看 {record.changes.filter(c => c.field !== '驳回原因').length} 项变更
           </Button>
         );
       },
@@ -455,31 +455,6 @@ const MerchantOperationLog: React.FC = () => {
                 {detailRecord.operator || '—'} ｜ 操作时间：{detailRecord.operationTime || '—'}
               </Text>
             </div>
-            {/* 审核状态变更记录的驳回原因（独立展示，不属于变更明细） */}
-            {(detailRecord.operationType === '审核状态变更记录' ||
-             detailRecord.operationType === '更新三方商户号') && (
-              (() => {
-                const reason = detailRecord.rejectReason ||
-                  (detailRecord.changes || []).find(c => c.field === '驳回原因')?.newValue;
-                if (!reason) return null;
-                return (
-                  <div
-                    style={{
-                      marginBottom: 16,
-                      padding: '10px 14px',
-                      borderRadius: 8,
-                      background: '#fff7ed',
-                      border: '1px solid #fed7aa',
-                    }}
-                  >
-                    <Text type="warning" style={{ fontWeight: 600, fontSize: 13 }}>驳回原因</Text>
-                    <div style={{ marginTop: 4, fontSize: 13, color: '#9a3412', lineHeight: 1.6 }}>
-                      {reason}
-                    </div>
-                  </div>
-                );
-              })()
-            )}
             {(() => {
               // 过滤掉「驳回原因」字段，它不属于变更项
               const displayChanges = (detailRecord.changes || []).filter(c => c.field !== '驳回原因');
@@ -545,6 +520,31 @@ const MerchantOperationLog: React.FC = () => {
               </div>
             );
           })()}
+          {/* 审核状态变更记录的驳回原因（独立展示，放在变更明细下方，不属于变更项） */}
+          {(detailRecord.operationType === '审核状态变更记录' ||
+           detailRecord.operationType === '更新三方商户号') && (
+            (() => {
+              const reason = detailRecord.rejectReason ||
+                (detailRecord.changes || []).find(c => c.field === '驳回原因')?.newValue;
+              if (!reason) return null;
+              return (
+                <div
+                  style={{
+                    marginTop: 16,
+                    padding: '10px 14px',
+                    borderRadius: 8,
+                    background: '#fff7ed',
+                    border: '1px solid #fed7aa',
+                  }}
+                >
+                  <Text type="warning" style={{ fontWeight: 600, fontSize: 13 }}>驳回原因</Text>
+                  <div style={{ marginTop: 4, fontSize: 13, color: '#9a3412', lineHeight: 1.6 }}>
+                    {reason}
+                  </div>
+                </div>
+              );
+            })()
+          )}
           </div>
         )}
       </Modal>
