@@ -33,25 +33,33 @@ const DISABLED_KEYS: (keyof Merchant)[] = [
   'bankManagerName',
 ];
 
-const BASIC_FIELDS: FieldDef[] = [
+/** 基本信息上半部分——核心字段 */
+const BASIC_MAIN_FIELDS: FieldDef[] = [
   { key: 'id', label: '商户ID', disabled: true },
   { key: 'merchantName', label: '商户名称', required: true },
   { key: 'operatingName', label: '经营名称', required: true },
   { key: 'merchantNature', label: '商户性质', type: 'select', options: ['个体户', '企业', '其他'], required: true },
+  { key: 'aggregatedMerchantId', label: '聚合商户号', disabled: true },
+  { key: 'thirdPartyMerchantId', label: '三方商户号', disabled: true },
+  { key: 'salesPersonPhone', label: '业务员手机号', disabled: true },
+  { key: 'auditStatus', label: '审核状态', disabled: true },
   { key: 'networkTime', label: '入网时间' },
+  { key: 'wechatMerchantId', label: '微信子商户号' },
+  { key: 'alipayMerchantId', label: '支付宝子商户号' },
+  { key: 'channel', label: '所属通道', disabled: true },
+];
+
+/** 基本信息下半部分——其他 */
+const BASIC_OTHER_FIELDS: FieldDef[] = [
   { key: 'businessHours', label: '营业时间' },
   { key: 'category1', label: '一级类目' },
   { key: 'category2', label: '二级类目' },
   { key: 'expansionMethod', label: '拓展方式' },
   { key: 'serviceProviderCode', label: '服务商编号' },
-  { key: 'wechatPush', label: '微信推送' },
-  { key: 'alipayMerchantId', label: '支付宝子商户号' },
-  { key: 'wechatMerchantId', label: '微信子商户号' },
-  { key: 'channel', label: '所属通道', disabled: true },
-  { key: 'salesPersonPhone', label: '业务员手机号', disabled: true },
-  { key: 'bankManagerName', label: '银行客户经理姓名', disabled: true },
-  { key: 'bankManagerPhone', label: '银行客户经理联系方式', disabled: true },
 ];
+
+/** 向后兼容：BASIC_FIELDS = 全部基本字段 */
+const BASIC_FIELDS: FieldDef[] = [...BASIC_MAIN_FIELDS, ...BASIC_OTHER_FIELDS];
 
 const CONTRACT_BASIC_FIELDS: FieldDef[] = [
   { key: 'businessType', label: '商户经营类型', type: 'select', options: ['个体户', '企业', '其他'] },
@@ -399,7 +407,15 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
 
         {/* 表单内容 */}
         <div className="flex-1 overflow-y-auto px-7 py-5">
-          {activeTab === 'basic' && <div>{renderFieldRows(BASIC_FIELDS)}</div>}
+          {activeTab === 'basic' && (
+            <div className="space-y-6">
+              <div>{renderFieldRows(BASIC_MAIN_FIELDS)}</div>
+              <div>
+                <h4 className="text-base font-bold text-gray-900 mb-3">其他</h4>
+                {renderFieldRows(BASIC_OTHER_FIELDS)}
+              </div>
+            </div>
+          )}
 
           {activeTab === 'contract' && (
             <div className="space-y-6">
