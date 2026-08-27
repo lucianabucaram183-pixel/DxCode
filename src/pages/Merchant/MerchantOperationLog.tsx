@@ -528,11 +528,14 @@ const MerchantOperationLog: React.FC = () => {
               {isAuditRecord && rejectReason && (
                 <div
                   style={{
-                    marginTop: 16,
+                    marginTop: 8,
                     padding: '10px 14px',
                     borderRadius: 8,
                     background: '#fff7ed',
                     border: '1px solid #fed7aa',
+                    borderTopLeftRadius: 0,
+                    borderTopRightRadius: 0,
+                    borderTop: 'none',
                   }}
                 >
                   <Text type="warning" style={{ fontWeight: 600, fontSize: 13 }}>驳回原因</Text>
