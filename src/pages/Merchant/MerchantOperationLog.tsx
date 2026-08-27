@@ -109,12 +109,11 @@ function buildSeedRecords(): StatusUpdateRecord[] {
       { field: '开户人名称', oldValue: '人S68', newValue: '柳州汽车制造配套有限公司' },
       { field: '帐号', oldValue: '6217000012345678901', newValue: '6217000098765432109' },
     ]),
-    // 审核状态变更记录：行级「修改审核状态」驳回，明细为审核状态从终审中到终审驳回 + 驳回原因
+    // 审核状态变更记录：行级「修改审核状态」驳回，明细仅含审核状态变化；驳回原因作为独立字段
     mk('seed-12', { name: '佛山陶瓷家居公司', abbr: 'S72', channel: '兴业自收单', aggId: '9201837465920183', thirdPartyId: 'TP201908012', codeId: 'XY57000012' }, '审核状态变更记录', '李审核', '2026-08-13 15:42:00', '终审驳回', '正常', [
       { field: '审核状态', oldValue: '终审中', newValue: '终审驳回' },
-      { field: '驳回原因', oldValue: '—', newValue: '商户营业执照经营范围与申报类目不符，需补充特殊资质' },
     ]),
-  ];
+  ].map(r => r.id === 'seed-12' ? { ...r, rejectReason: '商户营业执照经营范围与申报类目不符，需补充特殊资质' } : r);
 }
 
 const MerchantOperationLog: React.FC = () => {
@@ -456,6 +455,25 @@ const MerchantOperationLog: React.FC = () => {
                 {detailRecord.operator || '—'} ｜ 操作时间：{detailRecord.operationTime || '—'}
               </Text>
             </div>
+            {/* 审核状态变更记录的驳回原因（独立展示，不属于变更明细） */}
+            {(detailRecord.operationType === '审核状态变更记录' ||
+             detailRecord.operationType === '更新三方商户号') &&
+              detailRecord.rejectReason && (
+                <div
+                  style={{
+                    marginBottom: 16,
+                    padding: '10px 14px',
+                    borderRadius: 8,
+                    background: '#fff7ed',
+                    border: '1px solid #fed7aa',
+                  }}
+                >
+                  <Text type="warning" style={{ fontWeight: 600, fontSize: 13 }}>驳回原因</Text>
+                  <div style={{ marginTop: 4, fontSize: 13, color: '#9a3412', lineHeight: 1.6 }}>
+                    {detailRecord.rejectReason}
+                  </div>
+                </div>
+              )}
             {detailRecord.changes && detailRecord.changes.length > 0 ? (
               <div style={{ border: '1px solid #f0f0f0', borderRadius: 6, overflow: 'hidden' }}>
                 <div

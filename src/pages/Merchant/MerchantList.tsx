@@ -753,9 +753,9 @@ export default function MerchantList() {
       operator,
       operationTime: nowStr(),
       auditStatus: '终审驳回',
+      rejectReason: reason,
       changes: [
         { field: '审核状态', oldValue: '终审中', newValue: '终审驳回' },
-        { field: '驳回原因', oldValue: '—', newValue: reason },
       ],
     });
     setRowAuditModal(null);
