@@ -11,10 +11,13 @@ const Card: any = AntdCard;
 const { Text } = Typography;
 
 /** 操作类型 → 标签映射（仅供查阅展示） */
+/** 操作类型 → 标签映射（仅供查阅展示）
+ *  注意：旧数据可能存储 operationType 为「更新三方商户号」，需兼容映射到同一展示标签。 */
 const operationTypeMap: Record<string, { label: string; color: string }> = {
   变更基础信息: { label: '变更基础信息', color: 'blue' },
   三方商户信息覆盖: { label: '三方商户信息覆盖', color: 'purple' },
   审核状态变更记录: { label: '审核状态变更记录', color: 'green' },
+  更新三方商户号: { label: '审核状态变更记录', color: 'green' }, // 兼容旧数据
 };
 
 /**
