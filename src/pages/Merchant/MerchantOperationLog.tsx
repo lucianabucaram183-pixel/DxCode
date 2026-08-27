@@ -440,94 +440,92 @@ const MerchantOperationLog: React.FC = () => {
         footer={null}
         width={640}
       >
-        {detailRecord && (
-          <div>
-            <div style={{ marginBottom: 16 }}>
-              <Text strong>{detailRecord.merchantName || '—'}</Text>
-              <br />
-              <Text type="secondary" style={{ fontSize: 12 }}>
-                三方商户号：{detailRecord.thirdPartyMerchantId || '—'} ｜ 聚合商户号：
-                {detailRecord.aggregatedMerchantId || '—'}
-              </Text>
-              <br />
-              <Text type="secondary" style={{ fontSize: 12 }}>
-                操作类型：{operationTypeMap[detailRecord.operationType]?.label || detailRecord.operationType} ｜ 操作人：
-                {detailRecord.operator || '—'} ｜ 操作时间：{detailRecord.operationTime || '—'}
-              </Text>
-            </div>
-            {(() => {
-              // 过滤掉「驳回原因」字段，它不属于变更项
-              const displayChanges = (detailRecord.changes || []).filter(c => c.field !== '驳回原因');
-              if (displayChanges.length === 0) {
-                return <Text type="secondary">暂无变更明细</Text>;
-              }
-              return (
-              <div style={{ border: '1px solid #f0f0f0', borderRadius: 6, overflow: 'hidden' }}>
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '140px 1fr 1fr 100px',
-                    gap: 0,
-                    background: '#f5f5f5',
-                    fontWeight: 600,
-                    fontSize: 13,
-                    padding: '8px 12px',
-                    borderBottom: '1px solid #f0f0f0',
-                  }}
-                >
-                  <div>字段</div>
-                  <div>变更前</div>
-                  <div>变更后</div>
-                  <div style={{ textAlign: 'center' }}>状态</div>
-                </div>
-                {displayChanges.map((c, i) => {
-                  const same = c.oldValue === c.newValue;
-                  return (
-                    <div
-                      key={i}
-                      style={{
-                        display: 'grid',
-                        gridTemplateColumns: '140px 1fr 1fr 100px',
-                        gap: 0,
-                        padding: '8px 12px',
-                        borderBottom: '1px solid #f0f0f0',
-                        fontSize: 13,
-                        background: i % 2 === 0 ? '#fff' : '#fafafa',
-                        alignItems: 'center',
-                      }}
-                    >
-                      <Text strong>{c.field}</Text>
-                      <Text type="secondary" style={{ overflowWrap: 'break-word' }}>
-                        {c.oldValue || '空'}
-                      </Text>
-                      <Text style={{ overflowWrap: 'break-word' }}>
-                        {c.newValue || '空'}
-                      </Text>
-                      <div style={{ textAlign: 'center' }}>
-                        {same ? (
-                          <Tag color="default" style={{ margin: 0, fontSize: 12 }}>
-                            未变更
-                          </Tag>
-                        ) : (
-                          <Tag color="blue" style={{ margin: 0, fontSize: 12 }}>
-                            已变更
-                          </Tag>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
+        {detailRecord && (() => {
+          // 变更明细仅含真实变更项，过滤掉「驳回原因」
+          const displayChanges = (detailRecord.changes || []).filter(c => c.field !== '驳回原因');
+          const isAuditRecord =
+            detailRecord.operationType === '审核状态变更记录' ||
+            detailRecord.operationType === '更新三方商户号';
+          const rejectReason =
+            detailRecord.rejectReason ||
+            (detailRecord.changes || []).find(c => c.field === '驳回原因')?.newValue;
+          return (
+            <div>
+              <div style={{ marginBottom: 16 }}>
+                <Text strong>{detailRecord.merchantName || '—'}</Text>
+                <br />
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  三方商户号：{detailRecord.thirdPartyMerchantId || '—'} ｜ 聚合商户号：
+                  {detailRecord.aggregatedMerchantId || '—'}
+                </Text>
+                <br />
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  操作类型：{operationTypeMap[detailRecord.operationType]?.label || detailRecord.operationType} ｜ 操作人：
+                  {detailRecord.operator || '—'} ｜ 操作时间：{detailRecord.operationTime || '—'}
+                </Text>
               </div>
-            );
-          })()}
-          {/* 审核状态变更记录的驳回原因（独立展示，放在变更明细下方，不属于变更项） */}
-          {(detailRecord.operationType === '审核状态变更记录' ||
-           detailRecord.operationType === '更新三方商户号') && (
-            (() => {
-              const reason = detailRecord.rejectReason ||
-                (detailRecord.changes || []).find(c => c.field === '驳回原因')?.newValue;
-              if (!reason) return null;
-              return (
+              {displayChanges.length === 0 ? (
+                <Text type="secondary">暂无变更明细</Text>
+              ) : (
+                <div style={{ border: '1px solid #f0f0f0', borderRadius: 6, overflow: 'hidden' }}>
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: '140px 1fr 1fr 100px',
+                      gap: 0,
+                      background: '#f5f5f5',
+                      fontWeight: 600,
+                      fontSize: 13,
+                      padding: '8px 12px',
+                      borderBottom: '1px solid #f0f0f0',
+                    }}
+                  >
+                    <div>字段</div>
+                    <div>变更前</div>
+                    <div>变更后</div>
+                    <div style={{ textAlign: 'center' }}>状态</div>
+                  </div>
+                  {displayChanges.map((c, i) => {
+                    const same = c.oldValue === c.newValue;
+                    return (
+                      <div
+                        key={i}
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: '140px 1fr 1fr 100px',
+                          gap: 0,
+                          padding: '8px 12px',
+                          borderBottom: '1px solid #f0f0f0',
+                          fontSize: 13,
+                          background: i % 2 === 0 ? '#fff' : '#fafafa',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Text strong>{c.field}</Text>
+                        <Text type="secondary" style={{ overflowWrap: 'break-word' }}>
+                          {c.oldValue || '空'}
+                        </Text>
+                        <Text style={{ overflowWrap: 'break-word' }}>
+                          {c.newValue || '空'}
+                        </Text>
+                        <div style={{ textAlign: 'center' }}>
+                          {same ? (
+                            <Tag color="default" style={{ margin: 0, fontSize: 12 }}>
+                              未变更
+                            </Tag>
+                          ) : (
+                            <Tag color="blue" style={{ margin: 0, fontSize: 12 }}>
+                              已变更
+                            </Tag>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              {/* 驳回原因独立展示，放在变更明细下方，不属于变更项 */}
+              {isAuditRecord && rejectReason && (
                 <div
                   style={{
                     marginTop: 16,
@@ -539,14 +537,13 @@ const MerchantOperationLog: React.FC = () => {
                 >
                   <Text type="warning" style={{ fontWeight: 600, fontSize: 13 }}>驳回原因</Text>
                   <div style={{ marginTop: 4, fontSize: 13, color: '#9a3412', lineHeight: 1.6 }}>
-                    {reason}
+                    {rejectReason}
                   </div>
                 </div>
-              );
-            })()
-          )}
-          </div>
-        )}
+              )}
+            </div>
+          );
+        })()}
       </Modal>
     </div>
   );
