@@ -429,7 +429,40 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
             </div>
           )}
 
-          {activeTab === 'settlement' && <div>{renderFieldRows(SETTLEMENT_FIELDS)}</div>}
+          {activeTab === 'settlement' && (
+            <div className="space-y-6">
+              {merchant.needCard === false ? (
+                <div>
+                  <h4 className="text-base font-bold text-gray-900 mb-3">结算信息</h4>
+                  <div className="grid grid-cols-2 gap-x-6 gap-y-3">
+                    <div className="flex items-center">
+                      <span className="w-[140px] shrink-0 text-sm font-medium text-gray-700">是否需要开卡</span>
+                      <span className="text-sm text-gray-900">是</span>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <h4 className="text-base font-bold text-gray-900 mb-3">结算信息</h4>
+                  {renderFieldRows(SETTLEMENT_FIELDS)}
+                  {/* 结算卡照片 */}
+                  <div className="mt-5">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">结算卡照片</label>
+                    <div className={`aspect-[4/3] rounded-lg border border-gray-200 bg-gradient-to-br from-cyan-100 to-blue-200 flex items-center justify-center relative w-[160px]`}>
+                      {merchant.settlementCardImg ? (
+                        <img src={merchant.settlementCardImg} alt="结算卡照片" className="w-full h-full object-cover rounded-lg" />
+                      ) : (
+                        <>
+                          <span className="text-3xl text-blue-600 drop-shadow-sm">💳</span>
+                          <p className="absolute bottom-2 text-xs text-gray-500">暂无图片</p>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {error && (
             <div className="mt-4 flex items-center gap-2 px-4 py-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-medium">
