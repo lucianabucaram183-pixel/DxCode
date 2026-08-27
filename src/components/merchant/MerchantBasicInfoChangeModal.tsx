@@ -64,35 +64,31 @@ const BASIC_OTHER_FIELDS: FieldDef[] = [
 /** 向后兼容：BASIC_FIELDS = 全部基本字段 */
 const BASIC_FIELDS: FieldDef[] = [...BASIC_MAIN_FIELDS, ...BASIC_OTHER_FIELDS];
 
-const CONTRACT_BASIC_FIELDS: FieldDef[] = [
-  { key: 'businessType', label: '商户经营类型', type: 'select', options: ['个体户', '企业', '其他'] },
-  { key: 'contactPhone', label: '联系人电话', required: true },
-];
-
 const CONTRACT_BUSINESS_FIELDS: FieldDef[] = [
-  { key: 'businessLicense', label: '统一社会信用代码', required: true },
-  { key: 'registeredName', label: '注册名称', required: true },
-  { key: 'registeredAddress', label: '注册地址', colSpan: 2 },
-  { key: 'merchantRegion', label: '商户区域' },
-  { key: 'actualAddress', label: '实际经营地址', colSpan: 2 },
-  { key: 'licenseExpiry', label: '营业执照有效期' },
+  { key: 'businessLicense', label: '统一社会信用代码', disabled: true },
+  { key: 'registeredName', label: '注册名称', disabled: true },
+  { key: 'registeredAddress', label: '注册地址', colSpan: 2, disabled: true },
+  { key: 'merchantRegion', label: '商户区域', disabled: true },
+  { key: 'actualAddress', label: '实际经营地址', colSpan: 2, disabled: true },
+  { key: 'licenseExpiry', label: '营业执照有效期', disabled: true },
+  { key: 'contactPhone', label: '联系人电话', disabled: true },
 ];
 
 const SETTLEMENT_FIELDS: FieldDef[] = [
-  { key: 'bankName', label: '银行' },
-  { key: 'unionPayCode', label: '联行号' },
-  { key: 'branchName', label: '支行名称' },
-  { key: 'branchRegion', label: '支行所在区域' },
-  { key: 'accountHolderName', label: '开户人名称' },
-  { key: 'accountType', label: '账号类型', type: 'select', options: ['对私法人', '对公'] },
-  { key: 'accountNumber', label: '帐号' },
-  { key: 'idType', label: '证件类型', type: 'select', options: ['身份证', '护照', '其他'] },
-  { key: 'idNumber', label: '证件号' },
-  { key: 'reservedPhone', label: '预留电话' },
-  { key: 'idAddress', label: '证件地址', colSpan: 2 },
+  { key: 'bankName', label: '银行', disabled: true },
+  { key: 'unionPayCode', label: '联行号', disabled: true },
+  { key: 'branchName', label: '支行名称', disabled: true },
+  { key: 'branchRegion', label: '支行所在区域', disabled: true },
+  { key: 'accountHolderName', label: '开户人名称', disabled: true },
+  { key: 'accountType', label: '账号类型', type: 'select', options: ['对私法人', '对公'], disabled: true },
+  { key: 'accountNumber', label: '帐号', disabled: true },
+  { key: 'idType', label: '证件类型', type: 'select', options: ['身份证', '护照', '其他'], disabled: true },
+  { key: 'idNumber', label: '证件号', disabled: true },
+  { key: 'reservedPhone', label: '预留电话', disabled: true },
+  { key: 'idAddress', label: '证件地址', colSpan: 2, disabled: true },
 ];
 
-const ALL_FIELDS = [...BASIC_FIELDS, ...CONTRACT_BASIC_FIELDS, ...CONTRACT_BUSINESS_FIELDS, ...SETTLEMENT_FIELDS];
+const ALL_FIELDS = [...BASIC_FIELDS, ...CONTRACT_BUSINESS_FIELDS, ...SETTLEMENT_FIELDS];
 
 /** 影像资料配置 */
 const IMAGE_MATERIALS = [
@@ -422,10 +418,6 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
 
           {activeTab === 'contract' && (
             <div className="space-y-6">
-              <div>
-                <h4 className="text-base font-bold text-gray-900 mb-3">基础信息</h4>
-                {renderFieldRows(CONTRACT_BASIC_FIELDS)}
-              </div>
               <div>
                 <h4 className="text-base font-bold text-gray-900 mb-3">经营信息</h4>
                 {renderFieldRows(CONTRACT_BUSINESS_FIELDS)}
