@@ -51,9 +51,9 @@ const BASIC_MAIN_FIELDS: FieldDef[] = [
 ];
 
 /** 基本信息下半部分——其他
- *  可编辑：报名银行活动；其余全部置灰不可变更 */
+ *  全部置灰不可变更（报名银行活动权限在「商户报名活动变更」按钮中） */
 const BASIC_OTHER_FIELDS: FieldDef[] = [
-  { key: 'signupActivity', label: '报名银行活动' },
+  { key: 'signupActivity', label: '报名银行活动', disabled: true },
   { key: 'businessHours', label: '营业时间', disabled: true },
   { key: 'category1', label: '一级类目', disabled: true },
   { key: 'category2', label: '二级类目', disabled: true },

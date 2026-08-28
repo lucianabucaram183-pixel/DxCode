@@ -2000,27 +2000,21 @@ export default function ActivityTagsPage() {
                     <span className="text-[11px] text-slate-400 mt-1 block">支持输入多个，以 | 分隔</span>
                   </div>
 
-                  {/* 银行合作分行 (多选，仅平安自收单通道可用) */}
+                  {/* 银行合作分行 (多选，仅适配通道 = 平安自收单 时显示) */}
+                  {tagFormData.supportedChannel === '平安自收单' && (
                   <div className="sm:col-span-2">
                     <label className="block text-slate-700 dark:text-zinc-300 mb-1.5 font-medium">
-                      {tagFormData.supportedChannel === '平安自收单' && <span className="text-rose-500 mr-0.5">*</span>}
+                      <span className="text-rose-500 mr-0.5">*</span>
                       银行合作分行
-                      {tagFormData.supportedChannel !== '平安自收单' && (
-                        <span className="ml-2 text-[11px] text-slate-400 font-normal">（仅适配通道为平安自收单时可选）</span>
-                      )}
                     </label>
                     <MultiSelect
                       options={BANK_PARTNER_BRANCH_OPTIONS}
                       value={tagFormData.bankBranches || []}
                       onChange={(vals) => setTagFormData({ ...tagFormData, bankBranches: vals })}
-                      placeholder={
-                        tagFormData.supportedChannel === '平安自收单'
-                          ? '请选择银行合作分行（必选，可多选）'
-                          : '请先选择适配通道为「平安自收单」'
-                      }
-                      disabled={tagFormData.supportedChannel !== '平安自收单'}
+                      placeholder="请选择银行合作分行（必选，可多选）"
                     />
                   </div>
+                  )}
 
                   {/* 是否中原银行活动 (MD3 Radio) */}
                   <div>
