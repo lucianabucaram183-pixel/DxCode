@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Search, Download, UploadCloud, RefreshCw, ChevronLeft, ChevronRight, ChevronDown, MoreHorizontal, AlertCircle, CheckCircle2, Info, ArrowRight, XCircle, X } from 'lucide-react';
+import { Search, Download, UploadCloud, RefreshCw, ChevronLeft, ChevronRight, ChevronDown, MoreHorizontal, AlertCircle, CheckCircle2, Info, ArrowRight, XCircle, X, Save, PencilLine } from 'lucide-react';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import MultiSelect from '../../components/ui/MultiSelect';
 import M3Select from '../../components/ui/M3Select';
@@ -9,7 +9,7 @@ import MerchantBasicInfoChangeModal from '../../components/merchant/MerchantBasi
 import CsvImportModal from '../../components/merchant/CsvImportModal';
 import { useAuthStore } from '../../store/useAuthStore';
 import { usePermission } from '../../hooks/usePermission';
-import { appendStatusUpdateRecord, applyMerchantOverrides, saveMerchantOverride } from '../../utils/merchantStorage';
+import { appendStatusUpdateRecord, applyMerchantOverrides, saveMerchantOverride, formatNow } from '../../utils/merchantStorage';
 import { getMerchantSignupActivity } from '../../utils/merchantActivity';
 import RuleInfoModal from '../../components/ui/RuleInfoModal';
 
@@ -546,6 +546,9 @@ export default function MerchantList() {
   const [rowAuditModal, setRowAuditModal] = useState<{ merchant: Merchant; reason: string } | null>(null);
   const [changeModal, setChangeModal] = useState<Merchant | null>(null);
   const [editMerchant, setEditMerchant] = useState<Merchant | null>(null);
+  const [signupActivityModal, setSignupActivityModal] = useState<Merchant | null>(null);
+  const [signupActivityForm, setSignupActivityForm] = useState<string>('');
+  const [signupActivityError, setSignupActivityError] = useState<string>('');
   const [toastMsg, setToastMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [updatingThirdPartyId, setUpdatingThirdPartyId] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -729,6 +732,50 @@ export default function MerchantList() {
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
     setToastMsg({ text, type });
     setTimeout(() => setToastMsg(null), 3000);
+  };
+
+  /** 商户报名活动变更 - 保存 */
+  const handleSaveSignupActivity = () => {
+    if (!signupActivityModal) return;
+    if (!signupActivityForm.trim()) {
+      setSignupActivityError('请选择报名银行活动');
+      return;
+    }
+    const oldValue = signupActivityModal.signupActivity || '—';
+    const newValue = signupActivityForm.trim();
+    if (oldValue === newValue) {
+      setSignupActivityError('未检测到变更，请修改后再保存');
+      return;
+    }
+
+    // 更新商户数据
+    const updated: Merchant = { ...signupActivityModal, signupActivity: newValue };
+    saveMerchantOverride(updated as unknown as { id: string } & Record<string, unknown>);
+    appendStatusUpdateRecord({
+      id: `${Date.now()}-${updated.id}`,
+      merchantId: updated.id,
+      merchantName: updated.merchantName,
+      operatingName: updated.operatingName,
+      merchantNature: updated.merchantNature,
+      contactPerson: updated.contactPerson,
+      contactPhone: updated.contactPhone,
+      thirdPartyMerchantId: updated.thirdPartyMerchantId,
+      aggregatedMerchantId: updated.aggregatedMerchantId,
+      channel: updated.channel,
+      auditStatus: updated.auditStatus,
+      merchantStatus: updated.merchantStatus,
+      operationType: '变更报名活动',
+      operator,
+      operationTime: formatNow(),
+      changes: [{ field: '报名银行活动', oldValue, newValue }],
+    });
+
+    // 刷新列表
+    fetchMerchants();
+    setSignupActivityModal(null);
+    setSignupActivityForm('');
+    setSignupActivityError('');
+    showToast('报名银行活动已更新', 'success');
   };
 
   const handleRowAuditConfirm = () => {
@@ -1699,16 +1746,10 @@ export default function MerchantList() {
                 >
                   商户基本信息变更
                 </button>
-                <button className="px-5 py-2.5 rounded-full bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-all shadow-md shadow-blue-600/20 active:scale-[0.97]">
-                  商户功能变更
-                </button>
-                <button className="px-5 py-2.5 rounded-full bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-all shadow-md shadow-blue-600/20 active:scale-[0.97]">
-                  商户结算人变更
-                </button>
-                <button className="px-5 py-2.5 rounded-full bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-all shadow-md shadow-blue-600/20 active:scale-[0.97]">
-                  查询结算变更结果
-                </button>
-                <button className="px-5 py-2.5 rounded-full bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-all shadow-md shadow-blue-600/20 active:scale-[0.97]">
+                <button
+                  onClick={() => { setChangeModal(null); setSignupActivityForm(changeModal?.signupActivity || ''); setSignupActivityError(''); setSignupActivityModal(changeModal); }}
+                  className="px-5 py-2.5 rounded-full bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-all shadow-md shadow-blue-600/20 active:scale-[0.97]"
+                >
                   商户报名活动变更
                 </button>
               </div>
@@ -1729,6 +1770,92 @@ export default function MerchantList() {
                   className="px-6 py-2.5 rounded-full bg-blue-500 hover:bg-blue-600 text-white text-sm font-semibold shadow-md shadow-blue-600/25 transition-all active:scale-[0.97]"
                 >
                   确定
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 商户报名活动变更弹窗 */}
+        {signupActivityModal && (
+          <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[100] p-4 backdrop-blur-sm animate-in fade-in duration-200">
+            <div className="bg-white rounded-[28px] shadow-2xl w-full max-w-lg max-h-[92vh] overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
+              {/* 头部 */}
+              <div className="px-7 py-5 border-b border-gray-100 flex justify-between items-center bg-gray-50/50 shrink-0">
+                <div className="flex items-center gap-3">
+                  <span className="w-10 h-10 rounded-full bg-primary-50 flex items-center justify-center text-primary-600 shadow-sm">
+                    <PencilLine size={20} />
+                  </span>
+                  <div>
+                    <h2 className="text-lg font-bold text-gray-900">商户报名活动变更</h2>
+                    <p className="text-xs text-gray-400 mt-0.5">
+                      商户号：{signupActivityModal.aggregatedMerchantId || '—'} · 当前操作人：{operator}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setSignupActivityModal(null)}
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              {/* 表单内容 */}
+              <div className="flex-1 overflow-y-auto px-7 py-6">
+                <div className="space-y-4">
+                  {/* 商户信息 */}
+                  <div className="bg-slate-50 rounded-xl p-4 border border-slate-100 space-y-2">
+                    <div className="flex items-center gap-2 text-sm">
+                      <span className="text-gray-400 font-medium">商户名称：</span>
+                      <span className="text-gray-800 font-semibold">{signupActivityModal.merchantName}</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-sm">
+                      <span className="text-gray-400 font-medium">所属通道：</span>
+                      <span className="text-gray-800 font-semibold">{signupActivityModal.channel}</span>
+                    </div>
+                  </div>
+
+                  {/* 报名银行活动选择 */}
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">
+                      报名银行活动 <span className="text-rose-500">*</span>
+                    </label>
+                    <select
+                      value={signupActivityForm}
+                      onChange={(e) => setSignupActivityForm(e.target.value)}
+                      className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 transition bg-white"
+                    >
+                      <option value="">请选择银行活动</option>
+                      <option value="兴业银行郑州分行">兴业银行郑州分行</option>
+                      <option value="兴业银行西安分行">兴业银行西安分行</option>
+                    </select>
+                  </div>
+
+                  {/* 错误提示 */}
+                  {signupActivityError && (
+                    <div className="flex items-center gap-2 px-4 py-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-medium">
+                      <AlertCircle size={16} />
+                      {signupActivityError}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* 底部按钮 */}
+              <div className="px-7 py-4 border-t border-gray-100 flex justify-end gap-3 bg-gray-50/50 shrink-0">
+                <button
+                  onClick={() => setSignupActivityModal(null)}
+                  className="px-5 py-2.5 rounded-xl text-sm font-semibold text-gray-600 bg-white border border-gray-200 hover:bg-gray-50 transition"
+                >
+                  取消
+                </button>
+                <button
+                  onClick={handleSaveSignupActivity}
+                  className="px-6 py-2.5 rounded-xl text-sm font-semibold text-white bg-primary-600 hover:bg-primary-700 shadow-sm flex items-center gap-2 transition"
+                >
+                  <Save size={16} />
+                  保存修改
                 </button>
               </div>
             </div>
