@@ -516,6 +516,7 @@ export default function MerchantList() {
       }))
     );
   const [merchants, setMerchants] = useState<Merchant[]>(buildMerchants);
+  const fetchMerchants = () => setMerchants(buildMerchants());
   const [filters, setFilters] = useState({
     merchantName: '',
     operatingName: '',
