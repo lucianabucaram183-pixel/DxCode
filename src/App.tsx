@@ -45,7 +45,6 @@ import DeviceList from './pages/Inventory/DeviceList';
 import SoftwareList from './pages/Inventory/SoftwareList';
 import HardwareList from './pages/Inventory/HardwareList';
 import InboundAudit from './pages/Inventory/InboundAudit';
-import InboundRecords from './pages/Inventory/InboundRecords';
 import TransferRecords from './pages/Inventory/TransferRecords';
 import BindRecords from './pages/Inventory/BindRecords';
 import DeviceDepositRecordsPage from './pages/Inventory/DeviceDepositRecordsPage';
@@ -171,7 +170,6 @@ export default function App() {
             <Route path="hardware-bind-records" element={<BindRecords category="硬件" />} />
             <Route path="device-deposit-records" element={<DeviceDepositRecordsPage />} />
             <Route path="inbound-audit" element={<InboundAudit />} />
-            <Route path="inbound-records" element={<InboundRecords />} />
           </Route>
 
           <Route path="school" element={<Placeholder />} />

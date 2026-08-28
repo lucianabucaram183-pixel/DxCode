@@ -7,6 +7,8 @@ import M3Select from '../../components/ui/M3Select';
 import MerchantDetailModal from '../../components/merchant/MerchantDetailModal';
 import MerchantBasicInfoChangeModal from '../../components/merchant/MerchantBasicInfoChangeModal';
 import CsvImportModal from '../../components/merchant/CsvImportModal';
+import ImportChannelSelectModal, { ImportChannelType } from '../../components/merchant/ImportChannelSelectModal';
+import HuaxiaGtCsvImportModal from '../../components/merchant/HuaxiaGtCsvImportModal';
 import { useAuthStore } from '../../store/useAuthStore';
 import { usePermission } from '../../hooks/usePermission';
 import { appendStatusUpdateRecord, applyMerchantOverrides, saveMerchantOverride, formatNow } from '../../utils/merchantStorage';
@@ -171,9 +173,13 @@ export const MOCK_MERCHANTS: Merchant[] = [
   { id: '202', createTime: '2026-08-03 12:00:00', merchantName: '五指山生态旅游公司', merchantAbbr: 'S202', merchantType: '企业', operatingName: '经营202', contactPerson: '人202', contactPhone: '13500000202', aggregatedMerchantId: '8374609752234567', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000202', channel: '兴业自收单', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人202', businessLicense: 'L202TESTCODE', signupActivity: '兴业银行郑州分行', deviceInfo: '扫码王' },
   { id: '203', createTime: '2026-08-04 11:00:00', merchantName: '文昌航天旅游公司', merchantAbbr: 'S203', merchantType: '企业', operatingName: '经营203', contactPerson: '人203', contactPhone: '13500000203', aggregatedMerchantId: '1928374653345678', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000203', channel: '兴业自收单', auditStatus: '审核驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人203', businessLicense: 'L104TESTCODE', signupActivity: '兴业银行西安分行', deviceInfo: '碰一下云音箱' },
   // 华夏自收单-GT（仅支持个体工商户 + 对私法人）
-  { id: '301', createTime: '2026-08-05 09:00:00', merchantName: '洛阳龙门文旅小吃店', merchantAbbr: 'S301', merchantType: '个体户', operatingName: '龙门文旅小吃店', contactPerson: '李华', contactPhone: '13600000301', aggregatedMerchantId: '9182736450918301', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13600000301', channel: '华夏自收单-GT', auditStatus: '审核通过', thirdPartyMerchantId: '307989957125050', alipayMerchantId: '2088880449844911', wechatMerchantId: '917908660', unionpayMerchantId: '307989957125050', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-08-05 09:10:00', wechatPush: '绑定', legalPerson: '李华', businessLicense: '92410300MA45HX0101', category1: '餐饮', category2: '小吃快餐', merchantRegion: '河南省-洛阳市-洛龙区', actualAddress: '河南省洛阳市洛龙区龙门大道88号', registeredAddress: '河南省洛阳市洛龙区开元大道101号', branchName: '华夏银行洛阳分行营业部', accountNumber: '6217003800001234567', deviceInfo: '碰一下云音箱' },
-  { id: '302', createTime: '2026-08-05 09:15:00', merchantName: '开封大宋武侠城文创百货', merchantAbbr: 'S302', merchantType: '个体户', operatingName: '大宋武侠城文创百货', contactPerson: '宋江', contactPhone: '13600000302', aggregatedMerchantId: '8374609751838302', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13600000302', channel: '华夏自收单-GT', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '宋江', businessLicense: '92410200MA45HX0202', category1: '零售', category2: '综合百货', merchantRegion: '河南省-开封市-龙亭区', actualAddress: '河南省开封市龙亭区东京大道18号', registeredAddress: '河南省开封市龙亭区复兴大道88号', branchName: '华夏银行开封分行营业部', accountNumber: '6217003800002345678', deviceInfo: '扫码王' },
-  { id: '303', createTime: '2026-08-05 09:30:00', merchantName: '安阳殷墟研学文化用品店', merchantAbbr: 'S303', merchantType: '个体户', operatingName: '殷墟研学文化用品店', contactPerson: '殷商', contactPhone: '13600000303', aggregatedMerchantId: '1928374650198303', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13600000303', channel: '华夏自收单-GT', auditStatus: '待预检', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '殷商', businessLicense: '92410500MA45HX0303', category1: '生活服务', category2: '文化办公', merchantRegion: '河南省-安阳市-殷都区', actualAddress: '河南省安阳市殷都区殷墟路66号', registeredAddress: '河南省安阳市殷都区文源街12号', branchName: '华夏银行安阳分行营业部', accountNumber: '6217003800003456789', deviceInfo: '碰一下云音箱' },
+  { id: '301', createTime: '2026-08-05 09:00:00', merchantName: '广州市天河区星月便利店（个体工商户）', merchantAbbr: 'S301', merchantType: '个体户', operatingName: '星月便利店', contactPerson: '陈星月', contactPhone: '13800000301', aggregatedMerchantId: '9182736450918301', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13800000301', channel: '华夏自收单-GT', auditStatus: '终审中', thirdPartyMerchantId: '', alipayMerchantId: '', wechatMerchantId: '', unionpayMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '陈星月', businessLicense: '91440101MA5DEMPL01', category1: '零售', category2: '综合百货', merchantRegion: '广东省-广州市-天河区', actualAddress: '广东省广州市天河区天河路123号', registeredAddress: '广东省广州市天河区天河路123号首层', branchName: '华夏银行广州天河支行', accountNumber: '6217003800001234567', deviceInfo: '碰一下云音箱' },
+  { id: '302', createTime: '2026-08-05 09:15:00', merchantName: '成都市锦江区悦来茶楼', merchantAbbr: 'S302', merchantType: '个体户', operatingName: '悦来茶楼', contactPerson: '张悦来', contactPhone: '13800000302', aggregatedMerchantId: '8374609751838302', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13800000302', channel: '华夏自收单-GT', auditStatus: '终审中', thirdPartyMerchantId: '', alipayMerchantId: '', wechatMerchantId: '', unionpayMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '张悦来', businessLicense: '91510104MA6BMFXC02', category1: '餐饮', category2: '休闲茶饮', merchantRegion: '四川省-成都市-锦江区', actualAddress: '四川省成都市锦江区春熙路88号', registeredAddress: '四川省成都市锦江区春熙路88号二层', branchName: '华夏银行成都锦江支行', accountNumber: '6217003800002345678', deviceInfo: '扫码王' },
+  { id: '303', createTime: '2026-08-05 09:30:00', merchantName: '杭州市西湖区云栖餐饮管理有限公司', merchantAbbr: 'S303', merchantType: '个体户', operatingName: '云栖餐饮', contactPerson: '赵云栖', contactPhone: '13800000303', aggregatedMerchantId: '1928374650198303', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13800000303', channel: '华夏自收单-GT', auditStatus: '终审中', thirdPartyMerchantId: '', alipayMerchantId: '', wechatMerchantId: '', unionpayMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '赵云栖', businessLicense: '91330106MA2GYQWX03', category1: '餐饮', category2: '正餐餐饮', merchantRegion: '浙江省-杭州市-西湖区', actualAddress: '浙江省杭州市西湖区文三路456号', registeredAddress: '浙江省杭州市西湖区文三路456号三楼', branchName: '华夏银行杭州西湖支行', accountNumber: '6217003800003456789', deviceInfo: '碰一下云音箱' },
+  // [TEST-DATA] 华夏自收单-GT 异常数据模拟商户（税号或名称一致，可触发异常候选匹配）
+  { id: '304', createTime: '2026-08-06 09:00:00', merchantName: '长沙市岳麓区湘味轩餐饮店', merchantAbbr: 'S304', merchantType: '个体户', operatingName: '湘味轩餐饮店', contactPerson: '刘湘味', contactPhone: '13800000304', aggregatedMerchantId: '9182736450918304', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13800000304', channel: '华夏自收单-GT', auditStatus: '终审中', thirdPartyMerchantId: '', alipayMerchantId: '', wechatMerchantId: '', unionpayMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '刘湘味', businessLicense: '91430104MA4PAKXH08', category1: '餐饮', category2: '正餐餐饮', merchantRegion: '湖南省-长沙市-岳麓区', actualAddress: '湖南省长沙市岳麓区麓谷大道66号', registeredAddress: '湖南省长沙市岳麓区麓谷大道66号一层', branchName: '华夏银行长沙分行营业部', accountNumber: '6217003800004567890', deviceInfo: '碰一下云音箱' },
+  { id: '305', createTime: '2026-08-06 09:15:00', merchantName: '郑州市金水区豫丰隆百货商行', merchantAbbr: 'S305', merchantType: '个体户', operatingName: '豫丰隆百货', contactPerson: '王豫丰', contactPhone: '13800000305', aggregatedMerchantId: '8374609751838305', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13800000305', channel: '华夏自收单-GT', auditStatus: '审核驳回', thirdPartyMerchantId: '', alipayMerchantId: '', wechatMerchantId: '', unionpayMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '王豫丰', businessLicense: '91410105MA3XBJXJ09', category1: '零售', category2: '综合百货', merchantRegion: '河南省-郑州市-金水区', actualAddress: '河南省郑州市金水区花园路88号', registeredAddress: '河南省郑州市金水区花园路88号首层', branchName: '华夏银行郑州金水支行', accountNumber: '6217003800005678901', deviceInfo: '扫码王' },
+  { id: '306', createTime: '2026-08-06 09:30:00', merchantName: '昆明市五华区滇味食品商贸有限公司', merchantAbbr: 'S306', merchantType: '个体户', operatingName: '滇味食品商贸', contactPerson: '杨滇味', contactPhone: '13800000306', aggregatedMerchantId: '1928374650198306', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13800000306', channel: '华夏自收单-GT', auditStatus: '终审中', thirdPartyMerchantId: '', alipayMerchantId: '', wechatMerchantId: '', unionpayMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '杨滇味', businessLicense: '91530102MA6XYZ8888', category1: '零售', category2: '食品饮料', merchantRegion: '云南省-昆明市-五华区', actualAddress: '云南省昆明市五华区人民中路168号', registeredAddress: '云南省昆明市五华区人民中路168号二层', branchName: '华夏银行昆明五华支行', accountNumber: '6217003800006789012', deviceInfo: '碰一下云音箱' },
 ];
 
 /** 城市 -> 省份/区域 映射（用于商户基本信息变更弹窗的地址类字段填充） */
@@ -553,6 +559,17 @@ export default function MerchantList() {
   } | null>(null);
   const [d0OpenModal, setD0OpenModal] = useState<{ merchant: Merchant; meets9030: boolean } | null>(null);
   const [csvImportOpen, setCsvImportOpen] = useState(false);
+  const [channelSelectOpen, setChannelSelectOpen] = useState(false);
+  const [huaxiaGtImportOpen, setHuaxiaGtImportOpen] = useState(false);
+
+  const handleSelectImportChannel = (channel: ImportChannelType) => {
+    setChannelSelectOpen(false);
+    if (channel === '兴业自收单') {
+      setCsvImportOpen(true);
+    } else if (channel === '华夏自收单-GT') {
+      setHuaxiaGtImportOpen(true);
+    }
+  };
   const [rowAuditModal, setRowAuditModal] = useState<{ merchant: Merchant; reason: string } | null>(null);
   const [changeModal, setChangeModal] = useState<Merchant | null>(null);
   const [editMerchant, setEditMerchant] = useState<Merchant | null>(null);
@@ -1196,8 +1213,8 @@ export default function MerchantList() {
           </div>
           <div className="flex items-center space-x-3">
             <button
-              onClick={() => setCsvImportOpen(true)}
-              className="border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-1.5 rounded text-sm transition-colors flex items-center"
+              onClick={() => setChannelSelectOpen(true)}
+              className="border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-1.5 rounded text-sm transition-colors flex items-center cursor-pointer"
             >
               <UploadCloud size={14} className="mr-1.5" />
               导入三方商户信息
@@ -1593,6 +1610,10 @@ export default function MerchantList() {
         <CsvImportModal
           open={csvImportOpen}
           onClose={() => setCsvImportOpen(false)}
+          onBackToSelectChannel={() => {
+            setCsvImportOpen(false);
+            setChannelSelectOpen(true);
+          }}
           merchants={merchants}
           onBatchUpdate={(updated) => {
             // 记录三方商户信息覆盖操作（供高级角色在操作记录页查看覆盖记录），
@@ -1623,6 +1644,72 @@ export default function MerchantList() {
                 aggregatedMerchantId: u.aggregatedMerchantId,
                 channel: u.channel,
                 operationType: '三方商户信息覆盖',
+                operator,
+                operationTime: nowStr(),
+                changes,
+              });
+            });
+            // 批量覆盖更新系统商户数据（三方字段覆盖系统字段，审核状态置为审核通过）
+            setMerchants((prev) => {
+              const next = prev.map((m) => {
+                const found = updated.find((u) => u.id === m.id);
+                return found || m;
+              });
+              return next;
+            });
+            if (updated.length > 0) {
+              // 跳转至第一个被覆盖商户所在页，便于用户立即看到更新结果
+              const firstIdx = filteredData.findIndex((m) => m.id === updated[0].id);
+              if (firstIdx >= 0) {
+                setCurrentPage(Math.floor(firstIdx / pageSize) + 1);
+              }
+            }
+          }}
+        />
+
+        {/* 导入三方数据通道选择流程弹窗 */}
+        <ImportChannelSelectModal
+          open={channelSelectOpen}
+          onClose={() => setChannelSelectOpen(false)}
+          onSelectChannel={handleSelectImportChannel}
+        />
+
+        {/* 华夏自收单-GT 导入三方数据与国通通道报备弹窗 */}
+        <HuaxiaGtCsvImportModal
+          open={huaxiaGtImportOpen}
+          onClose={() => setHuaxiaGtImportOpen(false)}
+          onBackToSelectChannel={() => {
+            setHuaxiaGtImportOpen(false);
+            setChannelSelectOpen(true);
+          }}
+          merchants={merchants}
+          onBatchUpdate={(updated) => {
+            // 记录华夏自收单-GT三方商户信息覆盖与国通通道报备记录
+            updated.forEach((u) => {
+              const old = merchants.find((m) => m.id === u.id);
+              if (!old) return;
+              const changes: { field: string; oldValue: string; newValue: string }[] = [
+                { field: '商户名称', oldValue: old.merchantName, newValue: u.merchantName },
+                { field: '统一社会信用代码', oldValue: old.businessLicense || '', newValue: u.businessLicense || '' },
+                { field: '审核状态', oldValue: old.auditStatus, newValue: u.auditStatus },
+                { field: '三方商户号', oldValue: old.thirdPartyMerchantId || '', newValue: u.thirdPartyMerchantId || '' },
+                { field: '银联商户号', oldValue: old.unionpayMerchantId || '', newValue: u.unionpayMerchantId || '' },
+                { field: '微信子商户号', oldValue: old.wechatMerchantId || '', newValue: u.wechatMerchantId || '' },
+                { field: '支付宝子商户号', oldValue: old.alipayMerchantId || '', newValue: u.alipayMerchantId || '' },
+                { field: '实际经营地址', oldValue: old.actualAddress || '', newValue: u.actualAddress || '' },
+              ];
+              saveMerchantOverride(u as unknown as { id: string } & Record<string, unknown>);
+              appendStatusUpdateRecord({
+                id: `${Date.now()}-${u.id}`,
+                merchantId: u.aggregatedMerchantId,
+                merchantName: u.merchantName,
+                operatingName: u.operatingName,
+                merchantNature: u.merchantNature,
+                contactPerson: u.contactPerson,
+                contactPhone: u.contactPhone,
+                aggregatedMerchantId: u.aggregatedMerchantId,
+                channel: u.channel,
+                operationType: '华夏GT三方信息覆盖与国通报备',
                 operator,
                 operationTime: nowStr(),
                 changes,

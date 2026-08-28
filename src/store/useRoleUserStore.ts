@@ -136,7 +136,6 @@ const getOpsPermissionsPayload = () => {
     '/inventory/hardware',
     '/inventory/devices',
     '/inventory/inbound-audit',
-    '/inventory/inbound-records',
   ];
   const buttons = [
     'btn:merchant:import',
@@ -210,7 +209,6 @@ const getGroupPermissionsPayload = (): RoleItem['permissions'] => {
     '/inventory/hardware-bind-records',
     '/inventory/device-deposit-records',
     '/inventory/inbound-audit',
-    '/inventory/inbound-records',
     '/value-added',
     '/value-added/products',
     '/value-added/applications',

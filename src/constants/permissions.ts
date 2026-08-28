@@ -1064,28 +1064,6 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
       { key: 'refundMethod', name: '退款方式' },
     ],
   },
-  {
-    path: '/inventory/inbound-records',
-    name: '入库记录',
-    module: '库存管理',
-    buttons: [
-      { key: 'btn:inbound:rec:export', name: '导出入库记录' },
-      { key: 'btn:inbound:rec:detail', name: '查看明细' },
-    ],
-    fields: [
-      { key: 'inboundNo', name: '入库单号' },
-      { key: 'productType', name: '产品类型' },
-      { key: 'inboundDate', name: '入库日期' },
-      { key: 'inboundQuantity', name: '入库数量' },
-      { key: 'productName', name: '产品名称' },
-      { key: 'productModel', name: '产品型号' },
-      { key: 'inboundPerson', name: '入库人' },
-      { key: 'auditStatus', name: '审核状态' },
-      { key: 'auditor', name: '审核人' },
-      { key: 'auditDate', name: '审核日期' },
-      { key: 'rejectReason', name: '驳回原因' },
-    ],
-  },
 
   // ─── 9. 市场产品 ───
   {

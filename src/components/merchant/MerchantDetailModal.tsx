@@ -38,6 +38,8 @@ export interface Merchant {
   registeredAddress?: string;
   actualAddress?: string;
   branchName?: string;
+  bankManagerName?: string;
+  bankManagerPhone?: string;
   accountNumber?: string;
   /** 审核/覆盖操作审计记录（只写不展示，为将来审计留底） */
   auditRecords?: { time: string; content: string; operator: string }[];

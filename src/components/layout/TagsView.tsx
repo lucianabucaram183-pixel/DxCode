@@ -78,7 +78,6 @@ const routeNames: Record<string, string> = {
   '/inventory/hardware-bind-records': '硬件绑定与解绑记录',
   '/inventory/device-deposit-records': '支付设备押金记录表',
   '/inventory/inbound-audit': '入库审核',
-  '/inventory/inbound-records': '入库记录',
 };
 
 function resolveMenuName(path: string): string {
