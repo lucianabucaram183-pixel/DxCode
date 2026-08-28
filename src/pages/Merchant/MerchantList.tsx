@@ -170,10 +170,10 @@ export const MOCK_MERCHANTS: Merchant[] = [
   { id: '201', createTime: '2026-08-03 11:00:00', merchantName: '五指山生态旅游公司', merchantAbbr: 'S201', merchantType: '企业', operatingName: '经营201', contactPerson: '人201', contactPhone: '13500000201', aggregatedMerchantId: '9182736451123456', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000201', channel: '兴业自收单', auditStatus: '审核驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人201', businessLicense: 'L103TESTCODE', signupActivity: '兴业银行郑州分行', deviceInfo: '碰一下云音箱' },
   { id: '202', createTime: '2026-08-03 12:00:00', merchantName: '五指山生态旅游公司', merchantAbbr: 'S202', merchantType: '企业', operatingName: '经营202', contactPerson: '人202', contactPhone: '13500000202', aggregatedMerchantId: '8374609752234567', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000202', channel: '兴业自收单', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人202', businessLicense: 'L202TESTCODE', signupActivity: '兴业银行郑州分行', deviceInfo: '扫码王' },
   { id: '203', createTime: '2026-08-04 11:00:00', merchantName: '文昌航天旅游公司', merchantAbbr: 'S203', merchantType: '企业', operatingName: '经营203', contactPerson: '人203', contactPhone: '13500000203', aggregatedMerchantId: '1928374653345678', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000203', channel: '兴业自收单', auditStatus: '审核驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人203', businessLicense: 'L104TESTCODE', signupActivity: '兴业银行西安分行', deviceInfo: '碰一下云音箱' },
-  // 华夏自收单-GT
-  { id: '301', createTime: '2026-08-05 09:00:00', merchantName: '洛阳龙门文旅发展有限公司', merchantAbbr: 'S301', merchantType: '企业', operatingName: '龙门文旅', contactPerson: '李华', contactPhone: '13600000301', aggregatedMerchantId: '9182736450918301', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13600000301', channel: '华夏自收单-GT', auditStatus: '审核通过', thirdPartyMerchantId: 'HX800000301', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-08-05 09:10:00', wechatPush: '绑定', legalPerson: '李华', businessLicense: '91410300MA45HX0101' },
-  { id: '302', createTime: '2026-08-05 09:15:00', merchantName: '开封大宋武侠城商贸公司', merchantAbbr: 'S302', merchantType: '个体户', operatingName: '大宋商贸', contactPerson: '宋江', contactPhone: '13600000302', aggregatedMerchantId: '8374609751838302', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13600000302', channel: '华夏自收单-GT', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '宋江', businessLicense: '92410200MA45HX0202' },
-  { id: '303', createTime: '2026-08-05 09:30:00', merchantName: '安阳殷墟研学文化传播公司', merchantAbbr: 'S303', merchantType: '个体户', operatingName: '殷墟研学', contactPerson: '殷商', contactPhone: '13600000303', aggregatedMerchantId: '1928374650198303', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13600000303', channel: '华夏自收单-GT', auditStatus: '待预检', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '殷商', businessLicense: '92410500MA45HX0303' },
+  // 华夏自收单-GT（仅支持个体工商户 + 对私法人）
+  { id: '301', createTime: '2026-08-05 09:00:00', merchantName: '洛阳龙门文旅小吃店', merchantAbbr: 'S301', merchantType: '个体户', operatingName: '龙门文旅小吃店', contactPerson: '李华', contactPhone: '13600000301', aggregatedMerchantId: '9182736450918301', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13600000301', channel: '华夏自收单-GT', auditStatus: '审核通过', thirdPartyMerchantId: '307989957125050', alipayMerchantId: '2088880449844911', wechatMerchantId: '917908660', unionpayMerchantId: '307989957125050', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-08-05 09:10:00', wechatPush: '绑定', legalPerson: '李华', businessLicense: '92410300MA45HX0101', category1: '餐饮', category2: '小吃快餐', merchantRegion: '河南省-洛阳市-洛龙区', actualAddress: '河南省洛阳市洛龙区龙门大道88号', registeredAddress: '河南省洛阳市洛龙区开元大道101号', branchName: '华夏银行洛阳分行营业部', accountNumber: '6217003800001234567', deviceInfo: '碰一下云音箱' },
+  { id: '302', createTime: '2026-08-05 09:15:00', merchantName: '开封大宋武侠城文创百货', merchantAbbr: 'S302', merchantType: '个体户', operatingName: '大宋武侠城文创百货', contactPerson: '宋江', contactPhone: '13600000302', aggregatedMerchantId: '8374609751838302', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13600000302', channel: '华夏自收单-GT', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '宋江', businessLicense: '92410200MA45HX0202', category1: '零售', category2: '综合百货', merchantRegion: '河南省-开封市-龙亭区', actualAddress: '河南省开封市龙亭区东京大道18号', registeredAddress: '河南省开封市龙亭区复兴大道88号', branchName: '华夏银行开封分行营业部', accountNumber: '6217003800002345678', deviceInfo: '扫码王' },
+  { id: '303', createTime: '2026-08-05 09:30:00', merchantName: '安阳殷墟研学文化用品店', merchantAbbr: 'S303', merchantType: '个体户', operatingName: '殷墟研学文化用品店', contactPerson: '殷商', contactPhone: '13600000303', aggregatedMerchantId: '1928374650198303', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13600000303', channel: '华夏自收单-GT', auditStatus: '待预检', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '殷商', businessLicense: '92410500MA45HX0303', category1: '生活服务', category2: '文化办公', merchantRegion: '河南省-安阳市-殷都区', actualAddress: '河南省安阳市殷都区殷墟路66号', registeredAddress: '河南省安阳市殷都区文源街12号', branchName: '华夏银行安阳分行营业部', accountNumber: '6217003800003456789', deviceInfo: '碰一下云音箱' },
 ];
 
 /** 城市 -> 省份/区域 映射（用于商户基本信息变更弹窗的地址类字段填充） */
@@ -325,6 +325,10 @@ function buildMerchantDetailFields(m: Merchant, i: number) {
     idNumber: m.idNumber ?? `410101${year}${month}${day}${String(100 + i).padStart(3, '0')}${i % 10}`,
     reservedPhone: m.reservedPhone ?? m.contactPhone,
     idAddress: m.idAddress ?? addr,
+    thirdPartyMerchantId: m.thirdPartyMerchantId,
+    alipayMerchantId: m.alipayMerchantId ?? (m.thirdPartyMerchantId ? `20888804${String(4980000 + i * 113).slice(0, 8)}` : undefined),
+    wechatMerchantId: m.wechatMerchantId ?? (m.thirdPartyMerchantId ? `917908${String(660 + (i % 100)).padStart(3, '0')}` : undefined),
+    unionpayMerchantId: m.unionpayMerchantId ?? (m.thirdPartyMerchantId ? m.thirdPartyMerchantId : undefined),
   };
 }
 
@@ -692,7 +696,16 @@ export default function MerchantList() {
       if (filters.operatingName && !item.operatingName.includes(filters.operatingName)) return false;
       if (filters.merchantId && !item.id.includes(filters.merchantId)) return false;
       if (filters.aggregatedMerchantId && !item.aggregatedMerchantId.includes(filters.aggregatedMerchantId)) return false;
-      if (filters.thirdPartyMerchantId && !item.thirdPartyMerchantId.includes(filters.thirdPartyMerchantId)) return false;
+      if (filters.thirdPartyMerchantId) {
+        const query = filters.thirdPartyMerchantId.trim();
+        const matched = Boolean(
+          (item.thirdPartyMerchantId && item.thirdPartyMerchantId.includes(query)) ||
+          (item.alipayMerchantId && item.alipayMerchantId.includes(query)) ||
+          (item.wechatMerchantId && item.wechatMerchantId.includes(query)) ||
+          (item.unionpayMerchantId && item.unionpayMerchantId.includes(query))
+        );
+        if (!matched) return false;
+      }
       
       const auditStatusFilter = Array.isArray(filters.auditStatus) ? filters.auditStatus : [filters.auditStatus];
       if (auditStatusFilter.length > 0 && !auditStatusFilter.includes('全部')) {
@@ -778,8 +791,23 @@ export default function MerchantList() {
       const res = await fetchThirdPartyMerchantId();
       if (res.success && res.merchantId) {
         const oldId = item.thirdPartyMerchantId || '空';
-        setMerchants(prev => prev.map(m => (m.id === item.id ? { ...m, thirdPartyMerchantId: res.merchantId as string } : m)));
-        saveMerchantOverride({ id: item.id, thirdPartyMerchantId: res.merchantId });
+        const updatedUnionpay = res.merchantId;
+        const updatedAlipay = `20888804${String(Date.now()).slice(-8)}`;
+        const updatedWechat = `917908${String(Date.now()).slice(-3)}`;
+        setMerchants(prev => prev.map(m => (m.id === item.id ? { 
+          ...m, 
+          thirdPartyMerchantId: res.merchantId as string,
+          unionpayMerchantId: updatedUnionpay,
+          alipayMerchantId: updatedAlipay,
+          wechatMerchantId: updatedWechat,
+        } : m)));
+        saveMerchantOverride({ 
+          id: item.id, 
+          thirdPartyMerchantId: res.merchantId,
+          unionpayMerchantId: updatedUnionpay,
+          alipayMerchantId: updatedAlipay,
+          wechatMerchantId: updatedWechat,
+        });
         appendStatusUpdateRecord({
           id: `${item.id}-${Date.now()}`,
           merchantId: item.aggregatedMerchantId,
@@ -1155,7 +1183,7 @@ export default function MerchantList() {
                 <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">所属通道</th>
                 <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">结算类型</th>
                 <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">审核状态</th>
-                <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">三方商户号</th>
+                <th className="w-52 min-w-[210px] px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">三方商户号</th>
                 <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">交易状态</th>
                 <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">商户状态</th>
                 <th className="w-40 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">入网时间</th>
@@ -1193,12 +1221,36 @@ export default function MerchantList() {
                       </span>
                     </td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs border-r border-gray-50 text-gray-600 text-center">{item.auditStatus}</td>
-                    <td className="px-4 py-4 text-xs text-gray-500 border-r border-gray-50 leading-relaxed break-words text-center">
-                      {item.thirdPartyMerchantId ? (
-                        item.thirdPartyMerchantId.split('\n').map((line, idx) => (
-                          <div key={idx} className="whitespace-pre-wrap">{line}</div>
-                        ))
-                      ) : '-'}
+                    <td className="px-3 py-3 text-xs border-r border-gray-50 text-left whitespace-nowrap">
+                      {item.thirdPartyMerchantId?.includes('\n') ? (
+                        <div className="font-mono text-xs space-y-0.5 inline-block text-left w-full min-w-[190px]">
+                          {item.thirdPartyMerchantId.split('\n').map((line, idx) => (
+                            <div key={idx} className={idx === 0 ? "text-center font-medium text-gray-900 tracking-tight" : "text-gray-700 text-[11.5px]"}>
+                              {line}
+                            </div>
+                          ))}
+                        </div>
+                      ) : (item.thirdPartyMerchantId || item.alipayMerchantId || item.wechatMerchantId || item.unionpayMerchantId) ? (
+                        <div className="font-mono text-xs space-y-0.5 inline-block text-left w-full min-w-[190px]">
+                          <div className="text-center font-medium text-gray-900 tracking-tight">
+                            {item.thirdPartyMerchantId || item.unionpayMerchantId || '-'}
+                          </div>
+                          <div className="flex items-center justify-between text-gray-600 gap-1 text-[11.5px]">
+                            <span className="text-gray-500 font-sans">支付宝号：</span>
+                            <span className="text-gray-800">{item.alipayMerchantId || '-'}</span>
+                          </div>
+                          <div className="flex items-center justify-between text-gray-600 gap-1 text-[11.5px]">
+                            <span className="text-gray-500 font-sans">微信号：</span>
+                            <span className="text-gray-800">{item.wechatMerchantId || '-'}</span>
+                          </div>
+                          <div className="flex items-center justify-between text-gray-600 gap-1 text-[11.5px]">
+                            <span className="text-gray-500 font-sans">银联商户号：</span>
+                            <span className="text-gray-800">{item.unionpayMerchantId || item.thirdPartyMerchantId || '-'}</span>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="text-center text-gray-400">-</div>
+                      )}
                     </td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs border-r border-gray-50 text-center">
                       <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${

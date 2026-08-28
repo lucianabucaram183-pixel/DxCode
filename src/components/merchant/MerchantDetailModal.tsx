@@ -29,6 +29,16 @@ export interface Merchant {
   wechatMerchantId?: string; // 微信子商户号
   alipayMerchantId?: string; // 支付宝子商户号
   unionpayMerchantId?: string; // 银联商户号
+  salesPersonPhone?: string;
+  licenseExpiry?: string;
+  registeredName?: string;
+  category1?: string;
+  category2?: string;
+  merchantRegion?: string;
+  registeredAddress?: string;
+  actualAddress?: string;
+  branchName?: string;
+  accountNumber?: string;
   /** 审核/覆盖操作审计记录（只写不展示，为将来审计留底） */
   auditRecords?: { time: string; content: string; operator: string }[];
 }
@@ -71,6 +81,7 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
   const isGuotong = merchant.channel === '国通';
   const isYisheng = merchant.channel === '易生' || merchant.channel === '易生特殊费率';
+  const isHuaxiaGT = merchant.channel === '华夏自收单-GT';
 
   const tabs = [
     { id: 'subject', label: '主体信息', icon: Info },
@@ -92,10 +103,10 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
              {[
                { label: '商户名称', value: merchant.merchantName },
                { label: '商户简称', value: merchant.merchantAbbr || '-' },
-               { label: '商户类型', value: merchant.merchantType || '-' },
+               { label: isHuaxiaGT ? '商户性质' : '商户类型', value: isHuaxiaGT ? '个体户' : (merchant.merchantType || '-') },
                { label: '聚合商户号', value: merchant.aggregatedMerchantId },
                { label: '三方商户号', value: merchant.thirdPartyMerchantId || '-' },
-               { label: '业务员账号', value: merchant.duoxinbaoAccount },
+               { label: isHuaxiaGT ? '业务员手机号' : '业务员账号', value: merchant.duoxinbaoAccount || '-' },
                { label: '审核状态', value: merchant.auditStatus, highlight: true },
                { label: '入网时间', value: merchant.onboardingTime || '-' },
                { label: '所属通道', value: merchant.channel || '-' },
@@ -123,200 +134,300 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
         <div className="flex-1 overflow-y-auto p-8 bg-gray-50/30">
            {activeTab === 'subject' && (
              <div className="space-y-6">
-                {/* 经营信息 */}
-                <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-                   <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2"><span className="w-1 h-5 bg-primary-600 rounded-full"></span>经营信息</h3>
-                   <div className="grid grid-cols-3 gap-6 text-sm">
-                     <div><span className="text-gray-500">注册名称: </span><span className="text-gray-900">{merchant.operatingName}</span></div>
-                     <div><span className="text-gray-500">统一社会信用代码: </span><span className="text-gray-900">{maskSensitive('123456789012345678')}</span></div>
-                     <div><span className="text-gray-500">营业执照法人: </span><span className="text-gray-900">{maskName(merchant.legalPerson || '')}</span></div>
-                     <div><span className="text-gray-500">有效期: </span><span className="text-gray-900">2023-01-01 - 长期</span></div>
-                     <div><span className="text-gray-500">注册资本: </span><span className="text-gray-900">100万</span></div>
-                     <div><span className="text-gray-500">注册地址: </span><span className="text-gray-900">测试地址测试地址测试地址</span></div>
-                    <div className="col-span-3">
-                        <span className="text-gray-500 mb-2 block">营业执照照片:</span>
-                         <div className="flex gap-4">
-                            <WatermarkedImage name="营业执照" src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400" onPreview={setPreviewSrc}/>
+                {isHuaxiaGT ? (
+                  <>
+                    {/* 模块一：经营信息 */}
+                    <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
+                       <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2"><span className="w-1 h-5 bg-primary-600 rounded-full"></span>经营信息</h3>
+                       <div className="grid grid-cols-3 gap-6 text-sm">
+                         <div><span className="text-gray-500">营业执照法人姓名: </span><span className="text-gray-900">{maskName(merchant.legalPerson || merchant.contactPerson || '')}</span></div>
+                         <div><span className="text-gray-500">统一社会信用代码: </span><span className="text-gray-900">{merchant.businessLicense || maskSensitive('92410300MA45HX0101')}</span></div>
+                         <div><span className="text-gray-500">营业执照有效期: </span><span className="text-gray-900">{merchant.licenseExpiry || '2023-01-01 - 长期'}</span></div>
+                         <div><span className="text-gray-500">注册名称: </span><span className="text-gray-900">{merchant.registeredName || merchant.operatingName || merchant.merchantName}</span></div>
+                         <div><span className="text-gray-500">主营业务: </span><span className="text-gray-900">{merchant.category2 || '综合零售'}</span></div>
+                         <div><span className="text-gray-500">注册资本(万元): </span><span className="text-gray-900">100万元</span></div>
+                         <div className="col-span-3"><span className="text-gray-500">注册地址: </span><span className="text-gray-900">{merchant.registeredAddress || merchant.actualAddress || '河南省洛阳市洛龙区开元大道101号'}</span></div>
+                         <div className="col-span-3">
+                            <span className="text-gray-500 mb-2 block">营业执照:</span>
+                            <div className="flex gap-4">
+                                <WatermarkedImage name="营业执照" src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400" onPreview={setPreviewSrc}/>
+                            </div>
                          </div>
-                     </div>
-                   </div>
-                </div>
-                {/* 基础信息 */}
-                <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-                   <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2"><span className="w-1 h-5 bg-primary-600 rounded-full"></span>基础信息</h3>
-                   {isGuotong ? (
-                     <div className="grid grid-cols-3 gap-6 text-sm">
-                       <div><span className="text-gray-500">所属行业: </span><span className="text-gray-900">餐饮</span></div>
-                       <div><span className="text-gray-500">主营业务: </span><span className="text-gray-900">小吃</span></div>
-                       <div><span className="text-gray-500">联系邮箱: </span><span className="text-gray-900">test@test.com</span></div>
-                       <div><span className="text-gray-500">所属区域: </span><span className="text-gray-900">北京市-朝阳区-望京街道</span></div>
-                       <div><span className="text-gray-500">实际经营地址: </span><span className="text-gray-900">望京街道某大厦101室</span></div>
-                       <div><span className="text-gray-500">公司规模: </span><span className="text-gray-900">50-100人</span></div>
-                       <div><span className="text-gray-500">经度: </span><span className="text-gray-900">116.4806</span></div>
-                       <div><span className="text-gray-500">纬度: </span><span className="text-gray-900">39.9965</span></div>
-                       <div><span className="text-gray-500">经纬度地址: </span><span className="text-gray-900">北京市朝阳区望京街道某大厦101室</span></div>
-                     </div>
-                   ) : isYisheng ? (
-                     <div className="grid grid-cols-3 gap-6 text-sm">
-                       <div><span className="text-gray-500">所属行业: </span><span className="text-gray-900">餐饮</span></div>
-                       <div><span className="text-gray-500">主营业务: </span><span className="text-gray-900">小吃</span></div>
-                       <div><span className="text-gray-500">联系邮箱: </span><span className="text-gray-900">test@test.com</span></div>
-                       <div><span className="text-gray-500">所属区域: </span><span className="text-gray-900">北京市-朝阳区-望京街道</span></div>
-                       <div><span className="text-gray-500">实际经营地址: </span><span className="text-gray-900">望京街道某大厦101室</span></div>
-                       <div><span className="text-gray-500">公司规模: </span><span className="text-gray-900">50-100人</span></div>
-                       <div><span className="text-gray-500">经度: </span><span className="text-gray-900">116.4806</span></div>
-                       <div><span className="text-gray-500">纬度: </span><span className="text-gray-900">39.9965</span></div>
-                       <div><span className="text-gray-500">经纬度地址: </span><span className="text-gray-900">北京市朝阳区望京街道某大厦101室</span></div>
-                     </div>
-                   ) : (
-                     <div className="grid grid-cols-3 gap-6 text-sm">
-                       <div><span className="text-gray-500">所属行业: </span><span className="text-gray-900">餐饮</span></div>
-                       <div><span className="text-gray-500">主营业务: </span><span className="text-gray-900">小吃</span></div>
-                       <div><span className="text-gray-500">商户资质: </span><span className="text-gray-900">优秀</span></div>
-                       <div><span className="text-gray-500">门店位置: </span><span className="text-gray-900">商圈</span></div>
-                       <div><span className="text-gray-500">营业用地: </span><span className="text-gray-900">租赁</span></div>
-                       <div><span className="text-gray-500">联系邮箱: </span><span className="text-gray-900">test@test.com</span></div>
-                       <div><span className="text-gray-500">所属区域: </span><span className="text-gray-900">北京市-朝阳区-望京街道</span></div>
-                       <div><span className="text-gray-500">实际经营地址: </span><span className="text-gray-900">望京街道某大厦101室</span></div>
-                       <div><span className="text-gray-500">公司规模: </span><span className="text-gray-900">50-100人</span></div>
-                     </div>
-                   )}
-                </div>
-                {/* 法人信息 */}
-                <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-                   <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2"><span className="w-1 h-5 bg-primary-600 rounded-full"></span>法人信息</h3>
-                   <div className="grid grid-cols-3 gap-6 text-sm">
-                     <div><span className="text-gray-500">法人姓名: </span><span className="text-gray-900">{maskName(merchant.legalPerson || '')}</span></div>
-                     <div><span className="text-gray-500">证件号码: </span><span className="text-gray-900">{maskSensitive('110101199001011234')}</span></div>
-                     <div><span className="text-gray-500">手机号: </span><span className="text-gray-900">{merchant.contactPhone.substring(0, 3) + '****' + merchant.contactPhone.substring(7)}</span></div>
-                     <div><span className="text-gray-500">证件有效期: </span><span className="text-gray-900">2023-01-01 - 长期</span></div>
-                     <div className="col-span-3">
-                        <span className="text-gray-500 mb-2 block">法人身份证:</span>
-                        <div className="flex gap-4">
-                            <WatermarkedImage name="人像面" src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400" onPreview={setPreviewSrc}/>
-                            <WatermarkedImage name="国徽面" src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400" onPreview={setPreviewSrc}/>
-                        </div>
-                     </div>
-                   </div>
-                </div>
-                {/* 附加信息 */}
-                <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-                   <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2"><span className="w-1 h-5 bg-primary-600 rounded-full"></span>附加信息（非必填）</h3>
-                   {isGuotong || isYisheng ? (
-                     <div className="grid grid-cols-3 gap-6 text-sm">
-                       <div><span className="text-gray-500">合作银行支行: </span><span className="text-gray-900">工商银行某支行</span></div>
-                       <div><span className="text-gray-500">银行客户经理姓名: </span><span className="text-gray-900">张三</span></div>
-                       <div><span className="text-gray-500">银行客户经理工号: </span><span className="text-gray-900">GH20260001</span></div>
-                     </div>
-                   ) : (
-                     <div className="text-sm text-gray-500">银行合作分行: -</div>
-                   )}
-                </div>
+                       </div>
+                    </div>
+
+                    {/* 模块二：商户基础信息 */}
+                    <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
+                       <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2"><span className="w-1 h-5 bg-primary-600 rounded-full"></span>商户基础信息</h3>
+                       <div className="grid grid-cols-3 gap-6 text-sm">
+                         <div><span className="text-gray-500">商户名称: </span><span className="text-gray-900">{merchant.merchantName}</span></div>
+                         <div><span className="text-gray-500">经营名称: </span><span className="text-gray-900">{merchant.operatingName || merchant.merchantName}</span></div>
+                         <div><span className="text-gray-500">所属行业: </span><span className="text-gray-900">{merchant.category1 || '餐饮'}</span></div>
+                         <div><span className="text-gray-500">所属区域: </span><span className="text-gray-900">{merchant.merchantRegion || '河南省-洛阳市-洛龙区'}</span></div>
+                         <div><span className="text-gray-500">实际经营地址: </span><span className="text-gray-900">{merchant.actualAddress || '河南省洛阳市洛龙区龙门大道88号'}</span></div>
+                         <div><span className="text-gray-500">公司规模: </span><span className="text-gray-900">0-50人</span></div>
+                         <div><span className="text-gray-500">联系邮箱: </span><span className="text-gray-900">merchant@dxcl.com</span></div>
+                       </div>
+                    </div>
+
+                    {/* 模块三：法人信息 */}
+                    <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
+                       <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2"><span className="w-1 h-5 bg-primary-600 rounded-full"></span>法人信息</h3>
+                       <div className="grid grid-cols-3 gap-6 text-sm">
+                         <div><span className="text-gray-500">法人姓名: </span><span className="text-gray-900">{maskName(merchant.legalPerson || merchant.contactPerson || '')}</span></div>
+                         <div><span className="text-gray-500">法人身份证号: </span><span className="text-gray-900">{maskSensitive('410101199001011234')}</span></div>
+                         <div><span className="text-gray-500">证件有效期: </span><span className="text-gray-900">2023-01-01 - 长期</span></div>
+                         <div><span className="text-gray-500">法人手机号: </span><span className="text-gray-900">{merchant.contactPhone ? merchant.contactPhone.substring(0, 3) + '****' + merchant.contactPhone.substring(7) : '136****0301'}</span></div>
+                         <div className="col-span-3">
+                            <span className="text-gray-500 mb-2 block">法人身份证:</span>
+                            <div className="flex gap-4">
+                                <WatermarkedImage name="法人身份证人像面" src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400" onPreview={setPreviewSrc}/>
+                                <WatermarkedImage name="法人身份证国徽面" src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400" onPreview={setPreviewSrc}/>
+                            </div>
+                         </div>
+                       </div>
+                    </div>
+
+                    {/* 模块七：附加信息 */}
+                    <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
+                       <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2"><span className="w-1 h-5 bg-primary-600 rounded-full"></span>附加信息</h3>
+                       <div className="grid grid-cols-3 gap-6 text-sm">
+                         <div className="col-span-3"><span className="text-gray-500">银行备注: </span><span className="text-gray-900">华夏自收单-GT商户进件专审备注信息</span></div>
+                       </div>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {/* 经营信息 */}
+                    <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
+                       <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2"><span className="w-1 h-5 bg-primary-600 rounded-full"></span>经营信息</h3>
+                       <div className="grid grid-cols-3 gap-6 text-sm">
+                         <div><span className="text-gray-500">注册名称: </span><span className="text-gray-900">{merchant.operatingName}</span></div>
+                         <div><span className="text-gray-500">统一社会信用代码: </span><span className="text-gray-900">{maskSensitive('123456789012345678')}</span></div>
+                         <div><span className="text-gray-500">营业执照法人: </span><span className="text-gray-900">{maskName(merchant.legalPerson || '')}</span></div>
+                         <div><span className="text-gray-500">有效期: </span><span className="text-gray-900">2023-01-01 - 长期</span></div>
+                         <div><span className="text-gray-500">注册资本: </span><span className="text-gray-900">100万</span></div>
+                         <div><span className="text-gray-500">注册地址: </span><span className="text-gray-900">测试地址测试地址测试地址</span></div>
+                        <div className="col-span-3">
+                            <span className="text-gray-500 mb-2 block">营业执照照片:</span>
+                             <div className="flex gap-4">
+                                <WatermarkedImage name="营业执照" src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400" onPreview={setPreviewSrc}/>
+                             </div>
+                         </div>
+                       </div>
+                    </div>
+                    {/* 基础信息 */}
+                    <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
+                       <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2"><span className="w-1 h-5 bg-primary-600 rounded-full"></span>基础信息</h3>
+                       {isGuotong ? (
+                         <div className="grid grid-cols-3 gap-6 text-sm">
+                           <div><span className="text-gray-500">所属行业: </span><span className="text-gray-900">餐饮</span></div>
+                           <div><span className="text-gray-500">主营业务: </span><span className="text-gray-900">小吃</span></div>
+                           <div><span className="text-gray-500">联系邮箱: </span><span className="text-gray-900">test@test.com</span></div>
+                           <div><span className="text-gray-500">所属区域: </span><span className="text-gray-900">北京市-朝阳区-望京街道</span></div>
+                           <div><span className="text-gray-500">实际经营地址: </span><span className="text-gray-900">望京街道某大厦101室</span></div>
+                           <div><span className="text-gray-500">公司规模: </span><span className="text-gray-900">50-100人</span></div>
+                           <div><span className="text-gray-500">经度: </span><span className="text-gray-900">116.4806</span></div>
+                           <div><span className="text-gray-500">纬度: </span><span className="text-gray-900">39.9965</span></div>
+                           <div><span className="text-gray-500">经纬度地址: </span><span className="text-gray-900">北京市朝阳区望京街道某大厦101室</span></div>
+                         </div>
+                       ) : isYisheng ? (
+                         <div className="grid grid-cols-3 gap-6 text-sm">
+                           <div><span className="text-gray-500">所属行业: </span><span className="text-gray-900">餐饮</span></div>
+                           <div><span className="text-gray-500">主营业务: </span><span className="text-gray-900">小吃</span></div>
+                           <div><span className="text-gray-500">联系邮箱: </span><span className="text-gray-900">test@test.com</span></div>
+                           <div><span className="text-gray-500">所属区域: </span><span className="text-gray-900">北京市-朝阳区-望京街道</span></div>
+                           <div><span className="text-gray-500">实际经营地址: </span><span className="text-gray-900">望京街道某大厦101室</span></div>
+                           <div><span className="text-gray-500">公司规模: </span><span className="text-gray-900">50-100人</span></div>
+                           <div><span className="text-gray-500">经度: </span><span className="text-gray-900">116.4806</span></div>
+                           <div><span className="text-gray-500">纬度: </span><span className="text-gray-900">39.9965</span></div>
+                           <div><span className="text-gray-500">经纬度地址: </span><span className="text-gray-900">北京市朝阳区望京街道某大厦101室</span></div>
+                         </div>
+                       ) : (
+                         <div className="grid grid-cols-3 gap-6 text-sm">
+                           <div><span className="text-gray-500">所属行业: </span><span className="text-gray-900">餐饮</span></div>
+                           <div><span className="text-gray-500">主营业务: </span><span className="text-gray-900">小吃</span></div>
+                           <div><span className="text-gray-500">商户资质: </span><span className="text-gray-900">优秀</span></div>
+                           <div><span className="text-gray-500">门店位置: </span><span className="text-gray-900">商圈</span></div>
+                           <div><span className="text-gray-500">营业用地: </span><span className="text-gray-900">租赁</span></div>
+                           <div><span className="text-gray-500">联系邮箱: </span><span className="text-gray-900">test@test.com</span></div>
+                           <div><span className="text-gray-500">所属区域: </span><span className="text-gray-900">北京市-朝阳区-望京街道</span></div>
+                           <div><span className="text-gray-500">实际经营地址: </span><span className="text-gray-900">望京街道某大厦101室</span></div>
+                           <div><span className="text-gray-500">公司规模: </span><span className="text-gray-900">50-100人</span></div>
+                         </div>
+                       )}
+                    </div>
+                    {/* 法人信息 */}
+                    <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
+                       <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2"><span className="w-1 h-5 bg-primary-600 rounded-full"></span>法人信息</h3>
+                       <div className="grid grid-cols-3 gap-6 text-sm">
+                         <div><span className="text-gray-500">法人姓名: </span><span className="text-gray-900">{maskName(merchant.legalPerson || '')}</span></div>
+                         <div><span className="text-gray-500">证件号码: </span><span className="text-gray-900">{maskSensitive('110101199001011234')}</span></div>
+                         <div><span className="text-gray-500">手机号: </span><span className="text-gray-900">{merchant.contactPhone.substring(0, 3) + '****' + merchant.contactPhone.substring(7)}</span></div>
+                         <div><span className="text-gray-500">证件有效期: </span><span className="text-gray-900">2023-01-01 - 长期</span></div>
+                         <div className="col-span-3">
+                            <span className="text-gray-500 mb-2 block">法人身份证:</span>
+                            <div className="flex gap-4">
+                                <WatermarkedImage name="人像面" src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400" onPreview={setPreviewSrc}/>
+                                <WatermarkedImage name="国徽面" src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400" onPreview={setPreviewSrc}/>
+                            </div>
+                         </div>
+                       </div>
+                    </div>
+                    {/* 附加信息 */}
+                    <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
+                       <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2"><span className="w-1 h-5 bg-primary-600 rounded-full"></span>附加信息（非必填）</h3>
+                       {isGuotong || isYisheng ? (
+                         <div className="grid grid-cols-3 gap-6 text-sm">
+                           <div><span className="text-gray-500">合作银行支行: </span><span className="text-gray-900">工商银行某支行</span></div>
+                           <div><span className="text-gray-500">银行客户经理姓名: </span><span className="text-gray-900">张三</span></div>
+                           <div><span className="text-gray-500">银行客户经理工号: </span><span className="text-gray-900">GH20260001</span></div>
+                         </div>
+                       ) : (
+                         <div className="text-sm text-gray-500">银行合作分行: -</div>
+                       )}
+                    </div>
+                  </>
+                )}
              </div>
            )}
            {activeTab === 'settlement' && (
-             (() => {
-               const isRestricted = merchant.channel === '兴业自收单' || merchant.channel === '平安自收单';
-               const merchantType = merchant.merchantType || '个体户';
-               
-               const types: { type: string; title: string; fields: React.ReactNode }[] = [];
-
-               // 对公：仅企业/个体户，非限制通道
-               if ((merchantType === '企业' || merchantType === '个体户') && !isRestricted) {
-                 types.push({
-                   type: '对公', title: '对公结算',
-                   fields: <>
-                     <div><span className="text-gray-500">结算周期: </span><span className="text-gray-900">T+1</span></div>
-                     <div><span className="text-gray-500">账户类型: </span><span className="text-gray-900">对公</span></div>
-                     <div><span className="text-gray-500">账户名称: </span><span className="text-gray-900">{maskName('某企业')}</span></div>
-                     <div><span className="text-gray-500">账号: </span><span className="text-gray-900">{maskSensitive('6222021001001234567')}</span></div>
-                     <div><span className="text-gray-500">开户行省市: </span><span className="text-gray-900">北京/北京市</span></div>
-                     <div><span className="text-gray-500">开户支行: </span><span className="text-gray-900">中国银行某支行</span></div>
-                     <div><span className="text-gray-500">开户许可证: </span><span className="text-gray-900">JY20260001</span></div>
-                   </>
-                 });
-               }
-
-               // 对私法人：企业/个体户/个人均可
-               if (merchantType === '企业' || merchantType === '个体户' || merchantType === '个人') {
-                 types.push({
-                   type: '对私法人', title: '对私法人结算',
-                   fields: <>
-                     <div><span className="text-gray-500">结算周期: </span><span className="text-gray-900">T+1</span></div>
+             isHuaxiaGT ? (
+               <div className="space-y-4">
+                 <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
+                   <h4 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                     <span className="w-1 h-5 bg-primary-600 rounded-full"></span>
+                     对私法人结算
+                   </h4>
+                   <div className="grid grid-cols-3 gap-6 text-sm">
                      <div><span className="text-gray-500">账户类型: </span><span className="text-gray-900">对私法人</span></div>
-                     <div><span className="text-gray-500">账户名称: </span><span className="text-gray-900">{maskName('张三')}</span></div>
-                     <div><span className="text-gray-500">账号: </span><span className="text-gray-900">{maskSensitive('6222021001001234567')}</span></div>
-                     <div><span className="text-gray-500">开户行省市: </span><span className="text-gray-900">北京/北京市</span></div>
-                     <div><span className="text-gray-500">开户支行: </span><span className="text-gray-900">中国银行某支行</span></div>
-                     <div><span className="text-gray-500">证件号: </span><span className="text-gray-900">{maskSensitive('110101199001011234')}</span></div>
-                     <div><span className="text-gray-500">银行预留手机号: </span><span className="text-gray-900">{merchant.contactPhone.substring(0, 3) + '****' + merchant.contactPhone.substring(7)}</span></div>
+                     <div><span className="text-gray-500">开户支行名称: </span><span className="text-gray-900">{merchant.branchName || '华夏银行洛阳分行营业部'}</span></div>
+                     <div><span className="text-gray-500">账户名称: </span><span className="text-gray-900">{maskName(merchant.legalPerson || merchant.contactPerson || '')}</span></div>
+                     <div><span className="text-gray-500">帐号: </span><span className="text-gray-900">{maskSensitive(merchant.accountNumber || '6217003800001234567')}</span></div>
+                     <div><span className="text-gray-500">银行预留手机号: </span><span className="text-gray-900">{merchant.contactPhone ? merchant.contactPhone.substring(0, 3) + '****' + merchant.contactPhone.substring(7) : '136****0301'}</span></div>
                      <div className="col-span-3">
                        <span className="text-gray-500 block mb-2">银行卡照片:</span>
                        <div className="flex gap-4">
                          <WatermarkedImage name="银行卡卡号面" src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400" onPreview={setPreviewSrc}/>
-                         <WatermarkedImage name="银行卡反面" src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400" onPreview={setPreviewSrc}/>
                        </div>
                      </div>
-                   </>
-                 });
-               }
-
-               // 对私非法人：仅企业/个体户，非限制通道
-               if ((merchantType === '企业' || merchantType === '个体户') && !isRestricted) {
-                 types.push({
-                   type: '对私非法人', title: '对私非法人结算',
-                   fields: <>
-                     <div><span className="text-gray-500">结算周期: </span><span className="text-gray-900">T+1</span></div>
-                     <div><span className="text-gray-500">账户类型: </span><span className="text-gray-900">对私非法人</span></div>
-                     <div><span className="text-gray-500">账户名称: </span><span className="text-gray-900">{maskName('李四')}</span></div>
-                     <div><span className="text-gray-500">账号: </span><span className="text-gray-900">{maskSensitive('6222021001007654321')}</span></div>
-                     <div><span className="text-gray-500">开户行省市: </span><span className="text-gray-900">上海/上海市</span></div>
-                     <div><span className="text-gray-500">开户支行: </span><span className="text-gray-900">工商银行某支行</span></div>
-                     <div><span className="text-gray-500">结算人姓名: </span><span className="text-gray-900">{maskName('结算人')}</span></div>
-                     <div><span className="text-gray-500">结算人证件号: </span><span className="text-gray-900">{maskSensitive('110101199001011234')}</span></div>
-                     <div><span className="text-gray-500">结算人证件有效期: </span><span className="text-gray-900">2023-01-01 - 长期</span></div>
-                     <div><span className="text-gray-500">银行预留手机号: </span><span className="text-gray-900">{merchant.contactPhone.substring(0, 3) + '****' + merchant.contactPhone.substring(7)}</span></div>
-                     <div className="col-span-3">
-                       <span className="text-gray-500 block mb-2">银行卡照片:</span>
-                       <div className="flex gap-4">
-                         <WatermarkedImage name="银行卡卡号面" src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400" onPreview={setPreviewSrc}/>
-                         <WatermarkedImage name="银行卡反面" src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400" onPreview={setPreviewSrc}/>
-                       </div>
-                     </div>
-                     <div className="col-span-3">
-                       <span className="text-gray-500 block mb-2">清算授权书及身份证:</span>
-                       <div className="flex gap-4">
-                         <WatermarkedImage name="清算授权书" src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400" onPreview={setPreviewSrc}/>
-                         <WatermarkedImage name="结算人身份证人像面" src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400" onPreview={setPreviewSrc}/>
-                         <WatermarkedImage name="结算人身份证国徽面" src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400" onPreview={setPreviewSrc}/>
-                       </div>
-                     </div>
-                   </>
-                 });
-               }
-
-               return (
-                 <div className="space-y-4">
-                   {types.map((s, i) => (
-                     <div key={i} className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-                       <h4 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                         <span className="w-1 h-5 bg-primary-600 rounded-full"></span>
-                         {s.title}
-                       </h4>
-                       <div className="grid grid-cols-3 gap-6 text-sm">
-                         {s.fields}
-                       </div>
-                     </div>
-                   ))}
-                   {types.length === 0 && (
-                     <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm text-sm text-gray-500 text-center py-10">暂无结算信息</div>
-                   )}
+                   </div>
                  </div>
-               );
-             })()
+               </div>
+             ) : (
+               (() => {
+                 const isRestricted = merchant.channel === '兴业自收单' || merchant.channel === '平安自收单';
+                 const merchantType = merchant.merchantType || '个体户';
+                 
+                 const types: { type: string; title: string; fields: React.ReactNode }[] = [];
+
+                 // 对公：仅企业/个体户，非限制通道
+                 if ((merchantType === '企业' || merchantType === '个体户') && !isRestricted) {
+                   types.push({
+                     type: '对公', title: '对公结算',
+                     fields: <>
+                       <div><span className="text-gray-500">结算周期: </span><span className="text-gray-900">T+1</span></div>
+                       <div><span className="text-gray-500">账户类型: </span><span className="text-gray-900">对公</span></div>
+                       <div><span className="text-gray-500">账户名称: </span><span className="text-gray-900">{maskName('某企业')}</span></div>
+                       <div><span className="text-gray-500">账号: </span><span className="text-gray-900">{maskSensitive('6222021001001234567')}</span></div>
+                       <div><span className="text-gray-500">开户行省市: </span><span className="text-gray-900">北京/北京市</span></div>
+                       <div><span className="text-gray-500">开户支行: </span><span className="text-gray-900">中国银行某支行</span></div>
+                       <div><span className="text-gray-500">开户许可证: </span><span className="text-gray-900">JY20260001</span></div>
+                     </>
+                   });
+                 }
+
+                 // 对私法人：企业/个体户/个人均可
+                 if (merchantType === '企业' || merchantType === '个体户' || merchantType === '个人') {
+                   types.push({
+                     type: '对私法人', title: '对私法人结算',
+                     fields: <>
+                       <div><span className="text-gray-500">结算周期: </span><span className="text-gray-900">T+1</span></div>
+                       <div><span className="text-gray-500">账户类型: </span><span className="text-gray-900">对私法人</span></div>
+                       <div><span className="text-gray-500">账户名称: </span><span className="text-gray-900">{maskName('张三')}</span></div>
+                       <div><span className="text-gray-500">账号: </span><span className="text-gray-900">{maskSensitive('6222021001001234567')}</span></div>
+                       <div><span className="text-gray-500">开户行省市: </span><span className="text-gray-900">北京/北京市</span></div>
+                       <div><span className="text-gray-500">开户支行: </span><span className="text-gray-900">中国银行某支行</span></div>
+                       <div><span className="text-gray-500">证件号: </span><span className="text-gray-900">{maskSensitive('110101199001011234')}</span></div>
+                       <div><span className="text-gray-500">银行预留手机号: </span><span className="text-gray-900">{merchant.contactPhone.substring(0, 3) + '****' + merchant.contactPhone.substring(7)}</span></div>
+                       <div className="col-span-3">
+                         <span className="text-gray-500 block mb-2">银行卡照片:</span>
+                         <div className="flex gap-4">
+                           <WatermarkedImage name="银行卡卡号面" src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400" onPreview={setPreviewSrc}/>
+                           <WatermarkedImage name="银行卡反面" src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400" onPreview={setPreviewSrc}/>
+                         </div>
+                       </div>
+                     </>
+                   });
+                 }
+
+                 // 对私非法人：仅企业/个体户，非限制通道
+                 if ((merchantType === '企业' || merchantType === '个体户') && !isRestricted) {
+                   types.push({
+                     type: '对私非法人', title: '对私非法人结算',
+                     fields: <>
+                       <div><span className="text-gray-500">结算周期: </span><span className="text-gray-900">T+1</span></div>
+                       <div><span className="text-gray-500">账户类型: </span><span className="text-gray-900">对私非法人</span></div>
+                       <div><span className="text-gray-500">账户名称: </span><span className="text-gray-900">{maskName('李四')}</span></div>
+                       <div><span className="text-gray-500">账号: </span><span className="text-gray-900">{maskSensitive('6222021001007654321')}</span></div>
+                       <div><span className="text-gray-500">开户行省市: </span><span className="text-gray-900">上海/上海市</span></div>
+                       <div><span className="text-gray-500">开户支行: </span><span className="text-gray-900">工商银行某支行</span></div>
+                       <div><span className="text-gray-500">结算人姓名: </span><span className="text-gray-900">{maskName('结算人')}</span></div>
+                       <div><span className="text-gray-500">结算人证件号: </span><span className="text-gray-900">{maskSensitive('110101199001011234')}</span></div>
+                       <div><span className="text-gray-500">结算人证件有效期: </span><span className="text-gray-900">2023-01-01 - 长期</span></div>
+                       <div><span className="text-gray-500">银行预留手机号: </span><span className="text-gray-900">{merchant.contactPhone.substring(0, 3) + '****' + merchant.contactPhone.substring(7)}</span></div>
+                       <div className="col-span-3">
+                         <span className="text-gray-500 block mb-2">银行卡照片:</span>
+                         <div className="flex gap-4">
+                           <WatermarkedImage name="银行卡卡号面" src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400" onPreview={setPreviewSrc}/>
+                           <WatermarkedImage name="银行卡反面" src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400" onPreview={setPreviewSrc}/>
+                         </div>
+                       </div>
+                       <div className="col-span-3">
+                         <span className="text-gray-500 block mb-2">清算授权书及身份证:</span>
+                         <div className="flex gap-4">
+                           <WatermarkedImage name="清算授权书" src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400" onPreview={setPreviewSrc}/>
+                           <WatermarkedImage name="结算人身份证人像面" src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400" onPreview={setPreviewSrc}/>
+                           <WatermarkedImage name="结算人身份证国徽面" src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400" onPreview={setPreviewSrc}/>
+                         </div>
+                       </div>
+                     </>
+                   });
+                 }
+
+                 return (
+                   <div className="space-y-4">
+                     {types.map((s, i) => (
+                       <div key={i} className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
+                         <h4 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                           <span className="w-1 h-5 bg-primary-600 rounded-full"></span>
+                           {s.title}
+                         </h4>
+                         <div className="grid grid-cols-3 gap-6 text-sm">
+                           {s.fields}
+                         </div>
+                       </div>
+                     ))}
+                     {types.length === 0 && (
+                       <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm text-sm text-gray-500 text-center py-10">暂无结算信息</div>
+                     )}
+                   </div>
+                 );
+               })()
+             )
            )}
            {activeTab === 'rate' && (
-             isGuotong || isYisheng ? (
+             isHuaxiaGT ? (
+               <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm grid grid-cols-2 gap-4 text-sm">
+                   <div><span className="text-gray-500">结算周期: </span><span className="text-gray-900">T1</span></div>
+                   <div><span className="text-gray-500">微信费率: </span><span className="text-gray-900">0.38%</span></div>
+                   <div><span className="text-gray-500">支付宝费率: </span><span className="text-gray-900">0.38%</span></div>
+                   <div><span className="text-gray-500">云闪付1000以下借记卡费率: </span><span className="text-gray-900">0.38%</span></div>
+                   <div><span className="text-gray-500">云闪付1000以下贷记卡费率: </span><span className="text-gray-900">0.38%</span></div>
+                   <div><span className="text-gray-500">云闪付1000以上借记卡费率: </span><span className="text-gray-900">0.46%</span></div>
+                   <div><span className="text-gray-500">云闪付1000以上贷记卡费率: </span><span className="text-gray-900">0.60%</span></div>
+               </div>
+             ) : isGuotong || isYisheng ? (
                <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm grid grid-cols-2 gap-4 text-sm">
                    <div><span className="text-gray-500">微信费率: </span><span className="text-gray-900">0.38%</span></div>
                    <div><span className="text-gray-500">支付宝费率: </span><span className="text-gray-900">0.38%</span></div>
@@ -368,7 +479,22 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
              )
            )}
            {activeTab === 'attachment' && (
-             isGuotong ? (
+             isHuaxiaGT ? (
+               <div className="grid grid-cols-4 gap-4">
+                  {[
+                    { name: '收银台', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
+                    { name: '内部环境照', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
+                    { name: '门头照', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
+                    { name: '尽调材料一（选填）', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
+                    { name: '尽调材料二（选填）', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
+                    { name: '尽调材料三（选填）', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
+                    { name: '手持告知书', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
+                    { name: '特殊行业许可证（选填）', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
+                  ].map((item, i) => (
+                    <WatermarkedImage key={i} name={item.name} src={item.src} onPreview={setPreviewSrc}/>
+                  ))}
+               </div>
+             ) : isGuotong ? (
                <div className="grid grid-cols-4 gap-4">
                   {[
                     { name: '门头照', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400', optional: false },
