@@ -406,8 +406,8 @@ const MerchantOperationLog: React.FC = () => {
           </Space>
         }
         extra={
-          <Button type="primary" icon={<DownloadOutlined />} onClick={handleExport}>
-            导出
+          <Button icon={<DownloadOutlined />} onClick={handleExport}>
+            导出数据
           </Button>
         }
       >
