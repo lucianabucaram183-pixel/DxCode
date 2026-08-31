@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ChevronDown, Check, Search } from 'lucide-react';
+import { ChevronDown, Check, Search, X } from 'lucide-react';
 
 export interface M3SelectOption {
   value: string;
@@ -7,12 +7,13 @@ export interface M3SelectOption {
 }
 
 export interface M3SelectProps {
-  value: string;
-  onChange: (val: string) => void;
+  value: string | string[];
+  onChange: (val: string | string[]) => void;
   options: M3SelectOption[];
   placeholder?: string;
   disabled?: boolean;
   searchable?: boolean;
+  multiple?: boolean;
   className?: string;
 }
 
@@ -23,12 +24,16 @@ export default function M3Select({
   placeholder = '请选择',
   disabled = false,
   searchable = true,
+  multiple = false,
   className = ''
 }: M3SelectProps) {
   const [open, setOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const ref = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  // 多选模式下的已选集合
+  const selectedValues = multiple ? (Array.isArray(value) ? value : []) : [];
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -49,7 +54,7 @@ export default function M3Select({
     }
   }, [open, searchable]);
 
-  const selectedOpt = options.find((o) => o.value === value);
+  const selectedOpt = !multiple ? options.find((o) => o.value === value) : undefined;
 
   const filteredOptions = options.filter(
     (opt) =>
@@ -68,7 +73,7 @@ export default function M3Select({
         onClick={() => {
           if (!disabled) {
             setOpen(!open);
-            if (open) setSearchTerm('');
+            if (open && !multiple) setSearchTerm('');
           }
         }}
         className={`w-full flex items-center justify-between px-3.5 py-2.5 bg-white dark:bg-zinc-800 border rounded-xl font-semibold transition-all outline-none text-left cursor-pointer shadow-2xs ${
@@ -79,9 +84,28 @@ export default function M3Select({
             : 'border-slate-300 dark:border-zinc-700 hover:border-primary-400 text-slate-800 dark:text-zinc-200'
         }`}
       >
-        <span className={selectedOpt && selectedOpt.value !== '' ? 'font-bold text-slate-900 dark:text-white truncate' : 'text-slate-400 font-normal truncate'}>
-          {selectedOpt ? selectedOpt.label : placeholder}
-        </span>
+        <div className="flex items-center gap-1.5 flex-wrap flex-1 min-w-0">
+          {multiple && selectedValues.length > 0
+            ? selectedValues.map((v) => {
+                const opt = options.find((o) => o.value === v);
+                return (
+                  <span
+                    key={v}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onChange(selectedValues.filter((sv) => sv !== v));
+                    }}
+                    className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-primary-50 text-primary-700 text-xs font-medium border border-primary-200 cursor-pointer hover:bg-primary-100 transition-colors"
+                  >
+                    {opt?.label || v}
+                    <X size={11} className="shrink-0" />
+                  </span>
+                );
+              })
+            : !multiple && selectedOpt && selectedOpt.value !== ''
+            ? <span className="font-bold text-slate-900 dark:text-white truncate">{selectedOpt.label}</span>
+            : <span className="text-slate-400 font-normal truncate">{placeholder}</span>}
+        </div>
         <ChevronDown
           size={16}
           className={`text-slate-400 transition-transform duration-200 shrink-0 ml-1 ${open ? 'rotate-180 text-primary-500' : ''}`}
@@ -111,14 +135,21 @@ export default function M3Select({
               <div className="px-4 py-3 text-center text-slate-400 text-xs font-medium">未找到匹配的选项</div>
             ) : (
               filteredOptions.map((opt) => {
-                const isSelected = opt.value === value;
+                const isSelected = multiple ? selectedValues.includes(opt.value) : opt.value === value;
                 return (
                   <div
                     key={opt.value}
                     onClick={() => {
-                      onChange(opt.value);
-                      setOpen(false);
-                      setSearchTerm('');
+                      if (multiple) {
+                        const next = isSelected
+                          ? selectedValues.filter((v) => v !== opt.value)
+                          : [...selectedValues, opt.value];
+                        onChange(next);
+                      } else {
+                        onChange(opt.value);
+                        setOpen(false);
+                        setSearchTerm('');
+                      }
                     }}
                     className={`flex items-center justify-between px-4 py-2 cursor-pointer transition-colors ${
                       isSelected
