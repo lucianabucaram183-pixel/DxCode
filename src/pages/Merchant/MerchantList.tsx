@@ -2103,6 +2103,10 @@ export function getMerchantsForVerify(): Merchant[] {
       } as Merchant;
       // 所有商户均生成校验时间（必须晚于创建时间）
       base.verifyTime = computeVerifyTime(m.createTime);
+      // 三方商户号为空时派生填充，保证表格该列全部有值
+      if (!m.thirdPartyMerchantId) {
+        base.thirdPartyMerchantId = `8${String(100000000 + i * 7).padStart(11, '0')}`;
+      }
       return base;
     })
   );
