@@ -7,6 +7,7 @@ import { getMerchantsForVerify } from './MerchantList';
 import type { Merchant } from './MerchantList';
 import { useOrgStore } from '../../store/useOrgStore';
 import { getZhengzhouBankData, getHeadOfficeBankData } from '../../utils/merchantBankData';
+import ErrorBoundary from '../../components/common/ErrorBoundary';
 
 interface BankCompare {
   /** 兴业银行郑州分行（简称郑分） */
@@ -27,20 +28,31 @@ const str = (v: unknown) => (v == null ? '' : String(v));
 
 /** 统一社会信用代码兜底：缺失时按 id 兜底，确保能派生银行侧数据 */
 function resolveLicense(m: XingyeRow): string {
-  return m.businessLicense || `91${String(m.id).padStart(16, '0')}`;
+  const lic = m?.businessLicense ? String(m.businessLicense).trim() : '';
+  return lic || `91${String(m?.id || '0').padStart(16, '0')}`;
 }
 
 /** 依据统一社会信用代码，从郑分与总行两侧调取数据并生成比对快照 */
 function buildBankCompare(m: XingyeRow): BankCompare {
-  const code = resolveLicense(m);
-  const zz = getZhengzhouBankData(code);
-  const ho = getHeadOfficeBankData(code);
-  return {
-    zzMerchantName: zz.merchantName,
-    zzThirdPartyNo: zz.thirdPartyMerchantNo,
-    hoMerchantName: ho.merchantName,
-    hoThirdPartyNo: ho.thirdPartyMerchantNo,
-  };
+  try {
+    const code = resolveLicense(m);
+    const zz = getZhengzhouBankData(code);
+    const ho = getHeadOfficeBankData(code);
+    return {
+      zzMerchantName: zz?.merchantName || '',
+      zzThirdPartyNo: zz?.thirdPartyMerchantNo || '',
+      hoMerchantName: ho?.merchantName || '',
+      hoThirdPartyNo: ho?.thirdPartyMerchantNo || '',
+    };
+  } catch (err) {
+    console.error('buildBankCompare error for merchant:', m?.id, err);
+    return {
+      zzMerchantName: String(m?.merchantName || ''),
+      zzThirdPartyNo: String(m?.thirdPartyMerchantId || ''),
+      hoMerchantName: String(m?.merchantName || ''),
+      hoThirdPartyNo: String(m?.thirdPartyMerchantId || ''),
+    };
+  }
 }
 
 /**
@@ -48,7 +60,7 @@ function buildBankCompare(m: XingyeRow): BankCompare {
  * 可能出现「商户名称」「三方商户号」单项，或两者同时命中（展示为「全部」）。
  */
 export function computeAnomalyTypes(m: XingyeRow): string[] {
-  if (!m.bank) return [];
+  if (!m || !m.bank) return [];
   const types: string[] = [];
   if (m.bank.zzMerchantName !== m.bank.hoMerchantName) types.push('商户名称');
   if (m.bank.zzThirdPartyNo !== m.bank.hoThirdPartyNo) types.push('三方商户号');
@@ -161,7 +173,18 @@ function exportRowsCsv(rows: XingyeRow[]) {
   URL.revokeObjectURL(url);
 }
 
-export default function MerchantXingyeAnomalyPage() {
+const inputCls = 'w-full px-3 py-2 rounded-xl border border-gray-200 bg-white text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-400 transition';
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (<div><label className="block text-xs font-medium text-gray-500 mb-1.5">{label}</label>{children}</div>);
+}
+function Th({ children }: { children: ReactNode }) {
+  return <th className="px-4 py-3 text-left font-semibold text-gray-600 whitespace-nowrap">{children}</th>;
+}
+function Td({ children }: { children: ReactNode }) {
+  return <td className="px-4 py-3 text-gray-700 whitespace-nowrap">{children}</td>;
+}
+
+function MerchantXingyeAnomalyPageContent() {
   const [rows, setRows] = useState<XingyeRow[]>([]);
   // 批量校验反馈状态
   const [verifying, setVerifying] = useState(false);
@@ -186,42 +209,64 @@ export default function MerchantXingyeAnomalyPage() {
   const [jumpPageInput, setJumpPageInput] = useState('');
 
   useEffect(() => {
-    // 生成对比快照，并仅保留「郑分与总行数据不一致」的商户（一致者不显示在本表）
-    const raw = getMerchantsForVerify() as XingyeRow[];
-    const withBank = raw.map((m) => {
-      const bank = buildBankCompare(m);
-      return { ...m, bank };
-    });
-    setRows(withBank.filter((m) => computeAnomalyTypes(m).length > 0));
+    try {
+      // 生成对比快照，并仅保留「郑分与总行数据不一致」的商户（一致者不显示在本表）
+      const raw = (getMerchantsForVerify() || []) as XingyeRow[];
+      const withBank = raw.map((m) => {
+        try {
+          const bank = buildBankCompare(m);
+          return { ...m, bank };
+        } catch (err) {
+          console.error('buildBankCompare error for merchant:', m?.id, err);
+          return m;
+        }
+      });
+      setRows(withBank.filter((m) => computeAnomalyTypes(m).length > 0));
+    } catch (e) {
+      console.error('Failed to init Xingye anomaly rows:', e);
+      setRows([]);
+    }
   }, []);
 
   // 所属团队筛选项来自组织架构中的「集团」层级
   const teamOptions = useMemo(() => {
-    const groups = useOrgStore.getState().organizations.filter((o) => o.orgLevel === '集团');
-    return [
-      { value: '', label: '全部团队' },
-      ...groups.map((g) => ({ value: g.orgName, label: g.orgName })),
-    ];
+    try {
+      const orgs = useOrgStore.getState()?.organizations;
+      const groups = Array.isArray(orgs) ? orgs.filter((o) => o && o.orgLevel === '集团') : [];
+      return [
+        { value: '', label: '全部团队' },
+        ...groups.map((g) => ({ value: String(g.orgName || ''), label: String(g.orgName || '') })),
+      ];
+    } catch (e) {
+      console.error('Failed to load teamOptions:', e);
+      return [{ value: '', label: '全部团队' }];
+    }
   }, []);
 
   const filtered = useMemo(() => {
-    return rows.filter((m) => {
-      if (f.merchantName && !str(m.merchantName).includes(f.merchantName)) return false;
-      if (f.operatingName && !str(m.operatingName).includes(f.operatingName)) return false;
-      if (f.id && !str(m.id).includes(f.id)) return false;
-      if (f.aggregatedMerchantId && !str(m.aggregatedMerchantId).includes(f.aggregatedMerchantId)) return false;
-      if (f.legalPerson && !str(m.legalPerson).includes(f.legalPerson)) return false;
-      if (f.duoxinbaoAccount && !str(m.duoxinbaoAccount).includes(f.duoxinbaoAccount)) return false;
-      if (f.salesPersonAccount && !str(m.salesPersonAccount).includes(f.salesPersonAccount)) return false;
-      if (f.teamName && str(m.teamName) !== f.teamName) return false;
-      if (f.createStart && str(m.createTime) < f.createStart) return false;
-      if (f.createEnd && str(m.createTime) > f.createEnd + ' 23:59:59') return false;
-      if (f.verifyStart && str(m.verifyTime || '') < f.verifyStart) return false;
-      if (f.verifyEnd && str(m.verifyTime || '') > f.verifyEnd + ' 23:59:59') return false;
-      // 多选异常类型：选中后仅保留命中任一选中类型的行（未选则不过滤）
-      if (f.anomalyType.length > 0 && !computeAnomalyTypes(m).some((t) => f.anomalyType.includes(t))) return false;
-      return true;
-    });
+    try {
+      return (rows || []).filter((m) => {
+        if (!m) return false;
+        if (f.merchantName && !str(m.merchantName).toLowerCase().includes(f.merchantName.toLowerCase())) return false;
+        if (f.operatingName && !str(m.operatingName).toLowerCase().includes(f.operatingName.toLowerCase())) return false;
+        if (f.id && !str(m.id).toLowerCase().includes(f.id.toLowerCase())) return false;
+        if (f.aggregatedMerchantId && !str(m.aggregatedMerchantId).toLowerCase().includes(f.aggregatedMerchantId.toLowerCase())) return false;
+        if (f.legalPerson && !str(m.legalPerson).toLowerCase().includes(f.legalPerson.toLowerCase())) return false;
+        if (f.duoxinbaoAccount && !str(m.duoxinbaoAccount).toLowerCase().includes(f.duoxinbaoAccount.toLowerCase())) return false;
+        if (f.salesPersonAccount && !str(m.salesPersonAccount).toLowerCase().includes(f.salesPersonAccount.toLowerCase())) return false;
+        if (f.teamName && str(m.teamName) !== f.teamName) return false;
+        if (f.createStart && str(m.createTime) < f.createStart) return false;
+        if (f.createEnd && str(m.createTime) > f.createEnd + ' 23:59:59') return false;
+        if (f.verifyStart && str(m.verifyTime || '') < f.verifyStart) return false;
+        if (f.verifyEnd && str(m.verifyTime || '') > f.verifyEnd + ' 23:59:59') return false;
+        // 多选异常类型：选中后仅保留命中任一选中类型的行（未选则不过滤）
+        if (f.anomalyType && f.anomalyType.length > 0 && !computeAnomalyTypes(m).some((t) => f.anomalyType.includes(t))) return false;
+        return true;
+      });
+    } catch (e) {
+      console.error('Error filtering Xingye anomaly rows:', e);
+      return [];
+    }
   }, [rows, f]);
 
   // 筛选执行：回到第一页
@@ -537,13 +582,13 @@ export default function MerchantXingyeAnomalyPage() {
   );
 }
 
-const inputCls = 'w-full px-3 py-2 rounded-xl border border-gray-200 bg-white text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-400 transition';
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (<div><label className="block text-xs font-medium text-gray-500 mb-1.5">{label}</label>{children}</div>);
-}
-function Th({ children }: { children: ReactNode }) {
-  return <th className="px-4 py-3 text-left font-semibold text-gray-600 whitespace-nowrap">{children}</th>;
-}
-function Td({ children }: { children: ReactNode }) {
-  return <td className="px-4 py-3 text-gray-700 whitespace-nowrap">{children}</td>;
+export default function MerchantXingyeAnomalyPage() {
+  return (
+    <ErrorBoundary
+      fallbackTitle="兴业异常商户表加载异常"
+      fallbackMessage="页面在拉取或渲染数据时遇到意外错误，已由系统安全拦截保护。"
+    >
+      <MerchantXingyeAnomalyPageContent />
+    </ErrorBoundary>
+  );
 }

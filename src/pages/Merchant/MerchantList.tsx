@@ -299,13 +299,14 @@ function inferCategory(name: string): { category1: string; category2: string } {
  * - 注册名称 = 商户名称、开户人 = 联系人、预留电话 = 联系人电话、账号类型 = 既有账号类型、入网时间 = 创建时间
  */
 function buildMerchantDetailFields(m: Merchant, i: number) {
-  const city = Object.keys(CITY_REGION_MAP).find((c) => m.merchantName.includes(c)) || '北京';
+  const mName = String(m?.merchantName || '');
+  const city = Object.keys(CITY_REGION_MAP).find((c) => mName.includes(c)) || '北京';
   const { province, region } = CITY_REGION_MAP[city];
   const street = STREETS[i % STREETS.length];
   const streetNo = STREET_NOS[i % STREET_NOS.length];
   const addr = `${province}${region}${street}${streetNo}`;
   const regionName = `${province}${city}`;
-  const { category1, category2 } = inferCategory(m.merchantName);
+  const { category1, category2 } = inferCategory(mName);
   const year = 1970 + (i % 30);
   const month = String((i % 12) + 1).padStart(2, '0');
   const day = String((i % 28) + 1).padStart(2, '0');
