@@ -343,16 +343,16 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
   },
   {
     path: '/merchant/operation-log',
-    name: '兴业通道审核状态修改记录',
+    name: '商户资料变更记录',
     module: '商户管理',
     buttons: [
       { key: 'btn:merchant:operation-log:view-detail', name: '查看变更明细' },
     ],
     fields: [
       { key: 'merchantName', name: '商户名称' },
+      { key: 'channel', name: '所属通道' },
       { key: 'thirdPartyMerchantId', name: '三方商户号' },
       { key: 'aggregatedMerchantId', name: '聚合商户号' },
-      { key: 'auditStatus', name: '审核状态' },
       { key: 'merchantStatus', name: '商户状态' },
       { key: 'operationType', name: '操作类型' },
       { key: 'operator', name: '操作人' },

@@ -16,8 +16,11 @@ const { Text } = Typography;
 const operationTypeMap: Record<string, { label: string; color: string }> = {
   变更基础信息: { label: '变更基础信息', color: 'blue' },
   三方商户信息覆盖: { label: '三方商户信息覆盖', color: 'purple' },
+  商户号变更: { label: '商户号变更', color: 'cyan' },
+  更新商户号: { label: '商户号变更', color: 'cyan' }, // 兼容
+  更新三方商户号: { label: '商户号变更', color: 'cyan' }, // 兼容旧数据
   审核状态变更记录: { label: '审核状态变更记录', color: 'green' },
-  更新三方商户号: { label: '审核状态变更记录', color: 'green' }, // 兼容旧数据
+  华夏GT三方信息覆盖与国通报备: { label: '三方商户信息覆盖', color: 'purple' }, // 兼容旧类型并统一显示为三方商户信息覆盖
 };
 
 /**
@@ -25,9 +28,10 @@ const operationTypeMap: Record<string, { label: string; color: string }> = {
  * 1. 三方商户信息覆盖：明细固定 7 项（商户名称、统一社会信用代码、审核状态、
  *    三方商户号、微信子商户号、支付宝子商户号、银联商户号），前后一致也展示；
  * 2. 变更基础信息：明细仅展示有变化的字段，禁改字段（商户ID、业务员手机号、
- *    银行客户经理联系方式、所属通道、银行客户经理姓名）不参与变更。
+ *    银行客户经理联系方式、所属通道、银行客户经理姓名）不参与变更；
+ * 3. 商户号变更：展示微信、支付宝、云闪付子商户号更新明细。
  */
-const SEED_VERSION = 'v9';
+const SEED_VERSION = 'v11';
 const SEED_VERSION_KEY = 'dxcl_merchant_seed_version';
 
 function buildSeedRecords(): StatusUpdateRecord[] {
@@ -69,6 +73,26 @@ function buildSeedRecords(): StatusUpdateRecord[] {
   });
 
   return [
+    // 华夏自收单-GT：三方商户信息覆盖
+    mk('seed-13', { name: '广州市天河区星月便利店（个体工商户）', abbr: 'S301', channel: '华夏自收单-GT', aggId: '8029384756192837', thirdPartyId: 'GT8800000001', codeId: 'HX88000001' }, '三方商户信息覆盖', '系统管理员', '2026-08-28 16:30:00', '审核通过', '正常', [
+      { field: '商户名称', oldValue: '广州市天河区星月便利店（个体工商户）', newValue: '广州市天河区星月便利店（个体工商户）' },
+      { field: '统一社会信用代码', oldValue: '91440101MA5DEMPL01', newValue: '91440101MA5DEMPL01' },
+      { field: '审核状态', oldValue: '终审中', newValue: '审核通过' },
+      { field: '银联商户号', oldValue: '—', newValue: '802000000301' },
+      { field: '终端号', oldValue: '—', newValue: 'T0000301' },
+      { field: '微信商户识别码', oldValue: '—', newValue: 'wx_gt_301' },
+      { field: '支付宝商户号', oldValue: '—', newValue: '208800000301' },
+    ]),
+    // 华夏自收单-GT：审核状态变更记录
+    mk('seed-14', { name: '成都市锦江区悦来茶楼', abbr: 'S302', channel: '华夏自收单-GT', aggId: '8029384756192838', thirdPartyId: 'GT8800000002', codeId: 'HX88000002' }, '审核状态变更记录', '李审核', '2026-08-29 11:20:00', '终审驳回', '正常', [
+      { field: '审核状态', oldValue: '终审中', newValue: '终审驳回' },
+    ]),
+    // 华夏自收单-GT：商户号变更
+    mk('seed-15', { name: '深圳市福田区鲜丰水果店', abbr: 'S307', channel: '华夏自收单-GT', aggId: '8029384756192842', thirdPartyId: 'GT8800000007', codeId: 'HX88000007' }, '商户号变更', '系统管理员', '2026-08-30 15:40:00', '审核通过', '正常', [
+      { field: '微信子商户号', oldValue: 'wx_gt_old307', newValue: 'wx_gt_307_new' },
+      { field: '支付宝子商户号', oldValue: '208800000307', newValue: '208800000307' },
+      { field: '云闪付子商户号', oldValue: '802000000307', newValue: '802000000399' },
+    ]),
     // 三方商户信息覆盖（首次覆盖）：必含三方商户号，含微信/支付宝子商户号
     mk('seed-03', { name: '云浮石材加工公司', abbr: 'S61', channel: '兴业自收单', aggId: '3849201762384920', thirdPartyId: 'TP201908003', codeId: 'XY57000003' }, '三方商户信息覆盖', '刘建军', '2026-08-18 17:05:00', '审核通过', '正常', [
       { field: '商户名称', oldValue: '云浮石材加工公司', newValue: '云浮云石石材加工有限公司' },
@@ -113,7 +137,11 @@ function buildSeedRecords(): StatusUpdateRecord[] {
     mk('seed-12', { name: '佛山陶瓷家居公司', abbr: 'S72', channel: '兴业自收单', aggId: '9201837465920183', thirdPartyId: 'TP201908012', codeId: 'XY57000012' }, '审核状态变更记录', '李审核', '2026-08-13 15:42:00', '终审驳回', '正常', [
       { field: '审核状态', oldValue: '终审中', newValue: '终审驳回' },
     ]),
-  ].map(r => r.id === 'seed-12' ? { ...r, rejectReason: '商户营业执照经营范围与申报类目不符，需补充特殊资质' } : r);
+  ].map((r) => {
+    if (r.id === 'seed-12') return { ...r, rejectReason: '商户营业执照经营范围与申报类目不符，需补充特殊资质' };
+    if (r.id === 'seed-14') return { ...r, rejectReason: '商户经营场所门头照片不清晰，需补充提交' };
+    return r;
+  });
 }
 
 const MerchantOperationLog: React.FC = () => {
@@ -131,6 +159,7 @@ const MerchantOperationLog: React.FC = () => {
 
   const [filteredData, setFilteredData] = useState<StatusUpdateRecord[]>(records);
   const [merchantName, setMerchantName] = useState('');
+  const [channel, setChannel] = useState<string | undefined>(undefined);
   const [thirdPartyMerchantId, setThirdPartyMerchantId] = useState('');
   const [aggMerchantId, setAggMerchantId] = useState('');
   const [operationType, setOperationType] = useState<string | undefined>(undefined);
@@ -140,22 +169,29 @@ const MerchantOperationLog: React.FC = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
-  const operationTypeOptions = useMemo(() => {
-    const types = new Set(records.map((r) => r.operationType).filter(Boolean));
-    return Array.from(types).map((t) => {
-      const type = t as string;
-      return {
-        value: type,
-        label: operationTypeMap[type]?.label || type,
-      };
+  const channelOptions = useMemo(() => {
+    const set = new Set<string>(['兴业自收单', '华夏自收单-GT']);
+    records.forEach((r) => {
+      if (r.channel) set.add(r.channel);
     });
+    return Array.from(set).map((c) => ({ value: c, label: c }));
   }, [records]);
+
+  const operationTypeOptions = [
+    { value: '变更基础信息', label: '变更基础信息' },
+    { value: '三方商户信息覆盖', label: '三方商户信息覆盖' },
+    { value: '商户号变更', label: '商户号变更' },
+    { value: '审核状态变更记录', label: '审核状态变更记录' },
+  ];
 
   const handleSearch = () => {
     let result = records;
     if (merchantName.trim()) {
       const kw = merchantName.trim();
       result = result.filter((r) => (r.merchantName || '').includes(kw) || (r.operatingName || '').includes(kw));
+    }
+    if (channel) {
+      result = result.filter((r) => r.channel === channel);
     }
     if (thirdPartyMerchantId.trim()) {
       const kw = thirdPartyMerchantId.trim();
@@ -166,7 +202,23 @@ const MerchantOperationLog: React.FC = () => {
       result = result.filter((r) => (r.aggregatedMerchantId || '').includes(kw));
     }
     if (operationType) {
-      result = result.filter((r) => r.operationType === operationType);
+      if (operationType === '三方商户信息覆盖') {
+        result = result.filter(
+          (r) =>
+            r.operationType === '三方商户信息覆盖' ||
+            r.operationType === '华夏GT三方信息覆盖与国通报备' ||
+            r.operationType === '华夏GT三方信息覆盖与国通通道报备'
+        );
+      } else if (operationType === '商户号变更') {
+        result = result.filter(
+          (r) =>
+            r.operationType === '商户号变更' ||
+            r.operationType === '更新商户号' ||
+            r.operationType === '更新三方商户号'
+        );
+      } else {
+        result = result.filter((r) => r.operationType === operationType);
+      }
     }
     if (operator.trim()) {
       const kw = operator.trim();
@@ -181,6 +233,7 @@ const MerchantOperationLog: React.FC = () => {
 
   const handleReset = () => {
     setMerchantName('');
+    setChannel(undefined);
     setThirdPartyMerchantId('');
     setAggMerchantId('');
     setOperationType(undefined);
@@ -200,11 +253,16 @@ const MerchantOperationLog: React.FC = () => {
     const exportRows = filteredData.map((r) => {
       const row: Record<string, string> = {
         商户名称: r.merchantName || '—',
+        所属通道: r.channel || '—',
         三方商户号: r.thirdPartyMerchantId || '—',
         聚合商户号: r.aggregatedMerchantId || '—',
-        审核状态: r.auditStatus || '—',
         商户状态: r.merchantStatus || '—',
-        操作类型: operationTypeMap[r.operationType]?.label || r.operationType || '—',
+        操作类型:
+          (r.operationType === '华夏GT三方信息覆盖与国通报备'
+            ? '三方商户信息覆盖'
+            : operationTypeMap[r.operationType]?.label) ||
+          r.operationType ||
+          '—',
         操作人: r.operator || '—',
         操作时间: r.operationTime || '—',
       };
@@ -217,13 +275,13 @@ const MerchantOperationLog: React.FC = () => {
     const ws = XLSX.utils.json_to_sheet(exportRows);
     // 前 8 列固定宽度 + 变更明细逐列分配宽度
     ws['!cols'] = [
-      { wch: 30 }, { wch: 20 }, { wch: 22 }, { wch: 12 }, { wch: 12 },
+      { wch: 30 }, { wch: 16 }, { wch: 20 }, { wch: 22 }, { wch: 12 },
       { wch: 18 }, { wch: 12 }, { wch: 22 },
       ...Array.from({ length: maxChanges }, () => ({ wch: 46 })),
     ];
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, '审核状态修改记录');
-    XLSX.writeFile(wb, `兴业通道审核状态修改记录_${dayjs().format('YYYYMMDDHHmmss')}.xlsx`);
+    XLSX.utils.book_append_sheet(wb, ws, '商户资料变更记录');
+    XLSX.writeFile(wb, `商户资料变更记录_${dayjs().format('YYYYMMDDHHmmss')}.xlsx`);
     message.success(`已导出 ${exportRows.length} 条记录`);
   };
 
@@ -242,6 +300,27 @@ const MerchantOperationLog: React.FC = () => {
       render: (text: string) => <Text strong>{text || '—'}</Text>,
     },
     {
+      title: '所属通道',
+      dataIndex: 'channel',
+      key: 'channel',
+      width: 140,
+      render: (text: string) => {
+        if (!text) return '—';
+        const isHuaxia = text.includes('华夏');
+        return (
+          <span
+            className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold ${
+              isHuaxia
+                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                : 'bg-blue-50 text-blue-700 border border-blue-200'
+            }`}
+          >
+            {text}
+          </span>
+        );
+      },
+    },
+    {
       title: '三方商户号',
       dataIndex: 'thirdPartyMerchantId',
       key: 'thirdPartyMerchantId',
@@ -254,24 +333,6 @@ const MerchantOperationLog: React.FC = () => {
       key: 'aggregatedMerchantId',
       width: 160,
       render: (text: string) => text || '—',
-    },
-    {
-      title: '审核状态',
-      dataIndex: 'auditStatus',
-      key: 'auditStatus',
-      width: 110,
-      render: (text: string) => {
-        const colorMap: Record<string, string> = {
-          待预检: 'default',
-          预检中: 'blue',
-          预检通过: 'cyan',
-          预检驳回: 'red',
-          终审中: 'orange',
-          审核通过: 'green',
-          终审驳回: 'red',
-        };
-        return text ? <Tag color={colorMap[text] || 'default'}>{text}</Tag> : '—';
-      },
     },
     {
       title: '商户状态',
@@ -333,7 +394,18 @@ const MerchantOperationLog: React.FC = () => {
               placeholder="请输入商户名称"
               value={merchantName}
               onChange={(e) => setMerchantName(e.target.value)}
-              style={{ width: 180 }}
+              style={{ width: 170 }}
+              allowClear
+            />
+          </Space>
+          <Space>
+            <Text type="secondary">所属通道：</Text>
+            <Select
+              placeholder="全部"
+              value={channel}
+              onChange={setChannel}
+              options={channelOptions}
+              style={{ width: 150 }}
               allowClear
             />
           </Space>
@@ -343,7 +415,7 @@ const MerchantOperationLog: React.FC = () => {
               placeholder="请输入三方商户号"
               value={thirdPartyMerchantId}
               onChange={(e) => setThirdPartyMerchantId(e.target.value)}
-              style={{ width: 180 }}
+              style={{ width: 170 }}
               allowClear
             />
           </Space>
@@ -353,7 +425,7 @@ const MerchantOperationLog: React.FC = () => {
               placeholder="请输入聚合商户号"
               value={aggMerchantId}
               onChange={(e) => setAggMerchantId(e.target.value)}
-              style={{ width: 180 }}
+              style={{ width: 170 }}
               allowClear
             />
           </Space>
@@ -364,7 +436,7 @@ const MerchantOperationLog: React.FC = () => {
               value={operationType}
               onChange={setOperationType}
               options={operationTypeOptions}
-              style={{ width: 170 }}
+              style={{ width: 160 }}
               allowClear
             />
           </Space>
@@ -374,7 +446,7 @@ const MerchantOperationLog: React.FC = () => {
               placeholder="请输入操作人"
               value={operator}
               onChange={(e) => setOperator(e.target.value)}
-              style={{ width: 180 }}
+              style={{ width: 160 }}
               allowClear
             />
           </Space>
@@ -399,10 +471,13 @@ const MerchantOperationLog: React.FC = () => {
 
       <Card
         title={
-          <Space>
+          <Space align="center">
             <HistoryOutlined />
-            <span>兴业通道审核状态修改记录</span>
+            <span style={{ fontWeight: 600 }}>商户资料变更记录</span>
             <Tag color="blue">共 {filteredData.length} 条</Tag>
+            <span className="text-xs text-gray-500 font-normal ml-2">
+              此表仅记录无需审核的操作明细。
+            </span>
           </Space>
         }
         extra={
@@ -443,9 +518,7 @@ const MerchantOperationLog: React.FC = () => {
         {detailRecord && (() => {
           // 变更明细仅含真实变更项，过滤掉「驳回原因」
           const displayChanges = (detailRecord.changes || []).filter(c => c.field !== '驳回原因');
-          const isAuditRecord =
-            detailRecord.operationType === '审核状态变更记录' ||
-            detailRecord.operationType === '更新三方商户号';
+          const isAuditRecord = detailRecord.operationType === '审核状态变更记录';
           const rejectReason =
             detailRecord.rejectReason ||
             (detailRecord.changes || []).find(c => c.field === '驳回原因')?.newValue;
@@ -455,7 +528,7 @@ const MerchantOperationLog: React.FC = () => {
                 <Text strong>{detailRecord.merchantName || '—'}</Text>
                 <br />
                 <Text type="secondary" style={{ fontSize: 12 }}>
-                  三方商户号：{detailRecord.thirdPartyMerchantId || '—'} ｜ 聚合商户号：
+                  所属通道：{detailRecord.channel || '—'} ｜ 三方商户号：{detailRecord.thirdPartyMerchantId || '—'} ｜ 聚合商户号：
                   {detailRecord.aggregatedMerchantId || '—'}
                 </Text>
                 <br />
