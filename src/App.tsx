@@ -14,6 +14,7 @@ import RoleManagement from './pages/System/RoleManagement';
 import UserManagement from './pages/System/UserManagement';
 import MerchantList from './pages/Merchant/MerchantList';
 import MerchantOperationLog from './pages/Merchant/MerchantOperationLog';
+import MerchantXingyeAnomalyPage from './pages/Merchant/MerchantXingyeAnomalyPage';
 import DepositModeConfig from './pages/Deposit/DepositModeConfig';
 import ChannelAccess from './pages/Deposit/ChannelAccess';
 import MerchantManagement from './pages/Deposit/MerchantManagement';
@@ -101,6 +102,7 @@ export default function App() {
           <Route path="merchant">
             <Route index element={<Navigate to="list" replace />} />
             <Route path="list" element={<MerchantList />} />
+            <Route path="xingye-anomaly" element={<MerchantXingyeAnomalyPage />} />
             <Route path="operation-log" element={<MerchantOperationLog />} />
             <Route path="initial-review" element={<Placeholder />} />
             <Route path="review-records" element={<Placeholder />} />

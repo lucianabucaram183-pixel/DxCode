@@ -123,15 +123,11 @@ function buildSeedRecords(): StatusUpdateRecord[] {
       { field: '支付宝子商户号', oldValue: '—', newValue: 'alipay_sub_201908009' },
       { field: '银联商户号', oldValue: '—', newValue: 'unionpay_201908009' },
     ]),
-    // 变更基础信息：明细仅展示有变化的可编辑字段（禁改字段不参与变更）
+    // 变更基础信息：联动变更类型仅含 商户名称 / 经营名称 / 三方商户号
     mk('seed-10', { name: '柳州汽车制造配套公司', abbr: 'S68', channel: '兴业自收单', aggId: '3849201763384920', thirdPartyId: 'TP201908010', codeId: 'XY57000010' }, '变更基础信息', '陈志远', '2026-08-14 13:09:00', '审核通过', '正常', [
       { field: '商户名称', oldValue: '柳州汽车制造配套公司', newValue: '柳州汽车制造配套有限公司' },
       { field: '经营名称', oldValue: '经营S68', newValue: '柳州汽车制造配套经营部' },
-      { field: '商户性质', oldValue: '个体户', newValue: '企业' },
-      { field: '统一社会信用代码', oldValue: '91450200MA5E3H8P2K', newValue: '91450200MA5F6T9Q1R' },
-      { field: '审核状态', oldValue: '终审驳回', newValue: '审核通过' },
-      { field: '开户人名称', oldValue: '人S68', newValue: '柳州汽车制造配套有限公司' },
-      { field: '帐号', oldValue: '6217000012345678901', newValue: '6217000098765432109' },
+      { field: '三方商户号', oldValue: 'TP201907010', newValue: 'TP201908010' },
     ]),
     // 审核状态变更记录：行级「修改审核状态」驳回，明细仅含审核状态变化；驳回原因作为独立字段
     mk('seed-12', { name: '佛山陶瓷家居公司', abbr: 'S72', channel: '兴业自收单', aggId: '9201837465920183', thirdPartyId: 'TP201908012', codeId: 'XY57000012' }, '审核状态变更记录', '李审核', '2026-08-13 15:42:00', '终审驳回', '正常', [
@@ -273,7 +269,7 @@ const MerchantOperationLog: React.FC = () => {
       return row;
     });
     const ws = XLSX.utils.json_to_sheet(exportRows);
-    // 前 8 列固定宽度 + 变更明细逐列分配宽度
+    // 前 7 列固定宽度 + 变更明细逐列分配宽度
     ws['!cols'] = [
       { wch: 30 }, { wch: 16 }, { wch: 20 }, { wch: 22 }, { wch: 12 },
       { wch: 18 }, { wch: 12 }, { wch: 22 },
@@ -481,8 +477,8 @@ const MerchantOperationLog: React.FC = () => {
           </Space>
         }
         extra={
-          <Button type="primary" icon={<DownloadOutlined />} onClick={handleExport}>
-            导出
+          <Button icon={<DownloadOutlined />} onClick={handleExport}>
+            导出数据
           </Button>
         }
       >

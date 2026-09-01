@@ -35,7 +35,8 @@ export interface Merchant {
   onboardingTime: string;
   wechatPush: string;
   settlementType?: string;
-  legalPerson?: string; 
+  legalPerson?: string;
+  verifyTime?: string; // 校验时间（兴业通道入网校验）
   merchantAbbr?: string;
   merchantType?: string;
   businessLicense?: string;      // 统一社会信用代码
@@ -2168,5 +2169,42 @@ export default function MerchantList() {
         )}
       </div>
     </div>
+  );
+}
+
+/** 生成校验时间，保证晚于创建时间：同日 18:00 之前创建则当日 18:00 校验，否则次日 09:00 校验 */
+function computeVerifyTime(createTime: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/.exec(createTime || '');
+  if (!m) return createTime;
+  const [, y, mo, d, hh, mi, ss] = m;
+  const timeSec = Number(hh) * 3600 + Number(mi) * 60 + Number(ss);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  if (timeSec < 18 * 3600) {
+    return `${y}-${mo}-${d} 18:00:00`;
+  }
+  const dt = new Date(Number(y), Number(mo) - 1, Number(d) + 1, 9, 0, 0);
+  return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())} 09:00:00`;
+}
+
+/** 供「兴业异常商户表」等页面复用：返回与列表一致的当前商户数据（含覆盖）。并补齐全量 verifyTime 便于筛选。 */
+export function getMerchantsForVerify(): Merchant[] {
+  return applyMerchantOverrides(
+    MOCK_MERCHANTS.map((m, i) => {
+      const base = {
+        ...m,
+        ...buildMerchantDetailFields(m, i),
+        salesPerson: m.salesPerson || `业务员${(i % 10) + 1}`,
+        salesPersonAccount: m.salesPersonAccount || `13500000${String((i % 10) + 1).padStart(2, '0')}`,
+        teamName: m.teamName || `团队${Math.floor(i / 6) + 1}`,
+        settlementType: m.settlementType || SETTLEMENT_TYPES[i % 3],
+      } as Merchant;
+      // 所有商户均生成校验时间（必须晚于创建时间）
+      base.verifyTime = computeVerifyTime(m.createTime);
+      // 三方商户号为空时派生填充，保证表格该列全部有值
+      if (!m.thirdPartyMerchantId) {
+        base.thirdPartyMerchantId = `8${String(100000000 + i * 7).padStart(11, '0')}`;
+      }
+      return base;
+    })
   );
 }
