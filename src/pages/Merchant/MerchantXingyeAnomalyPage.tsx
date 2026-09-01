@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { Search, Download, Info, CheckCircle2, X, RefreshCw, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Search, Download, Info, ChevronLeft, ChevronRight } from 'lucide-react';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import M3Select from '../../components/ui/M3Select';
-import Pagination from '../../components/ui/Pagination';
+
 import { getMerchantsForVerify } from './MerchantList';
 import type { Merchant } from './MerchantList';
 import { useOrgStore } from '../../store/useOrgStore';
@@ -75,88 +75,30 @@ function nowStr(): string {
 }
 
 /**
- * 对单行执行校验：再次从总行与郑州分行调取最新数据并比对。
- * - 一致：以银行回传数据覆盖商户信息，并从本表移出；
- * - 不一致：保留在本表并更新对比快照与校验时间。
- * 注：演示中以一定概率模拟「三方是否已修正」，真实环境应调用银行接口重新拉取。
+ * 校验结果：展示本次比对出的不一致项（如「商户名称」「三方商户号」），
+ * 多项时以「、」连接；若郑分/总行任意一侧数据缺失（查不到该商户），则显示「找不到商户」。
  */
-function recompare(m: XingyeRow): { updated: XingyeRow; stillAnomaly: boolean } {
-  const code = resolveLicense(m);
-  const ho = getHeadOfficeBankData(code);
-  const fixed = Math.random() < 0.7; // 模拟三方是否已完成修正
-  const zzRaw = getZhengzhouBankData(code);
-  const zz = fixed
-    ? { ...zzRaw, merchantName: ho.merchantName, thirdPartyMerchantNo: ho.thirdPartyMerchantNo }
-    : zzRaw;
-  const bank: BankCompare = {
-    zzMerchantName: zz.merchantName,
-    zzThirdPartyNo: zz.thirdPartyMerchantNo,
-    hoMerchantName: ho.merchantName,
-    hoThirdPartyNo: ho.thirdPartyMerchantNo,
-  };
-  const updated: XingyeRow = { ...m, bank, verifyTime: nowStr() };
-  const stillAnomaly = computeAnomalyTypes(updated).length > 0;
-  if (!stillAnomaly) {
-    // 一致：用银行回传（郑分/总行已对齐）数据覆盖
-    updated.merchantName = zz.merchantName;
-    updated.thirdPartyMerchantId = zz.thirdPartyMerchantNo;
-  }
-  return { updated, stillAnomaly };
+export function computeVerifyResult(m: XingyeRow): string {
+  if (!m.bank) return '找不到商户';
+  const types = computeAnomalyTypes(m);
+  if (types.length === 0) return '找不到商户';
+  return types.join('、');
 }
-
-/** 不同类型使用不同配色：商户名称=青色，三方商户号=橙色 */
-const ANOMALY_TYPE_STYLE: Record<string, string> = {
-  商户名称: 'bg-teal-50 text-teal-600 border-teal-200',
-  三方商户号: 'bg-orange-50 text-orange-600 border-orange-200',
-};
-
-/** 异常类型筛选项 */
-const ANOMALY_TYPE_OPTIONS = [
-  { value: '商户名称', label: '商户名称' },
-  { value: '三方商户号', label: '三方商户号' },
-];
 
 function exportRowsCsv(rows: XingyeRow[]) {
   if (rows.length === 0) return;
-  // 汇总本次导出涉及的全部异常类型，决定需要输出哪些对比列
-  const union = new Set<string>();
-  rows.forEach((m) => computeAnomalyTypes(m).forEach((t) => union.add(t)));
-
-  // 动态对比列：异常类型命中才追加「总行」一侧的字段（郑分数据即原商户名称/三方商户号列）
-  const compareCols: string[] = [];
-  if (union.has('商户名称')) {
-    compareCols.push('总行商户名称');
-  }
-  if (union.has('三方商户号')) {
-    compareCols.push('总行三方商户号');
-  }
-
+  // 导出字段与列表展示完全一致
   const header = [
-    '商户ID', '创建时间', '郑州分行商户名称', '经营名称', '联系人', '联系电话',
-    '聚合商户号', '商户类型', '哆鑫宝账号', '业务员信息', '所属团队',
-    '郑州分行三方商户号', '异常类型', '校验时间',
-    ...compareCols,
+    '商户ID', '创建时间', '商户名称', '经营名称', '联系人', '联系电话',
+    '聚合商户号', '业务员信息', '所属团队', '三方商户号', '校验时间', '校验结果',
   ];
   const lines = rows.map((m) => {
-    const types = computeAnomalyTypes(m);
-    // 注：m.merchantName / m.thirdPartyMerchantId 已是郑州分行回传覆盖后的值
     const cells = [
       str(m.id), str(m.createTime), str(m.merchantName), str(m.operatingName),
       str(m.legalPerson), str(m.contactPhone), str(m.aggregatedMerchantId),
-      str(m.merchantType), str(m.duoxinbaoAccount), str(m.salesPerson),
-      str(m.teamName), str(m.thirdPartyMerchantId), types.join('、'),
-      str(m.verifyTime),
+      str(m.salesPerson), str(m.teamName), str(m.thirdPartyMerchantId),
+      str(m.verifyTime), computeVerifyResult(m),
     ];
-    if (m.bank) {
-      if (union.has('商户名称')) {
-        cells.push(m.bank.hoMerchantName);
-      }
-      if (union.has('三方商户号')) {
-        cells.push(m.bank.hoThirdPartyNo);
-      }
-    } else {
-      cells.push(...compareCols.map(() => ''));
-    }
     return cells;
   });
   const csv = [header, ...lines]
@@ -186,21 +128,11 @@ function Td({ children }: { children: ReactNode }) {
 
 function MerchantXingyeAnomalyPageContent() {
   const [rows, setRows] = useState<XingyeRow[]>([]);
-  // 批量校验反馈状态
-  const [verifying, setVerifying] = useState(false);
-  const [verifyMsg, setVerifyMsg] = useState('');
-  // 批量校验结果弹窗：一致（已移出）/ 不一致的明细
-  const [verifyResult, setVerifyResult] = useState<{ consistent: XingyeRow[]; inconsistent: XingyeRow[] } | null>(null);
-  // 弹窗内两类数据的分页状态
-  const [consPage, setConsPage] = useState(1);
-  const [consSize, setConsSize] = useState(10);
-  const [incPage, setIncPage] = useState(1);
-  const [incSize, setIncSize] = useState(10);
 
   const [f, setF] = useState({
     merchantName: '', operatingName: '', id: '', aggregatedMerchantId: '',
-    legalPerson: '', duoxinbaoAccount: '', salesPersonAccount: '', teamName: '',
-    createStart: '', createEnd: '', verifyStart: '', verifyEnd: '', anomalyType: [] as string[],
+    legalPerson: '', salesPersonAccount: '', teamName: '',
+    createStart: '', createEnd: '', verifyStart: '', verifyEnd: '',
   });
 
   // 分页
@@ -252,15 +184,12 @@ function MerchantXingyeAnomalyPageContent() {
         if (f.id && !str(m.id).toLowerCase().includes(f.id.toLowerCase())) return false;
         if (f.aggregatedMerchantId && !str(m.aggregatedMerchantId).toLowerCase().includes(f.aggregatedMerchantId.toLowerCase())) return false;
         if (f.legalPerson && !str(m.legalPerson).toLowerCase().includes(f.legalPerson.toLowerCase())) return false;
-        if (f.duoxinbaoAccount && !str(m.duoxinbaoAccount).toLowerCase().includes(f.duoxinbaoAccount.toLowerCase())) return false;
         if (f.salesPersonAccount && !str(m.salesPersonAccount).toLowerCase().includes(f.salesPersonAccount.toLowerCase())) return false;
         if (f.teamName && str(m.teamName) !== f.teamName) return false;
         if (f.createStart && str(m.createTime) < f.createStart) return false;
         if (f.createEnd && str(m.createTime) > f.createEnd + ' 23:59:59') return false;
         if (f.verifyStart && str(m.verifyTime || '') < f.verifyStart) return false;
         if (f.verifyEnd && str(m.verifyTime || '') > f.verifyEnd + ' 23:59:59') return false;
-        // 多选异常类型：选中后仅保留命中任一选中类型的行（未选则不过滤）
-        if (f.anomalyType && f.anomalyType.length > 0 && !computeAnomalyTypes(m).some((t) => f.anomalyType.includes(t))) return false;
         return true;
       });
     } catch (e) {
@@ -274,47 +203,12 @@ function MerchantXingyeAnomalyPageContent() {
   const reset = () => {
     setF({
       merchantName: '', operatingName: '', id: '', aggregatedMerchantId: '',
-      legalPerson: '', duoxinbaoAccount: '', salesPersonAccount: '', teamName: '',
-      createStart: '', createEnd: '', verifyStart: '', verifyEnd: '', anomalyType: [] as string[],
+      legalPerson: '', salesPersonAccount: '', teamName: '',
+      createStart: '', createEnd: '', verifyStart: '', verifyEnd: '',
     });
     setCurrentPage(1);
   };
   const set = (k: keyof typeof f, v: string | string[]) => setF((prev) => ({ ...prev, [k]: v }));
-
-  // 批量校验：三阶段反馈（调取出数据 → 比对数据中 → 比对完成），
-  // 比对完成后弹出结果弹窗，按一致/不一致分类展示，一致者自动移出本表
-  const handleVerifyAll = () => {
-    if (verifying || filtered.length === 0) return;
-    const targets = filtered; // 本次参与比对的商户
-    setVerifying(true);
-    setVerifyMsg('正在调取数据中…');
-    setTimeout(() => {
-      setVerifyMsg('比对数据中…');
-      setTimeout(() => {
-        const consistent: XingyeRow[] = [];
-        const inconsistent: XingyeRow[] = [];
-        for (const r of targets) {
-          const { updated, stillAnomaly } = recompare(r);
-          if (stillAnomaly) inconsistent.push(updated);
-          else consistent.push(updated); // 一致：覆盖后移出
-        }
-        // 更新列表：仅保留不一致的商户
-        setRows((prev) => {
-          const targetIds = new Set(targets.map((t) => t.id));
-          const untouched = prev.filter((r) => !targetIds.has(r.id));
-          return [...untouched, ...inconsistent];
-        });
-        setVerifying(false);
-        setVerifyMsg('');
-        // 弹出结果弹窗，并重置分页
-        setConsPage(1);
-        setConsSize(10);
-        setIncPage(1);
-        setIncSize(10);
-        setVerifyResult({ consistent, inconsistent });
-      }, 900);
-    }, 900);
-  };
 
   // 分页
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
@@ -361,12 +255,10 @@ function MerchantXingyeAnomalyPageContent() {
             <Field label="商户ID"><input value={f.id} onChange={(e) => set('id', e.target.value)} placeholder="输入商户ID" className={inputCls} /></Field>
             <Field label="聚合商户号"><input value={f.aggregatedMerchantId} onChange={(e) => set('aggregatedMerchantId', e.target.value)} placeholder="输入聚合商户号" className={inputCls} /></Field>
             <Field label="法人信息"><input value={f.legalPerson} onChange={(e) => set('legalPerson', e.target.value)} placeholder="输入法人信息" className={inputCls} /></Field>
-            <Field label="哆鑫宝账号"><input value={f.duoxinbaoAccount} onChange={(e) => set('duoxinbaoAccount', e.target.value)} placeholder="输入哆鑫宝账号" className={inputCls} /></Field>
             <Field label="业务员账号"><input value={f.salesPersonAccount} onChange={(e) => set('salesPersonAccount', e.target.value)} placeholder="输入业务员账号" className={inputCls} /></Field>
             <Field label="所属团队"><M3Select value={f.teamName} onChange={(v) => set('teamName', v)} options={teamOptions} placeholder="选择所属团队" searchable={false} /></Field>
             <Field label="创建时间"><DateRangePicker startDate={f.createStart} endDate={f.createEnd} onChange={(s, e) => { set('createStart', s); set('createEnd', e); }} placeholder="选择创建时间" /></Field>
             <Field label="校验时间"><DateRangePicker startDate={f.verifyStart} endDate={f.verifyEnd} onChange={(s, e) => { set('verifyStart', s); set('verifyEnd', e); }} placeholder="选择校验时间" /></Field>
-            <Field label="异常类型"><M3Select multiple value={f.anomalyType} onChange={(v) => set('anomalyType', v)} options={ANOMALY_TYPE_OPTIONS} placeholder="选择异常类型" searchable={false} /></Field>
           </div>
           <div className="flex items-center justify-end gap-3 mt-4">
             <button onClick={handleSearch} className="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 transition flex items-center gap-2">
@@ -383,10 +275,6 @@ function MerchantXingyeAnomalyPageContent() {
             <span className="text-sm text-gray-400">共 {filtered.length} 条</span>
           </div>
           <div className="flex items-center gap-3">
-            <button onClick={handleVerifyAll} disabled={verifying || filtered.length === 0} className="border border-blue-300 hover:bg-blue-50 text-blue-600 px-4 py-1.5 rounded text-sm transition-colors flex items-center disabled:opacity-50 disabled:cursor-not-allowed">
-              <RefreshCw size={14} className={`mr-1.5 ${verifying ? 'animate-spin' : ''}`} />
-              {verifying ? '校验中…' : '批量校验'}
-            </button>
             <button onClick={() => exportRowsCsv(paginated)} disabled={paginated.length === 0} className="border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-1.5 rounded text-sm transition-colors flex items-center disabled:opacity-50 disabled:cursor-not-allowed">
               <Download size={14} className="mr-1.5" />
               导出数据
@@ -396,15 +284,9 @@ function MerchantXingyeAnomalyPageContent() {
         <p className="mb-3 flex items-start gap-2 text-sm text-gray-400">
           <Info size={16} className="mt-0.5 shrink-0" />
           <span>
-            说明：仅当兴业银行郑州分行与兴业银行总行传回的商户数据不一致时，该商户信息才会显示在本表中；当双方数据校验一致后，商户信息将自动移出本表。
+            说明：系统依据三方商户号自动比对兴业银行郑州分行与总行的商户数据，两侧数据不一致时，记录本表中，比对一致时将移出该表。
           </span>
         </p>
-        {verifyMsg && (
-          <div className={`mb-3 flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm ${verifying ? 'border-blue-200 bg-blue-50 text-blue-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}`}>
-            {verifying ? <RefreshCw size={15} className="animate-spin shrink-0" /> : <CheckCircle2 size={15} className="shrink-0" />}
-            <span>{verifyMsg}</span>
-          </div>
-        )}
 
         {/* 动态表 */}
         <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
@@ -412,12 +294,12 @@ function MerchantXingyeAnomalyPageContent() {
             <table className="min-w-full text-sm">
               <thead className="bg-gray-50">
                 <tr>
-                  <Th>商户ID</Th><Th>创建时间</Th><Th>商户名称</Th><Th>经营名称</Th><Th>联系人</Th><Th>联系电话</Th><Th>聚合商户号</Th><Th>商户类型</Th><Th>哆鑫宝账号</Th><Th>业务员信息</Th><Th>所属团队</Th><Th>三方商户号</Th><Th>异常类型</Th><Th>校验时间</Th>
+                  <Th>商户ID</Th><Th>创建时间</Th><Th>商户名称</Th><Th>经营名称</Th><Th>联系人</Th><Th>联系电话</Th><Th>聚合商户号</Th><Th>业务员信息</Th><Th>所属团队</Th><Th>三方商户号</Th><Th>校验时间</Th><Th>校验结果</Th>
                 </tr>
               </thead>
               <tbody>
                 {paginated.length === 0 ? (
-                  <tr><td colSpan={14} className="text-center text-sm text-gray-400 py-16">暂无符合条件的商户</td></tr>
+                  <tr><td colSpan={12} className="text-center text-sm text-gray-400 py-16">暂无符合条件的商户</td></tr>
                 ) : (
                   paginated.map((m) => (
                     <tr key={m.id} className="border-t border-gray-100 hover:bg-orange-50/40">
@@ -428,26 +310,15 @@ function MerchantXingyeAnomalyPageContent() {
                       <Td>{m.legalPerson || '—'}</Td>
                       <Td>{m.contactPhone}</Td>
                       <Td>{m.aggregatedMerchantId}</Td>
-                      <Td>{m.merchantType || '—'}</Td>
-                      <Td>{m.duoxinbaoAccount}</Td>
                       <Td>{m.salesPerson || '—'}</Td>
                       <Td>{m.teamName || '—'}</Td>
                       <Td>{m.thirdPartyMerchantId || '—'}</Td>
-                      <td className="px-4 py-3">
-                        {(() => {
-                          const types = computeAnomalyTypes(m);
-                          if (types.length === 0) return <span className="text-gray-400">—</span>;
-                          // 命中多个时直接并列展示各标签（商户名称 + 三方商户号）
-                          return (
-                            <div className="flex flex-wrap items-center gap-1">
-                              {types.map((t) => (
-                                <span key={t} className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border whitespace-nowrap ${ANOMALY_TYPE_STYLE[t] || 'bg-gray-50 text-gray-600 border-gray-200'}`}>{t}</span>
-                              ))}
-                            </div>
-                          );
-                        })()}
-                      </td>
                       <Td>{m.verifyTime || '—'}</Td>
+                      <Td>
+                        <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border whitespace-nowrap bg-orange-50 text-orange-600 border-orange-200">
+                          {computeVerifyResult(m)}
+                        </span>
+                      </Td>
                     </tr>
                   ))
                 )}
@@ -486,97 +357,6 @@ function MerchantXingyeAnomalyPageContent() {
           </div>
         </div>
       </div>
-
-      {/* 批量校验结果弹窗 */}
-      {verifyResult && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 px-4" onClick={() => setVerifyResult(null)}>
-          <div className="w-full max-w-2xl max-h-[80vh] flex flex-col rounded-2xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-              <h3 className="text-base font-bold text-gray-800">批量校验结果</h3>
-              <button
-                onClick={() => setVerifyResult(null)}
-                className="flex items-center justify-center w-8 h-8 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
-                aria-label="关闭"
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <div className="px-6 py-4 overflow-y-auto custom-scrollbar">
-              {(() => {
-                const { consistent, inconsistent } = verifyResult;
-                const consSlice = consistent.slice((consPage - 1) * consSize, consPage * consSize);
-                const incSlice = inconsistent.slice((incPage - 1) * incSize, incPage * incSize);
-                return (
-                  <div className="space-y-5">
-                    <section>
-                      <div className="flex items-center gap-2 mb-2">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-emerald-50 text-emerald-600 border border-emerald-200">一致（已自动移出本表）</span>
-                        <span className="text-sm text-gray-400">共 {consistent.length} 条</span>
-                      </div>
-                      {consistent.length === 0 ? (
-                        <p className="text-sm text-gray-400">无</p>
-                      ) : (
-                        <>
-                          <div className="overflow-hidden rounded-xl border border-gray-200">
-                            <table className="w-full text-sm">
-                              <thead className="bg-gray-50 text-gray-500">
-                                <tr><th className="text-left font-medium px-4 py-2">商户名称</th><th className="text-left font-medium px-4 py-2">聚合商户号</th></tr>
-                              </thead>
-                              <tbody>
-                                {consSlice.map((r) => (
-                                  <tr key={r.id} className="border-t border-gray-100"><td className="px-4 py-2 text-gray-800">{str(r.merchantName)}</td><td className="px-4 py-2 text-gray-600">{str(r.aggregatedMerchantId)}</td></tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                          <Pagination
-                            totalItems={consistent.length}
-                            pageSize={consSize}
-                            currentPage={consPage}
-                            onPageChange={setConsPage}
-                            onPageSizeChange={setConsSize}
-                          />
-                        </>
-                      )}
-                    </section>
-                    <section>
-                      <div className="flex items-center gap-2 mb-2">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-orange-50 text-orange-600 border border-orange-200">不一致（仍保留在本表）</span>
-                        <span className="text-sm text-gray-400">共 {inconsistent.length} 条</span>
-                      </div>
-                      {inconsistent.length === 0 ? (
-                        <p className="text-sm text-gray-400">无</p>
-                      ) : (
-                        <>
-                          <div className="overflow-hidden rounded-xl border border-gray-200">
-                            <table className="w-full text-sm">
-                              <thead className="bg-gray-50 text-gray-500">
-                                <tr><th className="text-left font-medium px-4 py-2">商户名称</th><th className="text-left font-medium px-4 py-2">聚合商户号</th></tr>
-                              </thead>
-                              <tbody>
-                                {incSlice.map((r) => (
-                                  <tr key={r.id} className="border-t border-gray-100"><td className="px-4 py-2 text-gray-800">{str(r.merchantName)}</td><td className="px-4 py-2 text-gray-600">{str(r.aggregatedMerchantId)}</td></tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                          <Pagination
-                            totalItems={inconsistent.length}
-                            pageSize={incSize}
-                            currentPage={incPage}
-                            onPageChange={setIncPage}
-                            onPageSizeChange={setIncSize}
-                          />
-                        </>
-                      )}
-                    </section>
-                  </div>
-                );
-              })()}
-            </div>
-          </div>
-        </div>
-      )}
 
     </div>
   );
