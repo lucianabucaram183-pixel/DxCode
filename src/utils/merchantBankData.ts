@@ -26,7 +26,8 @@ export const VERIFY_FIELDS = [
  * 从而异常类型可分为：仅商户名称、仅三方商户号、或全部（两项都不一致）。
  */
 function derive(code: string, salt: string): CompareData {
-  const h = [...code].reduce((a, c) => a + c.charCodeAt(0), 0);
+  const safeCode = String(code || '9100000000000000').trim() || '9100000000000000';
+  const h = [...safeCode].reduce((a, c) => a + c.charCodeAt(0), 0);
   const pick = (arr: string[]) => arr[h % arr.length];
   const baseName = `${pick(['海南', '广西', '广东', '福建'])}${pick(['农副', '旅游', '科技', '贸易'])}公司`;
   const baseNo = `8${String(h).padStart(9, '0')}`;
@@ -42,7 +43,7 @@ function derive(code: string, salt: string): CompareData {
     thirdPartyMerchantNo: `${baseNo}${noTag}`,
     wechatSubMerchantNo: `wx${String(h * 7).slice(0, 10)}${salt}`,
     alipaySubMerchantNo: `2088${String(h * 3).slice(0, 12)}${salt}`,
-    businessLicense: code,
+    businessLicense: safeCode,
     signupActivity: pick(['兴业银行郑州分行', '兴业银行西安分行']),
   };
 }

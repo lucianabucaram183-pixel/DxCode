@@ -16,6 +16,8 @@ const routeNames: Record<string, string> = {
   '/bank-activity/subsidies': '商户补贴',
   '/bank-activity/quota-changes': '额度包变更记录',
   '/merchant/list': '商户列表',
+  '/merchant/xingye-anomaly': '兴业异常商户表',
+  '/merchant/operation-log': '商户资料变更记录',
   '/merchant/initial-review': '商户初审',
   '/merchant/review-records': '审核记录',
   '/merchant/clear-records': '清除商户记录',

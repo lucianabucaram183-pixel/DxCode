@@ -4,6 +4,7 @@ import Sidebar from './Sidebar';
 import Header from './Header';
 import TagsView from './TagsView';
 import KeepAliveOutlet from './KeepAliveOutlet';
+import ErrorBoundary from '../common/ErrorBoundary';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useLayoutStore } from '../../store/useLayoutStore';
 
@@ -107,7 +108,9 @@ export default function MainLayout() {
         <Header />
         <TagsView />
         <main className="flex-1 overflow-y-auto p-6 relative">
-          <KeepAliveOutlet />
+          <ErrorBoundary>
+            <KeepAliveOutlet />
+          </ErrorBoundary>
         </main>
       </div>
     </div>

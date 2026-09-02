@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { ChevronRight, ChevronDown, X, Check } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
@@ -20,10 +20,51 @@ export default function Cascader({ options, value, onChange, placeholder = 'è¯·é
   const [isOpen, setIsOpen] = useState(false);
   const [activePath, setActivePath] = useState<CascaderOption[]>([]);
   const containerRef = useRef<HTMLDivElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
+  const [popupPos, setPopupPos] = useState<{ top?: number; bottom?: number; left?: number }>({});
+
+  const updatePosition = () => {
+    if (!containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const isUp = spaceBelow < 280 && rect.top > 280;
+    const estimatedWidth = 576;
+    let left = rect.left;
+    if (left + estimatedWidth > window.innerWidth - 16) {
+      left = Math.max(16, window.innerWidth - estimatedWidth - 16);
+    }
+    setPopupPos({
+      ...(isUp ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }),
+      left,
+    });
+  };
+
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    updatePosition();
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleScrollOrResize = () => {
+      updatePosition();
+    };
+    window.addEventListener('scroll', handleScrollOrResize, true);
+    window.addEventListener('resize', handleScrollOrResize);
+    return () => {
+      window.removeEventListener('scroll', handleScrollOrResize, true);
+      window.removeEventListener('resize', handleScrollOrResize);
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node) &&
+        popupRef.current &&
+        !popupRef.current.contains(event.target as Node)
+      ) {
         setIsOpen(false);
       }
     };
@@ -151,7 +192,11 @@ export default function Cascader({ options, value, onChange, placeholder = 'è¯·é
       </div>
 
       {isOpen && (
-        <div className="absolute z-50 mt-1 bg-white border border-gray-200 shadow-lg rounded-md flex">
+        <div
+          ref={popupRef}
+          style={{ top: popupPos.top, bottom: popupPos.bottom, left: popupPos.left }}
+          className="fixed z-[9999] bg-white border border-gray-200 shadow-2xl rounded-xl flex animate-in fade-in-50 zoom-in-95 duration-100 overflow-hidden"
+        >
           {renderMenu(options, 0)}
           {activePath[0]?.children && renderMenu(activePath[0].children, 1)}
           {activePath[1]?.children && renderMenu(activePath[1].children, 2)}

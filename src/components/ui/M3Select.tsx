@@ -54,16 +54,18 @@ export default function M3Select({
     }
   }, [open, searchable]);
 
-  const selectedOpt = !multiple ? options.find((o) => o.value === value) : undefined;
+  const safeOptions = Array.isArray(options) ? options : [];
+  const selectedOpt = !multiple ? safeOptions.find((o) => o && o.value === value) : undefined;
 
-  const filteredOptions = options.filter(
+  const filteredOptions = safeOptions.filter(
     (opt) =>
-      !searchTerm ||
-      opt.label.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      opt.value.toLowerCase().includes(searchTerm.toLowerCase())
+      opt &&
+      (!searchTerm ||
+        String(opt.label || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+        String(opt.value || '').toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
-  const showSearch = searchable && options.length >= 3;
+  const showSearch = searchable && safeOptions.length >= 3;
 
   return (
     <div ref={ref} className={`relative w-full text-xs ${className}`}>
@@ -87,7 +89,7 @@ export default function M3Select({
         <div className="flex items-center gap-1.5 flex-wrap flex-1 min-w-0">
           {multiple && selectedValues.length > 0
             ? selectedValues.map((v) => {
-                const opt = options.find((o) => o.value === v);
+                const opt = safeOptions.find((o) => o && o.value === v);
                 return (
                   <span
                     key={v}
@@ -102,7 +104,7 @@ export default function M3Select({
                   </span>
                 );
               })
-            : !multiple && selectedOpt && selectedOpt.value !== ''
+            : !multiple && selectedOpt
             ? <span className="font-bold text-slate-900 dark:text-white truncate">{selectedOpt.label}</span>
             : <span className="text-slate-400 font-normal truncate">{placeholder}</span>}
         </div>

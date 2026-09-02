@@ -31,6 +31,7 @@ export interface Merchant {
   unionpayMerchantId?: string; // 银联商户号
   salesPersonPhone?: string;
   licenseExpiry?: string;
+  idCardExpiry?: string;
   registeredName?: string;
   category1?: string;
   category2?: string;
@@ -41,6 +42,7 @@ export interface Merchant {
   bankManagerName?: string;
   bankManagerPhone?: string;
   accountNumber?: string;
+  companyScale?: string;
   /** 审核/覆盖操作审计记录（只写不展示，为将来审计留底） */
   auditRecords?: { time: string; content: string; operator: string }[];
 }
@@ -144,7 +146,7 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
                        <div className="grid grid-cols-3 gap-6 text-sm">
                          <div><span className="text-gray-500">营业执照法人姓名: </span><span className="text-gray-900">{maskName(merchant.legalPerson || merchant.contactPerson || '')}</span></div>
                          <div><span className="text-gray-500">统一社会信用代码: </span><span className="text-gray-900">{merchant.businessLicense || maskSensitive('92410300MA45HX0101')}</span></div>
-                         <div><span className="text-gray-500">营业执照有效期: </span><span className="text-gray-900">{merchant.licenseExpiry || '2023-01-01 - 长期'}</span></div>
+                         <div><span className="text-gray-500">营业执照有效期: </span><span className="text-gray-900">{(merchant.licenseExpiry || '2023-01-01 ~ 长期').replace(/\s*[-至~—]+\s*/g, ' ~ ')}</span></div>
                          <div><span className="text-gray-500">注册名称: </span><span className="text-gray-900">{merchant.registeredName || merchant.operatingName || merchant.merchantName}</span></div>
                          <div><span className="text-gray-500">主营业务: </span><span className="text-gray-900">{merchant.category2 || '综合零售'}</span></div>
                          <div><span className="text-gray-500">注册资本(万元): </span><span className="text-gray-900">100万元</span></div>
@@ -167,7 +169,7 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
                          <div><span className="text-gray-500">所属行业: </span><span className="text-gray-900">{merchant.category1 || '餐饮'}</span></div>
                          <div><span className="text-gray-500">所属区域: </span><span className="text-gray-900">{merchant.merchantRegion || '河南省-洛阳市-洛龙区'}</span></div>
                          <div><span className="text-gray-500">实际经营地址: </span><span className="text-gray-900">{merchant.actualAddress || '河南省洛阳市洛龙区龙门大道88号'}</span></div>
-                         <div><span className="text-gray-500">公司规模: </span><span className="text-gray-900">0-50人</span></div>
+                         <div><span className="text-gray-500">公司规模: </span><span className="text-gray-900">{merchant.companyScale || '0-50人'}</span></div>
                          <div><span className="text-gray-500">联系邮箱: </span><span className="text-gray-900">merchant@dxcl.com</span></div>
                        </div>
                     </div>
@@ -178,7 +180,7 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
                        <div className="grid grid-cols-3 gap-6 text-sm">
                          <div><span className="text-gray-500">法人姓名: </span><span className="text-gray-900">{maskName(merchant.legalPerson || merchant.contactPerson || '')}</span></div>
                          <div><span className="text-gray-500">法人身份证号: </span><span className="text-gray-900">{maskSensitive('410101199001011234')}</span></div>
-                         <div><span className="text-gray-500">证件有效期: </span><span className="text-gray-900">2023-01-01 - 长期</span></div>
+                         <div><span className="text-gray-500">证件有效期: </span><span className="text-gray-900">{(merchant.idCardExpiry || '2023-01-01 ~ 长期').replace(/\s*[-至~—]+\s*/g, ' ~ ')}</span></div>
                          <div><span className="text-gray-500">法人手机号: </span><span className="text-gray-900">{merchant.contactPhone ? merchant.contactPhone.substring(0, 3) + '****' + merchant.contactPhone.substring(7) : '136****0301'}</span></div>
                          <div className="col-span-3">
                             <span className="text-gray-500 mb-2 block">法人身份证:</span>
@@ -207,7 +209,7 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
                          <div><span className="text-gray-500">注册名称: </span><span className="text-gray-900">{merchant.operatingName}</span></div>
                          <div><span className="text-gray-500">统一社会信用代码: </span><span className="text-gray-900">{maskSensitive('123456789012345678')}</span></div>
                          <div><span className="text-gray-500">营业执照法人: </span><span className="text-gray-900">{maskName(merchant.legalPerson || '')}</span></div>
-                         <div><span className="text-gray-500">有效期: </span><span className="text-gray-900">2023-01-01 - 长期</span></div>
+                         <div><span className="text-gray-500">有效期: </span><span className="text-gray-900">{(merchant.licenseExpiry || '2023-01-01 ~ 长期').replace(/\s*[-至~—]+\s*/g, ' ~ ')}</span></div>
                          <div><span className="text-gray-500">注册资本: </span><span className="text-gray-900">100万</span></div>
                          <div><span className="text-gray-500">注册地址: </span><span className="text-gray-900">测试地址测试地址测试地址</span></div>
                         <div className="col-span-3">

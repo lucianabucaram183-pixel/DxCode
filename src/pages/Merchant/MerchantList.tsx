@@ -6,6 +6,7 @@ import MultiSelect from '../../components/ui/MultiSelect';
 import M3Select from '../../components/ui/M3Select';
 import MerchantDetailModal from '../../components/merchant/MerchantDetailModal';
 import MerchantBasicInfoChangeModal from '../../components/merchant/MerchantBasicInfoChangeModal';
+import UpdateHuaxiaSubMerchantModal from '../../components/merchant/UpdateHuaxiaSubMerchantModal';
 import CsvImportModal from '../../components/merchant/CsvImportModal';
 import ImportChannelSelectModal, { ImportChannelType } from '../../components/merchant/ImportChannelSelectModal';
 import HuaxiaGtCsvImportModal from '../../components/merchant/HuaxiaGtCsvImportModal';
@@ -47,6 +48,7 @@ export interface Merchant {
   teamName?: string;
   signupActivity?: string; // 报名活动
   deviceInfo?: string; // 设备信息
+  qrCodeId?: string; // 二维码ID / 设备SN
   /** 审核/覆盖操作审计记录（只写不展示，为将来审计留底） */
   auditRecords?: { time: string; content: string; operator: string }[];
   // ===== 商户基本信息变更弹窗扩展字段 =====
@@ -77,6 +79,8 @@ export interface Merchant {
   idAddress?: string;
   needCard?: boolean; // 是否需要开卡，false 时结算信息只显示一行
   settlementCardImg?: string; // 结算卡照片
+  idCardExpiry?: string; // 证件有效期
+  companyScale?: string; // 公司规模
 }
 
 export const MOCK_MERCHANTS: Merchant[] = [
@@ -181,6 +185,8 @@ export const MOCK_MERCHANTS: Merchant[] = [
   { id: '304', createTime: '2026-08-06 09:00:00', merchantName: '长沙市岳麓区湘味轩餐饮店', merchantAbbr: 'S304', merchantType: '个体户', operatingName: '湘味轩餐饮店', contactPerson: '刘湘味', contactPhone: '13800000304', aggregatedMerchantId: '9182736450918304', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13800000304', channel: '华夏自收单-GT', auditStatus: '终审中', thirdPartyMerchantId: '', alipayMerchantId: '', wechatMerchantId: '', unionpayMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '刘湘味', businessLicense: '91430104MA4PAKXH08', category1: '餐饮', category2: '正餐餐饮', merchantRegion: '湖南省-长沙市-岳麓区', actualAddress: '湖南省长沙市岳麓区麓谷大道66号', registeredAddress: '湖南省长沙市岳麓区麓谷大道66号一层', branchName: '华夏银行长沙分行营业部', accountNumber: '6217003800004567890', deviceInfo: '碰一下云音箱' },
   { id: '305', createTime: '2026-08-06 09:15:00', merchantName: '郑州市金水区豫丰隆百货商行', merchantAbbr: 'S305', merchantType: '个体户', operatingName: '豫丰隆百货', contactPerson: '王豫丰', contactPhone: '13800000305', aggregatedMerchantId: '8374609751838305', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13800000305', channel: '华夏自收单-GT', auditStatus: '审核驳回', thirdPartyMerchantId: '', alipayMerchantId: '', wechatMerchantId: '', unionpayMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '王豫丰', businessLicense: '91410105MA3XBJXJ09', category1: '零售', category2: '综合百货', merchantRegion: '河南省-郑州市-金水区', actualAddress: '河南省郑州市金水区花园路88号', registeredAddress: '河南省郑州市金水区花园路88号首层', branchName: '华夏银行郑州金水支行', accountNumber: '6217003800005678901', deviceInfo: '扫码王' },
   { id: '306', createTime: '2026-08-06 09:30:00', merchantName: '昆明市五华区滇味食品商贸有限公司', merchantAbbr: 'S306', merchantType: '个体户', operatingName: '滇味食品商贸', contactPerson: '杨滇味', contactPhone: '13800000306', aggregatedMerchantId: '1928374650198306', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13800000306', channel: '华夏自收单-GT', auditStatus: '终审中', thirdPartyMerchantId: '', alipayMerchantId: '', wechatMerchantId: '', unionpayMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '杨滇味', businessLicense: '91530102MA6XYZ8888', category1: '零售', category2: '食品饮料', merchantRegion: '云南省-昆明市-五华区', actualAddress: '云南省昆明市五华区人民中路168号', registeredAddress: '云南省昆明市五华区人民中路168号二层', branchName: '华夏银行昆明五华支行', accountNumber: '6217003800006789012', deviceInfo: '碰一下云音箱' },
+  // 华夏自收单-GT 审核通过商户（便于即刻体验变更基础信息与更新商户号功能）
+  { id: '307', createTime: '2026-08-07 10:00:00', merchantName: '洛阳市洛龙区盛唐文旅商行', merchantAbbr: 'S307', merchantType: '个体户', operatingName: '盛唐文旅商行', contactPerson: '李盛唐', contactPhone: '13800000307', aggregatedMerchantId: '9182736450918307', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13800000307', channel: '华夏自收单-GT', auditStatus: '审核通过', thirdPartyMerchantId: 'GT8800000307', alipayMerchantId: '20888800000307', wechatMerchantId: 'wx_gt_307', unionpayMerchantId: '802000000307', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-08-07 10:30:00', wechatPush: '绑定', legalPerson: '李盛唐', businessLicense: '91410300MA45HX0101', category1: '餐饮', category2: '正餐餐饮', merchantRegion: '河南省-洛阳市-洛龙区', actualAddress: '河南省洛阳市洛龙区开元大道101号', registeredAddress: '河南省洛阳市洛龙区开元大道101号一层', branchName: '华夏银行洛阳分行营业部', accountNumber: '6217003800001234567', deviceInfo: '碰一下云音箱' },
 ];
 
 /** 城市 -> 省份/区域 映射（用于商户基本信息变更弹窗的地址类字段填充） */
@@ -293,13 +299,14 @@ function inferCategory(name: string): { category1: string; category2: string } {
  * - 注册名称 = 商户名称、开户人 = 联系人、预留电话 = 联系人电话、账号类型 = 既有账号类型、入网时间 = 创建时间
  */
 function buildMerchantDetailFields(m: Merchant, i: number) {
-  const city = Object.keys(CITY_REGION_MAP).find((c) => m.merchantName.includes(c)) || '北京';
+  const mName = String(m?.merchantName || '');
+  const city = Object.keys(CITY_REGION_MAP).find((c) => mName.includes(c)) || '北京';
   const { province, region } = CITY_REGION_MAP[city];
   const street = STREETS[i % STREETS.length];
   const streetNo = STREET_NOS[i % STREET_NOS.length];
   const addr = `${province}${region}${street}${streetNo}`;
   const regionName = `${province}${city}`;
-  const { category1, category2 } = inferCategory(m.merchantName);
+  const { category1, category2 } = inferCategory(mName);
   const year = 1970 + (i % 30);
   const month = String((i % 12) + 1).padStart(2, '0');
   const day = String((i % 28) + 1).padStart(2, '0');
@@ -320,7 +327,9 @@ function buildMerchantDetailFields(m: Merchant, i: number) {
     registeredAddress: m.registeredAddress ?? addr,
     merchantRegion: m.merchantRegion ?? regionName,
     actualAddress: m.actualAddress ?? addr,
-    licenseExpiry: m.licenseExpiry ?? '2036-12-31',
+    licenseExpiry: m.licenseExpiry ?? '2023-01-01 ~ 长期',
+    idCardExpiry: m.idCardExpiry ?? '2023-01-01 ~ 2043-01-01',
+    companyScale: m.companyScale ?? '0-50人',
     bankName: m.bankName ?? bankName,
     unionPayCode: m.unionPayCode ?? `105${String(5000 + i * 31).padStart(8, '0')}`,
     branchName: m.branchName ?? `${bankName}${city}${region}支行`,
@@ -574,6 +583,7 @@ export default function MerchantList() {
   const [rowAuditModal, setRowAuditModal] = useState<{ merchant: Merchant; reason: string } | null>(null);
   const [changeModal, setChangeModal] = useState<Merchant | null>(null);
   const [editMerchant, setEditMerchant] = useState<Merchant | null>(null);
+  const [updateSubMerchantModal, setUpdateSubMerchantModal] = useState<Merchant | null>(null);
   const [signupActivityModal, setSignupActivityModal] = useState<Merchant | null>(null);
   const [signupActivityForm, setSignupActivityForm] = useState<string>('');
   const [signupActivityError, setSignupActivityError] = useState<string>('');
@@ -581,6 +591,60 @@ export default function MerchantList() {
   const [updatingThirdPartyId, setUpdatingThirdPartyId] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const { hasButton } = usePermission();
+
+  const handleSaveSubMerchantIds = (
+    target: Merchant,
+    wechatId: string,
+    alipayId: string,
+    unionpayId: string
+  ) => {
+    const oldWechat = (target.wechatMerchantId || '').trim();
+    const oldAlipay = (target.alipayMerchantId || '').trim();
+    const oldUnionpay = (target.unionpayMerchantId || target.thirdPartyMerchantId || '').trim();
+
+    const changes: { field: string; oldValue: string; newValue: string }[] = [];
+    if (oldWechat !== wechatId) {
+      changes.push({ field: '微信子商户号', oldValue: oldWechat || '—', newValue: wechatId || '—' });
+    }
+    if (oldAlipay !== alipayId) {
+      changes.push({ field: '支付宝子商户号', oldValue: oldAlipay || '—', newValue: alipayId || '—' });
+    }
+    if (oldUnionpay !== unionpayId) {
+      changes.push({ field: '云闪付子商户号', oldValue: oldUnionpay || '—', newValue: unionpayId || '—' });
+    }
+
+    const updated: Merchant = {
+      ...target,
+      wechatMerchantId: wechatId,
+      alipayMerchantId: alipayId,
+      unionpayMerchantId: unionpayId,
+      thirdPartyMerchantId: unionpayId || target.thirdPartyMerchantId,
+    };
+
+    saveMerchantOverride(updated as unknown as { id: string } & Record<string, unknown>);
+    appendStatusUpdateRecord({
+      id: `${Date.now()}-${target.id}`,
+      merchantId: target.aggregatedMerchantId,
+      merchantName: target.merchantName,
+      operatingName: target.operatingName,
+      merchantNature: target.merchantNature,
+      contactPerson: target.contactPerson,
+      contactPhone: target.contactPhone,
+      aggregatedMerchantId: target.aggregatedMerchantId,
+      thirdPartyMerchantId: updated.thirdPartyMerchantId,
+      channel: target.channel,
+      auditStatus: target.auditStatus,
+      merchantStatus: target.merchantStatus,
+      operationType: '商户号变更',
+      operator,
+      operationTime: nowStr(),
+      changes,
+    });
+
+    setMerchants((prev) => prev.map((m) => (m.id === target.id ? updated : m)));
+    setUpdateSubMerchantModal(null);
+    showToast(`商户「${target.merchantName}」子商户号已更新成功！`, 'success');
+  };
 
   const handleStatusChange = (id: string, newMerchantStatus: string, newTransactionStatus: string) => {
     const target = merchants.find(m => m.id === id);
@@ -878,10 +942,24 @@ export default function MerchantList() {
           id: `${item.id}-${Date.now()}`,
           merchantId: item.aggregatedMerchantId,
           merchantName: item.merchantName,
+          operatingName: item.operatingName,
+          merchantNature: item.merchantNature,
+          contactPerson: item.contactPerson,
+          contactPhone: item.contactPhone,
+          aggregatedMerchantId: item.aggregatedMerchantId,
           thirdPartyMerchantId: res.merchantId,
-          operationType: '审核状态变更记录',
+          channel: item.channel,
+          auditStatus: item.auditStatus,
+          merchantStatus: item.merchantStatus,
+          operationType: '商户号变更',
           operator,
           operationTime: nowStr(),
+          changes: [
+            { field: '三方商户号', oldValue: item.thirdPartyMerchantId || '—', newValue: res.merchantId as string },
+            { field: '微信子商户号', oldValue: item.wechatMerchantId || '—', newValue: updatedWechat },
+            { field: '支付宝子商户号', oldValue: item.alipayMerchantId || '—', newValue: updatedAlipay },
+            { field: '银联商户号', oldValue: item.unionpayMerchantId || '—', newValue: updatedUnionpay },
+          ],
         });
         showToast(`商户「${item.merchantName}」的三方商户号已更新为「${res.merchantId}」。`, 'success');
       } else {
@@ -1431,7 +1509,7 @@ export default function MerchantList() {
                                 )}
                                 {item.auditStatus.trim() === '终审中' && (
                                   <>
-                                    {item.channel?.trim() === '兴业自收单' && (
+                                    {(item.channel?.trim() === '兴业自收单' || item.channel?.trim() === '华夏自收单-GT') && (
                                       <button
                                         onClick={() => {
                                           setRowAuditModal({ merchant: item, reason: '' });
@@ -1496,6 +1574,17 @@ export default function MerchantList() {
                                     >
                                       开启D0交易
                                     </button>
+                                    {item.channel?.trim() === '华夏自收单-GT' && (
+                                      <button
+                                        onClick={() => {
+                                          setUpdateSubMerchantModal(item);
+                                          setOpenMenuId(null);
+                                        }}
+                                        className="w-full px-4 py-2 hover:bg-gray-50 text-blue-600 text-sm text-left border-b border-gray-100 font-medium"
+                                      >
+                                        更新商户号
+                                      </button>
+                                    )}
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">更新三方资料</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">发起终端绑定</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">同步终端状态</button>
@@ -1608,6 +1697,15 @@ export default function MerchantList() {
             }}
           />
         )}
+        {updateSubMerchantModal && (
+          <UpdateHuaxiaSubMerchantModal
+            merchant={updateSubMerchantModal}
+            onClose={() => setUpdateSubMerchantModal(null)}
+            onSave={(wechatId, alipayId, unionpayId) => {
+              handleSaveSubMerchantIds(updateSubMerchantModal, wechatId, alipayId, unionpayId);
+            }}
+          />
+        )}
         <CsvImportModal
           open={csvImportOpen}
           onClose={() => setCsvImportOpen(false)}
@@ -1710,7 +1808,7 @@ export default function MerchantList() {
                 contactPhone: u.contactPhone,
                 aggregatedMerchantId: u.aggregatedMerchantId,
                 channel: u.channel,
-                operationType: '华夏GT三方信息覆盖与国通报备',
+                operationType: '三方商户信息覆盖',
                 operator,
                 operationTime: nowStr(),
                 changes,

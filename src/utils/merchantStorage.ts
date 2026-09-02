@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 商户操作记录与修改数据持久化工具函数
  */
 
@@ -52,7 +52,28 @@ export function readStatusUpdateRecords(): StatusUpdateRecord[] {
     const raw = localStorage.getItem(STATUS_RECORDS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    const records: StatusUpdateRecord[] = Array.isArray(parsed) ? parsed : [];
+    // 兼容迁移：旧类型统一为「三方商户信息覆盖」或「商户号变更」
+    return records.map((r) => {
+      if (
+        r.operationType === '华夏GT三方信息覆盖与国通报备' ||
+        r.operationType === '华夏GT三方信息覆盖与国通通道报备'
+      ) {
+        return { ...r, operationType: '三方商户信息覆盖', optType: '三方商户信息覆盖' };
+      }
+      if (r.operationType === '更新商户号' || r.operationType === '更新三方商户号') {
+        return { ...r, operationType: '商户号变更', optType: '商户号变更' };
+      }
+      if (
+        r.operationType === '审核状态变更记录' &&
+        r.changes &&
+        r.changes.length > 0 &&
+        r.changes.every((c) => c.field.includes('商户号'))
+      ) {
+        return { ...r, operationType: '商户号变更', optType: '商户号变更' };
+      }
+      return r;
+    });
   } catch (e) {
     console.error('Failed to read status update records from localStorage', e);
     return [];
