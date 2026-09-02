@@ -53,7 +53,16 @@ export function getZhengzhouBankData(code: string): CompareData {
   return derive(code, 'ZZ');
 }
 
-/** 兴业银行总行数据（简称 兴业总行） */
-export function getHeadOfficeBankData(code: string): CompareData {
+/** 兴业银行总行数据（简称 兴业总行）
+ *
+ * 说明：实际业务中约 90% 的商户在总行侧查询不到对应记录（依据三方商户号调取时无匹配），
+ * 此处通过 hash 模拟该比例：h % 10 < 9 时返回 null 表示「查不到」。
+ * 真实环境应替换为兴业银行总行的实际 API 调用。
+ */
+export function getHeadOfficeBankData(code: string): CompareData | null {
+  const safeCode = String(code || '9100000000000000').trim() || '9100000000000000';
+  const h = [...safeCode].reduce((a, c) => a + c.charCodeAt(0), 0);
+  // 约 90% 场景下总行查不到该商户
+  if (h % 10 < 9) return null;
   return derive(code, 'HO');
 }

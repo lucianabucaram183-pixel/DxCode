@@ -26,18 +26,24 @@ interface XingyeRow extends Merchant {
 
 const str = (v: unknown) => (v == null ? '' : String(v));
 
-/** 统一社会信用代码兜底：缺失时按 id 兜底，确保能派生银行侧数据 */
-function resolveLicense(m: XingyeRow): string {
-  const lic = m?.businessLicense ? String(m.businessLicense).trim() : '';
-  return lic || `91${String(m?.id || '0').padStart(16, '0')}`;
+/** 以郑分回传的三方商户号作为检索键（缺失时按 id 兜底） */
+function resolveThirdPartyNo(m: XingyeRow): string {
+  const no = m?.thirdPartyMerchantId ? String(m.thirdPartyMerchantId).trim() : '';
+  return no || `88${String(m?.id || '0').padStart(16, '0')}`;
 }
 
-/** 依据统一社会信用代码，从郑分与总行两侧调取数据并生成比对快照 */
+/** 依据郑分回传的三方商户号，从郑分与总行两侧调取数据并生成比对快照
+ *
+ * 业务链路：商户在总行入网后生成正确的三方商户号，郑州分行手动填写并传回系统；
+ * 系统拿郑分填写的三方商户号去总行调取数据，与郑分侧回传数据比对。
+ * 郑分手动填写有填错几率：填错的三方商户号大几率在总行查不到（找不到商户），
+ * 小几率恰好是另一个商户的三方商户号（显示错误的商户名称）。
+ */
 function buildBankCompare(m: XingyeRow): BankCompare {
   try {
-    const code = resolveLicense(m);
-    const zz = getZhengzhouBankData(code);
-    const ho = getHeadOfficeBankData(code);
+    const no = resolveThirdPartyNo(m);
+    const zz = getZhengzhouBankData(no);
+    const ho = getHeadOfficeBankData(no);
     return {
       zzMerchantName: zz?.merchantName || '',
       zzThirdPartyNo: zz?.thirdPartyMerchantNo || '',
@@ -75,14 +81,16 @@ function nowStr(): string {
 }
 
 /**
- * 校验结果：展示本次比对出的不一致项（如「商户名称」「三方商户号」），
- * 多项时以「、」连接；若郑分/总行任意一侧数据缺失（查不到该商户），则显示「找不到商户」。
+ * 校验结果：本表仅收录「郑分与总行比对不一致」的商户，故列表中的商户均为不一致者。
+ * - 表头「商户名称」为郑分侧回传覆盖后的值；校验结果展示与表头对比出「错误的商户名称」，即总行侧商户名称；
+ * - 若郑分/总行任意一侧数据缺失（查不到该商户），则显示「找不到商户」（实际数据占比约 90%）。
  */
 export function computeVerifyResult(m: XingyeRow): string {
   if (!m.bank) return '找不到商户';
   const types = computeAnomalyTypes(m);
   if (types.length === 0) return '找不到商户';
-  return types.join('、');
+  const name = str(m.bank.hoMerchantName);
+  return name || '找不到商户';
 }
 
 function exportRowsCsv(rows: XingyeRow[]) {
@@ -315,9 +323,15 @@ function MerchantXingyeAnomalyPageContent() {
                       <Td>{m.thirdPartyMerchantId || '—'}</Td>
                       <Td>{m.verifyTime || '—'}</Td>
                       <Td>
-                        <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border whitespace-nowrap bg-orange-50 text-orange-600 border-orange-200">
-                          {computeVerifyResult(m)}
-                        </span>
+                        {(() => {
+                          const res = computeVerifyResult(m);
+                          const isNotFound = res === '找不到商户';
+                          return (
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border whitespace-nowrap ${isNotFound ? 'bg-gray-100 text-gray-500 border-gray-300' : 'bg-orange-50 text-orange-600 border-orange-200'}`}>
+                              {res}
+                            </span>
+                          );
+                        })()}
                       </Td>
                     </tr>
                   ))
