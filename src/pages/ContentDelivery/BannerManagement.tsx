@@ -394,9 +394,9 @@ export default function BannerManagement() {
   });
 
   return (
-    <div className="p-6 bg-slate-50 min-h-screen">
+    <div className="space-y-6">
       {/* Page Title */}
-      <div className="mb-6">
+      <div>
         <h1 className="text-2xl font-bold text-gray-900 tracking-tight">banner管理</h1>
         <p className="text-gray-500 text-xs mt-1">管理内容投放到应用及各终端的 Banner 图，设置优先级和生效地区范围。</p>
       </div>

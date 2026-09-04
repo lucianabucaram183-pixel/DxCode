@@ -1018,7 +1018,7 @@ export default function MerchantList() {
   };
 
   return (
-    <div className="p-4 space-y-4 bg-gray-50 min-h-screen">
+    <div className="space-y-4">
       {/* Toast 提示 */}
       {toastMsg && (
         <div className="fixed top-20 right-8 z-[200] animate-in fade-in slide-in-from-top-4 duration-200">

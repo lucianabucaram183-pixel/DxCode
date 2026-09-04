@@ -154,8 +154,8 @@ export default function UnifiedMerchantConfig() {
   );
 
   return (
-    <div className="p-6">
-      <h1 className="text-2xl font-bold mb-6">统一商户配置</h1>
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold">统一商户配置</h1>
       <div className="flex gap-4 border-b">
         {(['duoxin', 'wechat'] as const).map(tab => (
             <button 

@@ -68,7 +68,7 @@ export default function ChannelAccess() {
   const filteredChannels = channels.filter(c => c.name.includes(searchTerm));
 
   return (
-    <div className="p-4 space-y-4 bg-gray-50 min-h-screen">
+    <div className="space-y-4">
       <h1 className="text-lg font-bold text-gray-800">押金通道配置</h1>
       <div className="bg-blue-50 text-blue-700 p-4 mb-4 rounded text-sm border border-blue-100">
         仅配置的押金通道才能参与押金收款轮询。

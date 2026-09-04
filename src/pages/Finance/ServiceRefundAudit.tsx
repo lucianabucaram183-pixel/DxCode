@@ -423,7 +423,7 @@ export default function ServiceRefundAudit() {
   };
 
   return (
-    <div className="p-6 space-y-5 text-xs">
+    <div className="space-y-5 text-xs">
       {/* Toast 提示 */}
       {toastMsg && (
         <div

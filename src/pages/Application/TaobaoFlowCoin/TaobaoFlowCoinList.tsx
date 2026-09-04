@@ -58,7 +58,7 @@ export default function TaobaoFlowCoinList() {
   };
 
   return (
-    <div className="p-6 space-y-6 bg-slate-50/50 dark:bg-zinc-950 min-h-screen font-sans transition-colors duration-200 text-left">
+    <div className="space-y-6 font-sans transition-colors duration-200 text-left">
       
       {/* Filters */}
       <div className="bg-white dark:bg-zinc-900 p-6 rounded-[24px] border border-gray-100 dark:border-zinc-800/85 shadow-sm transition-all duration-200">

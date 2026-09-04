@@ -344,7 +344,7 @@ const TeamManagement: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: '16px' }}>
+    <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <Title level={4} style={{ margin: 0 }}>组织架构管理</Title>
         <Button

@@ -984,7 +984,7 @@ export default function BankPoliciesPage() {
   };
 
   return (
-    <div className="p-6 space-y-5 relative">
+    <div className="space-y-5 relative">
       {/* Toast */}
       {toastMsg && (
         <div

@@ -56,7 +56,7 @@ export default function DepositModeConfig() {
   };
 
   return (
-    <div className="p-6 space-y-6 bg-white min-h-screen">
+    <div className="space-y-6">
       <div className="space-y-6">
         <h1 className="text-2xl font-bold text-gray-900">全局模式设置</h1>
         {statusMessage && <div className="mb-4 p-4 bg-green-50 text-green-700 rounded-2xl text-sm border border-green-200">{statusMessage}</div>}
