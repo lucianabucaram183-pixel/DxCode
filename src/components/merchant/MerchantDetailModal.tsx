@@ -17,7 +17,7 @@ export interface Merchant {
   merchantNature: string;
   accountType: string;
   qrCodeId: string;
-  deviceType: string;
+  deviceTypes?: string[]; // 设备类型列表（支持多设备）
   deviceInfo?: string;
   duoxinbaoAccount: string;
   auditStatus: string;
@@ -451,14 +451,24 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
                </div>
              )
            )}
-           {activeTab === 'device' && (
-             isGuotong || isYisheng ? (
+           {activeTab === 'device' && (() => {
+             const devices = (merchant.deviceTypes && merchant.deviceTypes.length > 0)
+               ? merchant.deviceTypes.map((type, idx) => ({
+                   type,
+                   sn: merchant.qrCodeId || `SN1000000${idx + 1}`,
+                   hasFee: '是',
+                   feeTime: merchant.onboardingTime || '2026-05-01',
+                 }))
+               : (isGuotong || isYisheng
+                   ? [
+                       { type: '扫码王', sn: 'SN10000001', hasFee: '是', feeTime: '2026-05-01' },
+                       { type: '碰一下', sn: 'SN10000002', hasFee: '是', feeTime: '2026-05-02' },
+                       { type: '云音箱', sn: 'SN10000003', hasFee: '否', feeTime: '-' },
+                     ]
+                   : [{ type: merchant.deviceInfo || '-', sn: merchant.qrCodeId || '1234567890', hasFee: '是', feeTime: '2026-05-01' }]);
+             return (
                <div className="space-y-3">
-                 {[
-                   { type: '扫码王', sn: 'SN10000001', hasFee: '是', feeTime: '2026-05-01' },
-                   { type: '碰一下', sn: 'SN10000002', hasFee: '是', feeTime: '2026-05-02' },
-                   { type: '云音箱', sn: 'SN10000003', hasFee: '否', feeTime: '-' },
-                 ].map((device, idx) => (
+                 {devices.map((device, idx) => (
                    <div key={idx} className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm text-sm text-gray-600">
                      <div className="grid grid-cols-4 gap-4">
                        <div><span className="text-gray-500">设备类型: </span><span className="text-gray-900 font-medium">{device.type}</span></div>
@@ -469,19 +479,8 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
                    </div>
                  ))}
                </div>
-             ) : (
-               <div className="space-y-3">
-                 <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm text-sm text-gray-600">
-                   <div className="grid grid-cols-4 gap-4">
-                     <div><span className="text-gray-500">设备类型: </span><span className="text-gray-900 font-medium">{merchant.deviceInfo || '-'}</span></div>
-                     <div><span className="text-gray-500">设备SN: </span><span className="text-gray-900">{merchant.qrCodeId || '1234567890'}</span></div>
-                     <div><span className="text-gray-500">是否缴纳服务费: </span><span className="text-gray-900">是</span></div>
-                     <div><span className="text-gray-500">设备开通时间: </span><span className="text-gray-900">2026-05-01</span></div>
-                   </div>
-                 </div>
-               </div>
-             )
-           )}
+             );
+           })()}
            {activeTab === 'attachment' && (
              isHuaxiaGT ? (
                <div className="grid grid-cols-4 gap-4">

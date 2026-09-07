@@ -49,6 +49,7 @@ export interface Merchant {
   signupActivity?: string; // 报名活动
   deviceInfo?: string; // 设备信息
   qrCodeId?: string; // 二维码ID / 设备SN
+  deviceTypes?: string[]; // 设备类型列表（支持多设备，用于商户列表筛选）
   /** 审核/覆盖操作审计记录（只写不展示，为将来审计留底） */
   auditRecords?: { time: string; content: string; operator: string }[];
   // ===== 商户基本信息变更弹窗扩展字段 =====
@@ -435,6 +436,23 @@ const SETTLEMENT_TYPE_OPTIONS = [
 
 const SETTLEMENT_TYPES = ['T1', 'D1', 'D0'] as const;
 
+const DEVICE_TYPE_FILTER_OPTIONS = [
+  { value: '全部', label: '全部' },
+  { value: '哆鑫宝碰码牌', label: '哆鑫宝碰码牌' },
+  { value: '华智融云打印机', label: '华智融云打印机' },
+  { value: '哆鑫宝-大趋打印机', label: '哆鑫宝-大趋打印机' },
+  { value: '18码牌', label: '18码牌' },
+  { value: '碰一下云音箱', label: '碰一下云音箱' },
+  { value: '插件', label: '插件' },
+  { value: '碰一下', label: '碰一下' },
+  { value: '扫码王', label: '扫码王' },
+  { value: '纯码牌', label: '纯码牌' },
+  { value: '华智融云音箱', label: '华智融云音箱' },
+  { value: '无设备', label: '无设备' },
+];
+
+const DEVICE_TYPE_VALUES = DEVICE_TYPE_FILTER_OPTIONS.slice(1).map(o => o.value);
+
 function ModifyPhoneModal({ merchant, onClose }: { merchant: Merchant, onClose: () => void }) {
   const [newPhone, setNewPhone] = useState('');
   const [loading, setLoading] = useState(false);
@@ -529,6 +547,16 @@ export default function MerchantList() {
         salesPersonAccount: m.salesPersonAccount || `13500000${String((i % 10) + 1).padStart(2, '0')}`,
         teamName: m.teamName || `团队${Math.floor(i / 6) + 1}`,
         settlementType: m.settlementType || SETTLEMENT_TYPES[i % 3],
+        deviceTypes: m.deviceTypes || (() => {
+          // 约每 11 个商户有 1 个无设备；其余随机绑定 1~3 种设备，用于演示"包含"筛选
+          if (i % 11 === 10) return [];
+          const count = (i % 3) + 1;
+          const picked = new Set<string>();
+          for (let k = 0; k < count; k++) {
+            picked.add(DEVICE_TYPE_VALUES[(i * 3 + k) % DEVICE_TYPE_VALUES.length]);
+          }
+          return Array.from(picked);
+        })(),
       }))
     );
   const [merchants, setMerchants] = useState<Merchant[]>(buildMerchants);
@@ -553,6 +581,7 @@ export default function MerchantList() {
     salesPerson: '',
     teamName: ['全部'],
     settlementType: '全部',
+    deviceType: '全部',
   });
 
   const [currentPage, setCurrentPage] = useState(1);
@@ -772,9 +801,10 @@ export default function MerchantList() {
       salesPerson: '',
       teamName: ['全部'],
       settlementType: '全部',
-    });
-    setCurrentPage(1);
-  };
+      deviceType: '全部',
+      });
+      setCurrentPage(1);
+      };
 
   const filteredData = useMemo(() => {
     return merchants.filter(item => {
@@ -822,6 +852,15 @@ export default function MerchantList() {
       if (filters.onboardingDateEnd && item.onboardingTime > filters.onboardingDateEnd) return false;
 
       if (filters.settlementType !== '全部' && item.settlementType !== filters.settlementType) return false;
+
+      if (filters.deviceType !== '全部') {
+        const itemDeviceTypes = item.deviceTypes || [];
+        if (filters.deviceType === '无设备') {
+          if (itemDeviceTypes.length > 0) return false;
+        } else if (!itemDeviceTypes.includes(filters.deviceType)) {
+          return false;
+        }
+      }
 
       return true;
     });
@@ -1171,6 +1210,19 @@ export default function MerchantList() {
               onChange={(e) => handleFilterChange('duoxinbaoAccount', e.target.value)}
               className="flex-1 px-3 py-2 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all font-medium placeholder:text-slate-400 placeholder:font-normal"
             />
+          </div>
+
+          <div className="flex items-center gap-2">
+            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">设备类型:</label>
+            <div className="flex-1 min-w-0">
+              <M3Select 
+                value={filters.deviceType}
+                onChange={(val) => handleFilterChange('deviceType', val)}
+                options={DEVICE_TYPE_FILTER_OPTIONS}
+                placeholder="选择设备类型"
+                searchable={false}
+              />
+            </div>
           </div>
 
           <div className="flex items-center gap-2">
