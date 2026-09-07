@@ -177,26 +177,25 @@ export const menuItems: MenuItem[] = [
       { path: '/inventory/inbound-audit', name: '入库审核', icon: ClipboardCheck },
     ]
   },
-  { 
-    path: '/market-product', 
-    name: '市场产品', 
-    icon: ShoppingBag,
+  {
+    path: '/business-service',
+    name: '经营服务',
+    icon: Store,
     children: [
-      { path: '/product', name: '产品管理', icon: Box },
-      { 
-        path: '/value-added', 
-        name: '增值服务', 
-        icon: Sparkles,
-        children: [
-          { path: '/value-added/products', name: '产品配置', icon: Package },
-          { path: '/value-added/applications', name: '用户申请信息', icon: FileText },
-          { path: '/value-added/agent-applications', name: '代运营申请信息', icon: FileText },
-          { path: '/value-added/ads', name: '广告管理', icon: Megaphone },
-          { path: '/value-added/amap-store', name: '高德扫街榜报名管理', icon: Store },
-          { path: '/value-added/taobao-flowcoin', name: '淘宝闪购流量币报名管理', icon: CircleDollarSign },
-        ]
-      },
-      { path: '/market', name: '智慧经营', icon: Store },
+      { path: '/business-service/amap-store', name: '高德扫街榜报名管理', icon: Store },
+      { path: '/business-service/taobao-flowcoin', name: '淘宝闪购流量币报名管理', icon: CircleDollarSign },
+    ]
+  },
+  { 
+    path: '/value-added', 
+    name: '增值服务', 
+    icon: Sparkles,
+    children: [
+      { path: '/value-added/products', name: '产品配置', icon: Package },
+      { path: '/value-added/applications', name: '用户申请信息', icon: FileText },
+      { path: '/value-added/agent-applications', name: '代运营申请信息', icon: FileText },
+      { path: '/value-added/ads', name: '广告管理', icon: Megaphone },
+      { path: '/value-added/zy-loan-intent', name: '中原收单贷客户意向表', icon: Landmark },
     ]
   },
   { 

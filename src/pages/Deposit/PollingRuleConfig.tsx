@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 
 export default function PollingRuleConfig() {
   return (
-    <div className="p-6 flex gap-6 h-screen">
+    <div className="flex gap-6 min-h-[calc(100vh-140px)]">
       <div className="w-64 border rounded p-4">通道树...</div>
       <div className="flex-1 space-y-6">
         <div className="h-48 border rounded p-4">所选通道下已启用的间连商户只读列表</div>

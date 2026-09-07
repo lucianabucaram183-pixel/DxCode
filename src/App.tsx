@@ -28,6 +28,7 @@ import DeviceRecord from './pages/Risk/DeviceRecord';
 import BannerManagement from './pages/ContentDelivery/BannerManagement';
 import AmapStoreList from './pages/Application/AmapStore/AmapStoreList';
 import TaobaoFlowCoinList from './pages/Application/TaobaoFlowCoin/TaobaoFlowCoinList';
+import ZhongyuanLoanIntentPage from './pages/ValueAdded/ZhongyuanLoanIntent/ZhongyuanLoanIntentPage';
 import NetworkEntryStatistics from './pages/DataAnalysis/NetworkEntryStatistics';
 import LockedCustomerStatistics from './pages/DataAnalysis/LockedCustomerStatistics';
 import DeviceActivationData from './pages/DataAnalysis/DeviceActivationData';
@@ -97,7 +98,7 @@ export default function App() {
             <Route path="quota-changes" element={<QuotaChangeRecordsPage />} />
           </Route>
 
-          <Route path="product" element={<Placeholder />} />
+          <Route path="product" element={<Navigate to="/value-added/products" replace />} />
           <Route path="order" element={<Placeholder />} />
           <Route path="merchant">
             <Route index element={<Navigate to="list" replace />} />
@@ -176,6 +177,14 @@ export default function App() {
 
           <Route path="school" element={<Placeholder />} />
           
+          {/* 经营服务 */}
+          <Route path="business-service">
+            <Route index element={<Navigate to="amap-store" replace />} />
+            <Route path="amap-store" element={<AmapStoreList />} />
+            <Route path="taobao-flowcoin" element={<TaobaoFlowCoinList />} />
+          </Route>
+          
+          {/* 增值服务 */}
           <Route path="value-added">
             <Route index element={<Navigate to="products" replace />} />
             <Route path="products" element={<ProductList />} />
@@ -184,11 +193,12 @@ export default function App() {
             <Route path="applications" element={<ApplicationList />} />
             <Route path="agent-applications" element={<AgentApplicationList />} />
             <Route path="ads" element={<Placeholder />} />
-            <Route path="amap-store" element={<AmapStoreList />} />
-            <Route path="taobao-flowcoin" element={<TaobaoFlowCoinList />} />
+            <Route path="amap-store" element={<Navigate to="/business-service/amap-store" replace />} />
+            <Route path="taobao-flowcoin" element={<Navigate to="/business-service/taobao-flowcoin" replace />} />
+            <Route path="zy-loan-intent" element={<ZhongyuanLoanIntentPage />} />
           </Route>
           
-          <Route path="market" element={<Placeholder />} />
+          <Route path="market" element={<Navigate to="/business-service/amap-store" replace />} />
           
           <Route path="content-delivery">
             <Route index element={<Navigate to="banner" replace />} />

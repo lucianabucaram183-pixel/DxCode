@@ -685,6 +685,7 @@ export default function ActivityTagsPage() {
     bankBranches: [],
     isZhongyuanBank: false,
     isNeedAdditionalInfo: true,
+    isPushNotification: false,
     isExportConfig: false,
     exportFields: [],
     merchantTypes: ['个体户', '企业'],
@@ -891,6 +892,7 @@ export default function ActivityTagsPage() {
       settlementCycles: tag.settlementCycles ? [...tag.settlementCycles] : ['T1', 'D1'],
       region: tag.region ? [...tag.region] : [],
       bankBranches: tag.bankBranches ? [...tag.bankBranches] : [],
+      isPushNotification: tag.isPushNotification ?? false,
       customFields: tag.customFields ? tag.customFields.map((f) => ({ ...f })) : [],
     });
     setIsTagModalOpen(true);
@@ -916,7 +918,14 @@ export default function ActivityTagsPage() {
     }
 
     if (editingTag) {
-      updateTag(editingTag.id, tagFormData, currentUserAccount || 'admin');
+      updateTag(
+        editingTag.id,
+        {
+          ...tagFormData,
+          supportedChannel: editingTag.supportedChannel,
+        },
+        currentUserAccount || 'admin'
+      );
       showToast(`活动标签【${tagFormData.tagName}】已成功更新！`, 'success');
     } else {
       addTag(tagFormData, currentUserAccount || 'admin');
@@ -1175,7 +1184,7 @@ export default function ActivityTagsPage() {
   };
 
   return (
-    <div className="p-6 space-y-5 relative text-xs">
+    <div className="space-y-5 relative text-xs">
       {/* 隐藏的图片上传 input */}
       <input
         type="file"
@@ -1948,14 +1957,20 @@ export default function ActivityTagsPage() {
                     />
                   </div>
 
-                  {/* * 适配通道 (MD3 风格单选) */}
+                  {/* * 所属通道 (MD3 风格单选，编辑状态下禁止编辑) */}
                   <div>
                     <label className="block text-slate-700 dark:text-zinc-300 mb-1.5 font-medium">
-                      <span className="text-rose-500 mr-0.5">*</span>适配通道
+                      <span className="text-rose-500 mr-0.5">*</span>所属通道
+                      {editingTag && (
+                        <span className="text-[11px] text-slate-400 font-normal ml-1">
+                          (禁止编辑)
+                        </span>
+                      )}
                     </label>
                     <MD3SingleSelect
                       options={CHANNEL_OPTIONS}
                       value={tagFormData.supportedChannel || '国通'}
+                      disabled={!!editingTag}
                       onChange={(ch) =>
                         setTagFormData((prev) => ({
                           ...prev,
@@ -1964,7 +1979,7 @@ export default function ActivityTagsPage() {
                           bankBranches: ch === '平安自收单' ? prev.bankBranches : [],
                         }))
                       }
-                      placeholder="请选择适配通道"
+                      placeholder="请选择所属通道"
                     />
                   </div>
 
@@ -2049,6 +2064,25 @@ export default function ActivityTagsPage() {
                       <MD3Radio
                         checked={tagFormData.isNeedAdditionalInfo === false}
                         onChange={() => setTagFormData({ ...tagFormData, isNeedAdditionalInfo: false })}
+                        label="否"
+                      />
+                    </div>
+                  </div>
+
+                  {/* 是否推送告知书 (MD3 Radio) */}
+                  <div>
+                    <label className="block text-slate-700 dark:text-zinc-300 mb-2.5 font-medium">
+                      是否推送告知书
+                    </label>
+                    <div className="flex items-center gap-4 pt-0.5">
+                      <MD3Radio
+                        checked={tagFormData.isPushNotification === true}
+                        onChange={() => setTagFormData({ ...tagFormData, isPushNotification: true })}
+                        label="是"
+                      />
+                      <MD3Radio
+                        checked={tagFormData.isPushNotification === false || tagFormData.isPushNotification === undefined}
+                        onChange={() => setTagFormData({ ...tagFormData, isPushNotification: false })}
                         label="否"
                       />
                     </div>
@@ -2555,6 +2589,7 @@ export default function ActivityTagsPage() {
                   />
                   <DetailItem label="是否中原银行活动" yesNo value={detailTarget.isZhongyuanBank} />
                   <DetailItem label="是否需附加信息" yesNo value={detailTarget.isNeedAdditionalInfo} />
+                  <DetailItem label="是否推送告知书" yesNo value={detailTarget.isPushNotification} />
                   <DetailItem label="是否导出字段配置" yesNo value={detailTarget.isExportConfig} />
                   <DetailItem
                     label="导出字段"

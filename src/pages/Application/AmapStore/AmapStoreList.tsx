@@ -246,7 +246,7 @@ export default function AmapStoreList() {
   };
 
   return (
-    <div className="p-6 space-y-6 bg-slate-50/50 dark:bg-zinc-950 min-h-screen font-sans transition-colors duration-200 text-left">
+    <div className="space-y-6 font-sans transition-colors duration-200 text-left">
       
       {/* 4. Breadcrumbs Pathway explicitly displaying chosen menu op        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3">

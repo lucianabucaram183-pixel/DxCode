@@ -1206,7 +1206,7 @@ export const useBankActivityStore = create<BankActivityState>()(
           supportedChannel: tagData.supportedChannel || '国通',
           isZhongyuanBank: Boolean(tagData.isZhongyuanBank),
           is18ActivityTag: Boolean(tagData.is18ActivityTag),
-          isPushNotification: tagData.isPushNotification ?? true,
+          isPushNotification: tagData.isPushNotification ?? false,
           status: 'active',
           creator: operator,
           createdAt: now,

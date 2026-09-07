@@ -111,7 +111,7 @@ export default function MerchantManagement() {
   };
 
   return (
-    <div className="p-6 space-y-6 bg-gray-50 min-h-screen">
+    <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h1 className="text-xl font-bold text-gray-900">间连商户管理</h1>
         <div className="flex gap-3">

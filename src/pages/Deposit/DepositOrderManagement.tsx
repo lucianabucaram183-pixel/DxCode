@@ -2,8 +2,8 @@ import React from 'react';
 
 export default function DepositOrderManagement() {
   return (
-    <div className="p-6">
-      <h1 className="text-2xl font-bold mb-6">押金订单管理</h1>
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold">押金订单管理</h1>
       <div className="mb-4">筛选条件...</div>
       <table className="w-full border text-sm">
         <thead className="bg-gray-50 border-b">

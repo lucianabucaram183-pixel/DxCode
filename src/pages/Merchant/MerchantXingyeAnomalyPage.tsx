@@ -123,15 +123,15 @@ function exportRowsCsv(rows: XingyeRow[]) {
   URL.revokeObjectURL(url);
 }
 
-const inputCls = 'w-full px-3 py-2 rounded-xl border border-gray-200 bg-white text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-400 transition';
+const inputCls = 'w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-sm text-gray-800 dark:text-zinc-200 placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition';
 function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (<div><label className="block text-xs font-medium text-gray-500 mb-1.5">{label}</label>{children}</div>);
+  return (<div><label className="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1.5">{label}</label>{children}</div>);
 }
 function Th({ children }: { children: ReactNode }) {
-  return <th className="px-4 py-3 text-left font-semibold text-gray-600 whitespace-nowrap">{children}</th>;
+  return <th className="px-4 py-3 text-left font-semibold text-gray-600 dark:text-zinc-300 whitespace-nowrap">{children}</th>;
 }
 function Td({ children }: { children: ReactNode }) {
-  return <td className="px-4 py-3 text-gray-700 whitespace-nowrap">{children}</td>;
+  return <td className="px-4 py-3 text-gray-700 dark:text-zinc-300 whitespace-nowrap">{children}</td>;
 }
 
 function MerchantXingyeAnomalyPageContent() {
@@ -253,125 +253,116 @@ function MerchantXingyeAnomalyPageContent() {
   const handleJumpKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') handleJumpPage(); };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="max-w-[1400px] mx-auto px-6 py-8">
-        {/* 筛选区 */}
-        <div className="bg-white rounded-2xl border border-gray-200 p-5 mb-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-x-5 gap-y-4">
-            <Field label="商户名称"><input value={f.merchantName} onChange={(e) => set('merchantName', e.target.value)} placeholder="输入商户名称" className={inputCls} /></Field>
-            <Field label="经营名称"><input value={f.operatingName} onChange={(e) => set('operatingName', e.target.value)} placeholder="输入经营名称" className={inputCls} /></Field>
-            <Field label="商户ID"><input value={f.id} onChange={(e) => set('id', e.target.value)} placeholder="输入商户ID" className={inputCls} /></Field>
-            <Field label="聚合商户号"><input value={f.aggregatedMerchantId} onChange={(e) => set('aggregatedMerchantId', e.target.value)} placeholder="输入聚合商户号" className={inputCls} /></Field>
-            <Field label="法人信息"><input value={f.legalPerson} onChange={(e) => set('legalPerson', e.target.value)} placeholder="输入法人信息" className={inputCls} /></Field>
-            <Field label="业务员账号"><input value={f.salesPersonAccount} onChange={(e) => set('salesPersonAccount', e.target.value)} placeholder="输入业务员账号" className={inputCls} /></Field>
-            <Field label="所属团队"><M3Select value={f.teamName} onChange={(v) => set('teamName', v)} options={teamOptions} placeholder="选择所属团队" searchable={false} /></Field>
-            <Field label="创建时间"><DateRangePicker startDate={f.createStart} endDate={f.createEnd} onChange={(s, e) => { set('createStart', s); set('createEnd', e); }} placeholder="选择创建时间" /></Field>
-            <Field label="校验时间"><DateRangePicker startDate={f.verifyStart} endDate={f.verifyEnd} onChange={(s, e) => { set('verifyStart', s); set('verifyEnd', e); }} placeholder="选择校验时间" /></Field>
-          </div>
-          <div className="flex items-center justify-end gap-3 mt-4">
-            <button onClick={handleSearch} className="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 transition flex items-center gap-2">
-              <Search size={15} /> 筛选
-            </button>
-            <button onClick={reset} className="px-4 py-2 rounded-xl text-sm font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 transition">重置</button>
-          </div>
+    <div className="space-y-4 animate-in fade-in duration-200">
+      {/* 筛选区 */}
+      <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-gray-200/80 dark:border-zinc-800 p-5 shadow-xs">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-x-5 gap-y-4">
+          <Field label="商户名称"><input value={f.merchantName} onChange={(e) => set('merchantName', e.target.value)} placeholder="输入商户名称" className={inputCls} /></Field>
+          <Field label="经营名称"><input value={f.operatingName} onChange={(e) => set('operatingName', e.target.value)} placeholder="输入经营名称" className={inputCls} /></Field>
+          <Field label="商户ID"><input value={f.id} onChange={(e) => set('id', e.target.value)} placeholder="输入商户ID" className={inputCls} /></Field>
+          <Field label="聚合商户号"><input value={f.aggregatedMerchantId} onChange={(e) => set('aggregatedMerchantId', e.target.value)} placeholder="输入聚合商户号" className={inputCls} /></Field>
+          <Field label="法人信息"><input value={f.legalPerson} onChange={(e) => set('legalPerson', e.target.value)} placeholder="输入法人信息" className={inputCls} /></Field>
+          <Field label="业务员账号"><input value={f.salesPersonAccount} onChange={(e) => set('salesPersonAccount', e.target.value)} placeholder="输入业务员账号" className={inputCls} /></Field>
+          <Field label="所属团队"><M3Select value={f.teamName} onChange={(v) => set('teamName', v)} options={teamOptions} placeholder="选择所属团队" searchable={false} /></Field>
+          <Field label="创建时间"><DateRangePicker startDate={f.createStart} endDate={f.createEnd} onChange={(s, e) => { set('createStart', s); set('createEnd', e); }} placeholder="选择创建时间" /></Field>
+          <Field label="校验时间"><DateRangePicker startDate={f.verifyStart} endDate={f.verifyEnd} onChange={(s, e) => { set('verifyStart', s); set('verifyEnd', e); }} placeholder="选择校验时间" /></Field>
+        </div>
+        <div className="flex items-center justify-end gap-3 mt-4">
+          <button onClick={handleSearch} className="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 transition flex items-center gap-2 cursor-pointer shadow-xs">
+            <Search size={15} /> 筛选
+          </button>
+          <button onClick={reset} className="px-4 py-2 rounded-xl text-sm font-semibold text-gray-600 dark:text-zinc-300 bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer">重置</button>
+        </div>
+      </div>
+
+      {/* 列表标题行 */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-baseline gap-2">
+          <h2 className="text-base font-bold text-gray-800 dark:text-zinc-100">校验异常商户数据列表</h2>
+          <span className="text-sm text-gray-400 dark:text-zinc-500">共 {filtered.length} 条</span>
+        </div>
+        <div className="flex items-center gap-3">
+          <button onClick={() => exportRowsCsv(paginated)} disabled={paginated.length === 0} className="border border-gray-300 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800 text-gray-700 dark:text-zinc-200 px-4 py-1.5 rounded-xl text-sm font-semibold transition-colors flex items-center disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-2xs">
+            <Download size={14} className="mr-1.5" />
+            导出数据
+          </button>
+        </div>
+      </div>
+      <p className="flex items-start gap-2 text-sm text-gray-500 dark:text-zinc-400">
+        <Info size={16} className="mt-0.5 shrink-0 text-blue-500" />
+        <span>
+          说明：系统依据三方商户号自动比对兴业银行郑州分行与总行的商户数据，两侧数据不一致时，记录本表中，比对一致时将移出该表。
+        </span>
+      </p>
+
+      {/* 动态表 */}
+      <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-gray-200/80 dark:border-zinc-800 shadow-xs overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="min-w-full text-sm">
+            <thead className="bg-gray-50 dark:bg-zinc-800/60 border-b border-gray-200/80 dark:border-zinc-800">
+              <tr>
+                <Th>商户ID</Th><Th>创建时间</Th><Th>商户名称</Th><Th>经营名称</Th><Th>联系人</Th><Th>联系电话</Th><Th>聚合商户号</Th><Th>业务员信息</Th><Th>所属团队</Th><Th>三方商户号</Th><Th>校验时间</Th><Th>校验结果</Th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100 dark:divide-zinc-800/80">
+              {paginated.length === 0 ? (
+                <tr><td colSpan={12} className="text-center text-sm text-gray-400 dark:text-zinc-500 py-16">暂无符合条件的商户</td></tr>
+              ) : (
+                paginated.map((m) => (
+                  <tr key={m.id} className="hover:bg-orange-50/40 dark:hover:bg-orange-950/20 transition-colors">
+                    <Td>{m.id}</Td>
+                    <Td>{m.createTime}</Td>
+                    <Td>{m.merchantName}</Td>
+                    <Td>{m.operatingName}</Td>
+                    <Td>{m.legalPerson || '—'}</Td>
+                    <Td>{m.contactPhone}</Td>
+                    <Td>{m.aggregatedMerchantId}</Td>
+                    <Td>{m.salesPerson || '—'}</Td>
+                    <Td>{m.teamName || '—'}</Td>
+                    <Td>{m.thirdPartyMerchantId || '—'}</Td>
+                    <Td>{m.verifyTime || '—'}</Td>
+                    <Td>
+                      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border whitespace-nowrap bg-orange-50 text-orange-600 border-orange-200 dark:bg-orange-950/60 dark:text-orange-300 dark:border-orange-800">
+                        {computeVerifyResult(m)}
+                      </span>
+                    </Td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
 
-        {/* 列表标题行 */}
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-baseline gap-2">
-            <h2 className="text-base font-bold text-gray-800">校验异常商户数据列表</h2>
-            <span className="text-sm text-gray-400">共 {filtered.length} 条</span>
-          </div>
-          <div className="flex items-center gap-3">
-            <button onClick={() => exportRowsCsv(paginated)} disabled={paginated.length === 0} className="border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-1.5 rounded text-sm transition-colors flex items-center disabled:opacity-50 disabled:cursor-not-allowed">
-              <Download size={14} className="mr-1.5" />
-              导出数据
-            </button>
-          </div>
-        </div>
-        <p className="mb-3 flex items-start gap-2 text-sm text-gray-400">
-          <Info size={16} className="mt-0.5 shrink-0" />
-          <span>
-            说明：系统依据三方商户号自动比对兴业银行郑州分行与总行的商户数据，两侧数据不一致时，记录本表中，比对一致时将移出该表。
-          </span>
-        </p>
-
-        {/* 动态表 */}
-        <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-sm">
-              <thead className="bg-gray-50">
-                <tr>
-                  <Th>商户ID</Th><Th>创建时间</Th><Th>商户名称</Th><Th>经营名称</Th><Th>联系人</Th><Th>联系电话</Th><Th>聚合商户号</Th><Th>业务员信息</Th><Th>所属团队</Th><Th>三方商户号</Th><Th>校验时间</Th><Th>校验结果</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {paginated.length === 0 ? (
-                  <tr><td colSpan={12} className="text-center text-sm text-gray-400 py-16">暂无符合条件的商户</td></tr>
+        {/* 分页 */}
+        <div className="px-6 py-4 flex items-center justify-between border-t border-gray-200/80 dark:border-zinc-800 bg-[#fbfcfd] dark:bg-zinc-800/40">
+          <div className="flex items-center text-xs text-gray-500 dark:text-zinc-400 space-x-1">
+            <span>{filtered.length === 0 ? '0-0' : `${(currentPage - 1) * pageSize + 1}-${Math.min(currentPage * pageSize, filtered.length)}`} 共 {filtered.length.toLocaleString()}条</span>
+            <div className="flex items-center ml-4 space-x-1">
+              <button onClick={() => handlePageChange(currentPage - 1)} disabled={currentPage === 1} className="w-7 h-7 border border-gray-200 dark:border-zinc-700 flex items-center justify-center rounded-lg hover:bg-gray-50 dark:hover:bg-zinc-700 text-gray-400 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"><ChevronLeft size={14} /></button>
+              {getPageNumbers().map((page, idx) =>
+                typeof page === 'string' ? (
+                  <span key={`ellipsis-${idx}`} className="px-1 text-gray-300 dark:text-zinc-600">...</span>
                 ) : (
-                  paginated.map((m) => (
-                    <tr key={m.id} className="border-t border-gray-100 hover:bg-orange-50/40">
-                      <Td>{m.id}</Td>
-                      <Td>{m.createTime}</Td>
-                      <Td>{m.merchantName}</Td>
-                      <Td>{m.operatingName}</Td>
-                      <Td>{m.legalPerson || '—'}</Td>
-                      <Td>{m.contactPhone}</Td>
-                      <Td>{m.aggregatedMerchantId}</Td>
-                      <Td>{m.salesPerson || '—'}</Td>
-                      <Td>{m.teamName || '—'}</Td>
-                      <Td>{m.thirdPartyMerchantId || '—'}</Td>
-                      <Td>{m.verifyTime || '—'}</Td>
-                      <Td>
-                        {(() => {
-                          const res = computeVerifyResult(m);
-                          const isNotFound = res === '找不到商户';
-                          return (
-                            <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border whitespace-nowrap ${isNotFound ? 'bg-gray-100 text-gray-500 border-gray-300' : 'bg-orange-50 text-orange-600 border-orange-200'}`}>
-                              {res}
-                            </span>
-                          );
-                        })()}
-                      </Td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {/* 分页 */}
-          <div className="px-6 py-4 flex items-center justify-between border-t border-gray-200 bg-[#fbfcfd]">
-            <div className="flex items-center text-xs text-gray-500 space-x-1">
-              <span>{filtered.length === 0 ? '0-0' : `${(currentPage - 1) * pageSize + 1}-${Math.min(currentPage * pageSize, filtered.length)}`} 共 {filtered.length.toLocaleString()}条</span>
-              <div className="flex items-center ml-4 space-x-1">
-                <button onClick={() => handlePageChange(currentPage - 1)} disabled={currentPage === 1} className="w-7 h-7 border border-gray-200 flex items-center justify-center rounded hover:bg-gray-50 text-gray-400 disabled:opacity-30 disabled:cursor-not-allowed"><ChevronLeft size={14} /></button>
-                {getPageNumbers().map((page, idx) =>
-                  typeof page === 'string' ? (
-                    <span key={`ellipsis-${idx}`} className="px-1 text-gray-300">...</span>
-                  ) : (
-                    <button key={page} onClick={() => handlePageChange(page)} className={`w-7 h-7 border border-gray-200 flex items-center justify-center rounded text-xs hover:bg-gray-50 ${page === currentPage ? 'border-primary-600 bg-primary-600 text-white shadow-sm' : 'text-gray-500'}`}>{page}</button>
-                  )
-                )}
-                <button onClick={() => handlePageChange(currentPage + 1)} disabled={currentPage === totalPages} className="w-7 h-7 border border-gray-200 flex items-center justify-center rounded hover:bg-gray-50 text-gray-400 disabled:opacity-30 disabled:cursor-not-allowed"><ChevronRight size={14} /></button>
-              </div>
-              <div className="flex items-center ml-4">
-                <select value={pageSize} onChange={(e) => handlePageSizeChange(Number(e.target.value))} className="border border-gray-200 rounded px-2 py-1 text-xs outline-none bg-white font-medium">
-                  <option value={10}>10条/页</option>
-                  <option value={20}>20条/页</option>
-                  <option value={50}>50条/页</option>
-                </select>
-              </div>
-              <div className="flex items-center ml-4 space-x-1">
-                <span className="text-gray-400">跳至</span>
-                <input className="w-10 h-7 border border-gray-300 rounded text-center outline-none focus:border-primary-500 font-medium" value={jumpPageInput} placeholder={String(currentPage)} onChange={(e) => setJumpPageInput(e.target.value.replace(/\D/g, ''))} onKeyDown={handleJumpKeyDown} onBlur={handleJumpPage} />
-                <span className="text-gray-400">页</span>
-              </div>
+                  <button key={page} onClick={() => handlePageChange(page)} className={`w-7 h-7 border border-gray-200 dark:border-zinc-700 flex items-center justify-center rounded-lg text-xs hover:bg-gray-50 dark:hover:bg-zinc-700 transition-colors ${page === currentPage ? 'border-primary-600 bg-primary-600 text-white shadow-xs' : 'text-gray-600 dark:text-zinc-300'}`}>{page}</button>
+                )
+              )}
+              <button onClick={() => handlePageChange(currentPage + 1)} disabled={currentPage === totalPages} className="w-7 h-7 border border-gray-200 dark:border-zinc-700 flex items-center justify-center rounded-lg hover:bg-gray-50 dark:hover:bg-zinc-700 text-gray-400 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"><ChevronRight size={14} /></button>
+            </div>
+            <div className="flex items-center ml-4">
+              <select value={pageSize} onChange={(e) => handlePageSizeChange(Number(e.target.value))} className="border border-gray-200 dark:border-zinc-700 rounded-lg px-2 py-1 text-xs outline-none bg-white dark:bg-zinc-800 text-gray-700 dark:text-zinc-200 font-medium">
+                <option value={10}>10条/页</option>
+                <option value={20}>20条/页</option>
+                <option value={50}>50条/页</option>
+              </select>
+            </div>
+            <div className="flex items-center ml-4 space-x-1">
+              <span className="text-gray-400 dark:text-zinc-500">跳至</span>
+              <input className="w-10 h-7 border border-gray-300 dark:border-zinc-700 rounded-lg text-center outline-none focus:border-primary-500 bg-white dark:bg-zinc-800 text-gray-700 dark:text-zinc-200 font-medium" value={jumpPageInput} placeholder={String(currentPage)} onChange={(e) => setJumpPageInput(e.target.value.replace(/\D/g, ''))} onKeyDown={handleJumpKeyDown} onBlur={handleJumpPage} />
+              <span className="text-gray-400 dark:text-zinc-500">页</span>
             </div>
           </div>
         </div>
       </div>
-
     </div>
   );
 }

@@ -147,7 +147,7 @@ export default function DeviceActivationData() {
   const totalPages = Math.ceil(filteredData.length / pageSize);
 
   return (
-    <div className="p-4 space-y-4 bg-gray-50 min-h-screen">
+    <div className="space-y-4">
       {/* 筛选/操作栏 */}
       <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-4">
