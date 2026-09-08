@@ -216,8 +216,8 @@ export default function CsvImportModal({
     };
 
     const idx = {
-      merchantId999: getCol(['商户号', '999商户号', 'merchantid999', '三方商户号', '三方主号'], ['999']),
-      merchantName: getCol(['商户全称', '商户名称', 'merchantname', '商户名', '注册名称'], ['全称']),
+      merchantId999: getCol(['内部商户号', '商户号', '999商户号', 'merchantid999', '三方商户号', '三方主号'], ['内部商户', '999']),
+      merchantName: getCol(['商户证件注册名称', '商户全称', '商户名称', 'merchantname', '商户名', '注册名称'], ['证件注册名称', '全称']),
       businessLicense: getCol(['统一社会信用代码', '营业执照', '营业执照注册号', '证件号码', '证件号', 'businesslicense', '税号', '社会统一信用代码'], ['信用代码', '营业执照']),
       legalPerson: getCol(['法人', '法人代表', '法人姓名', '法定代表人', 'legalperson']),
       onboardingTime: getCol(['入网时间', '入网日期', '进件日期', 'onboardingtime']),
@@ -347,7 +347,10 @@ export default function CsvImportModal({
             continue;
           }
           if (mm.nameMatch && !mm.licenseMatch && !mm.statusMatch) {
-            // 例外2：只有名称一致，证件号不一致，审核状态非终审中 → 未匹配，跳过
+            // 仅商户名称一致：证件号不一致，审核状态非终审中 → 异常数据（可手动匹配）
+            const reasons: string[] = ['统一社会信用代码未匹配上'];
+            reasons.push(`审核状态为「${mm.merchant.auditStatus}」（非终审中）`);
+            abnormalCandidates.push({ merchant: mm.merchant, reasons });
             continue;
           }
           // license only：异常
@@ -378,7 +381,7 @@ export default function CsvImportModal({
         };
       }
 
-      // 无异常候选 → 未匹配（含0匹配、例外1、例外2）
+      // 无异常候选 → 未匹配（含0匹配、例外1）
       return { id: `r${i}`, record: rec, type: 'unmatched', unmatchedFields: ['系统内查询不到该商户信息'] };
     });
     setMatchResults(results);
@@ -425,11 +428,10 @@ export default function CsvImportModal({
   /** 导出全部未匹配商户数据 */
   function exportUnmatched() {
     if (unmatchedList.length === 0) return;
-    const headers = ['商户号', '商户全称', '统一社会信用代码', '法人', '入网时间', '聚合商户号', '微信子商户号', '支付宝子商户号', '银联商户号', '原因'];
+    const headers = ['商户号', '商户全称', '法人', '入网时间', '聚合商户号', '微信子商户号', '支付宝子商户号', '银联商户号', '原因'];
     const rows = unmatchedList.map((r) => [
       r.record.merchantId999 || '',
       r.record.merchantName || '',
-      r.record.businessLicense || '',
       r.record.legalPerson || '',
       r.record.onboardingTime || '',
       r.record.aggregatedMerchantId || '',
@@ -858,7 +860,6 @@ export default function CsvImportModal({
                         <tr>
                           <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">三方商户号</th>
                           <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">三方商户名称</th>
-                          <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">统一社会信用代码</th>
                           <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">原因</th>
                         </tr>
                       </thead>
@@ -867,7 +868,6 @@ export default function CsvImportModal({
                           <tr key={r.id} className="border-t border-slate-100 transition-colors hover:bg-slate-50 dark:hover:bg-zinc-800/50">
                             <td className="px-4 py-3 font-medium font-mono">{r.record.merchantId999 || '-'}</td>
                             <td className="px-4 py-3 max-w-[200px] truncate" title={r.record.merchantName}>{r.record.merchantName || '-'}</td>
-                            <td className="px-4 py-3 font-mono">{r.record.businessLicense || '-'}</td>
                             <td className="px-4 py-3 text-amber-600">系统内查询不到该商户信息</td>
                           </tr>
                         ))}
