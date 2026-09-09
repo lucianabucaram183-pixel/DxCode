@@ -163,7 +163,7 @@ export default function ZhongyuanLoanDetailModal({
                 copyable
                 fieldKey="aggId"
               />
-              <DetailItem label="申请日期" value={item.applyDate} mono />
+              <DetailItem label="提交日期" value={item.applyDate} mono />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
               <DetailItem label="所属区域" value={item.regionText} />

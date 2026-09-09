@@ -84,7 +84,7 @@ export default function ZhongyuanLoanStatusModal({
             <label className="block text-slate-700 dark:text-zinc-300 font-bold mb-2">
               <span className="text-rose-500 mr-0.5">*</span>选择新状态
             </label>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
               {LOAN_STATUS_OPTIONS.map((opt) => {
                 const isSelected = selectedStatus === opt.value;
                 return (

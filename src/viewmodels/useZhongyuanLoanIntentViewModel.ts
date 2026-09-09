@@ -28,10 +28,11 @@ export const INITIAL_FILTERS: ZhongyuanLoanFilterParams = {
 };
 
 export const LOAN_STATUS_OPTIONS: { value: LoanStatus; label: string; color: string }[] = [
+  { value: '未申请', label: '未申请', color: 'slate' },
   { value: '已申请', label: '已申请', color: 'amber' },
-  { value: '对接中', label: '对接中', color: 'blue' },
-  { value: '已提交', label: '已提交', color: 'emerald' },
-  { value: '已终止', label: '已终止', color: 'slate' },
+  { value: '拒绝', label: '拒绝', color: 'rose' },
+  { value: '已通过', label: '已通过', color: 'blue' },
+  { value: '已提款', label: '已提款', color: 'emerald' },
 ];
 
 export function useZhongyuanLoanIntentViewModel() {
@@ -330,7 +331,7 @@ export function useZhongyuanLoanIntentViewModel() {
       法人联系方式: item.legalPersonPhone,
       结算人姓名: item.settlementPersonName,
       结算人联系方式: item.settlementPersonPhone,
-      申请日期: item.applyDate,
+      提交日期: item.applyDate,
       所属业务员: item.salespersonName,
       所属分公司: item.branchCompany,
       所属运营中心: item.operationCenter,
@@ -354,7 +355,7 @@ export function useZhongyuanLoanIntentViewModel() {
       { wch: 15 }, // 法人联系方式
       { wch: 12 }, // 结算人姓名
       { wch: 15 }, // 结算人联系方式
-      { wch: 14 }, // 申请日期
+      { wch: 14 }, // 提交日期
       { wch: 14 }, // 所属业务员
       { wch: 16 }, // 所属分公司
       { wch: 16 }, // 所属运营中心
@@ -387,7 +388,7 @@ export function useZhongyuanLoanIntentViewModel() {
         '法人联系方式*': '13800138000',
         '结算人姓名*': '张三',
         '结算人联系方式*': '13800138000',
-        申请日期: '2026-09-01',
+        提交日期: '2026-09-01',
         所属业务员: '李业务',
         业务员联系方式: '13900139000',
         所属分公司: '郑州分公司',
@@ -405,13 +406,13 @@ export function useZhongyuanLoanIntentViewModel() {
         '法人联系方式*': '13911122233',
         '结算人姓名*': '王五',
         '结算人联系方式*': '13922233344',
-        申请日期: '2026-09-02',
+        提交日期: '2026-09-02',
         所属业务员: '张专员',
         业务员联系方式: '13811122233',
         所属分公司: '武汉分公司',
         所属运营中心: '华中运营中心',
         所属集团: '汇通集团',
-        办理状态: '对接中',
+        办理状态: '已通过',
         备注: '门店开业满两年，日均交易流水超1万元',
       },
     ];
@@ -478,7 +479,7 @@ export function useZhongyuanLoanIntentViewModel() {
             const legalPhone = String(row['法人联系方式*'] || row['法人联系方式'] || '').trim();
             const settleName = String(row['结算人姓名*'] || row['结算人姓名'] || legalName).trim();
             const settlePhone = String(row['结算人联系方式*'] || row['结算人联系方式'] || legalPhone).trim();
-            const applyD = String(row['申请日期'] || row['申请时间'] || new Date().toISOString().slice(0, 10)).trim();
+            const applyD = String(row['提交日期'] || row['申请日期'] || row['申请时间'] || new Date().toISOString().slice(0, 10)).trim();
             const salesName = String(row['所属业务员'] || '导入业务员').trim();
             const branch = String(row['所属分公司'] || '郑州分公司').trim();
             const center = String(row['所属运营中心'] || '华中运营中心').trim();
@@ -497,6 +498,8 @@ export function useZhongyuanLoanIntentViewModel() {
 
             const regionArr = regionStr ? regionStr.split(/[/-]/).map((s) => s.trim()).filter(Boolean) : ['河南省', '郑州市', '金水区'];
 
+            const validStatuses: LoanStatus[] = ['未申请', '已申请', '拒绝', '已通过', '已提款'];
+
             validList.push({
               merchantName: mName,
               aggregatedMerchantId: aggId,
@@ -512,7 +515,7 @@ export function useZhongyuanLoanIntentViewModel() {
               branchCompany: branch,
               operationCenter: center,
               groupName: group,
-              status: (['已申请', '对接中', '已提交', '已终止'] as LoanStatus[]).includes(statusRaw) ? statusRaw : '已申请',
+              status: validStatuses.includes(statusRaw) ? statusRaw : '已申请',
               remark,
             });
           });

@@ -1,6 +1,6 @@
 // 中原收单贷客户意向表类型定义
 
-export type LoanStatus = '已申请' | '对接中' | '已提交' | '已终止';
+export type LoanStatus = '未申请' | '已申请' | '拒绝' | '已通过' | '已提款';
 
 export interface StatusHistoryItem {
   id: string;
@@ -23,7 +23,7 @@ export interface ZhongyuanLoanIntentItem {
   legalPersonPhone: string; // 法人联系方式
   settlementPersonName: string; // 结算人姓名
   settlementPersonPhone: string; // 结算人联系方式
-  applyDate: string; // 申请日期 (YYYY-MM-DD)
+  applyDate: string; // 提交日期 (YYYY-MM-DD)
   salespersonName: string; // 所属业务员
   salespersonPhone?: string; // 业务员联系方式
   branchCompany: string; // 所属分公司
@@ -43,8 +43,8 @@ export interface ZhongyuanLoanFilterParams {
   legalPersonQuery: string; // 法人信息 (姓名/手机号)
   settlementPersonQuery: string; // 结算人信息 (姓名/手机号)
   salespersonQuery: string; // 所属业务员 (姓名/手机号)
-  applyStartDate: string; // 申请开始日期
-  applyEndDate: string; // 申请结束日期
+  applyStartDate: string; // 提交开始日期
+  applyEndDate: string; // 提交结束日期
   updateStartDate: string; // 更新开始日期
   updateEndDate: string; // 更新结束日期
   teams: string[]; // 所属团队多选 (支持集团、运营中心、分公司各级名称)

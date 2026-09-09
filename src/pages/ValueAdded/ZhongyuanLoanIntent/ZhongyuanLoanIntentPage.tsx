@@ -88,17 +88,19 @@ function ZhongyuanLoanIntentPageContent() {
   // 区域三级选择弹窗状态
   const [isRegionPickerOpen, setIsRegionPickerOpen] = useState(false);
 
-  // 状态颜色徽章映射（4 态：已申请、对接中、已提交、已终止）
+  // 状态颜色徽章映射（5 态：未申请、已申请、拒绝、已通过、已提款）
   const getStatusBadge = (status: LoanStatus) => {
     switch (status) {
+      case '未申请':
+        return 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-zinc-800 dark:text-zinc-400 dark:border-zinc-700';
       case '已申请':
         return 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800';
-      case '对接中':
-        return 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800';
-      case '已提交':
-        return 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800';
-      case '已终止':
+      case '拒绝':
         return 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800';
+      case '已通过':
+        return 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800';
+      case '已提款':
+        return 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800';
       default:
         return 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-zinc-800 dark:text-zinc-400 dark:border-zinc-700';
     }
@@ -244,7 +246,7 @@ function ZhongyuanLoanIntentPageContent() {
               />
             </div>
 
-            {/* 办理状态（4 态多选） */}
+            {/* 办理状态（5 态多选） */}
             <div>
               <label className="block text-slate-600 dark:text-zinc-400 mb-1.5 font-medium">
                 办理状态
@@ -259,11 +261,11 @@ function ZhongyuanLoanIntentPageContent() {
             </div>
           </div>
 
-          {/* 第 3 排：申请日期、更新日期、操作按钮 */}
+          {/* 第 3 排：提交日期、更新日期、操作按钮 */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 items-end">
             <div>
               <label className="block text-slate-600 dark:text-zinc-400 mb-1.5 font-medium">
-                申请日期
+                提交日期
               </label>
               <DateRangePicker
                 startDate={filters.applyStartDate}
@@ -272,7 +274,7 @@ function ZhongyuanLoanIntentPageContent() {
                   handleFilterChange('applyStartDate', start);
                   handleFilterChange('applyEndDate', end);
                 }}
-                placeholder="选择申请起止日期"
+                placeholder="选择提交起止日期"
               />
             </div>
 
@@ -408,7 +410,7 @@ function ZhongyuanLoanIntentPageContent() {
                 <th className="p-3 w-32 font-mono">法人联系方式</th>
                 <th className="p-3 w-24">结算人姓名</th>
                 <th className="p-3 w-32 font-mono">结算人联系方式</th>
-                <th className="p-3 w-28 font-mono">申请日期</th>
+                <th className="p-3 w-28 font-mono">提交日期</th>
                 <th className="p-3 w-28">所属业务员</th>
                 <th className="p-3 w-28">所属分公司</th>
                 <th className="p-3 w-32">所属运营中心</th>
@@ -484,7 +486,7 @@ function ZhongyuanLoanIntentPageContent() {
                         {item.settlementPersonPhone}
                       </td>
 
-                      {/* 9. 申请日期 */}
+                      {/* 9. 提交日期 */}
                       <td className="p-3 font-mono text-slate-500">
                         {item.applyDate}
                       </td>
