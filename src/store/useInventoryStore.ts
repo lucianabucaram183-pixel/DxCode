@@ -131,6 +131,8 @@ export interface BindRecordItem {
   id: string;
   category: '设备' | '硬件';
   deviceSn: string;
+  /** 硬件名称（仅 category=硬件 的记录有值） */
+  hardwareName?: string;
   merchantName: string;
   merchantNo: string;
   actionType: '绑定' | '解绑';
@@ -413,12 +415,21 @@ const generateMockTransferRecords = (): TransferRecordItem[] => {
 
 const generateMockBindRecords = (): BindRecordItem[] => {
   const list: BindRecordItem[] = [];
+  const bindHardwareTypes = [
+    '无线热敏云打印机',
+    'AI 智能蓝牙枪型扫码器',
+    'AI 智能云开电子钱箱',
+    '商用双向高清客显副屏',
+    '全自动条码重力电子秤'
+  ];
   for (let i = 1; i <= 35; i++) {
     const pad = i.toString().padStart(3, '0');
+    const category = i % 2 === 1 ? '设备' : '硬件';
     list.push({
       id: `BND-20260805-${pad}`,
-      category: i % 2 === 1 ? '设备' : '硬件',
-      deviceSn: `SN-HW-${77000 + i}`,
+      category,
+      deviceSn: category === '设备' ? `SN-POS-88${pad}` : `SN-HW-${77000 + i}`,
+      hardwareName: category === '硬件' ? bindHardwareTypes[(i / 2 - 1) % bindHardwareTypes.length] : undefined,
       merchantName: `广州市粤食悦味餐饮第${i}门店`,
       merchantNo: `MCH-${(90000000 + i * 123).toString()}`,
       actionType: i % 3 === 0 ? '解绑' : '绑定',
