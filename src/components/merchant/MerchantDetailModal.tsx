@@ -491,7 +491,8 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
                     { name: '尽调材料一（选填）', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
                     { name: '尽调材料二（选填）', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
                     { name: '尽调材料三（选填）', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
-                    { name: '手持告知书', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
+                    { name: '手持告知书(上送三方)', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
+                    { name: '手持告知书(多鑫自留)', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
                     { name: '特殊行业许可证（选填）', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
                   ].map((item, i) => (
                     <WatermarkedImage key={i} name={item.name} src={item.src} onPreview={setPreviewSrc}/>
