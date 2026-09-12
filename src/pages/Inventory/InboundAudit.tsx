@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import * as XLSX from 'xlsx';
-import { useInventoryStore, InboundAuditItem } from '../../store/useInventoryStore';
+import { useInventoryStore, InboundAuditItem, generateHardwareBindCode } from '../../store/useInventoryStore';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
 import M3Select from '../../components/ui/M3Select';
@@ -26,6 +26,7 @@ export interface InboundDetailRow {
   name: string; // 软件名称 / 硬件名称 / 设备名称
   code?: string; // 软件编号
   sn?: string; // 硬件SN / 设备SN
+  bindCode?: string; // 硬件绑定码（仅哆鑫宝-大趋云打印机有值）
   codeCardId?: string; // 码牌Id
   simCardNo?: string; // 流量卡号
 }
@@ -187,14 +188,19 @@ export default function InboundAudit() {
         });
       }
     } else if (isHard) {
-      // 2. 硬件：硬件名称、硬件SN、流量卡号
+      // 2. 硬件：硬件名称、硬件SN、绑定码、流量卡号（绑定码仅哆鑫宝-大趋云打印机有值）
       for (let i = 1; i <= count; i++) {
         const padNum = (77000 + i).toString();
+        const hwName = detailModalItem.productName || '智能硬件外设';
         items.push({
           id: `INB-HW-${detailModalItem.id}-${i}`,
           index: i,
-          name: detailModalItem.productName || '智能硬件外设',
+          name: hwName,
           sn: `SN-HW-${padNum}`,
+          bindCode:
+            hwName === '哆鑫宝-大趋云打印机'
+              ? generateHardwareBindCode(77000 + i)
+              : undefined,
           simCardNo: `8986040120268${i.toString().padStart(4, '0')}`,
         });
       }
@@ -223,6 +229,7 @@ export default function InboundAudit() {
         item.name.toLowerCase().includes(q) ||
         (item.code && item.code.toLowerCase().includes(q)) ||
         (item.sn && item.sn.toLowerCase().includes(q)) ||
+        (item.bindCode && item.bindCode.toLowerCase().includes(q)) ||
         (item.codeCardId && item.codeCardId.toLowerCase().includes(q)) ||
         (item.simCardNo && item.simCardNo.toLowerCase().includes(q))
     );
@@ -244,8 +251,14 @@ export default function InboundAudit() {
       headers = ['序号', '软件名称', '软件编号'];
       rows = generatedDetailItems.map((item) => [item.index, item.name, item.code || '—']);
     } else if (detailModalItem.productType === '硬件') {
-      headers = ['序号', '硬件名称', '硬件SN', '流量卡号'];
-      rows = generatedDetailItems.map((item) => [item.index, item.name, item.sn || '—', item.simCardNo || '—']);
+      headers = ['序号', '硬件名称', '硬件SN', '绑定码', '流量卡号'];
+      rows = generatedDetailItems.map((item) => [
+        item.index,
+        item.name,
+        item.sn || '—',
+        item.bindCode || '—',
+        item.simCardNo || '—',
+      ]);
     } else {
       headers = ['序号', '设备名称', '设备SN', '码牌Id', '流量卡号'];
       rows = generatedDetailItems.map((item) => [
@@ -661,11 +674,12 @@ export default function InboundAudit() {
                       <th className="p-2.5 font-mono whitespace-nowrap">软件编号</th>
                     </tr>
                   ) : detailModalItem.productType === '硬件' ? (
-                    /* 2. 硬件：硬件名称、硬件SN、流量卡号 */
+                    /* 2. 硬件：硬件名称、硬件SN、绑定码、流量卡号 */
                     <tr>
                       <th className="p-2.5 text-center w-12 font-mono whitespace-nowrap">序号</th>
                       <th className="p-2.5 whitespace-nowrap">硬件名称</th>
                       <th className="p-2.5 font-mono whitespace-nowrap">硬件SN</th>
+                      <th className="p-2.5 font-mono whitespace-nowrap">绑定码</th>
                       <th className="p-2.5 font-mono whitespace-nowrap">流量卡号</th>
                     </tr>
                   ) : (
@@ -691,6 +705,9 @@ export default function InboundAudit() {
                           <>
                             <td className="p-2.5 font-mono font-bold text-primary-600 dark:text-primary-400 whitespace-nowrap">
                               {item.sn}
+                            </td>
+                            <td className="p-2.5 font-mono text-slate-500 dark:text-zinc-400 whitespace-nowrap">
+                              {item.bindCode || '—'}
                             </td>
                             <td className="p-2.5 font-mono text-slate-600 dark:text-zinc-300 whitespace-nowrap">
                               {item.simCardNo}
