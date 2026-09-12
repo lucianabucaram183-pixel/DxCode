@@ -330,6 +330,7 @@ export default function HardwareList() {
     }
     const headers = [
       '硬件SN',
+      '绑定码',
       '硬件名称',
       '使用状态',
       '商户名称',
@@ -343,6 +344,7 @@ export default function HardwareList() {
     ];
     const rows = filteredList.map((item) => [
       item.deviceSn,
+      item.bindCode || '—',
       item.hardwareType,
       item.usageStatus || (item.activationStatus === '已激活' ? '已使用' : '未使用'),
       item.merchantName || '—',
@@ -951,6 +953,7 @@ export default function HardwareList() {
             <thead className="bg-slate-50 dark:bg-zinc-800/50 text-slate-500 dark:text-zinc-400 font-semibold border-b border-slate-200/80 dark:border-zinc-800">
               <tr>
                 <th className="px-4 py-3.5 whitespace-nowrap font-mono">硬件SN</th>
+                <th className="px-4 py-3.5 whitespace-nowrap font-mono">绑定码</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">硬件名称</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">使用状态</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">商户名称</th>
@@ -969,6 +972,7 @@ export default function HardwareList() {
                 return (
                   <tr key={item.id} className="hover:bg-slate-50/50 dark:hover:bg-zinc-800/30 transition-colors">
                     <td className="px-4 py-3 font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">{item.deviceSn}</td>
+                    <td className="px-4 py-3 font-mono text-slate-500 dark:text-zinc-400 whitespace-nowrap">{item.bindCode || '—'}</td>
                     <td className="px-4 py-3 font-bold text-blue-600 whitespace-nowrap">{item.hardwareType}</td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <span

@@ -71,6 +71,8 @@ export interface HardwareListItem {
   inboundDate: string; // 入库日期
   outboundDate: string; // 出库日期
   deviceSn: string; // 设备SN / 硬件SN
+  /** 硬件绑定码（6 位数字+小写字母混合，仅「哆鑫宝-大趋云打印机」有值） */
+  bindCode?: string;
   hardwareType: string; // 硬件类型 / 硬件名称
   operator: string; // 操作人
   teamName: string; // 归属团队
@@ -131,7 +133,7 @@ export interface BindRecordItem {
   id: string;
   category: '设备' | '硬件';
   deviceSn: string;
-  /** 硬件名称（仅 category=硬件 的记录有值） */
+  /** 产品名称（设备记录=设备名称，硬件记录=硬件名称） */
   hardwareName?: string;
   merchantName: string;
   merchantNo: string;
@@ -265,6 +267,26 @@ const generateMockSoftwareItems = (): SoftwareListItem[] => {
   return list;
 };
 
+// 绑定码字符集：数字 + 小写字母（6 位混合结构，如 9xzxbx）
+const BIND_CODE_CHARS = '0123456789abcdefghijklmnopqrstuvwxyz';
+
+/**
+ * 生成硬件绑定码（确定性：同一种子生成相同绑定码）
+ * 建议种子使用硬件 SN 的数字部分，保证同一硬件跨页面绑定码一致
+ */
+export function generateHardwareBindCode(seed: number): string {
+  let code = '';
+  let s = seed * 7919 + 17; // 基于序号的确定性伪随机种子
+  for (let k = 0; k < 6; k++) {
+    s = (s * 1103515245 + 12345) % 2147483648;
+    code += BIND_CODE_CHARS[s % BIND_CODE_CHARS.length];
+  }
+  // 确保同时包含数字与小写字母
+  if (!/[0-9]/.test(code)) code = code.slice(0, 5) + String(seed % 10);
+  if (!/[a-z]/.test(code)) code = code.slice(0, 5) + BIND_CODE_CHARS[10 + (seed % 26)];
+  return code;
+}
+
 const generateMockHardwareItems = (): HardwareListItem[] => {
   const list: HardwareListItem[] = [];
   const hardwareTypes = [
@@ -272,20 +294,23 @@ const generateMockHardwareItems = (): HardwareListItem[] => {
     'AI 智能蓝牙枪型扫码器',
     'AI 智能云开电子钱箱',
     '商用双向高清客显副屏',
-    '全自动条码重力电子秤'
+    '全自动条码重力电子秤',
+    '哆鑫宝-大趋云打印机'
   ];
 
   for (let i = 1; i <= 35; i++) {
     const pad = i.toString().padStart(4, '0');
     const isBound = i % 2 === 1;
     const usageSt: HardwareUsageStatus = isBound ? '已使用' : '未使用';
+    const hwType = hardwareTypes[i % hardwareTypes.length];
 
     list.push({
       id: `HARD-${1000 + i}`,
       inboundDate: `2026-07-${((i % 28) + 1).toString().padStart(2, '0')}`,
       outboundDate: isBound ? `2026-07-${((i % 28) + 2).toString().padStart(2, '0')}` : '—',
       deviceSn: `SN-HW-${77000 + i}`,
-      hardwareType: hardwareTypes[i % hardwareTypes.length],
+      bindCode: hwType === '哆鑫宝-大趋云打印机' ? generateHardwareBindCode(77000 + i) : undefined,
+      hardwareType: hwType,
       operator: i % 2 === 0 ? '张管理员' : '李管理员',
       teamName: teams[i % teams.length],
       battalionLeader: `${['王', '赵', '孙', '李'][i % 4]}营长`,
@@ -422,6 +447,16 @@ const generateMockBindRecords = (): BindRecordItem[] => {
     '商用双向高清客显副屏',
     '全自动条码重力电子秤'
   ];
+  const bindDeviceTypes: DeviceType[] = [
+    '碰一下云音箱',
+    '华智融云音响',
+    '纯码牌',
+    '扫码王',
+    '碰一下',
+    '插件',
+    '18码牌',
+    '碰码牌'
+  ];
   for (let i = 1; i <= 35; i++) {
     const pad = i.toString().padStart(3, '0');
     const category = i % 2 === 1 ? '设备' : '硬件';
@@ -429,7 +464,10 @@ const generateMockBindRecords = (): BindRecordItem[] => {
       id: `BND-20260805-${pad}`,
       category,
       deviceSn: category === '设备' ? `SN-POS-88${pad}` : `SN-HW-${77000 + i}`,
-      hardwareName: category === '硬件' ? bindHardwareTypes[(i / 2 - 1) % bindHardwareTypes.length] : undefined,
+      hardwareName:
+        category === '硬件'
+          ? bindHardwareTypes[(i / 2 - 1) % bindHardwareTypes.length]
+          : bindDeviceTypes[Math.floor(i / 2) % bindDeviceTypes.length],
       merchantName: `广州市粤食悦味餐饮第${i}门店`,
       merchantNo: `MCH-${(90000000 + i * 123).toString()}`,
       actionType: i % 3 === 0 ? '解绑' : '绑定',
