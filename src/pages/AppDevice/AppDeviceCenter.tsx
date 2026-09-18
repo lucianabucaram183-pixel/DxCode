@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { useAppDeviceStore, AppData, SalesmanReward, ActivationRecord } from '../../store/useAppDeviceStore';
+import { useAppDeviceStore, AppData, SalesmanReward, ActivationRecord, OrderRefundItem } from '../../store/useAppDeviceStore';
 import { useRefundStore } from '../../store/useRefundStore';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
@@ -1106,8 +1106,21 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
       refundReason: refundApplyReason,
     });
 
-    // 2. 更新本订单已退款金额
-    useAppDeviceStore.getState().updateOrderRefundAmount(refundApplyRecord.id, parsedAmount);
+    // 2. 更新本订单已退款金额与退款记录
+    const methodLabel: '原路退款' | '线下退款' = refundApplyMethod === 'online' ? '原路退款' : '线下退款';
+    const nowStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
+    const newRefundTotal = (refundApplyRecord.refundedAmount || 0) + parsedAmount;
+    const isFull = newRefundTotal >= refundApplyRecord.paidAmount;
+
+    useAppDeviceStore.getState().updateOrderRefundAmount(refundApplyRecord.id, parsedAmount, {
+      id: `REF-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`,
+      refundAmount: parsedAmount,
+      refundTime: nowStr,
+      remainingRefundable: Math.max(0, refundApplyRecord.paidAmount - newRefundTotal),
+      refundType: isFull ? '全额退款' : '部分退款',
+      refundMethod: methodLabel,
+      remark: refundApplyReason,
+    });
 
     showToast(`退款申请提交成功！流转至【财务管理 -> 智慧经营退款审核】处理。`, 'success');
     setRefundApplyModalOpen(false);
@@ -2101,50 +2114,199 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
       {/* ────────────────────────────────────────────────────────────────────────── */}
       {/* MODAL 4: 商品订单详情 Modal (需求 3.1) */}
       {/* ────────────────────────────────────────────────────────────────────────── */}
-      {recordDetailModalItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-xl max-w-xl w-full p-6 space-y-4 text-xs">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-zinc-800">
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">商品订单完整详情</h3>
-              <button onClick={() => setRecordDetailModalItem(null)} className="text-slate-400 hover:text-slate-600">
-                <X size={18} />
-              </button>
-            </div>
+      {/* ────────────────────────────────────────────────────────────────────────── */}
+      {/* MODAL 4: 商品订单详情 Modal (包含退款数据记录) */}
+      {/* ────────────────────────────────────────────────────────────────────────── */}
+      {recordDetailModalItem && (() => {
+        const activeDetailRecord = records.find((r) => r.id === recordDetailModalItem.id) || recordDetailModalItem;
+        const remainingRefundable = Math.max(0, activeDetailRecord.paidAmount - (activeDetailRecord.refundedAmount || 0));
+        const hasRefund = (activeDetailRecord.refundedAmount || 0) > 0 || (activeDetailRecord.refundRecords && activeDetailRecord.refundRecords.length > 0);
 
-            <div className="grid grid-cols-2 gap-3 p-4 bg-slate-50 dark:bg-zinc-800/60 rounded-xl font-mono text-xs leading-relaxed">
-              <div><span className="text-slate-500">商品订单号：</span>{recordDetailModalItem.id}</div>
-              <div><span className="text-slate-500">商品名称：</span>{recordDetailModalItem.appName}</div>
-              <div><span className="text-slate-500">商户名称：</span>{recordDetailModalItem.merchantName}</div>
-              <div><span className="text-slate-500">聚合商户号：</span>{recordDetailModalItem.merchantNo || '—'}</div>
-              <div><span className="text-slate-500">机构商户号：</span>{recordDetailModalItem.institutionMerchantNo || '—'}</div>
-              <div><span className="text-slate-500">商户法人：</span>{recordDetailModalItem.legalPerson || '—'}</div>
-              <div><span className="text-slate-500">商户结算人：</span>{recordDetailModalItem.settlePerson || '—'}</div>
-              <div><span className="text-slate-500">业务员姓名：</span>{recordDetailModalItem.salesmanName}</div>
-              <div><span className="text-slate-500">业务员账号：</span>{recordDetailModalItem.salesmanPhone}</div>
-              <div><span className="text-slate-500">所属分公司：</span>{recordDetailModalItem.branchName || '—'}</div>
-              <div><span className="text-slate-500">所属运营中心：</span>{recordDetailModalItem.opsCenterName || '—'}</div>
-              <div><span className="text-slate-500">所属团队：</span>{recordDetailModalItem.teamName || '—'}</div>
-              <div><span className="text-slate-500">支付单号：</span>{recordDetailModalItem.payOrderNo || '—'}</div>
-              <div><span className="text-slate-500">三方订单号：</span>{recordDetailModalItem.thirdPartyOrderNo || '—'}</div>
-              <div><span className="text-slate-500">支付渠道：</span>{recordDetailModalItem.payChannel || '国通'}</div>
-              <div><span className="text-slate-500">支付方式：</span>{recordDetailModalItem.payMethod || '微信'}</div>
-              <div><span className="text-slate-500">支付状态：</span>{recordDetailModalItem.payStatus || '支付成功'}</div>
-              <div><span className="text-slate-500">开票状态：</span>{recordDetailModalItem.invoiceStatus || '未开票'}</div>
-              <div><span className="text-slate-500">支付时间：</span>{recordDetailModalItem.paymentTime || recordDetailModalItem.activationTime}</div>
-              <div><span className="text-slate-500">开通时间：</span>{recordDetailModalItem.activationTime}</div>
-              <div><span className="text-slate-500">商品售价：</span>¥{recordDetailModalItem.paidAmount.toFixed(2)}</div>
-              <div><span className="text-slate-500">已退款金额：</span><span className="text-rose-600 font-bold">¥{(recordDetailModalItem.refundedAmount || 0).toFixed(2)}</span></div>
-              <div><span className="text-slate-500">可退款金额：</span><span className="text-emerald-600 font-bold">¥{(recordDetailModalItem.paidAmount - (recordDetailModalItem.refundedAmount || 0)).toFixed(2)}</span></div>
-            </div>
+        const refundList: OrderRefundItem[] = (activeDetailRecord.refundRecords && activeDetailRecord.refundRecords.length > 0)
+          ? activeDetailRecord.refundRecords
+          : (activeDetailRecord.refundedAmount > 0 ? [{
+              id: 'REF-001',
+              refundAmount: activeDetailRecord.refundedAmount,
+              refundTime: activeDetailRecord.paymentTime || activeDetailRecord.activationTime,
+              remainingRefundable: remainingRefundable,
+              refundType: activeDetailRecord.refundedAmount >= activeDetailRecord.paidAmount ? '全额退款' : '部分退款',
+              refundMethod: '原路退款',
+              remark: activeDetailRecord.refundReason || '订单退款',
+            }] : []);
 
-            <div className="flex justify-end pt-2">
-              <button onClick={() => setRecordDetailModalItem(null)} className="px-5 py-2 bg-primary-500 text-white font-semibold rounded-xl">
-                关闭
-              </button>
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+            <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-xl max-w-3xl w-full max-h-[90vh] flex flex-col p-6 space-y-4 text-xs overflow-hidden">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800 shrink-0">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-primary-500/10 dark:bg-primary-500/20 text-primary-600 dark:text-primary-400 flex items-center justify-center font-bold">
+                    <Package size={16} />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white">商品订单完整详情</h3>
+                    <p className="text-[11px] text-slate-400">订单号：{activeDetailRecord.id}</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setRecordDetailModalItem(null)}
+                  className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 rounded-lg transition-colors cursor-pointer"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto pr-1 space-y-4">
+                {/* 订单基础信息 */}
+                <div>
+                  <div className="text-xs font-bold text-slate-700 dark:text-zinc-300 mb-2 flex items-center gap-1.5">
+                    <CreditCard size={14} className="text-primary-500" />
+                    订单基本信息
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 p-3.5 bg-slate-50 dark:bg-zinc-800/60 rounded-xl font-mono text-[11px] leading-relaxed border border-slate-200/60 dark:border-zinc-800/60">
+                    <div><span className="text-slate-400 dark:text-zinc-500">商品名称：</span><span className="font-sans font-semibold text-slate-800 dark:text-zinc-200">{activeDetailRecord.appName}</span></div>
+                    <div><span className="text-slate-400 dark:text-zinc-500">商户名称：</span><span className="font-sans font-semibold text-slate-800 dark:text-zinc-200">{activeDetailRecord.merchantName}</span></div>
+                    <div><span className="text-slate-400 dark:text-zinc-500">聚合商户号：</span><span className="text-slate-700 dark:text-zinc-300">{activeDetailRecord.merchantNo || '—'}</span></div>
+                    <div><span className="text-slate-400 dark:text-zinc-500">机构商户号：</span><span className="text-slate-700 dark:text-zinc-300">{activeDetailRecord.institutionMerchantNo || '—'}</span></div>
+                    <div><span className="text-slate-400 dark:text-zinc-500">商户法人：</span><span className="font-sans text-slate-700 dark:text-zinc-300">{activeDetailRecord.legalPerson || '—'}</span></div>
+                    <div><span className="text-slate-400 dark:text-zinc-500">商户结算人：</span><span className="font-sans text-slate-700 dark:text-zinc-300">{activeDetailRecord.settlePerson || '—'}</span></div>
+                    <div><span className="text-slate-400 dark:text-zinc-500">业务员姓名：</span><span className="font-sans text-slate-700 dark:text-zinc-300">{activeDetailRecord.salesmanName}</span></div>
+                    <div><span className="text-slate-400 dark:text-zinc-500">业务员账号：</span><span className="text-slate-700 dark:text-zinc-300">{activeDetailRecord.salesmanPhone}</span></div>
+                    <div><span className="text-slate-400 dark:text-zinc-500">所属分公司：</span><span className="font-sans text-slate-700 dark:text-zinc-300">{activeDetailRecord.branchName || '—'}</span></div>
+                    <div><span className="text-slate-400 dark:text-zinc-500">运营中心：</span><span className="font-sans text-slate-700 dark:text-zinc-300">{activeDetailRecord.opsCenterName || '—'}</span></div>
+                    <div><span className="text-slate-400 dark:text-zinc-500">所属团队：</span><span className="font-sans text-slate-700 dark:text-zinc-300">{activeDetailRecord.teamName || '—'}</span></div>
+                    <div><span className="text-slate-400 dark:text-zinc-500">支付单号：</span><span className="text-slate-700 dark:text-zinc-300">{activeDetailRecord.payOrderNo || '—'}</span></div>
+                    <div><span className="text-slate-400 dark:text-zinc-500">三方订单号：</span><span className="text-slate-700 dark:text-zinc-300">{activeDetailRecord.thirdPartyOrderNo || '—'}</span></div>
+                    <div><span className="text-slate-400 dark:text-zinc-500">支付渠道：</span><span className="font-sans text-slate-700 dark:text-zinc-300">{activeDetailRecord.payChannel || '国通'}</span></div>
+                    <div><span className="text-slate-400 dark:text-zinc-500">支付方式：</span><span className="font-sans text-slate-700 dark:text-zinc-300">{activeDetailRecord.payMethod || '微信'}</span></div>
+                    <div><span className="text-slate-400 dark:text-zinc-500">支付状态：</span><span className="font-sans text-emerald-600 dark:text-emerald-400 font-semibold">{activeDetailRecord.payStatus || '支付成功'}</span></div>
+                    <div><span className="text-slate-400 dark:text-zinc-500">开票状态：</span><span className="font-sans text-slate-700 dark:text-zinc-300">{activeDetailRecord.invoiceStatus || '未开票'}</span></div>
+                    <div><span className="text-slate-400 dark:text-zinc-500">支付时间：</span><span className="text-slate-700 dark:text-zinc-300">{activeDetailRecord.paymentTime || activeDetailRecord.activationTime}</span></div>
+                    <div><span className="text-slate-400 dark:text-zinc-500">开通时间：</span><span className="text-slate-700 dark:text-zinc-300">{activeDetailRecord.activationTime}</span></div>
+                    <div><span className="text-slate-400 dark:text-zinc-500">商品售价：</span><span className="font-extrabold text-slate-900 dark:text-white">¥{activeDetailRecord.paidAmount.toFixed(2)}</span></div>
+                    <div><span className="text-slate-400 dark:text-zinc-500">累计已退款：</span><span className="text-rose-600 dark:text-rose-400 font-extrabold">¥{(activeDetailRecord.refundedAmount || 0).toFixed(2)}</span></div>
+                    <div><span className="text-slate-400 dark:text-zinc-500">剩余可退款：</span><span className="text-emerald-600 dark:text-emerald-400 font-extrabold">¥{remainingRefundable.toFixed(2)}</span></div>
+                  </div>
+                </div>
+
+                {/* 退款数据记录模块 (需求规范: 退款金额、退款时间、剩余可退款金额、部分退款/全额退款、退的方式[原路退款/线下退款]) */}
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <RotateCcw size={14} className="text-rose-500" />
+                      退款数据记录
+                      {hasRefund && (
+                        <span className="text-[11px] px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-600 dark:bg-rose-500/20 dark:text-rose-400 font-medium">
+                          {refundList.length > 1 ? `多次退款 (${refundList.length}笔记录)` : '全额/单次退款 (1笔记录)'}
+                        </span>
+                      )}
+                    </div>
+                    {hasRefund && (
+                      <div className="text-[11px] text-slate-500">
+                        {activeDetailRecord.refundedAmount >= activeDetailRecord.paidAmount ? (
+                          <span className="text-rose-600 dark:text-rose-400 font-semibold">该订单已完成全额退款</span>
+                        ) : (
+                          <span>已发生多次退款，当前剩余可退金额：<strong className="text-emerald-600 dark:text-emerald-400 font-mono">¥{remainingRefundable.toFixed(2)}</strong></span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {hasRefund ? (
+                    <div className="border border-slate-200 dark:border-zinc-800 rounded-xl overflow-hidden shadow-2xs">
+                      <table className="w-full text-left border-collapse text-[11px]">
+                        <thead>
+                          <tr className="bg-slate-100/75 dark:bg-zinc-800/75 text-slate-600 dark:text-zinc-300 font-semibold border-b border-slate-200 dark:border-zinc-800">
+                            <th className="px-3 py-2.5 whitespace-nowrap">退款流水号</th>
+                            <th className="px-3 py-2.5 whitespace-nowrap">退款金额</th>
+                            <th className="px-3 py-2.5 whitespace-nowrap">退款时间</th>
+                            <th className="px-3 py-2.5 whitespace-nowrap">剩余可退款金额</th>
+                            <th className="px-3 py-2.5 whitespace-nowrap">退款类型</th>
+                            <th className="px-3 py-2.5 whitespace-nowrap">退的方式</th>
+                            <th className="px-3 py-2.5 whitespace-nowrap">退款说明/原因</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/60 bg-white dark:bg-zinc-900">
+                          {refundList.map((rf, idx) => (
+                            <tr key={rf.id || idx} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40 transition-colors">
+                              <td className="px-3 py-2.5 font-mono text-slate-600 dark:text-zinc-300 whitespace-nowrap">
+                                {rf.id || `REF-${idx + 1}`}
+                              </td>
+                              <td className="px-3 py-2.5 whitespace-nowrap font-mono font-extrabold text-rose-600 dark:text-rose-400 text-xs">
+                                ¥{rf.refundAmount.toFixed(2)}
+                              </td>
+                              <td className="px-3 py-2.5 whitespace-nowrap font-mono text-slate-600 dark:text-zinc-300">
+                                {rf.refundTime}
+                              </td>
+                              <td className="px-3 py-2.5 whitespace-nowrap font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                                ¥{rf.remainingRefundable.toFixed(2)}
+                              </td>
+                              <td className="px-3 py-2.5 whitespace-nowrap">
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                                    rf.refundType === '全额退款'
+                                      ? 'bg-rose-500/10 text-rose-600 border-rose-500/20 dark:bg-rose-500/20 dark:text-rose-400'
+                                      : 'bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400'
+                                  }`}
+                                >
+                                  {rf.refundType}
+                                </span>
+                              </td>
+                              <td className="px-3 py-2.5 whitespace-nowrap">
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                                    rf.refundMethod === '原路退款'
+                                      ? 'bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400'
+                                      : 'bg-purple-500/10 text-purple-600 border-purple-500/20 dark:bg-purple-500/20 dark:text-purple-400'
+                                  }`}
+                                >
+                                  {rf.refundMethod}
+                                </span>
+                              </td>
+                              <td className="px-3 py-2.5 text-slate-500 dark:text-zinc-400 max-w-[180px] truncate" title={rf.remark || '—'}>
+                                {rf.remark || '—'}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <div className="p-4 bg-slate-50 dark:bg-zinc-800/40 rounded-xl border border-slate-200/60 dark:border-zinc-800/60 text-slate-500 text-center flex items-center justify-center gap-2">
+                      <CheckCircle size={14} className="text-emerald-500" />
+                      暂无退款记录，该订单尚未发生任何退款操作（实付金额 ¥{activeDetailRecord.paidAmount.toFixed(2)}，当前可全额退款）。
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-zinc-800 shrink-0">
+                <div className="text-[11px] text-slate-400">
+                  订单状态：
+                  <span className={`font-semibold ml-1 ${
+                    activeDetailRecord.status === 'cancelled'
+                      ? 'text-rose-600'
+                      : activeDetailRecord.status === 'expired'
+                      ? 'text-slate-500'
+                      : 'text-emerald-600'
+                  }`}>
+                    {activeDetailRecord.status === 'cancelled'
+                      ? '已全额退款 (已取消)'
+                      : activeDetailRecord.status === 'expired'
+                      ? '已到期'
+                      : '正常履约中'}
+                  </span>
+                </div>
+                <button
+                  onClick={() => setRecordDetailModalItem(null)}
+                  className="px-5 py-2 bg-primary-500 hover:bg-primary-600 text-white font-semibold rounded-xl cursor-pointer shadow-sm transition-colors"
+                >
+                  关闭
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ────────────────────────────────────────────────────────────────────────── */}
       {/* MODAL 5: 再次/多次退款申请 Modal (需求 3.5) */}

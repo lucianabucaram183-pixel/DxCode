@@ -94,6 +94,16 @@ export interface SalesmanReward {
   orgMerchantNo?: string;
 }
 
+export interface OrderRefundItem {
+  id: string; // 退款记录编号 / 流水号
+  refundAmount: number; // 退款金额
+  refundTime: string; // 退款时间
+  remainingRefundable: number; // 剩余可退款金额
+  refundType: '部分退款' | '全额退款'; // 部分退款 / 全额退款
+  refundMethod: '原路退款' | '线下退款'; // 退的方式：原路退款 / 线下退款
+  remark?: string; // 退款原因/备注
+}
+
 export interface ActivationRecord {
   id: string; // 商品订单号
   merchantName: string; // 商户名称
@@ -120,6 +130,7 @@ export interface ActivationRecord {
   expiryTime?: string;
   status: 'normal' | 'expired' | 'cancelled';
   refundReason?: string;
+  refundRecords?: OrderRefundItem[]; // 退款记录列表 (多次退款/全额退款明细)
 }
 
 // ─── Initial Mock Data ───────────────────────────────────────────────────────
@@ -309,6 +320,26 @@ const initialRecords: ActivationRecord[] = [
     activationTime: '2026-06-29 09:15:00',
     expiryTime: '2027-06-29 09:15:00',
     status: 'normal',
+    refundRecords: [
+      {
+        id: 'REF-20260629-001',
+        refundAmount: 20.00,
+        refundTime: '2026-06-29 11:30:00',
+        remainingRefundable: 179.00,
+        refundType: '部分退款',
+        refundMethod: '原路退款',
+        remark: '商户申请部分服务减免',
+      },
+      {
+        id: 'REF-20260629-002',
+        refundAmount: 30.00,
+        refundTime: '2026-06-29 16:45:12',
+        remainingRefundable: 149.00,
+        refundType: '部分退款',
+        refundMethod: '线下退款',
+        remark: '商户申请二次部分补偿退款',
+      },
+    ],
   },
   {
     id: 'ORD-20260115-003',
@@ -334,6 +365,17 @@ const initialRecords: ActivationRecord[] = [
     activationTime: '2026-01-15 10:00:00',
     expiryTime: '2026-04-15 10:00:00',
     status: 'cancelled',
+    refundRecords: [
+      {
+        id: 'REF-20260116-001',
+        refundAmount: 299.00,
+        refundTime: '2026-01-16 10:20:30',
+        remainingRefundable: 0.00,
+        refundType: '全额退款',
+        refundMethod: '原路退款',
+        remark: '商户停业注销，一次性全额原路退款',
+      },
+    ],
   },
   {
     id: 'ORD-20250601-004',
@@ -396,8 +438,12 @@ interface AppDeviceState {
     amount: number;
   }) => void;
 
-  // 新增：退款申请时更新订单退款金额
-  updateOrderRefundAmount: (orderId: string, addRefund: number) => void;
+  // 新增：退款申请时更新订单退款金额及退款明细记录
+  updateOrderRefundAmount: (
+    orderId: string,
+    addRefund: number,
+    refundItem?: Partial<OrderRefundItem>
+  ) => void;
 }
 
 export const useAppDeviceStore = create<AppDeviceState>((set) => ({
@@ -482,16 +528,30 @@ export const useAppDeviceStore = create<AppDeviceState>((set) => ({
       ],
     })),
 
-  updateOrderRefundAmount: (orderId, addRefund) =>
+  updateOrderRefundAmount: (orderId, addRefund, refundItem) =>
     set((state) => ({
       records: state.records.map((rec) => {
         if (rec.id === orderId) {
           const newRefunded = (rec.refundedAmount || 0) + addRefund;
           const isFull = newRefunded >= rec.paidAmount;
+          const remaining = Math.max(0, rec.paidAmount - newRefunded);
+
+          const nowStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
+          const newRecord: OrderRefundItem = {
+            id: refundItem?.id || `REF-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`,
+            refundAmount: addRefund,
+            refundTime: refundItem?.refundTime || nowStr,
+            remainingRefundable: remaining,
+            refundType: isFull ? '全额退款' : (refundItem?.refundType || '部分退款'),
+            refundMethod: refundItem?.refundMethod || '原路退款',
+            remark: refundItem?.remark,
+          };
+
           return {
             ...rec,
             refundedAmount: newRefunded,
             status: isFull ? 'cancelled' : rec.status,
+            refundRecords: [...(rec.refundRecords || []), newRecord],
           };
         }
         return rec;
