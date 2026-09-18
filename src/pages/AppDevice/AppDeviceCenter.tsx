@@ -2279,23 +2279,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
                 </div>
               </div>
 
-              <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-zinc-800 shrink-0">
-                <div className="text-[11px] text-slate-400">
-                  订单状态：
-                  <span className={`font-semibold ml-1 ${
-                    activeDetailRecord.status === 'cancelled'
-                      ? 'text-rose-600'
-                      : activeDetailRecord.status === 'expired'
-                      ? 'text-slate-500'
-                      : 'text-emerald-600'
-                  }`}>
-                    {activeDetailRecord.status === 'cancelled'
-                      ? '已全额退款 (已取消)'
-                      : activeDetailRecord.status === 'expired'
-                      ? '已到期'
-                      : '正常履约中'}
-                  </span>
-                </div>
+              <div className="flex items-center justify-end pt-3 border-t border-slate-100 dark:border-zinc-800 shrink-0">
                 <button
                   onClick={() => setRecordDetailModalItem(null)}
                   className="px-5 py-2 bg-primary-500 hover:bg-primary-600 text-white font-semibold rounded-xl cursor-pointer shadow-sm transition-colors"

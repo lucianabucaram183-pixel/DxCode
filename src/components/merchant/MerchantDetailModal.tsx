@@ -43,6 +43,8 @@ export interface Merchant {
   bankManagerPhone?: string;
   accountNumber?: string;
   companyScale?: string;
+  idNumber?: string; // 法人身份证号码
+  operatingType?: string; // 经营类型（门店场所、流动经营/便民服务、线上商品/服务交易）
   /** 审核/覆盖操作审计记录（只写不展示，为将来审计留底） */
   auditRecords?: { time: string; content: string; operator: string }[];
 }
@@ -86,6 +88,8 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
   const isGuotong = merchant.channel === '国通';
   const isYisheng = merchant.channel === '易生' || merchant.channel === '易生特殊费率';
   const isHuaxiaGT = merchant.channel === '华夏自收单-GT';
+  const nature = merchant.merchantNature || merchant.merchantType || (isHuaxiaGT ? '个人' : '个体户');
+  const isPersonal = nature === '个人';
 
   const tabs = [
     { id: 'subject', label: '主体信息', icon: Info },
@@ -106,8 +110,8 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
         <div className="px-8 py-6 grid grid-cols-5 gap-6">
              {[
                { label: '商户名称', value: merchant.merchantName },
-               { label: '商户简称', value: merchant.merchantAbbr || '-' },
-               { label: isHuaxiaGT ? '商户性质' : '商户类型', value: isHuaxiaGT ? '个体户' : (merchant.merchantType || '-') },
+               { label: '经营名称', value: merchant.operatingName || '-' },
+               { label: '商户性质', value: nature },
                { label: '聚合商户号', value: merchant.aggregatedMerchantId },
                { label: '三方商户号', value: merchant.thirdPartyMerchantId || '-' },
                { label: isHuaxiaGT ? '业务员手机号' : '业务员账号', value: merchant.duoxinbaoAccount || '-' },
@@ -140,25 +144,27 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
              <div className="space-y-6">
                 {isHuaxiaGT ? (
                   <>
-                    {/* 模块一：经营信息 */}
-                    <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-                       <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2"><span className="w-1 h-5 bg-primary-600 rounded-full"></span>经营信息</h3>
-                       <div className="grid grid-cols-3 gap-6 text-sm">
-                         <div><span className="text-gray-500">营业执照法人姓名: </span><span className="text-gray-900">{maskName(merchant.legalPerson || merchant.contactPerson || '')}</span></div>
-                         <div><span className="text-gray-500">统一社会信用代码: </span><span className="text-gray-900">{merchant.businessLicense || maskSensitive('92410300MA45HX0101')}</span></div>
-                         <div><span className="text-gray-500">营业执照有效期: </span><span className="text-gray-900">{(merchant.licenseExpiry || '2023-01-01 ~ 长期').replace(/\s*[-至~—]+\s*/g, ' ~ ')}</span></div>
-                         <div><span className="text-gray-500">注册名称: </span><span className="text-gray-900">{merchant.registeredName || merchant.operatingName || merchant.merchantName}</span></div>
-                         <div><span className="text-gray-500">主营业务: </span><span className="text-gray-900">{merchant.category2 || '综合零售'}</span></div>
-                         <div><span className="text-gray-500">注册资本(万元): </span><span className="text-gray-900">100万元</span></div>
-                         <div className="col-span-3"><span className="text-gray-500">注册地址: </span><span className="text-gray-900">{merchant.registeredAddress || merchant.actualAddress || '河南省洛阳市洛龙区开元大道101号'}</span></div>
-                         <div className="col-span-3">
-                            <span className="text-gray-500 mb-2 block">营业执照:</span>
-                            <div className="flex gap-4">
-                                <WatermarkedImage name="营业执照" src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400" onPreview={setPreviewSrc}/>
-                            </div>
+                    {/* 模块一：经营信息（个人性质商户无经营信息） */}
+                    {!isPersonal && (
+                      <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
+                         <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2"><span className="w-1 h-5 bg-primary-600 rounded-full"></span>经营信息</h3>
+                         <div className="grid grid-cols-3 gap-6 text-sm">
+                           <div><span className="text-gray-500">营业执照法人姓名: </span><span className="text-gray-900">{maskName(merchant.legalPerson || merchant.contactPerson || '')}</span></div>
+                           <div><span className="text-gray-500">统一社会信用代码: </span><span className="text-gray-900">{merchant.businessLicense || maskSensitive('92410300MA45HX0101')}</span></div>
+                           <div><span className="text-gray-500">营业执照有效期: </span><span className="text-gray-900">{(merchant.licenseExpiry || '2023-01-01 ~ 长期').replace(/\s*[-至~—]+\s*/g, ' ~ ')}</span></div>
+                           <div><span className="text-gray-500">注册名称: </span><span className="text-gray-900">{merchant.registeredName || merchant.operatingName || merchant.merchantName}</span></div>
+                           <div><span className="text-gray-500">主营业务: </span><span className="text-gray-900">{merchant.category2 || '综合零售'}</span></div>
+                           <div><span className="text-gray-500">注册资本(万元): </span><span className="text-gray-900">100万元</span></div>
+                           <div className="col-span-3"><span className="text-gray-500">注册地址: </span><span className="text-gray-900">{merchant.registeredAddress || merchant.actualAddress || '河南省洛阳市洛龙区开元大道101号'}</span></div>
+                           <div className="col-span-3">
+                              <span className="text-gray-500 mb-2 block">营业执照:</span>
+                              <div className="flex gap-4">
+                                  <WatermarkedImage name="营业执照" src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400" onPreview={setPreviewSrc}/>
+                              </div>
+                           </div>
                          </div>
-                       </div>
-                    </div>
+                      </div>
+                    )}
 
                     {/* 模块二：商户基础信息 */}
                     <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
@@ -166,6 +172,7 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
                        <div className="grid grid-cols-3 gap-6 text-sm">
                          <div><span className="text-gray-500">商户名称: </span><span className="text-gray-900">{merchant.merchantName}</span></div>
                          <div><span className="text-gray-500">经营名称: </span><span className="text-gray-900">{merchant.operatingName || merchant.merchantName}</span></div>
+                         <div><span className="text-gray-500">经营类型: </span><span className="text-gray-900">{merchant.operatingType || '门店场所'}</span></div>
                          <div><span className="text-gray-500">所属行业: </span><span className="text-gray-900">{merchant.category1 || '餐饮'}</span></div>
                          <div><span className="text-gray-500">所属区域: </span><span className="text-gray-900">{merchant.merchantRegion || '河南省-洛阳市-洛龙区'}</span></div>
                          <div><span className="text-gray-500">实际经营地址: </span><span className="text-gray-900">{merchant.actualAddress || '河南省洛阳市洛龙区龙门大道88号'}</span></div>
@@ -202,24 +209,26 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
                   </>
                 ) : (
                   <>
-                    {/* 经营信息 */}
-                    <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-                       <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2"><span className="w-1 h-5 bg-primary-600 rounded-full"></span>经营信息</h3>
-                       <div className="grid grid-cols-3 gap-6 text-sm">
-                         <div><span className="text-gray-500">注册名称: </span><span className="text-gray-900">{merchant.operatingName}</span></div>
-                         <div><span className="text-gray-500">统一社会信用代码: </span><span className="text-gray-900">{maskSensitive('123456789012345678')}</span></div>
-                         <div><span className="text-gray-500">营业执照法人: </span><span className="text-gray-900">{maskName(merchant.legalPerson || '')}</span></div>
-                         <div><span className="text-gray-500">有效期: </span><span className="text-gray-900">{(merchant.licenseExpiry || '2023-01-01 ~ 长期').replace(/\s*[-至~—]+\s*/g, ' ~ ')}</span></div>
-                         <div><span className="text-gray-500">注册资本: </span><span className="text-gray-900">100万</span></div>
-                         <div><span className="text-gray-500">注册地址: </span><span className="text-gray-900">测试地址测试地址测试地址</span></div>
-                        <div className="col-span-3">
-                            <span className="text-gray-500 mb-2 block">营业执照照片:</span>
-                             <div className="flex gap-4">
-                                <WatermarkedImage name="营业执照" src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400" onPreview={setPreviewSrc}/>
-                             </div>
+                    {/* 经营信息（个人性质商户无经营信息） */}
+                    {!isPersonal && (
+                      <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
+                         <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2"><span className="w-1 h-5 bg-primary-600 rounded-full"></span>经营信息</h3>
+                         <div className="grid grid-cols-3 gap-6 text-sm">
+                           <div><span className="text-gray-500">注册名称: </span><span className="text-gray-900">{merchant.operatingName}</span></div>
+                           <div><span className="text-gray-500">统一社会信用代码: </span><span className="text-gray-900">{maskSensitive('123456789012345678')}</span></div>
+                           <div><span className="text-gray-500">营业执照法人: </span><span className="text-gray-900">{maskName(merchant.legalPerson || '')}</span></div>
+                           <div><span className="text-gray-500">有效期: </span><span className="text-gray-900">{(merchant.licenseExpiry || '2023-01-01 ~ 长期').replace(/\s*[-至~—]+\s*/g, ' ~ ')}</span></div>
+                           <div><span className="text-gray-500">注册资本: </span><span className="text-gray-900">100万</span></div>
+                           <div><span className="text-gray-500">注册地址: </span><span className="text-gray-900">测试地址测试地址测试地址</span></div>
+                          <div className="col-span-3">
+                              <span className="text-gray-500 mb-2 block">营业执照照片:</span>
+                               <div className="flex gap-4">
+                                  <WatermarkedImage name="营业执照" src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400" onPreview={setPreviewSrc}/>
+                               </div>
+                           </div>
                          </div>
-                       </div>
-                    </div>
+                      </div>
+                    )}
                     {/* 基础信息 */}
                     <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
                        <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2"><span className="w-1 h-5 bg-primary-600 rounded-full"></span>基础信息</h3>
@@ -321,12 +330,11 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
              ) : (
                (() => {
                  const isRestricted = merchant.channel === '兴业自收单' || merchant.channel === '平安自收单';
-                 const merchantType = merchant.merchantType || '个体户';
                  
                  const types: { type: string; title: string; fields: React.ReactNode }[] = [];
 
-                 // 对公：仅企业/个体户，非限制通道
-                 if ((merchantType === '企业' || merchantType === '个体户') && !isRestricted) {
+                 // 对公：仅企业/个体户，非限制通道（个人商户无对公结算）
+                 if (!isPersonal && (nature === '企业' || nature === '个体户') && !isRestricted) {
                    types.push({
                      type: '对公', title: '对公结算',
                      fields: <>
@@ -341,32 +349,24 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
                    });
                  }
 
-                 // 对私法人：企业/个体户/个人均可
-                 if (merchantType === '企业' || merchantType === '个体户' || merchantType === '个人') {
+                 // 对私法人：企业/个体户/个人均可（个人商户结算方式只有对私法人一种）
+                 if (nature === '企业' || nature === '个体户' || isPersonal) {
                    types.push({
                      type: '对私法人', title: '对私法人结算',
                      fields: <>
                        <div><span className="text-gray-500">结算周期: </span><span className="text-gray-900">T+1</span></div>
                        <div><span className="text-gray-500">账户类型: </span><span className="text-gray-900">对私法人</span></div>
-                       <div><span className="text-gray-500">账户名称: </span><span className="text-gray-900">{maskName('张三')}</span></div>
+                       <div><span className="text-gray-500">账户名称: </span><span className="text-gray-900">{maskName(merchant.legalPerson || merchant.contactPerson || '张三')}</span></div>
                        <div><span className="text-gray-500">账号: </span><span className="text-gray-900">{maskSensitive('6222021001001234567')}</span></div>
                        <div><span className="text-gray-500">开户行省市: </span><span className="text-gray-900">北京/北京市</span></div>
                        <div><span className="text-gray-500">开户支行: </span><span className="text-gray-900">中国银行某支行</span></div>
                        <div><span className="text-gray-500">证件号: </span><span className="text-gray-900">{maskSensitive('110101199001011234')}</span></div>
-                       <div><span className="text-gray-500">银行预留手机号: </span><span className="text-gray-900">{merchant.contactPhone.substring(0, 3) + '****' + merchant.contactPhone.substring(7)}</span></div>
-                       <div className="col-span-3">
-                         <span className="text-gray-500 block mb-2">银行卡照片:</span>
-                         <div className="flex gap-4">
-                           <WatermarkedImage name="银行卡卡号面" src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400" onPreview={setPreviewSrc}/>
-                           <WatermarkedImage name="银行卡反面" src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400" onPreview={setPreviewSrc}/>
-                         </div>
-                       </div>
                      </>
                    });
                  }
 
                  // 对私非法人：仅企业/个体户，非限制通道
-                 if ((merchantType === '企业' || merchantType === '个体户') && !isRestricted) {
+                 if (!isPersonal && (nature === '企业' || nature === '个体户') && !isRestricted) {
                    types.push({
                      type: '对私非法人', title: '对私非法人结算',
                      fields: <>
@@ -491,8 +491,7 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
                     { name: '尽调材料一（选填）', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
                     { name: '尽调材料二（选填）', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
                     { name: '尽调材料三（选填）', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
-                    { name: '手持告知书(上送三方)', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
-                    { name: '手持告知书(多鑫自留)', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
+                    { name: '手持告知书', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
                     { name: '特殊行业许可证（选填）', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
                   ].map((item, i) => (
                     <WatermarkedImage key={i} name={item.name} src={item.src} onPreview={setPreviewSrc}/>
@@ -541,7 +540,8 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
                     { name: '内部环境照一', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
                     { name: '内部环境照二', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
                     { name: '内部环境照三', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
-                    { name: '手持政策告知书', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
+                    { name: '手持告知书(上送三方)', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
+                    { name: '手持告知书(多鑫自留)', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
                     { name: '租赁合同一', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
                     { name: '租赁合同二', src: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400' },
                   ].map((item, i) => <WatermarkedImage key={i} name={item.name} src={item.src} onPreview={setPreviewSrc}/>)}

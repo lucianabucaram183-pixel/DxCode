@@ -46,7 +46,7 @@ const BASIC_MAIN_FIELDS: FieldDef[] = [
   { key: 'id', label: '商户ID', disabled: true },
   { key: 'merchantName', label: '商户名称', required: true },
   { key: 'operatingName', label: '经营名称', required: true },
-  { key: 'merchantNature', label: '商户性质', type: 'select', options: ['个体户', '企业', '其他'], disabled: true },
+  { key: 'merchantNature', label: '商户性质', type: 'select', options: ['个体户', '企业', '个人', '其他'], disabled: true },
   { key: 'aggregatedMerchantId', label: '聚合商户号', disabled: true },
   { key: 'thirdPartyMerchantId', label: '三方商户号' },
   { key: 'salesPersonPhone', label: '业务员手机号', disabled: true },

@@ -36,10 +36,10 @@ const CHANNEL_OPTIONS: ChannelOption[] = [
     name: '华夏自收单-GT',
     badge: '国通通道报备',
     badgeColor: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border-emerald-200/60 dark:border-emerald-800/60',
-    desc: '支持华夏自收单-GT 19项商户进件数据 Excel 导入、三维校验匹配、银联/微信/支付宝商户号覆盖及国通通道批量提交报备与失败导出。',
+    desc: '支持华夏自收单-GT 商户进件数据 Excel 导入、法人身份证号单维度精准校验匹配、银联/微信/支付宝商户号覆盖及国通通道批量提交报备与失败导出。',
     features: [
-      '支持 19 列标准商户进件数据表格（Excel/CSV）解析',
-      '商户名称 / 统一社会信用代码 / 终审状态自动三维比对',
+      '支持 20 列标准商户进件数据表格（Excel/CSV）解析',
+      '法人身份证号码单维度比对 + 系统商户「终审中」状态校验',
       '商户编号对应银联商户号/三方主号，微信识别码与支付宝号对应覆盖',
       '确认后批量提交国通通道报备，支持失败记录一键导出本地',
     ],

@@ -23,7 +23,7 @@ export interface HuaxiaGtCsvImportModalProps {
   onBatchUpdate: (updated: Merchant[]) => void;
 }
 
-/** 华夏自收单-GT 导入表格的原始记录结构（19 项标准表头） */
+/** 华夏自收单-GT 导入表格的原始记录结构（20 项标准表头） */
 export interface HuaxiaGtImportRecord {
   seq: string; // 序号
   date: string; // 日期
@@ -33,6 +33,7 @@ export interface HuaxiaGtImportRecord {
   actualAddress: string; // 实际经营地址
   businessLicense: string; // 统一社会信用代码
   legalPerson: string; // 法人代表
+  idNumber: string; // 法人身份证号码（核心匹配唯一维度）
   legalPhone: string; // 法人联系电话
   contactPerson: string; // 联系人
   contactPhone: string; // 联系电话
@@ -52,7 +53,7 @@ type MatchResultType = 'matched' | 'abnormal' | 'unmatched';
 /** 异常候选：系统商户 + 该候选对应的异常原因 */
 interface CandidateOption {
   merchant: Merchant;
-  /** 该候选商户的异常原因，如 ['统一社会信用代码未匹配上', '审核状态未匹配上'] */
+  /** 该候选商户的异常原因，如 ['审核状态为「审核驳回」（非终审中）'] */
   reasons: string[];
 }
 
@@ -62,7 +63,7 @@ interface MatchResult {
   type: MatchResultType;
   /** 异常原因：未匹配上的字段中文名列表 */
   unmatchedFields?: string[];
-  /** 名称或证件号匹配上的系统商户候选 */
+  /** 身份证匹配上的系统商户候选 */
   candidates?: CandidateOption[];
   /** 匹配上的系统商户（matched 时有效；异常手动匹配成功后填入） */
   matchedMerchant?: Merchant;
@@ -94,6 +95,15 @@ function nowStr() {
   const d = new Date();
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+/** 法人身份证号码清洗：去空格及不可见字符，末位小写 x 统一转大写 X */
+function cleanIdCard(s: string | null | undefined): string {
+  return (s || '')
+    .toString()
+    .trim()
+    .replace(/[\s\u3000\uFEFF]/g, '')
+    .toUpperCase();
 }
 
 /** 辅助字符串清洗：去除各种不可见空格，括号全半角归一化 */
@@ -149,60 +159,56 @@ export default function HuaxiaGtCsvImportModal({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  /** 执行三维匹配校验：商户名称、统一社会信用代码、审核状态（终审中） */
+  /** 执行单维度（法人身份证号码）匹配校验，审核状态判定规则不变（系统商户须为「终审中」） */
   function executeMatching(parsed: HuaxiaGtImportRecord[]) {
     const results: MatchResult[] = parsed.map((record, i) => {
-      const name = cleanName(record.merchantName);
-      const license = cleanLicense(record.businessLicense);
+      const idCard = cleanIdCard(record.idNumber);
 
-      // 1. 完全匹配：名称一致 + 税号一致 + 审核状态为「终审中」
-      const exactMatch = merchants.find((m) => {
-        const nameMatch = cleanName(m.merchantName) === name || cleanName(m.operatingName) === name;
-        const licenseMatch = Boolean(license && cleanLicense(m.businessLicense) === license);
-        const statusMatch = m.auditStatus === '终审中';
-        return nameMatch && licenseMatch && statusMatch;
-      });
+      // 若导入记录未提供身份证号码
+      if (!idCard) {
+        return {
+          id: `unmatch-${i}-${Date.now()}`,
+          record,
+          type: 'unmatched',
+          unmatchedFields: ['导入记录缺少法人身份证号码'],
+        };
+      }
 
-      if (exactMatch) {
+      // 按法人身份证号码查找系统商户候选
+      const candidateMerchants = merchants.filter(
+        (m) => Boolean(m.idNumber && cleanIdCard(m.idNumber) === idCard)
+      );
+
+      // 1. 完全匹配：身份证号码唯一匹配 + 系统商户审核状态为「终审中」
+      const exactMatches = candidateMerchants.filter((m) => m.auditStatus === '终审中');
+
+      if (candidateMerchants.length === 1 && exactMatches.length === 1) {
         return {
           id: `match-${i}-${Date.now()}`,
           record,
           type: 'matched',
-          matchedMerchant: exactMatch,
+          matchedMerchant: exactMatches[0],
         };
       }
 
-      // 2. 异常候选查找（名称一致或税号一致，但未完全满足全部三项条件）
-      const candidateMerchants = merchants.filter((m) => {
-        const nameMatch = cleanName(m.merchantName) === name || cleanName(m.operatingName) === name;
-        const licenseMatch = Boolean(license && cleanLicense(m.businessLicense) === license);
-        return nameMatch || licenseMatch;
-      });
-
+      // 2. 异常候选：身份证号码匹配上商户，但审核状态非「终审中」或存在多条商户记录
       if (candidateMerchants.length > 0) {
         const candidates: CandidateOption[] = candidateMerchants.map((m) => {
           const reasons: string[] = [];
-          if (cleanName(m.merchantName) !== name && cleanName(m.operatingName) !== name) {
-            reasons.push('商户名称未匹配上');
-          }
-          if (!license || cleanLicense(m.businessLicense) !== license) {
-            reasons.push('统一社会信用代码未匹配上');
-          }
           if (m.auditStatus !== '终审中') {
             reasons.push(`审核状态为「${m.auditStatus}」（非终审中）`);
+          } else {
+            reasons.push('审核状态为终审中（存在多个候选，待人工确认）');
           }
           return { merchant: m, reasons };
         });
 
         const unmatchedFields: string[] = [];
-        if (!candidateMerchants.some((m) => cleanName(m.merchantName) === name || cleanName(m.operatingName) === name)) {
-          unmatchedFields.push('商户名称未匹配上');
-        }
-        if (!candidateMerchants.some((m) => cleanLicense(m.businessLicense) === license)) {
-          unmatchedFields.push('统一社会信用代码未匹配上');
-        }
         if (!candidateMerchants.some((m) => m.auditStatus === '终审中')) {
-          unmatchedFields.push('审核状态未匹配上');
+          const nonAuditStatuses = Array.from(new Set(candidateMerchants.map((m) => m.auditStatus))).join(' / ');
+          unmatchedFields.push(`审核状态为「${nonAuditStatuses}」（非终审中）`);
+        } else if (candidateMerchants.length > 1) {
+          unmatchedFields.push('存在多条相同身份证号的商户记录');
         }
 
         return {
@@ -214,12 +220,12 @@ export default function HuaxiaGtCsvImportModal({
         };
       }
 
-      // 3. 未匹配商户：系统内查询不到该商户信息
+      // 3. 未匹配商户：系统内查询不到该法人身份证号码对应的商户信息
       return {
         id: `unmatch-${i}-${Date.now()}`,
         record,
         type: 'unmatched',
-        unmatchedFields: ['系统内查询不到该商户信息'],
+        unmatchedFields: ['系统内查询不到该法人身份证号码对应的商户'],
       };
     });
 
@@ -281,6 +287,10 @@ export default function HuaxiaGtCsvImportModal({
         actualAddress: getCol(['实际经营地址', '经营地址', 'actualaddress', '实际地址', '地址'], ['经营地址', '实际地址']),
         businessLicense: getCol(['统一社会信用代码', '信用代码', 'businesslicense', '税号', '社会统一信用代码', '营业执照', '营业执照注册号'], ['统一社会信用代码', '信用代码', '营业执照']),
         legalPerson: getCol(['法人代表', '法人姓名', 'legalperson', '法定代表人', '法人'], ['法人代表', '法定代表人']),
+        idNumber: getCol(
+          ['法人身份证号', '法人身份证号码', '身份证号', '身份证号码', '法人证件号', '证件号码', '法人证件号码', 'idnumber', 'idcard', '法人身份证'],
+          ['身份证号', '身份证', '证件号', '身份证号码']
+        ),
         legalPhone: getCol(['法人联系电话', '法人手机号', 'legalphone', '法人电话', '法人手机'], ['法人联系电话', '法人电话']),
         contactPerson: getCol(['联系人', 'contactperson', '联系人姓名'], ['联系人']),
         contactPhone: getCol(['联系电话', 'contactphone', '联系人电话', '联系人手机', '手机号'], ['联系电话']),
@@ -317,6 +327,7 @@ export default function HuaxiaGtCsvImportModal({
           actualAddress: getVal(row, idx.actualAddress),
           businessLicense: getVal(row, idx.businessLicense),
           legalPerson: getVal(row, idx.legalPerson),
+          idNumber: getVal(row, idx.idNumber),
           legalPhone: getVal(row, idx.legalPhone),
           contactPerson: getVal(row, idx.contactPerson),
           contactPhone: getVal(row, idx.contactPhone),
@@ -393,9 +404,8 @@ export default function HuaxiaGtCsvImportModal({
     setMatchResults((prev) => prev.filter((r) => r.id !== id));
   }
 
-  /** 导出全部未匹配商户数据（格式与导入数据表格式及表头完全一致） */
-  function exportUnmatched() {
-    if (unmatchedList.length === 0) return;
+  /** 下载标准模板及示例测试数据（含终审中完全匹配、异常候选匹配、未入网未匹配） */
+  function downloadTemplate() {
     const headers = [
       '序号',
       '日期',
@@ -405,6 +415,7 @@ export default function HuaxiaGtCsvImportModal({
       '实际经营地址',
       '统一社会信用代码',
       '法人代表',
+      '法人身份证号',
       '法人联系电话',
       '联系人',
       '联系电话',
@@ -417,6 +428,106 @@ export default function HuaxiaGtCsvImportModal({
       '装机公司',
       '公司责任人',
     ];
+    const rows = [
+      [
+        '1',
+        nowStr().slice(0, 10),
+        '陈星月（个人）',
+        'HX88000001',
+        'T00000001',
+        '广东省广州市天河区天河路123号',
+        '',
+        '陈星月',
+        '440106199001011234',
+        '13800000301',
+        '陈星月',
+        '13800000301',
+        '华夏银行广州天河支行',
+        '客户经理A',
+        'wx_hx_301',
+        '20888800000301',
+        '碰一下云音箱',
+        '0.38%',
+        '多鑫创联服务机构',
+        '经办人张',
+      ],
+      [
+        '2',
+        nowStr().slice(0, 10),
+        '王豫丰（个人）',
+        'HX88000002',
+        'T00000002',
+        '河南省郑州市金水区花园路88号',
+        '',
+        '王豫丰',
+        '410105198909055678',
+        '13800000305',
+        '王豫丰',
+        '13800000305',
+        '华夏银行郑州金水支行',
+        '客户经理B',
+        'wx_hx_305',
+        '20888800000305',
+        '扫码王',
+        '0.38%',
+        '多鑫创联服务机构',
+        '经办人李',
+      ],
+      [
+        '3',
+        nowStr().slice(0, 10),
+        '钱未明（未入网测试）',
+        'HX88000003',
+        'T00000003',
+        '北京市朝阳区建国路99号',
+        '',
+        '钱未明',
+        '110101199505051234',
+        '13800000999',
+        '钱未明',
+        '13800000999',
+        '华夏银行北京朝阳支行',
+        '客户经理C',
+        'wx_hx_999',
+        '20888800000999',
+        '碰一下云音箱',
+        '0.38%',
+        '多鑫创联服务机构',
+        '经办人赵',
+      ],
+    ];
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+    XLSX.utils.book_append_sheet(wb, ws, '华夏自收单-GT导入模板');
+    XLSX.writeFile(wb, `华夏自收单GT_商户导入标准模板_${nowStr().slice(0, 10)}.xlsx`);
+  }
+
+  /** 导出全部未匹配商户数据（格式与导入数据表格式及表头完全一致，增加未匹配原因） */
+  function exportUnmatched() {
+    if (unmatchedList.length === 0) return;
+    const headers = [
+      '序号',
+      '日期',
+      '商户名称',
+      '商户编号',
+      '终端号',
+      '实际经营地址',
+      '统一社会信用代码',
+      '法人代表',
+      '法人身份证号',
+      '法人联系电话',
+      '联系人',
+      '联系电话',
+      '支行',
+      '客户经理',
+      '微信商户识别码',
+      '支付宝商户号',
+      '产品类型',
+      '扫码费率',
+      '装机公司',
+      '公司责任人',
+      '未匹配原因',
+    ];
     const rows = unmatchedList.map((r, idx) => [
       r.record.seq || String(idx + 1),
       r.record.date || nowStr().slice(0, 10),
@@ -426,6 +537,7 @@ export default function HuaxiaGtCsvImportModal({
       r.record.actualAddress || '',
       r.record.businessLicense || '',
       r.record.legalPerson || '',
+      r.record.idNumber || '',
       r.record.legalPhone || '',
       r.record.contactPerson || '',
       r.record.contactPhone || '',
@@ -437,6 +549,7 @@ export default function HuaxiaGtCsvImportModal({
       r.record.rate || '',
       r.record.installCompany || '',
       r.record.companyPerson || '',
+      r.unmatchedFields?.join('；') || '系统内查询不到该法人身份证号码对应的商户',
     ]);
 
     const wb = XLSX.utils.book_new();
@@ -458,6 +571,7 @@ export default function HuaxiaGtCsvImportModal({
       '实际经营地址',
       '统一社会信用代码',
       '法人代表',
+      '法人身份证号',
       '法人联系电话',
       '联系人',
       '联系电话',
@@ -480,6 +594,7 @@ export default function HuaxiaGtCsvImportModal({
       r.record.actualAddress || '',
       r.record.businessLicense || '',
       r.record.legalPerson || '',
+      r.record.idNumber || '',
       r.record.legalPhone || '',
       r.record.contactPerson || '',
       r.record.contactPhone || '',
@@ -606,12 +721,13 @@ export default function HuaxiaGtCsvImportModal({
     [submitResults]
   );
 
-  /** 导出提交失败的数据（包含商户名称、聚合商户号，银联商户号，入网流水号，失败时间，失败原因） */
+  /** 导出提交失败的数据（包含商户名称、聚合商户号，法人身份证号，银联商户号，入网流水号，失败时间，失败原因） */
   function exportFailedRecords() {
     if (failedList.length === 0) return;
     const headers = [
       '商户名称',
       '聚合商户号',
+      '法人身份证号',
       '银联商户号',
       '入网流水号',
       '失败时间',
@@ -620,6 +736,7 @@ export default function HuaxiaGtCsvImportModal({
     const rows = failedList.map((r) => [
       r.merchant.merchantName,
       r.merchant.aggregatedMerchantId,
+      r.merchant.idNumber || r.record.idNumber || '-',
       r.record.merchantCode || r.merchant.unionpayMerchantId || '-',
       r.networkSeq || '-',
       r.failedTime || nowStr(),
@@ -687,13 +804,22 @@ export default function HuaxiaGtCsvImportModal({
             className="hidden"
             onChange={handleFileChange}
           />
-          <button
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-2 rounded-full bg-emerald-600 px-7 py-2.5 text-sm font-semibold text-white shadow-md shadow-emerald-600/25 transition-all hover:bg-emerald-700 hover:shadow-lg hover:shadow-emerald-600/30 active:scale-[0.97] cursor-pointer"
-          >
-            点击上传
-          </button>
-          <p className="mt-3 text-xs text-slate-400 dark:text-zinc-500 font-normal">支持上传 .xlsx、.xls、.csv 格式表格文件</p>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-2 rounded-full bg-emerald-600 px-7 py-2.5 text-sm font-semibold text-white shadow-md shadow-emerald-600/25 transition-all hover:bg-emerald-700 hover:shadow-lg hover:shadow-emerald-600/30 active:scale-[0.97] cursor-pointer"
+            >
+              点击上传
+            </button>
+            <button
+              onClick={downloadTemplate}
+              className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition-all hover:bg-slate-50 hover:border-emerald-500 hover:text-emerald-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 cursor-pointer"
+            >
+              <Download size={14} />
+              <span>下载标准导入模板</span>
+            </button>
+          </div>
+          <p className="mt-3 text-xs text-slate-400 dark:text-zinc-500 font-normal">支持上传 .xlsx、.xls、.csv 格式表格文件（包含「法人身份证号」列）</p>
 
           {polling && (
             <div className="mt-5 flex items-center gap-2 text-sm text-emerald-600">
@@ -701,7 +827,7 @@ export default function HuaxiaGtCsvImportModal({
                 <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" fill="none" opacity="0.3" />
                 <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
               </svg>
-              正在解析 Excel/CSV 表格并执行三维匹配校验…
+              正在解析 Excel/CSV 表格并执行法人身份证号码精准匹配校验…
             </div>
           )}
 
@@ -732,7 +858,7 @@ export default function HuaxiaGtCsvImportModal({
             </div>
             <div className="rounded-2xl bg-red-50 p-5 text-center shadow-sm dark:bg-red-900/20">
               <div className="text-3xl font-bold text-red-600">{abnormalList.length}</div>
-              <div className="mt-1 text-xs font-medium text-slate-500">字段/状态异常</div>
+              <div className="mt-1 text-xs font-medium text-slate-500">状态/候选异常</div>
             </div>
             <div className="rounded-2xl bg-amber-50 p-5 text-center shadow-sm dark:bg-amber-900/20">
               <div className="text-3xl font-bold text-amber-600">{unmatchedList.length}</div>
@@ -758,6 +884,8 @@ export default function HuaxiaGtCsvImportModal({
                     <tr>
                       <th className="px-4 py-3 font-semibold text-emerald-800 dark:text-emerald-300">三方商户号</th>
                       <th className="px-4 py-3 font-semibold text-emerald-800 dark:text-emerald-300">三方商户名称</th>
+                      <th className="px-4 py-3 font-semibold text-emerald-800 dark:text-emerald-300">法人姓名</th>
+                      <th className="px-4 py-3 font-semibold text-emerald-800 dark:text-emerald-300">法人身份证号</th>
                       <th className="px-4 py-3 font-semibold text-emerald-800 dark:text-emerald-300">
                         多鑫商户名称（聚合商户号）
                       </th>
@@ -776,6 +904,12 @@ export default function HuaxiaGtCsvImportModal({
                           </td>
                           <td className="px-4 py-3 font-medium text-slate-800 dark:text-zinc-200">
                             {r.record.merchantName}
+                          </td>
+                          <td className="px-4 py-3 text-slate-700 dark:text-zinc-300">
+                            {r.record.legalPerson || r.matchedMerchant?.legalPerson || '-'}
+                          </td>
+                          <td className="px-4 py-3 font-mono text-emerald-700 dark:text-emerald-400 font-medium">
+                            {r.record.idNumber || r.matchedMerchant?.idNumber || '-'}
                           </td>
                           <td className="px-4 py-3 text-slate-600 dark:text-zinc-400">
                             <span className="font-medium text-slate-700 dark:text-zinc-300">
@@ -826,7 +960,9 @@ export default function HuaxiaGtCsvImportModal({
                         <tr>
                           <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">三方商户号</th>
                           <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">三方商户名称</th>
-                          <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">多鑫商户名称</th>
+                          <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">法人姓名</th>
+                          <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">法人身份证号</th>
+                          <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">多鑫商户选择</th>
                           <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">异常原因</th>
                           <th className="w-14 px-3 py-3"></th>
                         </tr>
@@ -839,13 +975,19 @@ export default function HuaxiaGtCsvImportModal({
                               key={r.id}
                               className={`border-t transition-colors ${
                                 r.manualMatched
-                                  ? 'border-l-4 border-l-emerald-500 bg-emerald-100/70 dark:bg-emerald-900/30'
+                                    ? 'border-l-4 border-l-emerald-500 bg-emerald-100/70 dark:bg-emerald-900/30'
                                   : 'border-slate-100 hover:bg-slate-50 dark:border-zinc-800 dark:hover:bg-zinc-800/50'
                               }`}
                             >
                               <td className="px-4 py-3 whitespace-nowrap font-medium">{r.record.merchantCode || '-'}</td>
-                              <td className="px-4 py-3 max-w-[200px] truncate" title={r.record.merchantName}>
+                              <td className="px-4 py-3 max-w-[180px] truncate" title={r.record.merchantName}>
                                 {r.record.merchantName}
+                              </td>
+                              <td className="px-4 py-3 text-slate-700 dark:text-zinc-300 whitespace-nowrap">
+                                {r.record.legalPerson || '-'}
+                              </td>
+                              <td className="px-4 py-3 font-mono text-slate-600 dark:text-zinc-400 whitespace-nowrap">
+                                {r.record.idNumber || '-'}
                               </td>
                               <td className="px-4 py-3">
                                 <div className="flex items-center gap-2">
@@ -871,7 +1013,7 @@ export default function HuaxiaGtCsvImportModal({
                                   </span>
                                 )}
                               </td>
-                              <td className="px-4 py-3 text-slate-600">{r.unmatchedFields?.join('；')}</td>
+                              <td className="px-4 py-3 text-red-500 font-medium">{r.unmatchedFields?.join('；')}</td>
                               <td className="px-3 py-3 text-center">
                                 <button
                                   onClick={() => removeAbnormalRecord(r.id)}
@@ -917,7 +1059,8 @@ export default function HuaxiaGtCsvImportModal({
                         <tr>
                           <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">三方商户号</th>
                           <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">三方商户名称</th>
-                          <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">统一社会信用代码</th>
+                          <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">法人代表</th>
+                          <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">法人身份证号</th>
                           <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">原因</th>
                         </tr>
                       </thead>
@@ -933,8 +1076,9 @@ export default function HuaxiaGtCsvImportModal({
                               <td className="px-4 py-3 max-w-[200px] truncate" title={r.record.merchantName}>
                                 {r.record.merchantName || '-'}
                               </td>
-                              <td className="px-4 py-3 font-mono">{r.record.businessLicense || '-'}</td>
-                              <td className="px-4 py-3 text-amber-600">系统内查询不到该商户信息</td>
+                              <td className="px-4 py-3 text-slate-700 dark:text-zinc-300">{r.record.legalPerson || '-'}</td>
+                              <td className="px-4 py-3 font-mono text-slate-600 dark:text-zinc-400">{r.record.idNumber || '-'}</td>
+                              <td className="px-4 py-3 text-amber-600">{r.unmatchedFields?.[0] || '系统内查询不到该法人身份证号码对应的商户'}</td>
                             </tr>
                           ))}
                       </tbody>
@@ -976,6 +1120,7 @@ export default function HuaxiaGtCsvImportModal({
                 <tr>
                   <th className="px-4 py-3 font-semibold text-slate-600">商户名称</th>
                   <th className="px-4 py-3 font-semibold text-slate-600">聚合商户号</th>
+                  <th className="px-4 py-3 font-semibold text-slate-600">法人身份证号</th>
                   <th className="px-4 py-3 font-semibold text-slate-600">银联商户号</th>
                   <th className="px-4 py-3 font-semibold text-center">报备状态</th>
                 </tr>
@@ -985,6 +1130,7 @@ export default function HuaxiaGtCsvImportModal({
                   <tr key={item.id} className="hover:bg-slate-50">
                     <td className="px-4 py-3 font-medium text-slate-800">{item.merchant.merchantName}</td>
                     <td className="px-4 py-3 font-mono text-slate-500">{item.merchant.aggregatedMerchantId}</td>
+                    <td className="px-4 py-3 font-mono text-slate-600">{item.merchant.idNumber || item.record.idNumber || '-'}</td>
                     <td className="px-4 py-3 font-mono text-slate-700">
                       {item.record.merchantCode || item.merchant.unionpayMerchantId || '-'}
                     </td>
@@ -1059,6 +1205,7 @@ export default function HuaxiaGtCsvImportModal({
                     <tr>
                       <th className="px-4 py-3 font-semibold text-emerald-800 dark:text-emerald-300">商户名称</th>
                       <th className="px-4 py-3 font-semibold text-emerald-800 dark:text-emerald-300">聚合商户号</th>
+                      <th className="px-4 py-3 font-semibold text-emerald-800 dark:text-emerald-300">法人身份证号</th>
                       <th className="px-4 py-3 font-semibold text-emerald-800 dark:text-emerald-300">银联商户号</th>
                       <th className="px-4 py-3 font-semibold text-emerald-800 dark:text-emerald-300">微信识别码</th>
                       <th className="px-4 py-3 font-semibold text-emerald-800 dark:text-emerald-300">支付宝商户号</th>
@@ -1073,6 +1220,9 @@ export default function HuaxiaGtCsvImportModal({
                         <tr key={r.id} className="hover:bg-emerald-50/20 transition-colors">
                           <td className="px-4 py-3 font-medium text-slate-800 dark:text-zinc-200">{r.merchant.merchantName}</td>
                           <td className="px-4 py-3 font-mono text-slate-600 dark:text-zinc-400">{r.merchant.aggregatedMerchantId}</td>
+                          <td className="px-4 py-3 font-mono text-emerald-700 dark:text-emerald-400 font-medium">
+                            {r.merchant.idNumber || r.record.idNumber || '-'}
+                          </td>
                           <td className="px-4 py-3 font-mono font-medium text-emerald-700 dark:text-emerald-400">
                             {r.record.merchantCode || r.merchant.unionpayMerchantId || '-'}
                           </td>
@@ -1129,6 +1279,7 @@ export default function HuaxiaGtCsvImportModal({
                       <tr>
                         <th className="px-4 py-3 font-semibold">商户名称</th>
                         <th className="px-4 py-3 font-semibold">聚合商户号</th>
+                        <th className="px-4 py-3 font-semibold">法人身份证号</th>
                         <th className="px-4 py-3 font-semibold">银联商户号</th>
                         <th className="px-4 py-3 font-semibold">入网流水号</th>
                         <th className="px-4 py-3 font-semibold">失败时间</th>
@@ -1143,6 +1294,9 @@ export default function HuaxiaGtCsvImportModal({
                             <td className="px-4 py-3 font-medium text-slate-800 dark:text-zinc-200">{r.merchant.merchantName}</td>
                             <td className="px-4 py-3 font-mono text-slate-600 dark:text-zinc-400">{r.merchant.aggregatedMerchantId}</td>
                             <td className="px-4 py-3 font-mono text-rose-700 font-medium dark:text-rose-400">
+                              {r.merchant.idNumber || r.record.idNumber || '-'}
+                            </td>
+                            <td className="px-4 py-3 font-mono text-slate-700 dark:text-zinc-300">
                               {r.record.merchantCode || r.merchant.unionpayMerchantId || '-'}
                             </td>
                             <td className="px-4 py-3 font-mono text-slate-500 text-[11px]">{r.networkSeq || '-'}</td>
@@ -1201,7 +1355,7 @@ export default function HuaxiaGtCsvImportModal({
               className="flex w-full items-center justify-between px-4 py-2.5 text-left transition-colors hover:bg-emerald-100/50 dark:hover:bg-emerald-900/25"
             >
               <span className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
-                使用范围：该功能仅限「华夏自收单-GT通道」的商户，将审核状态从「终审中」更新为「终审通过」并报备国通通道时使用。
+                使用范围：该功能仅限「华夏自收单-GT通道」商户，按「法人身份证号码」单维度判定，将审核状态从「终审中」更新为「审核通过」并报备国通通道时使用。
               </span>
               <ChevronDown
                 size={16}
@@ -1214,15 +1368,15 @@ export default function HuaxiaGtCsvImportModal({
               <div className="space-y-1.5 px-4 pb-3 text-xs leading-relaxed text-slate-700 dark:text-zinc-300 border-t border-emerald-100/60 dark:border-emerald-900/20 pt-2">
                 <p>
                   <span className="font-semibold text-slate-800 dark:text-zinc-200">已匹配：</span>
-                  三方商户名称、统一社会信用代码与系统商户完全一致，且系统商户的审核状态为「终审中」，可直接覆盖更新并报备国通通道。
+                  三方导入数据中的「法人身份证号码」与系统商户完全一致，且系统商户当前审核状态为「终审中」，可直接覆盖更新并报备国通通道。
                 </p>
                 <p>
                   <span className="font-semibold text-slate-800 dark:text-zinc-200">异常数据：</span>
-                  三方商户名称或统一社会信用代码与系统商户存在部分差异，但审核状态为「终审中」（或状态未匹配），需要人工确认匹配关系后方可覆盖。
+                  「法人身份证号码」匹配到系统商户，但系统商户审核状态非「终审中」（如审核驳回、审核通过等）或存在多个相同身份证号商户，需人工确认后方可覆盖。
                 </p>
                 <p>
                   <span className="font-semibold text-slate-800 dark:text-zinc-200">未匹配商户：</span>
-                  系统内找不到对应商户信息（商户名称、统一社会信用代码均不一致），无法自动覆盖，需线下核实。
+                  系统内查询不到该「法人身份证号码」对应的商户信息（或导入文件缺少身份证号），无法自动覆盖，需线下核实。
                 </p>
               </div>
             )}
@@ -1353,14 +1507,19 @@ function CandidateSelect({
         ref={buttonRef}
         type="button"
         onClick={() => setOpen(!open)}
-        className="flex w-full min-w-[200px] items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-xs shadow-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-600 dark:bg-zinc-800 cursor-pointer"
+        className="flex w-full min-w-[220px] items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-xs shadow-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-600 dark:bg-zinc-800 cursor-pointer"
       >
         {selected ? (
           <div>
-            <div className="font-medium">{selected.merchant.merchantName}</div>
-            <div className="text-slate-500">{selected.merchant.aggregatedMerchantId}</div>
-            {selected.merchant.auditStatus !== '终审中' && (
-              <div className="text-red-500">{selected.merchant.auditStatus}</div>
+            <div className="font-medium text-slate-800 dark:text-zinc-200">{selected.merchant.merchantName}</div>
+            <div className="text-slate-500 font-mono text-[11px]">聚合号: {selected.merchant.aggregatedMerchantId}</div>
+            {selected.merchant.idNumber && (
+              <div className="text-slate-500 font-mono text-[11px]">身份证: {selected.merchant.idNumber}</div>
+            )}
+            {selected.merchant.auditStatus !== '终审中' ? (
+              <div className="text-red-500 font-semibold text-[11px]">状态：{selected.merchant.auditStatus}</div>
+            ) : (
+              <div className="text-emerald-600 font-medium text-[11px]">状态：终审中</div>
             )}
           </div>
         ) : (
@@ -1400,10 +1559,15 @@ function CandidateSelect({
                 value === c.merchant.id ? 'bg-emerald-50 dark:bg-emerald-900/30' : ''
               }`}
             >
-              <div className="font-medium">{c.merchant.merchantName}</div>
-              <div className="text-slate-500">{c.merchant.aggregatedMerchantId}</div>
-              {c.merchant.auditStatus !== '终审中' && (
-                <div className="text-red-500">{c.merchant.auditStatus}</div>
+              <div className="font-medium text-slate-800 dark:text-zinc-200">{c.merchant.merchantName}</div>
+              <div className="text-slate-500 font-mono text-[11px]">聚合号: {c.merchant.aggregatedMerchantId}</div>
+              {c.merchant.idNumber && (
+                <div className="text-slate-500 font-mono text-[11px]">身份证: {c.merchant.idNumber}</div>
+              )}
+              {c.merchant.auditStatus !== '终审中' ? (
+                <div className="text-red-500 font-medium text-[11px] mt-0.5">审核状态：{c.merchant.auditStatus}</div>
+              ) : (
+                <div className="text-emerald-600 font-medium text-[11px] mt-0.5">审核状态：终审中</div>
               )}
             </div>
           ))}
