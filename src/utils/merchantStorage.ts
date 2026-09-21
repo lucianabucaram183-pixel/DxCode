@@ -34,6 +34,73 @@ export interface StatusUpdateRecord {
 
 const STATUS_RECORDS_KEY = 'dxcl_merchant_status_update_records';
 const MERCHANT_OVERRIDES_KEY = 'dxcl_merchant_edit_overrides';
+const SETTLEMENT_APPLICATIONS_KEY = 'dxcl_settlement_change_applications';
+
+/** 结算周期变更申请（向通道发起，审核通过后才生效） */
+export interface SettlementApplication {
+  id: string;
+  merchantId?: string;
+  merchantName?: string;
+  /** 经营名称 */
+  operatingName?: string;
+  channel?: string;
+  /** 聚合商户号 */
+  aggregatedMerchantId?: string;
+  /** 商户性质 */
+  merchantNature?: string;
+  /** 三方商户号 */
+  thirdPartyMerchantId?: string;
+  /** 提交人（同时作为审核人展示） */
+  submitter?: string;
+  /** 录入源：管理后台 / 哆鑫宝App / 多鑫创联App */
+  source?: string;
+  /** 变更前结算周期 */
+  fromType: string;
+  /** 变更后结算周期 */
+  toType: string;
+  /** 申请状态：审核中 / 已通过 / 已驳回 */
+  status: string;
+  applyTime: string;
+  /** 三方审核完成时间 */
+  thirdPartyUpdateTime?: string;
+  /** 驳回原因（通道返回） */
+  rejectReason?: string;
+}
+
+/** 读取结算周期变更申请列表 */
+export function readSettlementApplications(): SettlementApplication[] {
+  try {
+    const raw = localStorage.getItem(SETTLEMENT_APPLICATIONS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    console.error('Failed to read settlement applications from localStorage', e);
+    return [];
+  }
+}
+
+/** 追加一条结算周期变更申请 */
+export function appendSettlementApplication(app: SettlementApplication): void {
+  try {
+    const list = readSettlementApplications();
+    list.unshift(app);
+    localStorage.setItem(SETTLEMENT_APPLICATIONS_KEY, JSON.stringify(list.slice(0, 500)));
+  } catch (e) {
+    console.error('Failed to append settlement application to localStorage', e);
+  }
+}
+
+/**
+ * 判断某商户是否存在「尚未处理完成」的结算周期变更申请。
+ * 申请提交后在三方审核完成前（状态为审核中）视为重复申请。
+ */
+export function hasPendingSettlementApplication(merchantId?: string): boolean {
+  if (!merchantId) return false;
+  return readSettlementApplications().some(
+    (a) => a.merchantId === merchantId && !['已通过', '已驳回'].includes(a.status),
+  );
+}
 
 /**
  * 格式化当前时间为 YYYY-MM-DD HH:mm:ss
@@ -102,6 +169,21 @@ export function seedStatusUpdateRecords(records: StatusUpdateRecord[]): void {
   } catch (e) {
     console.error('Failed to seed status update records to localStorage', e);
   }
+}
+
+/** 变更记录中属于「已完成/已终结」的状态（其余视为进行中） */
+const FINAL_AUDIT_STATUSES = ['已通过', '已拒绝', '已驳回', '审批通过', '审批拒绝', '审核通过', '审核驳回', '已撤销', '已取消'];
+
+/**
+ * 判断某商户是否存在「正在进行的变更项目」。
+ * 依据「商户资料变更记录」中该商户所有操作类型（不限结算方式）的审批状态判定：
+ * 只要存在一条未处于终态的记录，即视为有进行中的变更。
+ */
+export function hasInProgressChange(merchantId?: string): boolean {
+  if (!merchantId) return false;
+  return readStatusUpdateRecords().some(
+    (r) => r.merchantId === merchantId && !FINAL_AUDIT_STATUSES.includes((r.auditStatus || '').trim()),
+  );
 }
 
 /**

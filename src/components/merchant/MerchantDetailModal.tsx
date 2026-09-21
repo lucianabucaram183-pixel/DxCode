@@ -330,7 +330,7 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
                    types.push({
                      type: '对公', title: '对公结算',
                      fields: <>
-                       <div><span className="text-gray-500">结算周期: </span><span className="text-gray-900">T+1</span></div>
+                       <div><span className="text-gray-500">结算周期: </span><span className="text-gray-900">T1</span></div>
                        <div><span className="text-gray-500">账户类型: </span><span className="text-gray-900">对公</span></div>
                        <div><span className="text-gray-500">账户名称: </span><span className="text-gray-900">{maskName('某企业')}</span></div>
                        <div><span className="text-gray-500">账号: </span><span className="text-gray-900">{maskSensitive('6222021001001234567')}</span></div>
@@ -346,7 +346,7 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
                    types.push({
                      type: '对私法人', title: '对私法人结算',
                      fields: <>
-                       <div><span className="text-gray-500">结算周期: </span><span className="text-gray-900">T+1</span></div>
+                       <div><span className="text-gray-500">结算周期: </span><span className="text-gray-900">T1</span></div>
                        <div><span className="text-gray-500">账户类型: </span><span className="text-gray-900">对私法人</span></div>
                        <div><span className="text-gray-500">账户名称: </span><span className="text-gray-900">{maskName('张三')}</span></div>
                        <div><span className="text-gray-500">账号: </span><span className="text-gray-900">{maskSensitive('6222021001001234567')}</span></div>
@@ -370,7 +370,7 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
                    types.push({
                      type: '对私非法人', title: '对私非法人结算',
                      fields: <>
-                       <div><span className="text-gray-500">结算周期: </span><span className="text-gray-900">T+1</span></div>
+                       <div><span className="text-gray-500">结算周期: </span><span className="text-gray-900">T1</span></div>
                        <div><span className="text-gray-500">账户类型: </span><span className="text-gray-900">对私非法人</span></div>
                        <div><span className="text-gray-500">账户名称: </span><span className="text-gray-900">{maskName('李四')}</span></div>
                        <div><span className="text-gray-500">账号: </span><span className="text-gray-900">{maskSensitive('6222021001007654321')}</span></div>

@@ -12,9 +12,12 @@ import ImportChannelSelectModal, { ImportChannelType } from '../../components/me
 import HuaxiaGtCsvImportModal from '../../components/merchant/HuaxiaGtCsvImportModal';
 import { useAuthStore } from '../../store/useAuthStore';
 import { usePermission } from '../../hooks/usePermission';
-import { appendStatusUpdateRecord, applyMerchantOverrides, saveMerchantOverride, formatNow } from '../../utils/merchantStorage';
+import { appendStatusUpdateRecord, applyMerchantOverrides, saveMerchantOverride, formatNow, readStatusUpdateRecords, hasInProgressChange, hasPendingSettlementApplication } from '../../utils/merchantStorage';
 import { getMerchantSignupActivity } from '../../utils/merchantActivity';
 import RuleInfoModal from '../../components/ui/RuleInfoModal';
+import SettlementCycleChangeModal from '../../components/merchant/SettlementCycleChangeModal';
+import BatchSettlementCycleModal from '../../components/merchant/BatchSettlementCycleModal';
+import { getSupportedSettlementTypes, type SettlementType } from '../../data/d0SettlementRules';
 
 export interface Merchant {
   id: string;
@@ -33,8 +36,17 @@ export interface Merchant {
   merchantStatus: string;
   transactionStatus: string;
   onboardingTime: string;
+  /** 最近一笔交易时间（用于连续交易核验） */
+  lastTransactionTime?: string;
   wechatPush: string;
   settlementType?: string;
+  d0Status?: string;
+  /** 是否曾开通过 D0（用于「开通后又关闭，现重新开通」场景判定） */
+  d0EverOpened?: boolean;
+  /** 结算人是否已发生变更（变更账户类型 / 营业执照法人变更） */
+  settlePersonChanged?: boolean;
+  /** 上次人脸识别是否未通过（仅用于演示「识别不通过」场景） */
+  faceVerifyFailed?: boolean;
   legalPerson?: string;
   verifyTime?: string; // 校验时间（兴业通道入网校验）
   merchantAbbr?: string;
@@ -188,6 +200,41 @@ export const MOCK_MERCHANTS: Merchant[] = [
   { id: '306', createTime: '2026-08-06 09:30:00', merchantName: '昆明市五华区滇味食品商贸有限公司', merchantAbbr: 'S306', merchantType: '个体户', operatingName: '滇味食品商贸', contactPerson: '杨滇味', contactPhone: '13800000306', aggregatedMerchantId: '1928374650198306', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13800000306', channel: '华夏自收单-GT', auditStatus: '终审中', thirdPartyMerchantId: '', alipayMerchantId: '', wechatMerchantId: '', unionpayMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '杨滇味', businessLicense: '91530102MA6XYZ8888', category1: '零售', category2: '食品饮料', merchantRegion: '云南省-昆明市-五华区', actualAddress: '云南省昆明市五华区人民中路168号', registeredAddress: '云南省昆明市五华区人民中路168号二层', branchName: '华夏银行昆明五华支行', accountNumber: '6217003800006789012', deviceInfo: '碰一下云音箱' },
   // 华夏自收单-GT 审核通过商户（便于即刻体验变更基础信息与更新商户号功能）
   { id: '307', createTime: '2026-08-07 10:00:00', merchantName: '洛阳市洛龙区盛唐文旅商行', merchantAbbr: 'S307', merchantType: '个体户', operatingName: '盛唐文旅商行', contactPerson: '李盛唐', contactPhone: '13800000307', aggregatedMerchantId: '9182736450918307', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13800000307', channel: '华夏自收单-GT', auditStatus: '审核通过', thirdPartyMerchantId: 'GT8800000307', alipayMerchantId: '20888800000307', wechatMerchantId: 'wx_gt_307', unionpayMerchantId: '802000000307', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-08-07 10:30:00', wechatPush: '绑定', legalPerson: '李盛唐', businessLicense: '91410300MA45HX0101', category1: '餐饮', category2: '正餐餐饮', merchantRegion: '河南省-洛阳市-洛龙区', actualAddress: '河南省洛阳市洛龙区开元大道101号', registeredAddress: '河南省洛阳市洛龙区开元大道101号一层', branchName: '华夏银行洛阳分行营业部', accountNumber: '6217003800001234567', deviceInfo: '碰一下云音箱' },
+  // ===== [TEST-DATA] D0/结算方式变更 专项测试数据（全部审核通过；每通道按已要求的结算类型各 2 条）=====
+  // 易生：D1 / T1 / D0，各 2 条
+  { id: '308', createTime: '2026-09-01 09:00:00', merchantName: '易生D1测试商户A', merchantAbbr: 'S308', merchantType: '企业', operatingName: '易生D1-A', contactPerson: '人308', contactPhone: '13900000308', aggregatedMerchantId: '8392017564839308', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13900000308', channel: '易生', auditStatus: '审核通过', thirdPartyMerchantId: '800000308', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-01 09:30:00', lastTransactionTime: '2026-09-15 10:20:00', wechatPush: '绑定', legalPerson: '人308', settlementType: 'D1' },
+  { id: '309', createTime: '2026-09-01 09:01:00', merchantName: '易生D1测试商户B', merchantAbbr: 'S309', merchantType: '企业', operatingName: '易生D1-B', contactPerson: '人309', contactPhone: '13900000309', aggregatedMerchantId: '8392017564839309', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13900000309', channel: '易生', auditStatus: '审核通过', thirdPartyMerchantId: '800000309', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-09-01 09:31:00', wechatPush: '绑定', legalPerson: '人309', settlementType: 'D1' },
+  { id: '310', createTime: '2026-09-01 09:02:00', merchantName: '易生T1测试商户A', merchantAbbr: 'S310', merchantType: '企业', operatingName: '易生T1-A', contactPerson: '人310', contactPhone: '13900000310', aggregatedMerchantId: '8392017564839310', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13900000310', channel: '易生', auditStatus: '审核通过', thirdPartyMerchantId: '800000310', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-01 09:32:00', lastTransactionTime: '2026-09-15 10:22:00', wechatPush: '绑定', legalPerson: '人310', settlementType: 'T1' },
+  { id: '311', createTime: '2026-09-01 09:03:00', merchantName: '易生T1测试商户B', merchantAbbr: 'S311', merchantType: '企业', operatingName: '易生T1-B', contactPerson: '人311', contactPhone: '13900000311', aggregatedMerchantId: '8392017564839311', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13900000311', channel: '易生', auditStatus: '审核通过', thirdPartyMerchantId: '800000311', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-09-01 09:33:00', wechatPush: '绑定', legalPerson: '人311', settlementType: 'T1' },
+  { id: '312', createTime: '2026-09-01 09:04:00', merchantName: '易生D0测试商户A', merchantAbbr: 'S312', merchantType: '企业', operatingName: '易生D0-A', contactPerson: '人312', contactPhone: '13900000312', aggregatedMerchantId: '8392017564839312', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13900000312', channel: '易生', auditStatus: '审核通过', thirdPartyMerchantId: '800000312', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-01 09:34:00', lastTransactionTime: '2026-09-15 10:24:00', wechatPush: '绑定', legalPerson: '人312', settlementType: 'D0' },
+  { id: '313', createTime: '2026-09-01 09:05:00', merchantName: '易生D0测试商户B', merchantAbbr: 'S313', merchantType: '企业', operatingName: '易生D0-B', contactPerson: '人313', contactPhone: '13900000313', aggregatedMerchantId: '8392017564839313', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13900000313', channel: '易生', auditStatus: '审核通过', thirdPartyMerchantId: '800000313', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-09-01 09:35:00', wechatPush: '绑定', legalPerson: '人313', settlementType: 'D0' },
+  // 拉卡拉：D1 / D0，各 2 条
+  { id: '314', createTime: '2026-09-01 10:00:00', merchantName: '拉卡拉D1测试商户A', merchantAbbr: 'S314', merchantType: '企业', operatingName: '拉卡拉D1-A', contactPerson: '人314', contactPhone: '13200000314', aggregatedMerchantId: '9182736456918314', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13200000314', channel: '拉卡拉', auditStatus: '审核通过', thirdPartyMerchantId: '800000314', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-01 10:30:00', lastTransactionTime: '2026-09-16 10:30:00', wechatPush: '绑定', legalPerson: '人314', settlementType: 'D1' },
+  { id: '315', createTime: '2026-09-01 10:01:00', merchantName: '拉卡拉D1测试商户B', merchantAbbr: 'S315', merchantType: '企业', operatingName: '拉卡拉D1-B', contactPerson: '人315', contactPhone: '13200000315', aggregatedMerchantId: '9182736456918315', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13200000315', channel: '拉卡拉', auditStatus: '审核通过', thirdPartyMerchantId: '800000315', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-09-01 10:31:00', wechatPush: '绑定', legalPerson: '人315', settlementType: 'D1' },
+  { id: '316', createTime: '2026-09-01 10:02:00', merchantName: '拉卡拉D0测试商户A', merchantAbbr: 'S316', merchantType: '企业', operatingName: '拉卡拉D0-A', contactPerson: '人316', contactPhone: '13200000316', aggregatedMerchantId: '9182736456918316', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13200000316', channel: '拉卡拉', auditStatus: '审核通过', thirdPartyMerchantId: '800000316', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-01 10:32:00', lastTransactionTime: '2026-09-16 10:32:00', wechatPush: '绑定', legalPerson: '人316', settlementType: 'D0' },
+  { id: '317', createTime: '2026-09-01 10:03:00', merchantName: '拉卡拉D0测试商户B', merchantAbbr: 'S317', merchantType: '企业', operatingName: '拉卡拉D0-B', contactPerson: '人317', contactPhone: '13200000317', aggregatedMerchantId: '9182736456918317', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13200000317', channel: '拉卡拉', auditStatus: '审核通过', thirdPartyMerchantId: '800000317', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-09-01 10:33:00', wechatPush: '绑定', legalPerson: '人317', settlementType: 'D0' },
+  // 国通：D1 / D0，各 2 条
+  { id: '318', createTime: '2026-09-01 11:00:00', merchantName: '国通D1测试商户A', merchantAbbr: 'S318', merchantType: '企业', operatingName: '国通D1-A', contactPerson: '人318', contactPhone: '13500000318', aggregatedMerchantId: '9182736453918318', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000318', channel: '国通', auditStatus: '审核通过', thirdPartyMerchantId: '800000318', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-01 11:30:00', lastTransactionTime: '2026-09-17 10:30:00', wechatPush: '绑定', legalPerson: '人318', settlementType: 'D1' },
+  { id: '319', createTime: '2026-09-01 11:01:00', merchantName: '国通D1测试商户B', merchantAbbr: 'S319', merchantType: '企业', operatingName: '国通D1-B', contactPerson: '人319', contactPhone: '13500000319', aggregatedMerchantId: '9182736453918319', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13500000319', channel: '国通', auditStatus: '审核通过', thirdPartyMerchantId: '800000319', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-09-01 11:31:00', wechatPush: '绑定', legalPerson: '人319', settlementType: 'D1' },
+  { id: '320', createTime: '2026-09-01 11:02:00', merchantName: '国通D0测试商户A', merchantAbbr: 'S320', merchantType: '企业', operatingName: '国通D0-A', contactPerson: '人320', contactPhone: '13500000320', aggregatedMerchantId: '9182736453918320', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000320', channel: '国通', auditStatus: '审核通过', thirdPartyMerchantId: '800000320', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-01 11:32:00', lastTransactionTime: '2026-09-17 10:32:00', wechatPush: '绑定', legalPerson: '人320', settlementType: 'D0' },
+  { id: '321', createTime: '2026-09-01 11:03:00', merchantName: '国通D0测试商户B', merchantAbbr: 'S321', merchantType: '企业', operatingName: '国通D0-B', contactPerson: '人321', contactPhone: '13500000321', aggregatedMerchantId: '9182736453918321', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13500000321', channel: '国通', auditStatus: '审核通过', thirdPartyMerchantId: '800000321', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-09-01 11:33:00', wechatPush: '绑定', legalPerson: '人321', settlementType: 'D0' },
+  // 银盛：D1 / D0，各 2 条
+  { id: '322', createTime: '2026-09-01 12:00:00', merchantName: '银盛D1测试商户A', merchantAbbr: 'S322', merchantType: '企业', operatingName: '银盛D1-A', contactPerson: '人322', contactPhone: '13600000322', aggregatedMerchantId: '9182736452918322', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13600000322', channel: '银盛', auditStatus: '审核通过', thirdPartyMerchantId: '800000322', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-01 12:30:00', lastTransactionTime: '2026-09-18 10:30:00', wechatPush: '绑定', legalPerson: '人322', settlementType: 'D1' },
+  { id: '323', createTime: '2026-09-01 12:01:00', merchantName: '银盛D1测试商户B', merchantAbbr: 'S323', merchantType: '企业', operatingName: '银盛D1-B', contactPerson: '人323', contactPhone: '13600000323', aggregatedMerchantId: '9182736452918323', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13600000323', channel: '银盛', auditStatus: '审核通过', thirdPartyMerchantId: '800000323', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-09-01 12:31:00', wechatPush: '绑定', legalPerson: '人323', settlementType: 'D1' },
+  { id: '324', createTime: '2026-09-01 12:02:00', merchantName: '银盛D0测试商户A', merchantAbbr: 'S324', merchantType: '企业', operatingName: '银盛D0-A', contactPerson: '人324', contactPhone: '13600000324', aggregatedMerchantId: '9182736452918324', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13600000324', channel: '银盛', auditStatus: '审核通过', thirdPartyMerchantId: '800000324', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-01 12:32:00', lastTransactionTime: '2026-09-18 10:32:00', wechatPush: '绑定', legalPerson: '人324', settlementType: 'D0' },
+  { id: '325', createTime: '2026-09-01 12:03:00', merchantName: '银盛D0测试商户B', merchantAbbr: 'S325', merchantType: '企业', operatingName: '银盛D0-B', contactPerson: '人325', contactPhone: '13600000325', aggregatedMerchantId: '9182736452918325', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13600000325', channel: '银盛', auditStatus: '审核通过', thirdPartyMerchantId: '800000325', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-09-01 12:33:00', wechatPush: '绑定', legalPerson: '人325', settlementType: 'D0' },
+  // ===== [TEST-DATA] 国通「变更结算方式」专项场景数据（均满足平台条件：入网>90天 + 近期有交易）=====
+  // 场景1 人脸识别不通过：生成链接并识别后返回「不通过」，需重新获取链接
+  { id: '326', createTime: '2026-09-01 13:00:00', merchantName: '国通场景-人脸不通过', merchantAbbr: 'S326', merchantType: '企业', operatingName: '国通人脸不通过', contactPerson: '人326', contactPhone: '13500000326', aggregatedMerchantId: '9182736453918326', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000326', channel: '国通', auditStatus: '审核通过', thirdPartyMerchantId: '800000326', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-01 13:30:00', lastTransactionTime: '2026-09-17 11:00:00', wechatPush: '绑定', legalPerson: '人326', settlementType: 'D1', faceVerifyFailed: true },
+  // 场景2 有其它资料正在变更：需在「商户资料变更记录」中存在该商户进行中的记录（由下方种子逻辑写入）
+  { id: '327', createTime: '2026-09-01 13:01:00', merchantName: '国通场景-其它变更中', merchantAbbr: 'S327', merchantType: '企业', operatingName: '国通其它变更中', contactPerson: '人327', contactPhone: '13500000327', aggregatedMerchantId: '9182736453918327', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000327', channel: '国通', auditStatus: '审核通过', thirdPartyMerchantId: '800000327', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-01 13:31:00', lastTransactionTime: '2026-09-17 11:01:00', wechatPush: '绑定', legalPerson: '人327', settlementType: 'D1' },
+  // 场景3 曾开通D0后关闭、结算人未变：免人脸识别，直接显示「人脸识别已通过」
+  { id: '328', createTime: '2026-09-01 13:02:00', merchantName: '国通场景-重开通免人脸', merchantAbbr: 'S328', merchantType: '企业', operatingName: '国通重开通免人脸', contactPerson: '人328', contactPhone: '13500000328', aggregatedMerchantId: '9182736453918328', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000328', channel: '国通', auditStatus: '审核通过', thirdPartyMerchantId: '800000328', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-01 13:32:00', lastTransactionTime: '2026-09-17 11:02:00', wechatPush: '绑定', legalPerson: '人328', settlementType: 'D1', d0Status: '已关闭', d0EverOpened: true, settlePersonChanged: false },
+  // 场景4 曾开通D0后关闭、结算人已变：与正常开通一致，需人脸识别
+  { id: '329', createTime: '2026-09-01 13:03:00', merchantName: '国通场景-重开通需人脸', merchantAbbr: 'S329', merchantType: '企业', operatingName: '国通重开通需人脸', contactPerson: '人329', contactPhone: '13500000329', aggregatedMerchantId: '9182736453918329', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000329', channel: '国通', auditStatus: '审核通过', thirdPartyMerchantId: '800000329', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-01 13:33:00', lastTransactionTime: '2026-09-17 11:03:00', wechatPush: '绑定', legalPerson: '人329', settlementType: 'D1', d0Status: '已关闭', d0EverOpened: true, settlePersonChanged: true },
+  // ===== [TEST-DATA] 银盛「变更结算方式」专项场景数据 =====
+  // 场景 非首次开通D0：银盛仅限 1 次机会开通 D0，该商户已开通过 → 点击变更直接提示不可再次申请
+  { id: '330', createTime: '2026-09-01 14:00:00', merchantName: '银盛场景-非首次开通D0', merchantAbbr: 'S330', merchantType: '企业', operatingName: '银盛非首次开通D0', contactPerson: '人330', contactPhone: '13600000330', aggregatedMerchantId: '9182736452918330', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13600000330', channel: '银盛', auditStatus: '审核通过', thirdPartyMerchantId: '800000330', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-01 14:30:00', lastTransactionTime: '2026-09-18 11:00:00', wechatPush: '绑定', legalPerson: '人330', settlementType: 'D1', d0Status: '已开通', d0EverOpened: true },
 ];
 
 /** 城市 -> 省份/区域 映射（用于商户基本信息变更弹窗的地址类字段填充） */
@@ -584,9 +631,81 @@ export default function MerchantList() {
     deviceType: '全部',
   });
 
+  // 根据所属通道联动结算类型下拉选项（多个通道取支持方式的并集，避免选项被错误收窄）
+  const settlementTypeOptions = useMemo(() => {
+    const selected = filters.channel || ['全部'];
+    const concrete = selected.includes('全部') ? [] : selected;
+    if (concrete.length === 0) {
+      return SETTLEMENT_TYPE_OPTIONS;
+    }
+    const supported = concrete.flatMap((ch) => getSupportedSettlementTypes(ch));
+    const union = Array.from(new Set(supported));
+    // 保持 D0 / D1 / T1 的稳定展示顺序
+    const order: SettlementType[] = ['D0', 'D1', 'T1'];
+    const ordered = order.filter((t) => union.includes(t));
+    return [
+      { value: '全部', label: '全部' },
+      ...ordered.map((t) => ({ value: t, label: t })),
+    ];
+  }, [filters.channel]);
+
+  // 当通道变化导致当前结算类型不可选时，自动重置为"全部"
+  useEffect(() => {
+    if (
+      filters.settlementType !== '全部' &&
+      !settlementTypeOptions.some((o) => o.value === filters.settlementType)
+    ) {
+      setFilters((prev) => ({ ...prev, settlementType: '全部' }));
+    }
+  }, [filters.settlementType, settlementTypeOptions]);
+
+  // [TEST-DATA] 保证「国通场景2（其它变更中）」商户在变更记录中存在一条进行中的记录
+  useEffect(() => {
+    const recs = readStatusUpdateRecords();
+    const exists = recs.some((r) => r.merchantId === '327');
+    if (!exists) {
+      appendStatusUpdateRecord({
+        id: 'seed-327-inprogress',
+        merchantId: '327',
+        merchantName: '国通场景-其它变更中',
+        aggregatedMerchantId: '9182736453918327',
+        channel: '国通',
+        operationType: '变更基础信息',
+        operator: '康蕊怡',
+        operationTime: '2026-09-20 10:15:00',
+        auditStatus: '审核中',
+        merchantStatus: '正常',
+        changes: [{ field: '结算卡号', oldValue: '6222****1234', newValue: '6222****5678' }],
+      });
+    }
+  }, []);
+
+  // 批量变更结算周期：选中的商户
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const toggleSelect = (id: string) =>
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const toggleSelectAll = (ids: string[]) =>
+    setSelectedIds((prev) => {
+      const allSelected = ids.length > 0 && ids.every((id) => prev.has(id));
+      const next = new Set(prev);
+      if (allSelected) ids.forEach((id) => next.delete(id));
+      else ids.forEach((id) => next.add(id));
+      return next;
+    });
+
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [jumpPageInput, setJumpPageInput] = useState('');
+
+  // 批量勾选仅对「当前页」有效：翻页或改变每页条数时清空已勾选
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [currentPage, pageSize]);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const [modifyPhoneMerchant, setModifyPhoneMerchant] = useState<Merchant | null>(null);
@@ -596,7 +715,8 @@ export default function MerchantList() {
     merchantName: string;
     action: 'open' | 'close';
   } | null>(null);
-  const [d0OpenModal, setD0OpenModal] = useState<{ merchant: Merchant; meets9030: boolean } | null>(null);
+  const [settleCycleModal, setSettleCycleModal] = useState<Merchant | null>(null);
+  const [batchSettleModal, setBatchSettleModal] = useState<Merchant[] | null>(null);
   const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [channelSelectOpen, setChannelSelectOpen] = useState(false);
   const [huaxiaGtImportOpen, setHuaxiaGtImportOpen] = useState(false);
@@ -1279,7 +1399,7 @@ export default function MerchantList() {
               <M3Select 
                 value={filters.settlementType}
                 onChange={(val) => handleFilterChange('settlementType', val)}
-                options={SETTLEMENT_TYPE_OPTIONS}
+                options={settlementTypeOptions}
                 placeholder="选择结算类型"
                 searchable={false}
               />
@@ -1288,13 +1408,21 @@ export default function MerchantList() {
 
           <div className="flex items-center gap-3 lg:col-span-3 justify-start pl-2 sm:pl-4">
             <button 
-              onClick={() => setCurrentPage(1)}
+              onClick={() => {
+                const channelSel = Array.isArray(filters.channel) ? filters.channel : [filters.channel];
+                const onlyAllChannel = !channelSel.some((c) => c && c !== '全部');
+                if (filters.settlementType !== '全部' && onlyAllChannel) {
+                  showToast('按结算周期筛选时需先选择通道', 'error');
+                  return;
+                }
+                setCurrentPage(1);
+              }}
               className="px-6 py-2.5 bg-primary-500 hover:bg-primary-600 active:scale-[0.98] text-white rounded-xl text-xs font-semibold flex items-center shadow-xs transition-all cursor-pointer"
             >
               <Search size={14} className="mr-1.5" />
               筛选
             </button>
-            <button 
+            <button
               onClick={handleReset}
               className="px-5 py-2.5 bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 active:scale-[0.98] text-slate-700 dark:text-zinc-300 rounded-xl text-xs font-semibold flex items-center transition-all cursor-pointer"
             >
@@ -1344,6 +1472,28 @@ export default function MerchantList() {
           </div>
           <div className="flex items-center space-x-3">
             <button
+              onClick={() => {
+                // 勾选仅对当前页有效：只取当前页中已勾选的商户
+                const selected = paginatedData.filter((m) => selectedIds.has(m.id));
+                if (selected.length === 0) {
+                  showToast('请先勾选要批量变更的商户', 'error');
+                  return;
+                }
+                // 批量变更要求所选商户「当前结算方式」一致
+                const typeSet = new Set(selected.map((m) => (m.settlementType as string) || 'T1'));
+                if (typeSet.size > 1) {
+                  showToast('所选商户的当前结算周期不一致，请选择当前结算周期一致的商户', 'error');
+                  return;
+                }
+                setBatchSettleModal(selected);
+              }}
+              disabled={selectedIds.size === 0}
+              className="border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-1.5 rounded text-sm transition-colors flex items-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <RefreshCw size={14} className="mr-1.5" />
+              批量变更结算周期{selectedIds.size > 0 ? ` (${selectedIds.size})` : ''}
+            </button>
+            <button
               onClick={() => setChannelSelectOpen(true)}
               className="border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-1.5 rounded text-sm transition-colors flex items-center cursor-pointer"
             >
@@ -1364,6 +1514,14 @@ export default function MerchantList() {
             <thead className="bg-[#f8faff]">
               <tr>
                 <th className="w-12 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">ID</th>
+                <th className="w-12 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">
+                  <input
+                    type="checkbox"
+                    className="w-4 h-4 accent-blue-600 cursor-pointer"
+                    checked={paginatedData.length > 0 && paginatedData.every((m) => selectedIds.has(m.id))}
+                    onChange={() => toggleSelectAll(paginatedData.map((m) => m.id))}
+                  />
+                </th>
                 <th className="w-40 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">创建时间</th>
                 <th className="w-64 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">商户名称</th>
                 <th className="w-64 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">经营名称</th>
@@ -1391,6 +1549,14 @@ export default function MerchantList() {
               {paginatedData.length > 0 ? (
                 paginatedData.map((item) => (
                   <tr key={item.id} className="transition-colors hover:bg-blue-50/30">
+                    <td className="px-2 py-4 whitespace-nowrap text-xs text-gray-900 border-r border-gray-50 text-center">
+                      <input
+                        type="checkbox"
+                        className="w-4 h-4 accent-blue-600 cursor-pointer"
+                        checked={selectedIds.has(item.id)}
+                        onChange={() => toggleSelect(item.id)}
+                      />
+                    </td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-900 border-r border-gray-50 text-center">{item.id}</td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-500 border-r border-gray-50 text-center">{item.createTime}</td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.merchantName}</td>
@@ -1618,8 +1784,13 @@ export default function MerchantList() {
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left border-b border-gray-100">退款密码重置</button>
                                     <button 
                                       onClick={() => {
-                                        const meets9030 = item.channel === '易生' || item.channel === '乐刷';
-                                        setD0OpenModal({ merchant: item, meets9030 });
+                                        // 重复申请校验：已申请且未处理完成时提示，不打开弹窗
+                                        if (hasPendingSettlementApplication(item.id)) {
+                                          showToast('该商户已申请过变更结算周期，请勿重复操作', 'error');
+                                          setOpenMenuId(null);
+                                          return;
+                                        }
+                                        setSettleCycleModal(item);
                                         setOpenMenuId(null);
                                       }}
                                       className="w-full px-4 py-2 hover:bg-gray-50 text-blue-600 text-sm text-left border-b border-gray-100 font-medium"
@@ -2048,6 +2219,19 @@ export default function MerchantList() {
                 >
                   商户报名活动变更
                 </button>
+                <button
+                  onClick={() => {
+                    if (changeModal && hasPendingSettlementApplication(changeModal.id)) {
+                      showToast('该商户已申请过变更结算周期，请勿重复操作', 'error');
+                      return;
+                    }
+                    setChangeModal(null);
+                    setSettleCycleModal(changeModal);
+                  }}
+                  className="px-5 py-2.5 rounded-full bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-all shadow-md shadow-blue-600/20 active:scale-[0.97]"
+                >
+                  商户结算周期变更
+                </button>
               </div>
 
               {/* 底部按钮 */}
@@ -2158,67 +2342,32 @@ export default function MerchantList() {
           </div>
         )}
 
-        {/* 开启D0交易弹窗 */}
-        {d0OpenModal && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[100] p-4">
-            <div className="bg-white rounded-2xl shadow-2xl p-6 w-[480px] max-w-full border border-gray-100">
-              <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-                <span className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">
-                  <Info size={18} />
-                </span>
-                开启D0交易确认
-              </h3>
-              
-              <div className="bg-slate-50 rounded-xl p-4 mb-4 space-y-2 border border-slate-100">
-                <div className="text-sm">
-                  <span className="text-gray-400 font-medium">商户名称: </span>
-                  <span className="text-gray-800 font-semibold">{d0OpenModal.merchant.merchantName}</span>
-                </div>
-                <div className="text-sm">
-                  <span className="text-gray-400 font-medium">所属通道: </span>
-                  <span className="text-gray-800 font-semibold">{d0OpenModal.merchant.channel}</span>
-                </div>
-              </div>
+        {/* 单户结算方式变更弹窗 */}
+        {settleCycleModal && (() => {
+          const hasPending = hasInProgressChange(settleCycleModal.id);
+          return (
+            <SettlementCycleChangeModal
+              merchant={settleCycleModal}
+              hasPendingChange={hasPending}
+              onClose={() => setSettleCycleModal(null)}
+              onSubmitted={(updated) => {
+                // 申请已提交，等待三方审核通过后才生效，列表中的结算周期保持原值
+                showToast(`商户「${updated.merchantName}」结算周期变更申请已发送，等待通道审核（仅展示）`, 'success');
+              }}
+            />
+          );
+        })()}
 
-              <div className={`rounded-xl p-4 mb-5 border ${d0OpenModal.meets9030 ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'}`}>
-                <div className="flex items-start gap-2">
-                  {d0OpenModal.meets9030 ? (
-                    <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-                  ) : (
-                    <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-                  )}
-                  <div className="text-sm">
-                    <span className={`font-semibold ${d0OpenModal.meets9030 ? 'text-emerald-700' : 'text-amber-700'}`}>
-                      {d0OpenModal.meets9030 ? '符合9030政策' : '不符合9030政策'}
-                    </span>
-                    <p className="text-gray-600 mt-1 leading-relaxed">
-                      {d0OpenModal.meets9030 
-                        ? '该商户满足9030的政策要求，可以直接开通D0交易。'
-                        : '该商户可能不满足9030的政策要求，请谨慎操作，建议核实后再进行开通。'}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-3">
-                <button 
-                  onClick={() => setD0OpenModal(null)} 
-                  className="px-5 py-2 rounded-lg border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-medium transition-colors"
-                >
-                  取消
-                </button>
-                <button 
-                  onClick={() => {
-                    setD0OpenModal(null);
-                    alert('D0交易开通成功！');
-                  }}
-                  className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition-colors"
-                >
-                  确认开通
-                </button>
-              </div>
-            </div>
-          </div>
+        {/* 批量结算方式变更弹窗 */}
+        {batchSettleModal && (
+          <BatchSettlementCycleModal
+            merchants={batchSettleModal}
+            onClose={() => setBatchSettleModal(null)}
+            onSubmitted={(updatedList) => {
+              // 申请已提交，等待三方审核通过后才生效，列表结算周期保持原值
+              showToast(`已提交 ${updatedList.length} 户结算周期变更申请，等待通道审核（仅展示）`, 'success');
+            }}
+          />
         )}
       </div>
     </div>

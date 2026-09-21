@@ -1,0 +1,237 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { X, CheckCircle2, AlertCircle } from 'lucide-react';
+import type { Merchant } from '../../pages/Merchant/MerchantList';
+import { hasInProgressChange, hasPendingSettlementApplication, appendSettlementApplication, formatNow } from '../../utils/merchantStorage';
+import M3Select from '../ui/M3Select';
+import Pagination from '../ui/Pagination';
+import { diagnoseD0Eligibility, getBatchTargetOptions, type SettlementType } from '../../data/d0SettlementRules';
+import * as XLSX from 'xlsx';
+
+interface Props {
+  merchants: Merchant[];
+  onClose: () => void;
+  onSubmitted?: (updatedList: Merchant[]) => void;
+}
+
+
+
+interface BlockedRow {
+  merchantName: string;
+  aggregatedMerchantId: string;
+  currentType: string;
+  reason: string;
+}
+
+function exportBlocked(rows: BlockedRow[]) {
+  const headers = ['商户名称', '聚合商户号', '现结算周期', '不满足理由'];
+  const data = rows.map((r) => [r.merchantName, r.aggregatedMerchantId, r.currentType, r.reason]);
+  const ws = XLSX.utils.aoa_to_sheet([headers, ...data]);
+  ws['!cols'] = [{ wch: 24 }, { wch: 20 }, { wch: 12 }, { wch: 48 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '不满足变更条件商户');
+  XLSX.writeFile(wb, `不满足D0变更条件商户_${new Date().toISOString().slice(0, 10)}.xlsx`);
+}
+
+export default function BatchSettlementCycleModal({ merchants, onClose, onSubmitted }: Props) {
+  const [target, setTarget] = useState<string>('D0');
+  const [submitting, setSubmitting] = useState(false);
+
+  const channels = useMemo(() => [...new Set(merchants.map((m) => m.channel))], [merchants]);
+  const batchTargetOptions = useMemo(() => getBatchTargetOptions(channels), [channels]);
+
+  // 所选商户的「当前结算方式」（应保持一致，由调用方保证）
+  const currentTypes = useMemo(
+    () => [...new Set(merchants.map((m) => (m.settlementType as string) || 'T1'))],
+    [merchants],
+  );
+  const currentTypeDisplay = currentTypes.length === 1 ? currentTypes[0] : currentTypes.join(' / ');
+
+  // 不满足清单分页
+  const [blockedPage, setBlockedPage] = useState(1);
+  const [blockedPageSize, setBlockedPageSize] = useState(10);
+
+  useEffect(() => {
+    if (batchTargetOptions.length > 0 && !batchTargetOptions.includes(target as SettlementType)) {
+      setTarget(batchTargetOptions[0]);
+    }
+  }, [batchTargetOptions, target]);
+
+  // 逐个核验（含「是否存在正在进行的变更项目」与「是否重复申请」）
+  const { eligible, blocked } = useMemo(() => {
+    const eligibleList: Merchant[] = [];
+    const blockedList: BlockedRow[] = [];
+    for (const m of merchants) {
+      // 重复申请校验：已有未处理完成的结算周期变更申请时不可再次申请
+      if (hasPendingSettlementApplication(m.id)) {
+        blockedList.push({
+          merchantName: m.merchantName,
+          aggregatedMerchantId: m.id,
+          currentType: (m.settlementType as string) || 'T1',
+          reason: '该商户已申请过变更结算周期，请勿重复操作',
+        });
+        continue;
+      }
+      const res = diagnoseD0Eligibility({ ...m, hasPendingChange: hasInProgressChange(m.id) });
+      if (res.eligible) {
+        eligibleList.push(m);
+      } else {
+        blockedList.push({
+          merchantName: m.merchantName,
+          aggregatedMerchantId: m.id,
+          currentType: (m.settlementType as string) || 'T1',
+          reason: res.blocks.map((b) => b.reason).join('；'),
+        });
+      }
+    }
+    return { eligible: eligibleList, blocked: blockedList };
+  }, [merchants]);
+
+  // blocked 变化（或每页条数变化）时纠正当前页，避免停留在超范围页码
+  useEffect(() => {
+    const maxPage = Math.max(1, Math.ceil(blocked.length / blockedPageSize));
+    if (blockedPage > maxPage) setBlockedPage(maxPage);
+  }, [blocked.length, blockedPageSize, blockedPage]);
+
+  const pagedBlocked = useMemo(
+    () => blocked.slice((blockedPage - 1) * blockedPageSize, blockedPage * blockedPageSize),
+    [blocked, blockedPage, blockedPageSize],
+  );
+
+  const handleSubmitEligible = () => {
+    setSubmitting(true);
+    const updated: Merchant[] = [];
+    for (const m of eligible) {
+      // 登记「审核中」的变更申请；结算周期待三方审核通过后才生效，此处不修改列表数据
+      appendSettlementApplication({
+        id: 'SA-' + Date.now() + '-' + m.id,
+        merchantId: m.id,
+        merchantName: m.merchantName,
+        operatingName: (m as Merchant & { operatingName?: string }).operatingName,
+        channel: m.channel,
+        aggregatedMerchantId: m.id,
+        merchantNature: (m as Merchant & { merchantNature?: string }).merchantNature,
+        thirdPartyMerchantId: (m as Merchant & { thirdPartyMerchantId?: string }).thirdPartyMerchantId,
+        submitter: '系统管理员',
+        source: '管理后台',
+        fromType: (m.settlementType as string) || 'T1',
+        toType: target,
+        status: '审核中',
+        applyTime: formatNow(),
+      });
+      updated.push(m);
+    }
+    setSubmitting(false);
+    onSubmitted?.(updated);
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[110] p-4 animate-in fade-in duration-200">
+      <div className="bg-white rounded-[28px] shadow-2xl w-[920px] max-w-full border border-gray-100 animate-in zoom-in-95 duration-200 overflow-hidden max-h-[90vh] flex flex-col">
+        <div className="flex items-center justify-between px-7 py-5 border-b border-gray-100">
+          <h3 className="text-lg font-bold text-gray-900">批量变更结算周期</h3>
+          <button onClick={onClose} className="w-10 h-10 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-400 hover:text-gray-600 transition-colors">
+            <X size={20} />
+          </button>
+        </div>
+
+        <div className="px-7 py-5 space-y-4 overflow-y-auto">
+          {/* 上块：变更选择（紧凑两行） */}
+          <div className="rounded-2xl px-5 py-4 bg-gray-50/70 border border-gray-100">
+            <div className="flex items-center gap-6 flex-wrap">
+              <div className="flex items-center gap-3">
+                <span className="text-sm text-gray-500">当前结算周期</span>
+                <span className="px-3 py-1 rounded-lg bg-white border border-gray-200 text-gray-800 text-sm font-semibold tabular-nums">{currentTypeDisplay}</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-sm text-gray-500 shrink-0">变更后的结算周期</span>
+                <div className="w-36">
+                  <M3Select
+                    value={target}
+                    onChange={(v) => setTarget(v as string)}
+                    options={batchTargetOptions.map((t) => ({ value: t, label: t }))}
+                    placeholder="请选择"
+                    searchable={false}
+                  />
+                </div>
+              </div>
+              <button
+                onClick={handleSubmitEligible}
+                disabled={submitting || eligible.length === 0}
+                className="ml-auto px-5 py-2 rounded-full bg-blue-500 hover:bg-blue-600 text-white text-sm font-semibold shadow-md shadow-blue-600/25 transition-all active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+              >
+                {submitting ? '发送中…' : `变更满足条件的商户 (${eligible.length})`}
+              </button>
+            </div>
+          </div>
+
+          {/* 下块：不满足清单 */}
+          <div className="rounded-2xl p-5 border border-gray-100 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="text-sm font-semibold text-amber-700 flex items-center gap-2">
+                <AlertCircle className="w-5 h-5" /> 不满足变更条件的商户 ({blocked.length})
+              </div>
+              <button
+                onClick={() => exportBlocked(blocked)}
+                disabled={blocked.length === 0}
+                className="inline-flex items-center px-4 py-2 rounded-full border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-medium transition-all disabled:opacity-40"
+              >
+                导出
+              </button>
+            </div>
+            {blocked.length === 0 ? (
+              <div className="text-sm text-emerald-600 flex items-center gap-1 py-2">
+                <CheckCircle2 className="w-4 h-4" /> 全部所选商户均满足变更条件
+              </div>
+            ) : (
+              <div className="rounded-xl border border-gray-100 overflow-hidden">
+                <div className="overflow-auto max-h-[320px]">
+                  <table className="w-full text-sm table-fixed">
+                    <colgroup>
+                      <col className="w-[220px]" />
+                      <col className="w-[190px]" />
+                      <col className="w-[96px]" />
+                      <col />
+                    </colgroup>
+                    <thead className="bg-gray-50 text-gray-500 sticky top-0 z-10">
+                      <tr>
+                        <th className="text-left px-4 py-2.5 font-medium">商户名称</th>
+                        <th className="text-left px-4 py-2.5 font-medium">聚合商户号</th>
+                        <th className="text-center px-4 py-2.5 font-medium">现结算周期</th>
+                        <th className="text-left px-4 py-2.5 font-medium">不满足的理由</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pagedBlocked.map((r, i) => (
+                        <tr key={i} className="border-t border-gray-100 align-top">
+                          <td className="px-4 py-3 text-gray-800" title={r.merchantName}>
+                            <div className="line-clamp-1">{r.merchantName}</div>
+                          </td>
+                          <td className="px-4 py-3 text-gray-600 font-mono text-xs whitespace-nowrap tabular-nums">{r.aggregatedMerchantId}</td>
+                          <td className="px-4 py-3 text-center">
+                            <span className="inline-block px-2.5 py-0.5 rounded-md bg-gray-100 text-gray-700 text-xs font-semibold tabular-nums">{r.currentType}</span>
+                          </td>
+                          <td className="px-4 py-3 text-amber-700 leading-relaxed">{r.reason}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <Pagination
+                  totalItems={blocked.length}
+                  pageSize={blockedPageSize}
+                  currentPage={blockedPage}
+                  onPageChange={setBlockedPage}
+                  onPageSizeChange={(size) => {
+                    setBlockedPageSize(size);
+                    setBlockedPage(1);
+                  }}
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
