@@ -26,6 +26,18 @@ document.addEventListener(
   true,
 );
 
+// [DEBUG-RESET] 每次页面加载（含手动刷新）时还原演示数据：
+// 清除手动操作产生的商户覆盖数据与变更记录，使页面回到 MOCK 原始状态。
+// 注意：此为调试用途，正式环境请移除本段。
+try {
+  localStorage.removeItem('dxcl_merchant_edit_overrides');
+  localStorage.removeItem('dxcl_merchant_status_update_records');
+  localStorage.removeItem('dxcl_merchant_seed_version');
+  localStorage.removeItem('dxcl_settlement_change_applications');
+} catch {
+  /* 忽略隐私模式等场景下 localStorage 不可用 */
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
