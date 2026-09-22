@@ -185,7 +185,7 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
               <div className="flex items-start gap-2">
                 <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                 <div className="text-sm">
-                  <span className="font-semibold text-amber-700">不满足开通条件</span>
+                  <span className="font-semibold text-amber-700">不满足D0结算条件</span>
                   <ul className="mt-2 space-y-1 list-disc list-inside text-gray-600">
                     {result.blocks.map((b) => (
                       <li key={b.reason}>{b.reason}</li>
@@ -196,7 +196,7 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
             </div>
           ) : (
             <div className="rounded-xl p-3 bg-emerald-50 border border-emerald-200 flex items-center gap-2 text-sm text-emerald-700">
-              <CheckCircle2 className="w-5 h-5" /> 已通过开通条件核验，可发起变更。
+              <CheckCircle2 className="w-5 h-5" /> 已通过开通条件核验，可申请变更D0结算
             </div>
           )}
 
@@ -280,32 +280,36 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
             </>
           )}
 
-          {/* 变更选择 */}
-          {result.eligible && (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-gray-500">当前结算周期</span>
-                <span className="px-3 py-1 rounded-full bg-gray-100 text-gray-800 font-semibold">{currentType}</span>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-gray-500 text-sm shrink-0">变更后的结算周期</span>
-                <div className="w-40">
-                  <M3Select
-                    value={target}
-                    onChange={(v) => setTarget(v as string)}
-                    options={targetOptions.map((t) => ({ value: t, label: t }))}
-                    placeholder="请选择"
-                    searchable={false}
-                  />
-                </div>
-              </div>
-              {targetOptions.length === 0 && (
-                <div className="text-xs text-amber-600 flex items-center gap-1">
-                  <Info size={14} /> 除当前结算周期外暂无可选项（默认 D0/D1，已去重）
-                </div>
-              )}
+          {/* 变更选择（核验不通过时仍展示，但无可选项、无法选择） */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-gray-500">当前结算周期</span>
+              <span className="px-3 py-1 rounded-full bg-gray-100 text-gray-800 font-semibold">{currentType}</span>
             </div>
-          )}
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-gray-500 text-sm shrink-0">变更后的结算周期</span>
+              <div className="w-40">
+                <M3Select
+                  // 核验不通过时输入框留空，但下拉仍保留选项（置灰不可选）
+                  value={result.eligible ? target : ''}
+                  onChange={(v) => setTarget(v as string)}
+                  options={targetOptions.map((t) => ({
+                    value: t,
+                    label: t,
+                    disabled: !result.eligible,
+                    disabledTip: !result.eligible ? '该商户不满足D0结算条件，暂不可选择' : undefined,
+                  }))}
+                  placeholder="请选择"
+                  searchable={false}
+                />
+              </div>
+            </div>
+            {result.eligible && targetOptions.length === 0 && (
+              <div className="text-xs text-amber-600 flex items-center gap-1">
+                <Info size={14} /> 除当前结算周期外暂无可选项（默认 D0/D1，已去重）
+              </div>
+            )}
+          </div>
         </div>
 
         {/* 底部按钮 */}

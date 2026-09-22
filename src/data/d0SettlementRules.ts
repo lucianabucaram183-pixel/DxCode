@@ -125,7 +125,7 @@ export function diagnoseD0Eligibility(
   if (!rule || !rule.canOpenD0) {
     blocks.push({
       source: 'channel',
-      reason: `${channel || '该通道'} 不支持 D0 结算，本次仅支持拉卡拉/易生/国通/银盛的变更 D0 结算`,
+      reason: `${channel || '该通道'} 不支持D0结算`,
     });
     return { eligible: false, blocks, faceVerifyRequired: false, faceAutoPassed: false };
   }

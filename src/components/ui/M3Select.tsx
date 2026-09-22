@@ -4,6 +4,10 @@ import { ChevronDown, Check, Search, X } from 'lucide-react';
 export interface M3SelectOption {
   value: string;
   label: string;
+  /** 选项级禁用：置灰且不可选中 */
+  disabled?: boolean;
+  /** 禁用原因（鼠标悬浮提示） */
+  disabledTip?: string;
 }
 
 export interface M3SelectProps {
@@ -138,10 +142,13 @@ export default function M3Select({
             ) : (
               filteredOptions.map((opt) => {
                 const isSelected = multiple ? selectedValues.includes(opt.value) : opt.value === value;
+                const isDisabled = !!opt.disabled;
                 return (
                   <div
                     key={opt.value}
+                    title={isDisabled ? opt.disabledTip : undefined}
                     onClick={() => {
+                      if (isDisabled) return;
                       if (multiple) {
                         const next = isSelected
                           ? selectedValues.filter((v) => v !== opt.value)
@@ -153,14 +160,16 @@ export default function M3Select({
                         setSearchTerm('');
                       }
                     }}
-                    className={`flex items-center justify-between px-4 py-2 cursor-pointer transition-colors ${
-                      isSelected
-                        ? 'bg-primary-50 dark:bg-primary-950/60 font-bold text-primary-600 dark:text-primary-400'
-                        : 'hover:bg-slate-100 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-300'
+                    className={`flex items-center justify-between px-4 py-2 transition-colors ${
+                      isDisabled
+                        ? 'cursor-not-allowed opacity-40 text-slate-400 dark:text-zinc-500'
+                        : isSelected
+                        ? 'bg-primary-50 dark:bg-primary-950/60 font-bold text-primary-600 dark:text-primary-400 cursor-pointer'
+                        : 'hover:bg-slate-100 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-300 cursor-pointer'
                     }`}
                   >
                     <span className="truncate">{opt.label}</span>
-                    {isSelected && <Check size={15} className="text-primary-500 shrink-0 ml-2" />}
+                    {isSelected && !isDisabled && <Check size={15} className="text-primary-500 shrink-0 ml-2" />}
                   </div>
                 );
               })
