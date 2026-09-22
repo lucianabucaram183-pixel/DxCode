@@ -1,0 +1,36 @@
+digraph G {
+  graph [fontname="PingFang SC", bgcolor="white", margin=0, rankdir=TB, nodesep=0.6, ranksep=0.9];
+  node [shape=box, style="rounded,filled", fillcolor="#E8F4FD", fontname="PingFang SC", fontsize=13, color="#2c3e50", fontcolor="#2c3e50", width=0, height=0];
+  edge [fontname="PingFang SC", fontsize=11, color="#2c3e50", arrowsize=0.9];
+
+  start [label="商户详情 → 结算信息\n点击「变更结算周期」"];
+  j1 [shape=diamond, fillcolor="#FFF8DC", label="是否满足 9030 条件？\n入网 > 90 天 且 连续交易 ≥ 30 天"];
+  reason [fillcolor="#FCE4EC", label="展示不满足原因\n（平台规则 / 通道规则）"];
+  form [label="弹出变更表单\n选择 D0/D1 + D0 费率"];
+  j2 [shape=diamond, fillcolor="#FFF8DC", label="银盛通道校验\n有权限 且 未开过？"];
+  block [fillcolor="#FCE4EC", label="提示：权限不足\n或已开通不可再申请"];
+  submit [label="提交变更申请\n按 uploadMode 拼装报文"];
+  third [label="调用三方变更接口\n（拉卡拉/易生/银盛/乐刷/富友）"];
+  j3 [shape=diamond, fillcolor="#FFF8DC", label="受理 / 审核通过？"];
+  reject [fillcolor="#FCE4EC", label="展示拒绝原因\n更新 d0Status = 已拒绝"];
+  success [fillcolor="#E8F5E9", label="更新 settlementType = D0\n更新 d0Status = 已开通"];
+  e1 [label="结束", shape=box, style="rounded,filled", fillcolor="#f5f5f5"];
+  e2 [label="结束", shape=box, style="rounded,filled", fillcolor="#f5f5f5"];
+  e3 [label="结束", shape=box, style="rounded,filled", fillcolor="#f5f5f5"];
+  e4 [label="结束", shape=box, style="rounded,filled", fillcolor="#f5f5f5"];
+
+  start -> j1;
+  j1 -> reason [label="否"];
+  reason -> e1;
+  j1 -> form [label="是"];
+  form -> j2;
+  j2 -> block [label="否"];
+  block -> e2;
+  j2 -> submit [label="是"];
+  submit -> third;
+  third -> j3;
+  j3 -> reject [label="否"];
+  reject -> e3;
+  j3 -> success [label="是"];
+  success -> e4;
+}

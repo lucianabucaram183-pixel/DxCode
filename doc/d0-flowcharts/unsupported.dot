@@ -1,0 +1,18 @@
+digraph G {
+  graph [fontname="PingFang SC", bgcolor="white", margin=0, rankdir=TB, nodesep=0.6, ranksep=0.9];
+  node [shape=box, style="rounded,filled", fillcolor="#E8F4FD", fontname="PingFang SC", fontsize=13, color="#2c3e50", fontcolor="#2c3e50", width=0, height=0];
+  edge [fontname="PingFang SC", fontsize=11, color="#2c3e50", arrowsize=0.9];
+
+  start [label="商户详情 → 结算信息"];
+  j1 [shape=diamond, fillcolor="#FFF8DC", label="通道是否为\n兴业自收单 或 平安自收单？"];
+  gray [fillcolor="#FFF3E0", label="「变更结算周期」按钮置灰\n提示：该通道不支持 D0 结算"];
+  normal [label="进入对应通道的\nD0 变更流程"];
+  e1 [label="结束", shape=box, style="rounded,filled", fillcolor="#f5f5f5"];
+  e2 [label="结束", shape=box, style="rounded,filled", fillcolor="#f5f5f5"];
+
+  start -> j1;
+  j1 -> gray [label="是"];
+  gray -> e1;
+  j1 -> normal [label="否"];
+  normal -> e2;
+}

@@ -1,0 +1,47 @@
+digraph G {
+  graph [fontname="PingFang SC", bgcolor="white", margin=0, rankdir=TB, nodesep=0.6, ranksep=0.9];
+  node [shape=box, style="rounded,filled", fillcolor="#E8F4FD", fontname="PingFang SC", fontsize=13, color="#2c3e50", fontcolor="#2c3e50", width=0, height=0];
+  edge [fontname="PingFang SC", fontsize=11, color="#2c3e50", arrowsize=0.9];
+
+  start [label="商户详情 → 结算信息\n点击「变更结算周期」"];
+  j1 [shape=diamond, fillcolor="#FFF8DC", label="是否满足 9030 条件？\n且进件审核已通过？"];
+  reason [fillcolor="#FCE4EC", label="展示不满足原因\n（平台规则 / 通道规则）"];
+  j2 [shape=diamond, fillcolor="#FFF8DC", label="结算人未变更\n且非首次开通？"];
+  skip [label="跳过人脸\n直接提交开通"];
+  getlink [label="后台申请国通人脸链接\n（30 分钟有效，单日限 5 次）"];
+  showlink [label="展示 / 复制链接\n发送给商户"];
+  merchant [label="商户打开链接\n完成人脸识别"];
+  query [label="后台查询识别流水号状态"];
+  j3 [shape=diamond, fillcolor="#FFF8DC", label="人脸识别成功？"];
+  fail [fillcolor="#FCE4EC", label="提示人脸识别失败\n可重新获取链接"];
+  submit [label="提交 D0 开通\n（携带流水号，MERGE 费率）"];
+  third [label="国通三方审核"];
+  j4 [shape=diamond, fillcolor="#FFF8DC", label="审核通过？"];
+  reject [fillcolor="#FCE4EC", label="展示拒绝原因\n更新 d0Status = 已拒绝"];
+  success [fillcolor="#E8F5E9", label="更新 settlementType = D0\n更新 d0Status = 已开通"];
+  e1 [label="结束", shape=box, style="rounded,filled", fillcolor="#f5f5f5"];
+  e2 [label="结束", shape=box, style="rounded,filled", fillcolor="#f5f5f5"];
+  e3 [label="结束", shape=box, style="rounded,filled", fillcolor="#f5f5f5"];
+  e4 [label="结束", shape=box, style="rounded,filled", fillcolor="#f5f5f5"];
+
+  start -> j1;
+  j1 -> reason [label="否"];
+  reason -> e1;
+  j1 -> j2 [label="是"];
+  j2 -> skip [label="是"];
+  skip -> submit;
+  j2 -> getlink [label="否"];
+  getlink -> showlink;
+  showlink -> merchant;
+  merchant -> query;
+  query -> j3;
+  j3 -> fail [label="否"];
+  fail -> e2;
+  j3 -> submit [label="是"];
+  submit -> third;
+  third -> j4;
+  j4 -> reject [label="否"];
+  reject -> e3;
+  j4 -> success [label="是"];
+  success -> e4;
+}

@@ -1,0 +1,37 @@
+digraph G {
+  rankdir=TB; bgcolor=white; fontname="PingFang SC";
+  node [fontname="PingFang SC", fontsize=13];
+  edge [fontname="PingFang SC", fontsize=11, color="#333", arrowsize=0.8];
+
+  // 角色头（圆角矩形）
+  subgraph cluster_heads {
+    color=white;
+    M [shape=box, style="rounded,filled", fillcolor="#FDE2E4", label="商户", width=1.6, height=0.5];
+    P [shape=box, style="rounded,filled", fillcolor="#D6EAF8", label="多鑫平台(后台)", width=2.2, height=0.5];
+    T [shape=box, style="rounded,filled", fillcolor="#D5F5E3", label="拉卡拉三方", width=2.0, height=0.5];
+  }
+
+  // 生命线
+  Ml [shape=none, label="", height=4.2, width=0.01, color="#999", style=dashed];
+  Pl [shape=none, label="", height=4.2, width=0.01, color="#999", style=dashed];
+  Tl [shape=none, label="", height=4.2, width=0.01, color="#999", style=dashed];
+  M -> Ml [dir=none, color="#999"];
+  P -> Pl [dir=none, color="#999"];
+  T -> Tl [dir=none, color="#999"];
+
+  // 消息（带数字圆标用 label 前缀）
+  M -> P [label=" 1. 点击「申请开通 D0」", constraint=false, penwidth=1.2];
+  P -> P [label=" 2. 校验 9030 条件\n(入网>90天 & 近期有交易)", dir=forward, arrowtail=none, style=dashed, penwidth=1, constraint=false];
+  P -> P [label=" 3. 内部查表: 调该商户\n终端费率 + D0 费率", dir=forward, style=dashed, penwidth=1, constraint=false];
+  P -> T [label=" 4. 提交变更申请\n(settle_type=D0, SPLIT 上送)", constraint=false, penwidth=1.2];
+  T -> P [label=" 5. 受理 / 审核结果", constraint=false, penwidth=1.2];
+  P -> P [label=" 6. 更新 settlementType=D0\nd0Status=已开通", dir=forward, style=dashed, penwidth=1, constraint=false];
+  P -> M [label=" 7. 成功提示", constraint=false, penwidth=1.2];
+
+  // alt 分支(不满足9030)
+  // 用虚线框近似
+  subgraph cluster_alt {
+    color="#999"; style=dashed; label="alt  不满足 9030 条件";
+    Palt [shape=box, style="rounded,filled", fillcolor="#FADBD8", label="展示不满足原因\n(平台规则 / 通道规则)", width=3.0];
+  }
+}
