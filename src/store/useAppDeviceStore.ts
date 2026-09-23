@@ -102,6 +102,9 @@ export interface OrderRefundItem {
   refundType: '部分退款' | '全额退款'; // 部分退款 / 全额退款
   refundMethod: '原路退款' | '线下退款'; // 退的方式：原路退款 / 线下退款
   remark?: string; // 退款原因/备注
+  auditStatus?: '待审核' | '审核通过' | '审核拒绝'; // 审核状态
+  refundStatus?: '待退款' | '退款中' | '退款成功' | '退款失败'; // 退款状态
+  refundFailReason?: string; // 退款失败原因
 }
 
 export interface ActivationRecord {
@@ -129,6 +132,9 @@ export interface ActivationRecord {
   activationTime: string; // 开通时间 / 购买时间
   expiryTime?: string;
   status: 'normal' | 'expired' | 'cancelled';
+  auditStatus?: '待审核' | '审核通过' | '审核拒绝'; // 订单退款审核状态
+  refundStatus?: '待退款' | '退款中' | '退款成功' | '退款失败'; // 订单退款状态
+  refundFailReason?: string; // 退款失败原因
   refundReason?: string;
   refundRecords?: OrderRefundItem[]; // 退款记录列表 (多次退款/全额退款明细)
 }
@@ -329,6 +335,8 @@ const initialRecords: ActivationRecord[] = [
         refundType: '部分退款',
         refundMethod: '原路退款',
         remark: '商户申请部分服务减免',
+        auditStatus: '审核通过',
+        refundStatus: '退款成功',
       },
       {
         id: 'REF-20260629-002',
@@ -338,6 +346,8 @@ const initialRecords: ActivationRecord[] = [
         refundType: '部分退款',
         refundMethod: '线下退款',
         remark: '商户申请二次部分补偿退款',
+        auditStatus: '审核通过',
+        refundStatus: '退款成功',
       },
     ],
   },
@@ -365,6 +375,8 @@ const initialRecords: ActivationRecord[] = [
     activationTime: '2026-01-15 10:00:00',
     expiryTime: '2026-04-15 10:00:00',
     status: 'cancelled',
+    auditStatus: '审核通过',
+    refundStatus: '退款成功',
     refundRecords: [
       {
         id: 'REF-20260116-001',
@@ -374,6 +386,8 @@ const initialRecords: ActivationRecord[] = [
         refundType: '全额退款',
         refundMethod: '原路退款',
         remark: '商户停业注销，一次性全额原路退款',
+        auditStatus: '审核通过',
+        refundStatus: '退款成功',
       },
     ],
   },
@@ -401,6 +415,50 @@ const initialRecords: ActivationRecord[] = [
     activationTime: '2025-06-01 09:00:00',
     expiryTime: '2026-06-01 09:00:00',
     status: 'expired',
+  },
+  {
+    id: 'ORD-20260709-005',
+    merchantName: '大庆市萨尔图区大壮五金建材行',
+    merchantNo: '8093872190453678',
+    institutionMerchantNo: 'INST-MCH-88005',
+    thirdPartyOrderNo: 'TP-20260709-9005',
+    legalPerson: '王大壮',
+    settlePerson: '王大壮',
+    salesmanName: '王大壮',
+    salesmanPhone: '15045678901',
+    branchName: '黑龙江分公司',
+    opsCenterName: '哈尔滨运营中心',
+    teamName: '黑龙江鑫战友分销团队',
+    payOrderNo: 'PAY-20260708-8805',
+    payChannel: '国通',
+    payMethod: '微信',
+    payStatus: '支付成功',
+    invoiceStatus: '未开票',
+    appName: '餐饮SaaS高级版',
+    paidAmount: 360.00,
+    refundedAmount: 0.00,
+    paymentTime: '2026-07-08 16:30:00',
+    activationTime: '2026-07-08 16:32:00',
+    expiryTime: '2027-07-08 16:32:00',
+    status: 'normal',
+    auditStatus: '审核通过',
+    refundStatus: '退款失败',
+    refundFailReason: '商户原付款银行卡状态异常（挂失/冻结），微信原路退款被发卡行拒绝',
+    refundReason: '商户申请7天无理由退款',
+    refundRecords: [
+      {
+        id: 'REF-20260709-005',
+        refundAmount: 360.00,
+        refundTime: '2026-07-09 10:05:00',
+        remainingRefundable: 360.00,
+        refundType: '全额退款',
+        refundMethod: '原路退款',
+        remark: '商户申请7天无理由退款',
+        auditStatus: '审核通过',
+        refundStatus: '退款失败',
+        refundFailReason: '商户原付款银行卡状态异常（挂失/冻结），微信原路退款被发卡行拒绝',
+      },
+    ],
   }
 ];
 
@@ -545,6 +603,9 @@ export const useAppDeviceStore = create<AppDeviceState>((set) => ({
             refundType: isFull ? '全额退款' : (refundItem?.refundType || '部分退款'),
             refundMethod: refundItem?.refundMethod || '原路退款',
             remark: refundItem?.remark,
+            auditStatus: refundItem?.auditStatus || '待审核',
+            refundStatus: refundItem?.refundStatus || '待退款',
+            refundFailReason: refundItem?.refundFailReason,
           };
 
           return {

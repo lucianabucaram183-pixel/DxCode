@@ -109,6 +109,23 @@ function RefundBillDetailSection({ item, type }: { item: RefundRecord; type: 'se
         </div>
 
         <div>
+          <span className="text-slate-400 block text-[11px]">审核状态</span>
+          <span className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold border ${AUDIT_STATUS_MAP[item.auditStatus]?.color || 'border-slate-300'}`}>
+            {AUDIT_STATUS_MAP[item.auditStatus]?.label || item.auditStatus}
+          </span>
+        </div>
+        <div>
+          <span className="text-slate-400 block text-[11px]">退款状态</span>
+          <span className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold border ${REFUND_STATUS_MAP[item.refundStatus]?.color || 'border-slate-300'}`}>
+            {REFUND_STATUS_MAP[item.refundStatus]?.label || item.refundStatus}
+          </span>
+        </div>
+        <div>
+          <span className="text-slate-400 block text-[11px]">退款订单号</span>
+          <span className="font-mono text-slate-700 dark:text-zinc-300">{item.refundOrderNo || '—'}</span>
+        </div>
+
+        <div>
           <span className="text-slate-400 block text-[11px]">申请人</span>
           <span className="font-medium text-slate-800 dark:text-zinc-200">{item.applicant}</span>
         </div>
@@ -143,8 +160,8 @@ function RefundBillDetailSection({ item, type }: { item: RefundRecord; type: 'se
           <span className="font-mono text-slate-600 dark:text-zinc-400 text-[11px]">{item.payTime || '—'}</span>
         </div>
         <div>
-          <span className="text-slate-400 block text-[11px]">退款订单号</span>
-          <span className="font-mono text-slate-700 dark:text-zinc-300">{item.refundOrderNo || '—'}</span>
+          <span className="text-slate-400 block text-[11px]">退款完成时间</span>
+          <span className="font-mono text-slate-600 dark:text-zinc-400 text-[11px]">{item.refundTime || '—'}</span>
         </div>
 
         {item.refundMethod === 'offline' && item.bankInfo && (
@@ -182,6 +199,20 @@ function RefundBillDetailSection({ item, type }: { item: RefundRecord; type: 'se
             <div>
               <span className="text-amber-700/80 dark:text-amber-400 text-[11px] block">审核意见</span>
               <span className="text-slate-800 dark:text-zinc-200">{item.auditOpinion || '—'}</span>
+            </div>
+          </div>
+        )}
+
+        {/* 审核状态为审核通过且退款状态为退款失败时，只保留退款状态和退款失败原因 */}
+        {item.auditStatus === 'approved' && item.refundStatus === 'failed' && (
+          <div className="col-span-2 sm:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 bg-rose-50/60 dark:bg-rose-950/40 rounded-xl border border-rose-200/60 dark:border-rose-800/60">
+            <div>
+              <span className="text-rose-700/80 dark:text-rose-400 text-[11px] block">退款状态</span>
+              <span className="font-semibold text-rose-600 dark:text-rose-400">退款失败</span>
+            </div>
+            <div>
+              <span className="text-rose-700/80 dark:text-rose-400 text-[11px] block">退款失败原因</span>
+              <span className="text-slate-800 dark:text-zinc-200 font-sans">{item.refundFailReason || '渠道原路退回冲退失败'}</span>
             </div>
           </div>
         )}
@@ -406,6 +437,7 @@ export default function RefundAuditView({ type, title }: RefundAuditViewProps) {
       '所属团队',
       '审核状态',
       '退款状态',
+      '退款失败原因',
       '退款原因'
     ];
     const rows = filteredRecords.map((r) => [
@@ -424,6 +456,7 @@ export default function RefundAuditView({ type, title }: RefundAuditViewProps) {
       r.teamName || '—',
       AUDIT_STATUS_MAP[r.auditStatus]?.label || r.auditStatus,
       REFUND_STATUS_MAP[r.refundStatus]?.label || r.refundStatus,
+      r.refundFailReason || '—',
       r.remark || '—'
     ]);
 

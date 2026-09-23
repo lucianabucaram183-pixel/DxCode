@@ -2188,19 +2188,17 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
                   </div>
                 </div>
 
-                {/* 退款数据记录模块 (需求规范: 退款金额、退款时间、剩余可退款金额、部分退款/全额退款、退的方式[原路退款/线下退款]) */}
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                      <RotateCcw size={14} className="text-rose-500" />
-                      退款数据记录
-                      {hasRefund && (
+                {/* 退款数据记录模块 (仅在有退款记录时显示；无退款则隐藏) */}
+                {hasRefund && (
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                        <RotateCcw size={14} className="text-rose-500" />
+                        退款数据记录
                         <span className="text-[11px] px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-600 dark:bg-rose-500/20 dark:text-rose-400 font-medium">
                           {refundList.length > 1 ? `多次退款 (${refundList.length}笔记录)` : '全额/单次退款 (1笔记录)'}
                         </span>
-                      )}
-                    </div>
-                    {hasRefund && (
+                      </div>
                       <div className="text-[11px] text-slate-500">
                         {activeDetailRecord.refundedAmount >= activeDetailRecord.paidAmount ? (
                           <span className="text-rose-600 dark:text-rose-400 font-semibold">该订单已完成全额退款</span>
@@ -2208,10 +2206,8 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
                           <span>已发生多次退款，当前剩余可退金额：<strong className="text-emerald-600 dark:text-emerald-400 font-mono">¥{remainingRefundable.toFixed(2)}</strong></span>
                         )}
                       </div>
-                    )}
-                  </div>
+                    </div>
 
-                  {hasRefund ? (
                     <div className="border border-slate-200 dark:border-zinc-800 rounded-xl overflow-hidden shadow-2xs">
                       <table className="w-full text-left border-collapse text-[11px]">
                         <thead>
@@ -2222,7 +2218,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
                             <th className="px-3 py-2.5 whitespace-nowrap">剩余可退款金额</th>
                             <th className="px-3 py-2.5 whitespace-nowrap">退款类型</th>
                             <th className="px-3 py-2.5 whitespace-nowrap">退的方式</th>
-                            <th className="px-3 py-2.5 whitespace-nowrap">退款说明/原因</th>
+                            <th className="px-3 py-2.5 min-w-[160px]">退款说明/原因</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/60 bg-white dark:bg-zinc-900">
@@ -2262,7 +2258,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
                                   {rf.refundMethod}
                                 </span>
                               </td>
-                              <td className="px-3 py-2.5 text-slate-500 dark:text-zinc-400 max-w-[180px] truncate" title={rf.remark || '—'}>
+                              <td className="px-3 py-2.5 text-slate-600 dark:text-zinc-300 min-w-[160px] max-w-[280px] whitespace-normal break-words leading-relaxed">
                                 {rf.remark || '—'}
                               </td>
                             </tr>
@@ -2270,13 +2266,8 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
                         </tbody>
                       </table>
                     </div>
-                  ) : (
-                    <div className="p-4 bg-slate-50 dark:bg-zinc-800/40 rounded-xl border border-slate-200/60 dark:border-zinc-800/60 text-slate-500 text-center flex items-center justify-center gap-2">
-                      <CheckCircle size={14} className="text-emerald-500" />
-                      暂无退款记录，该订单尚未发生任何退款操作（实付金额 ¥{activeDetailRecord.paidAmount.toFixed(2)}，当前可全额退款）。
-                    </div>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center justify-end pt-3 border-t border-slate-100 dark:border-zinc-800 shrink-0">

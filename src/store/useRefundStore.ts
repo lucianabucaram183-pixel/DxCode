@@ -47,6 +47,7 @@ export interface RefundRecord {
   refundTime?: string; // 退款时间
   refundAccount?: string; // 退款账户
   refundReason?: string; // 退款原因
+  refundFailReason?: string; // 退款失败原因
   payChannel?: string; // 支付通道
   payTime?: string; // 支付时间
   payAmount?: number; // 支付金额
@@ -210,6 +211,43 @@ const initialRecords: RefundRecord[] = [
     payAmount: 1200.00,
     payStatus: '待退款',
     refundOrderNo: 'TXD202607090401'
+  },
+  {
+    id: 'REF-APP-004',
+    type: 'app',
+    auditStatus: 'approved',
+    refundStatus: 'failed',
+    refundMethod: 'online',
+    refundType: 'full',
+    source: 'merchant',
+    applicant: '王大壮',
+    applyTime: '2026-07-09 09:15:00',
+    auditor: '钱财务',
+    auditTime: '2026-07-09 10:00:00',
+    deviceNo: 'ORD-20260709-005',
+    deviceType: '餐饮SaaS高级版',
+    merchantNo: 'M0015523',
+    nickname: '大壮五金',
+    merchantName: '大庆市萨尔图区大壮五金建材行',
+    merchantPhone: '15045678901',
+    branchOffice: '黑龙江分公司',
+    opsCenter: '哈尔滨运营中心',
+    teamName: '黑龙江鑫战友分销团队',
+    partnerAccount: 'partner_hlj02',
+    partnerName: '黑龙江分销商',
+    amount: 360.00,
+    originalAmount: 360.00,
+    remark: '商户申请7天无理由退款。',
+    auditOpinion: '审核通过，已提交通道原路退款',
+    refundTime: '2026-07-09 10:05:00',
+    refundAccount: '微信支付 (原路退回)',
+    refundReason: '7天无理由退款',
+    refundFailReason: '商户原付款银行卡状态异常（挂失/冻结），微信原路退款被发卡行拒绝',
+    payChannel: '微信支付',
+    payTime: '2026-07-08 16:30:00',
+    payAmount: 360.00,
+    payStatus: '退款失败',
+    refundOrderNo: 'TXD202607090099'
   }
 ];
 
