@@ -59,6 +59,8 @@ export type BlockSource = 'platform' | 'channel';
 export interface D0Block {
   source: BlockSource;
   reason: string;
+  /** 是否允许「强制申请」（不满足时仍可提交，需更高权限审核）。仅平台规则中的入网时间/连续交易两项为 true */
+  forceable?: boolean;
 }
 
 export interface EligibilityResult {
@@ -141,12 +143,12 @@ export function diagnoseD0Eligibility(
   // 1) 入网 > 90 天（兼容 onboardTime / onboardingTime 两种字段名）
   const onboardTime = merchant.onboardTime || merchant.onboardingTime;
   if (daysSince(onboardTime) <= 90) {
-    blocks.push({ source: 'platform', reason: '未达到入网时间大于 90 天' });
+    blocks.push({ source: 'platform', reason: '未达到入网时间大于 90 天', forceable: true });
   }
 
   // 2) 交易连续超过 30 天（最近交易距今 ≤ 30 天）
   if (daysSinceLastTx(merchant.lastTransactionTime) > 30) {
-    blocks.push({ source: 'platform', reason: '未连续交易超过 30 天' });
+    blocks.push({ source: 'platform', reason: '未连续交易超过 30 天', forceable: true });
   }
 
   // 3) 无别的正在变更的项目（变更结算卡 / 银行活动 / 基础信息等）

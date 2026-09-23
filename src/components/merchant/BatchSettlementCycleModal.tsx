@@ -18,15 +18,22 @@ interface Props {
 interface BlockedRow {
   merchantName: string;
   aggregatedMerchantId: string;
+  channel: string;
   currentType: string;
   reason: string;
+  /** 原始商户对象（用于强制申请提交） */
+  merchant: Merchant;
+  /** 不满足的条件中是否含 90/30 平台条件（含则可发起强制申请） */
+  forceable: boolean;
+  /** 强制申请时记录的不满足平台条件 */
+  platformBlocks: string[];
 }
 
 function exportBlocked(rows: BlockedRow[]) {
-  const headers = ['商户名称', '聚合商户号', '现结算周期', '不满足理由'];
-  const data = rows.map((r) => [r.merchantName, r.aggregatedMerchantId, r.currentType, r.reason]);
+  const headers = ['商户名称', '聚合商户号', '通道', '现结算周期', '不满足理由'];
+  const data = rows.map((r) => [r.merchantName, r.aggregatedMerchantId, r.channel, r.currentType, r.reason]);
   const ws = XLSX.utils.aoa_to_sheet([headers, ...data]);
-  ws['!cols'] = [{ wch: 24 }, { wch: 20 }, { wch: 12 }, { wch: 48 }];
+  ws['!cols'] = [{ wch: 24 }, { wch: 20 }, { wch: 10 }, { wch: 12 }, { wch: 48 }];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, '不满足变更条件商户');
   XLSX.writeFile(wb, `不满足D0变更条件商户_${new Date().toISOString().slice(0, 10)}.xlsx`);
@@ -35,6 +42,12 @@ function exportBlocked(rows: BlockedRow[]) {
 export default function BatchSettlementCycleModal({ merchants, onClose, onSubmitted }: Props) {
   const [target, setTarget] = useState<string>('D0');
   const [submitting, setSubmitting] = useState(false);
+
+  /**
+   * 已点击「申请」的商户（key = merchantId）及其填写的申请原因。
+   * 该类商户在列表中底色标绿，填了理由后会一并纳入变更提交。
+   */
+  const [forceApply, setForceApply] = useState<Record<string, string>>({});
 
   const channels = useMemo(() => [...new Set(merchants.map((m) => m.channel))], [merchants]);
   const batchTargetOptions = useMemo(() => getBatchTargetOptions(channels), [channels]);
@@ -66,8 +79,12 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
         blockedList.push({
           merchantName: m.merchantName,
           aggregatedMerchantId: m.id,
+          channel: m.channel,
           currentType: (m.settlementType as string) || 'T1',
           reason: '该商户已申请过变更结算周期，请勿重复操作',
+          merchant: m,
+          forceable: false,
+          platformBlocks: [],
         });
         continue;
       }
@@ -75,11 +92,17 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
       if (res.eligible) {
         eligibleList.push(m);
       } else {
+        // 不满足的条件中含 90/30 平台条件时，可发起强制申请
+        const forceableBlocks = res.blocks.filter((b) => b.forceable);
         blockedList.push({
           merchantName: m.merchantName,
           aggregatedMerchantId: m.id,
+          channel: m.channel,
           currentType: (m.settlementType as string) || 'T1',
           reason: res.blocks.map((b) => b.reason).join('；'),
+          merchant: m,
+          forceable: forceableBlocks.length > 0,
+          platformBlocks: forceableBlocks.map((b) => b.reason),
         });
       }
     }
@@ -96,6 +119,15 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
     () => blocked.slice((blockedPage - 1) * blockedPageSize, blockedPage * blockedPageSize),
     [blocked, blockedPage, blockedPageSize],
   );
+
+  /** 已填写申请原因的强制申请商户（未填写理由的不提交变更） */
+  const forceApplyReady = useMemo(
+    () => blocked.filter((r) => r.forceable && (forceApply[r.merchant.id] || '').trim().length > 0),
+    [blocked, forceApply],
+  );
+
+  /** 顶部按钮计数：满足条件的商户 + 已填写理由的强制申请商户 */
+  const submitCount = eligible.length + forceApplyReady.length;
 
   const handleSubmitEligible = () => {
     setSubmitting(true);
@@ -120,6 +152,30 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
       });
       updated.push(m);
     }
+    // 强制申请（不满足 90/30 条件但已填写申请原因）：走平台审核后再转通道
+    for (const row of forceApplyReady) {
+      const m = row.merchant;
+      appendSettlementApplication({
+        id: 'SA-' + Date.now() + '-' + m.id,
+        merchantId: m.id,
+        merchantName: m.merchantName,
+        operatingName: (m as Merchant & { operatingName?: string }).operatingName,
+        channel: m.channel,
+        aggregatedMerchantId: m.id,
+        merchantNature: (m as Merchant & { merchantNature?: string }).merchantNature,
+        thirdPartyMerchantId: (m as Merchant & { thirdPartyMerchantId?: string }).thirdPartyMerchantId,
+        submitter: '系统管理员',
+        source: '管理后台',
+        fromType: (m.settlementType as string) || 'T1',
+        toType: target,
+        status: '审核中',
+        applyTime: formatNow(),
+        applyKind: 'force',
+        platformBlocks: row.platformBlocks,
+        applyReason: forceApply[m.id].trim(),
+      });
+      updated.push(m);
+    }
     setSubmitting(false);
     onSubmitted?.(updated);
     onClose();
@@ -128,9 +184,9 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[110] p-4 animate-in fade-in duration-200">
       <div className="bg-white rounded-[28px] shadow-2xl w-[920px] max-w-full border border-gray-100 animate-in zoom-in-95 duration-200 overflow-hidden max-h-[90vh] flex flex-col">
-        <div className="flex items-center justify-between px-7 py-5 border-b border-gray-100">
+        <div className="flex items-center justify-between px-7 py-3.5 border-b border-gray-100">
           <h3 className="text-lg font-bold text-gray-900">批量变更结算周期</h3>
-          <button onClick={onClose} className="w-10 h-10 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-400 hover:text-gray-600 transition-colors">
+          <button onClick={onClose} className="w-9 h-9 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-400 hover:text-gray-600 transition-colors">
             <X size={20} />
           </button>
         </div>
@@ -157,10 +213,10 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
               </div>
               <button
                 onClick={handleSubmitEligible}
-                disabled={submitting || eligible.length === 0}
+                disabled={submitting || submitCount === 0}
                 className="ml-auto px-5 py-2 rounded-full bg-blue-500 hover:bg-blue-600 text-white text-sm font-semibold shadow-md shadow-blue-600/25 transition-all active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
               >
-                {submitting ? '发送中…' : `变更满足条件的商户 (${eligible.length})`}
+                {submitting ? '发送中…' : `变更 (${submitCount})`}
               </button>
             </div>
           </div>
@@ -188,32 +244,71 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
                 <div className="overflow-auto max-h-[320px]">
                   <table className="w-full text-sm table-fixed">
                     <colgroup>
-                      <col className="w-[220px]" />
-                      <col className="w-[190px]" />
-                      <col className="w-[96px]" />
+                      <col className="w-[170px]" />
+                      <col className="w-[150px]" />
+                      <col className="w-[84px]" />
+                      <col className="w-[104px]" />
                       <col />
+                      <col className="w-[76px]" />
                     </colgroup>
                     <thead className="bg-gray-50 text-gray-500 sticky top-0 z-10">
                       <tr>
-                        <th className="text-left px-4 py-2.5 font-medium">商户名称</th>
-                        <th className="text-left px-4 py-2.5 font-medium">聚合商户号</th>
-                        <th className="text-center px-4 py-2.5 font-medium">现结算周期</th>
-                        <th className="text-left px-4 py-2.5 font-medium">不满足的理由</th>
+                        <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">商户名称</th>
+                        <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">聚合商户号</th>
+                        <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">通道</th>
+                        <th className="text-center px-4 py-2.5 font-medium whitespace-nowrap">现结算周期</th>
+                        <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">不满足的理由</th>
+                        <th className="text-center px-4 py-2.5 font-medium whitespace-nowrap">操作</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {pagedBlocked.map((r, i) => (
-                        <tr key={i} className="border-t border-gray-100 align-top">
-                          <td className="px-4 py-3 text-gray-800" title={r.merchantName}>
-                            <div className="line-clamp-1">{r.merchantName}</div>
-                          </td>
-                          <td className="px-4 py-3 text-gray-600 font-mono text-xs whitespace-nowrap tabular-nums">{r.aggregatedMerchantId}</td>
-                          <td className="px-4 py-3 text-center">
-                            <span className="inline-block px-2.5 py-0.5 rounded-md bg-gray-100 text-gray-700 text-xs font-semibold tabular-nums">{r.currentType}</span>
-                          </td>
-                          <td className="px-4 py-3 text-amber-700 leading-relaxed">{r.reason}</td>
-                        </tr>
-                      ))}
+                      {pagedBlocked.map((r, i) => {
+                        const applied = r.merchant.id in forceApply;
+                        // 仅当填写了申请原因时，该行底色才填充绿色
+                        const reasonFilled = (forceApply[r.merchant.id] || '').trim().length > 0;
+                        return (
+                          <tr
+                            key={i}
+                            className={`border-t border-gray-100 align-top ${reasonFilled ? 'bg-emerald-50' : ''}`}
+                          >
+                            <td className="px-4 py-3 text-gray-800" title={r.merchantName}>
+                              <div className="line-clamp-1">{r.merchantName}</div>
+                            </td>
+                            <td className="px-4 py-3 text-gray-600 font-mono text-xs whitespace-nowrap tabular-nums">{r.aggregatedMerchantId}</td>
+                            <td className="px-4 py-3 text-gray-700 whitespace-nowrap">{r.channel}</td>
+                            <td className="px-4 py-3 text-center">
+                              <span className="inline-block px-2.5 py-0.5 rounded-md bg-gray-100 text-gray-700 text-xs font-semibold tabular-nums">{r.currentType}</span>
+                            </td>
+                            <td className="px-4 py-3 text-amber-700 leading-relaxed">
+                              <div>{r.reason}</div>
+                              {/* 点击申请后：输入申请原因 */}
+                              {applied && (
+                                <textarea
+                                  value={forceApply[r.merchant.id] || ''}
+                                  onChange={(e) =>
+                                    setForceApply((prev) => ({ ...prev, [r.merchant.id]: e.target.value }))
+                                  }
+                                  rows={2}
+                                  placeholder="请填写申请原因（填写后该商户将一并提交变更）"
+                                  className="mt-2 w-full px-2.5 py-1.5 border border-emerald-300 rounded-lg text-xs text-gray-700 bg-white outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition resize-none"
+                                />
+                              )}
+                            </td>
+                            <td className="px-4 py-3 text-center">
+                              {r.forceable ? (
+                                <button
+                                  onClick={() => setForceApply((prev) => ({ ...prev, [r.merchant.id]: prev[r.merchant.id] ?? '' }))}
+                                  className="inline-flex items-center px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition-all active:scale-[0.97] cursor-pointer"
+                                >
+                                  申请
+                                </button>
+                              ) : (
+                                <span className="text-gray-300">—</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

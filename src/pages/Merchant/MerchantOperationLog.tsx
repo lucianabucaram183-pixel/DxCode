@@ -5,7 +5,7 @@ import * as XLSX from 'xlsx';
 import dayjs from 'dayjs';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
-import { readStatusUpdateRecords, seedStatusUpdateRecords, StatusUpdateRecord, StatusUpdateChange } from '../../utils/merchantStorage';
+import { readStatusUpdateRecords, seedStatusUpdateRecords, readSettlementApplications, StatusUpdateRecord, StatusUpdateChange } from '../../utils/merchantStorage';
 
 const Card: any = AntdCard;
 const { Text } = Typography;
@@ -20,8 +20,46 @@ const operationTypeMap: Record<string, { label: string; color: string }> = {
   更新商户号: { label: '商户号变更', color: 'cyan' }, // 兼容
   更新三方商户号: { label: '商户号变更', color: 'cyan' }, // 兼容旧数据
   审核状态变更记录: { label: '审核状态变更记录', color: 'green' },
+  变更结算周期: { label: '变更结算周期', color: 'orange' },
   华夏GT三方信息覆盖与国通报备: { label: '三方商户信息覆盖', color: 'purple' }, // 兼容旧类型并统一显示为三方商户信息覆盖
 };
+
+/**
+ * 将「结算周期变更申请」转换为商户资料变更记录。
+ * 覆盖满足条件的常规申请（先通道审核）与不满足条件的强制申请（先平台审核，再转通道审核）。
+ */
+function settlementApplicationsToRecords(): StatusUpdateRecord[] {
+  return readSettlementApplications().map((app) => {
+    const auditStatusLabel =
+      app.status === '已通过'
+        ? '审核通过'
+        : app.status === '已驳回'
+        ? '审核驳回'
+        : app.applyKind === 'force'
+        ? '待平台审核'
+        : '待通道审核';
+    return {
+      id: `SA-REC-${app.id}`,
+      merchantId: app.merchantId,
+      merchantName: app.merchantName,
+      operatingName: app.operatingName,
+      merchantNature: app.merchantNature,
+      thirdPartyMerchantId: app.thirdPartyMerchantId,
+      aggregatedMerchantId: app.aggregatedMerchantId || app.merchantId,
+      channel: app.channel,
+      operationType: '变更结算周期',
+      operator: app.submitter || '系统管理员',
+      operationTime: app.applyTime,
+      auditStatus: auditStatusLabel,
+      merchantStatus: '正常',
+      changes: [{ field: '结算周期', oldValue: app.fromType, newValue: app.toType }],
+      // 强制申请：附带不满足的平台条件与申请原因，供「变更明细」弹窗展示
+      platformBlocks: app.platformBlocks,
+      applyReason: app.applyReason,
+      finalStatus: app.finalStatus,
+    } as StatusUpdateRecord;
+  });
+}
 
 /**
  * 演示种子数据：变更明细与操作类型联动——
@@ -144,13 +182,20 @@ const MerchantOperationLog: React.FC = () => {
   const [records] = useState<StatusUpdateRecord[]>(() => {
     const existing = readStatusUpdateRecords();
     const seedVersion = localStorage.getItem(SEED_VERSION_KEY);
-    if (existing.length === 0 || seedVersion !== SEED_VERSION) {
-      const seeds = buildSeedRecords();
-      seedStatusUpdateRecords(seeds);
-      localStorage.setItem(SEED_VERSION_KEY, SEED_VERSION);
-      return seeds;
-    }
-    return existing;
+    const base =
+      existing.length === 0 || seedVersion !== SEED_VERSION
+        ? (() => {
+            const seeds = buildSeedRecords();
+            seedStatusUpdateRecords(seeds);
+            localStorage.setItem(SEED_VERSION_KEY, SEED_VERSION);
+            return seeds;
+          })()
+        : existing;
+    // 合并「结算周期变更申请」记录（含常规申请与强制申请），按操作时间倒序
+    const settlementRecords = settlementApplicationsToRecords();
+    return [...settlementRecords, ...base].sort((a, b) =>
+      (b.operationTime || '').localeCompare(a.operationTime || ''),
+    );
   });
 
   const [filteredData, setFilteredData] = useState<StatusUpdateRecord[]>(records);
@@ -175,6 +220,7 @@ const MerchantOperationLog: React.FC = () => {
 
   const operationTypeOptions = [
     { value: '变更基础信息', label: '变更基础信息' },
+    { value: '变更结算周期', label: '变更结算周期' },
     { value: '三方商户信息覆盖', label: '三方商户信息覆盖' },
     { value: '商户号变更', label: '商户号变更' },
     { value: '审核状态变更记录', label: '审核状态变更记录' },
@@ -518,6 +564,24 @@ const MerchantOperationLog: React.FC = () => {
           const rejectReason =
             detailRecord.rejectReason ||
             (detailRecord.changes || []).find(c => c.field === '驳回原因')?.newValue;
+
+          // 变更结算周期：状态由平台审核状态 + 终审状态联动决定
+          const isSettlementRecord = detailRecord.operationType === '变更结算周期';
+          const auditStatus = detailRecord.auditStatus || '';
+          const finalStatus = detailRecord.finalStatus || '';
+          type SettlementState = '申请中' | '已驳回' | '已变更';
+          let settlementState: SettlementState = '申请中';
+          if (isSettlementRecord) {
+            const isRejected = auditStatus.includes('驳回') || finalStatus.includes('驳回');
+            const isDone = auditStatus.includes('通过') && finalStatus === '终审通过';
+            settlementState = isRejected ? '已驳回' : isDone ? '已变更' : '申请中';
+          }
+          const settlementTag: { color: string; label: SettlementState } =
+            settlementState === '已驳回'
+              ? { color: 'red', label: '已驳回' }
+              : settlementState === '已变更'
+              ? { color: 'green', label: '已变更' }
+              : { color: 'orange', label: '申请中' };
           return (
             <div>
               <div style={{ marginBottom: 16 }}>
@@ -578,7 +642,12 @@ const MerchantOperationLog: React.FC = () => {
                           {c.newValue || '空'}
                         </Text>
                         <div style={{ textAlign: 'center' }}>
-                          {same ? (
+                          {isSettlementRecord ? (
+                            // 变更结算周期：联动审核状态与终审状态展示 申请中 / 已驳回 / 已变更
+                            <Tag color={settlementTag.color} style={{ margin: 0, fontSize: 12 }}>
+                              {settlementTag.label}
+                            </Tag>
+                          ) : same ? (
                             <Tag color="default" style={{ margin: 0, fontSize: 12 }}>
                               未变更
                             </Tag>
@@ -611,6 +680,59 @@ const MerchantOperationLog: React.FC = () => {
                   {rejectReason}
                 </div>
               )}
+
+              {/* 强制申请（变更结算周期）：展示不满足的平台条件与申请原因 */}
+              {detailRecord.operationType === '变更结算周期' &&
+                ((detailRecord.platformBlocks && detailRecord.platformBlocks.length > 0) ||
+                  detailRecord.applyReason) && (
+                  <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {detailRecord.platformBlocks && detailRecord.platformBlocks.length > 0 && (
+                      <div>
+                        <div style={{ fontSize: 12, color: '#8c8c8c', marginBottom: 6 }}>
+                          不满足的平台条件：
+                        </div>
+                        <div
+                          style={{
+                            padding: '10px 14px',
+                            background: '#fffbeb',
+                            border: '1px solid #fde68a',
+                            borderRadius: 8,
+                            fontSize: 13,
+                            color: '#92400e',
+                            lineHeight: 1.8,
+                          }}
+                        >
+                          <ul style={{ margin: 0, paddingLeft: 18 }}>
+                            {detailRecord.platformBlocks.map((b) => (
+                              <li key={b}>{b}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      </div>
+                    )}
+                    {detailRecord.applyReason && (
+                      <div>
+                        <div style={{ fontSize: 12, color: '#8c8c8c', marginBottom: 6 }}>
+                          申请原因：
+                        </div>
+                        <div
+                          style={{
+                            padding: '10px 14px',
+                            background: '#f8fafc',
+                            border: '1px solid #e2e8f0',
+                            borderRadius: 8,
+                            fontSize: 13,
+                            color: '#334155',
+                            lineHeight: 1.6,
+                            whiteSpace: 'pre-wrap',
+                          }}
+                        >
+                          {detailRecord.applyReason}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
             </div>
           );
         })()}

@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Search, RotateCcw, Download, CheckSquare, X, Inbox } from 'lucide-react';
+import { Search, RotateCcw, Download, CheckSquare, X, Inbox, AlertCircle, CheckCircle2 } from 'lucide-react';
 import M3Select from '../../components/ui/M3Select';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
-import { readSettlementApplications } from '../../utils/merchantStorage';
+import { readSettlementApplications, updateSettlementApplicationStatus } from '../../utils/merchantStorage';
+import { usePermission } from '../../hooks/usePermission';
 
 /** 变更前后单项明细 */
 export interface ChangeItem {
@@ -23,21 +24,36 @@ export interface InfoChangeReviewRecord {
   channel: string;
   thirdPartyMerchantId: string;
   submitTime: string;
-  /** 提交人（同时作为审核人展示） */
+  /** 提交人（发起本次变更申请的人） */
   submitter: string;
   changeType: string;
   activityBefore: string;
   activityAfter: string;
   source: string;
+  /** 平台审核状态：待审核 / 审核通过 / 审核驳回 */
   auditStatus: string;
   auditTime: string;
-  /** 三方返回的终审结果：终审通过 / 审核中 / 终审驳回 */
+  /** 平台审核人（执行审核操作的人） */
+  auditor?: string;
+  /** 平台审核意见 / 驳回原因 */
+  auditOpinion?: string;
+  /** 三方返回的终审结果：终审通过 / 审核中 / 终审驳回 / — */
   finalStatus: string;
   thirdPartyUpdateTime: string;
   /** 变更前后的基本信息明细 */
   changes: ChangeItem[];
   /** 终审驳回原因 */
   rejectReason?: string;
+  /** 申请类型：normal 常规申请 / force 不满足平台规则时的强制申请 */
+  applyKind?: 'normal' | 'force';
+  /** 强制申请时，该商户不满足的平台条件 */
+  platformBlocks?: string[];
+  /** 强制申请时填写的申请原因 */
+  applyReason?: string;
+  /** 国通强制申请：平台审核通过后生成的人脸识别链接 */
+  faceLink?: string;
+  /** 国通强制申请：商户是否已完成人脸识别 */
+  faceVerified?: boolean;
 }
 
 /** 演示数据 */
@@ -59,6 +75,7 @@ const MOCK_RECORDS: InfoChangeReviewRecord[] = [
     source: '哆鑫宝App',
     auditStatus: '审核通过',
     auditTime: '2026-09-21 18:49:21',
+    auditor: '李审核',
     finalStatus: '终审通过',
     thirdPartyUpdateTime: '2026-09-21 18:51:00',
     changes: [
@@ -80,9 +97,9 @@ const MOCK_RECORDS: InfoChangeReviewRecord[] = [
     activityBefore: '—',
     activityAfter: '—',
     source: '哆鑫宝App',
-    auditStatus: '审核通过',
-    auditTime: '2026-09-21 18:17:05',
-    finalStatus: '审核中',
+    auditStatus: '待审核',
+    auditTime: '—',
+    finalStatus: '—',
     thirdPartyUpdateTime: '—',
     changes: [
       { field: '结算周期', before: 'D1', after: 'D0' },
@@ -105,6 +122,7 @@ const MOCK_RECORDS: InfoChangeReviewRecord[] = [
     source: '哆鑫宝App',
     auditStatus: '审核通过',
     auditTime: '2026-09-21 18:15:46',
+    auditor: '李审核',
     finalStatus: '终审驳回',
     thirdPartyUpdateTime: '2026-09-21 18:15:47',
     changes: [
@@ -127,13 +145,42 @@ const MOCK_RECORDS: InfoChangeReviewRecord[] = [
     activityBefore: '—',
     activityAfter: '—',
     source: '多鑫创联App',
-    auditStatus: '审核通过',
-    auditTime: '2026-09-21 18:13:37',
-    finalStatus: '终审通过',
-    thirdPartyUpdateTime: '2026-09-21 18:15:01',
+    auditStatus: '待审核',
+    auditTime: '—',
+    finalStatus: '—',
+    thirdPartyUpdateTime: '—',
     changes: [
       { field: '结算周期', before: 'D1', after: 'D0' },
     ],
+    applyKind: 'force',
+    platformBlocks: ['未达到入网时间大于 90 天'],
+    applyReason: '该商户为集团重点客户，业务上急需D0实时到账，特申请豁免入网时间限制。',
+  },
+  {
+    id: '7',
+    merchantId: '320',
+    merchantName: '国通D1测试商户C',
+    operatingName: '国通D1-C',
+    aggregatedMerchantId: '9182736453918320',
+    merchantNature: '企业',
+    channel: '国通',
+    thirdPartyMerchantId: '800000320',
+    submitTime: '2026-09-22 10:05:00',
+    submitter: '康蕊怡',
+    changeType: '变更结算周期',
+    activityBefore: '—',
+    activityAfter: '—',
+    source: '管理后台',
+    auditStatus: '待审核',
+    auditTime: '—',
+    finalStatus: '—',
+    thirdPartyUpdateTime: '—',
+    changes: [
+      { field: '结算周期', before: 'D1', after: 'D0' },
+    ],
+    applyKind: 'force',
+    platformBlocks: ['未达到入网时间大于 90 天', '未连续交易超过 30 天'],
+    applyReason: '商户为连锁品牌重点门店，需开通D0实时到账提升资金周转效率，特此申请。',
   },
   {
     id: '5',
@@ -150,10 +197,12 @@ const MOCK_RECORDS: InfoChangeReviewRecord[] = [
     activityBefore: '—',
     activityAfter: '—',
     source: '管理后台',
-    auditStatus: '审核通过',
-    auditTime: '2026-09-21 18:08:29',
-    finalStatus: '终审通过',
-    thirdPartyUpdateTime: '2026-09-21 18:10:00',
+    auditStatus: '审核驳回',
+    auditTime: '2026-09-21 18:09:00',
+    auditor: '王主管',
+    auditOpinion: '该商户入网时间未满 90 天，不符合D0开通要求，驳回申请。',
+    finalStatus: '—',
+    thirdPartyUpdateTime: '—',
     changes: [
       { field: '结算周期', before: 'D1', after: 'D0' },
     ],
@@ -175,8 +224,9 @@ const MOCK_RECORDS: InfoChangeReviewRecord[] = [
     source: '管理后台',
     auditStatus: '审核通过',
     auditTime: '2026-09-21 18:08:00',
-    finalStatus: '终审通过',
-    thirdPartyUpdateTime: '2026-09-21 18:09:01',
+    auditor: '王主管',
+    finalStatus: '审核中',
+    thirdPartyUpdateTime: '—',
     changes: [
       { field: '结算周期', before: 'D1', after: 'D0' },
     ],
@@ -185,8 +235,9 @@ const MOCK_RECORDS: InfoChangeReviewRecord[] = [
 
 const auditStatusOptions = [
   { value: '全部', label: '全部' },
-  { value: '审核通过', label: '审核通过' },
   { value: '待审核', label: '待审核' },
+  { value: '审核通过', label: '审核通过' },
+  { value: '审核驳回', label: '审核驳回' },
 ];
 
 const finalStatusOptions = [
@@ -243,12 +294,16 @@ function StatusTag({ value }: { value: string }) {
   const map: Record<string, string> = {
     审核通过: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     待审核: 'bg-amber-50 text-amber-700 border-amber-200',
+    审核驳回: 'bg-rose-50 text-rose-700 border-rose-200',
     已通过: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     已驳回: 'bg-rose-50 text-rose-700 border-rose-200',
     待终审: 'bg-blue-50 text-blue-700 border-blue-200',
     终审通过: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     审核中: 'bg-blue-50 text-blue-700 border-blue-200',
     终审驳回: 'bg-rose-50 text-rose-700 border-rose-200',
+    待人脸识别: 'bg-amber-50 text-amber-700 border-amber-200',
+    人脸识别通过: 'bg-teal-50 text-teal-700 border-teal-200',
+    待提交通道: 'bg-indigo-50 text-indigo-700 border-indigo-200',
   };
   if (!value || value === '—') return <span className="text-slate-400">—</span>;
   return (
@@ -264,7 +319,8 @@ function StatusTag({ value }: { value: string }) {
 
 /** 将「结算周期变更申请」转换为审核记录 */
 function applicationToRecord(app: ReturnType<typeof readSettlementApplications>[number]): InfoChangeReviewRecord {
-  const finalStatus = app.status === '已通过' ? '终审通过' : app.status === '已驳回' ? '终审驳回' : '审核中';
+  // 申请提交后进入平台待审核；平台审核通过后才流转到三方终审
+  const auditStatus = app.status === '已通过' ? '审核通过' : app.status === '已驳回' ? '审核驳回' : '待审核';
   return {
     id: `app-${app.id}`,
     merchantId: app.merchantId || '',
@@ -280,20 +336,29 @@ function applicationToRecord(app: ReturnType<typeof readSettlementApplications>[
     activityBefore: '—',
     activityAfter: '—',
     source: app.source || '管理后台',
-    auditStatus: '审核通过',
-    auditTime: app.applyTime,
-    finalStatus,
+    auditStatus,
+    // 仅「审核通过 / 审核驳回」才展示审核时间；待审核为 —
+    auditTime: auditStatus === '待审核' ? '—' : app.applyTime,
+    // 终审状态来自申请存储（审核通过后才流转至三方）
+    finalStatus: app.finalStatus || '—',
     thirdPartyUpdateTime: app.thirdPartyUpdateTime || '—',
     changes: [{ field: '结算周期', before: app.fromType, after: app.toType }],
     rejectReason: app.rejectReason,
+    applyKind: app.applyKind,
+    platformBlocks: app.platformBlocks,
+    applyReason: app.applyReason,
   };
 }
 
 export default function MerchantInfoChangeReview() {
-  // 初始数据 = 变更结算周期申请 + 演示数据
+  // 「审核」按钮单独配置权限（btn:audit:change:audit）
+  const { hasButton } = usePermission();
+  const canAudit = hasButton('btn:audit:change:audit');
+
+  // 本表仅展示「不满足 90/30 条件但仍在平台内申请开通」的强制申请记录
   const [records, setRecords] = useState<InfoChangeReviewRecord[]>(() => [
-    ...readSettlementApplications().map(applicationToRecord),
-    ...MOCK_RECORDS,
+    ...readSettlementApplications().map(applicationToRecord).filter((r) => r.applyKind === 'force'),
+    ...MOCK_RECORDS.filter((r) => r.applyKind === 'force'),
   ]);
 
   // 筛选条件
@@ -312,9 +377,11 @@ export default function MerchantInfoChangeReview() {
 
   const [filteredData, setFilteredData] = useState<InfoChangeReviewRecord[]>(records);
 
-  // 挂载时同步「结算周期变更申请」数据（合并去重后写入列表）
+  // 挂载时同步「结算周期变更申请」数据（仅强制申请，合并去重后写入列表）
   useEffect(() => {
-    const appRecords = readSettlementApplications().map(applicationToRecord);
+    const appRecords = readSettlementApplications()
+      .map(applicationToRecord)
+      .filter((r) => r.applyKind === 'force');
     if (appRecords.length === 0) return;
     setRecords((prev) => {
       const existIds = new Set(prev.map((r) => r.id));
@@ -337,6 +404,26 @@ export default function MerchantInfoChangeReview() {
   /** 查看审核状态：模拟从三方拉取到的最新状态结果 */
   const [fetchedStatus, setFetchedStatus] = useState<string | null>(null);
   const [checkingStatus, setCheckingStatus] = useState(false);
+
+  // 平台审核弹窗
+  const [auditRecord, setAuditRecord] = useState<InfoChangeReviewRecord | null>(null);
+  /** 审核意见（驳回时必填） */
+  const [auditOpinion, setAuditOpinion] = useState('');
+  const [opinionError, setOpinionError] = useState(false);
+
+  // 国通人脸识别链接弹窗
+  const [faceRecord, setFaceRecord] = useState<InfoChangeReviewRecord | null>(null);
+  const [faceCopied, setFaceCopied] = useState(false);
+  /**
+   * 人脸识别查询状态：
+   * - idle：尚未查询
+   * - notfound：查询不到商户人脸识别信息
+   * - failed：人脸识别不通过
+   * - passed：人脸识别通过
+   */
+  const [faceQuery, setFaceQuery] = useState<'idle' | 'notfound' | 'failed' | 'passed'>('idle');
+  /** 模拟查询推进次数 */
+  const [faceQueryStep, setFaceQueryStep] = useState(0);
 
   const handleSearch = () => {
     let result = records;
@@ -447,8 +534,119 @@ export default function MerchantInfoChangeReview() {
           : r,
       ),
     );
+    // 同步写回申请存储（终审状态），使「商户资料变更记录」页可联动展示
+    if (statusRecord.id.startsWith('app-')) {
+      updateSettlementApplicationStatus(statusRecord.id.slice(4), { finalStatus: fetchedStatus });
+    }
     setStatusRecord(null);
     setFetchedStatus(null);
+  };
+
+  /** 记录 id → 申请 id（申请记录的 id 形如 `app-<appId>`） */
+  const toAppId = (recordId: string) => (recordId.startsWith('app-') ? recordId.slice(4) : '');
+
+  /** 打开审核弹窗 */
+  const handleOpenAudit = (record: InfoChangeReviewRecord) => {
+    setAuditRecord(record);
+    setAuditOpinion('');
+    setOpinionError(false);
+  };
+
+  /** 提交审核结果：通过后流转至三方终审；驳回则申请直接终止 */
+  const handleSubmitAudit = (pass: boolean) => {
+    if (!auditRecord) return;
+    if (!pass && !auditOpinion.trim()) {
+      setOpinionError(true);
+      return;
+    }
+    const now = new Date().toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-');
+    // 国通通道：审核通过后先生成人脸识别链接，待商户识别通过后再由提交人再次申请提交通道
+    const isGuotong = auditRecord.channel === '国通';
+    const faceLink = isGuotong
+      ? `https://face.example.com/verify?serial=GT-FACE-${Math.random().toString(36).slice(2, 10).toUpperCase()}&merchant=${auditRecord.merchantId}`
+      : undefined;
+    const patch = (r: InfoChangeReviewRecord): InfoChangeReviewRecord =>
+      r.id === auditRecord.id
+        ? {
+            ...r,
+            auditStatus: pass ? '审核通过' : '审核驳回',
+            auditTime: now,
+            auditor: '当前审核人',
+            auditOpinion: pass ? undefined : auditOpinion.trim(),
+            // 国通：通过后进入「待人脸识别」；其他通道：通过后直接流转至三方终审
+            finalStatus: pass ? (isGuotong ? '待人脸识别' : '审核中') : '—',
+            faceLink,
+            faceVerified: false,
+            thirdPartyUpdateTime: '—',
+          }
+        : r;
+    setRecords((prev) => prev.map(patch));
+    setFilteredData((prev) => prev.map(patch));
+    // 同步写回申请存储，使「商户资料变更记录」页可联动展示
+    updateSettlementApplicationStatus(toAppId(auditRecord.id), {
+      status: pass ? '已通过' : '已驳回',
+      finalStatus: pass ? (isGuotong ? '待人脸识别' : '审核中') : '—',
+    });
+    setAuditRecord(null);
+    setAuditOpinion('');
+    setOpinionError(false);
+  };
+
+  /** 国通：商户人脸识别通过 */
+  const handleFaceVerified = (record: InfoChangeReviewRecord) => {
+    const patch = (r: InfoChangeReviewRecord): InfoChangeReviewRecord =>
+      r.id === record.id ? { ...r, faceVerified: true, finalStatus: '待提交通道' } : r;
+    setRecords((prev) => prev.map(patch));
+    setFilteredData((prev) => prev.map(patch));
+    updateSettlementApplicationStatus(toAppId(record.id), { finalStatus: '待提交通道' });
+  };
+
+  /** 国通：打开人脸识别链接弹窗（重置查询态） */
+  const handleOpenFace = (record: InfoChangeReviewRecord) => {
+    setFaceRecord(record);
+    setFaceCopied(false);
+    // 已通过识别的记录直接展示通过态
+    setFaceQuery(record.faceVerified ? 'passed' : 'idle');
+    setFaceQueryStep(record.faceVerified ? 3 : 0);
+  };
+
+  /**
+   * 国通：查询人脸识别结果（模拟）
+   * 依次推进：查询不到 → 识别不通过 → （刷新链接后）识别通过
+   */
+  const handleQueryFace = () => {
+    if (!faceRecord) return;
+    const next = faceQueryStep + 1;
+    setFaceQueryStep(next);
+    if (next === 1) {
+      setFaceQuery('notfound');
+    } else if (next === 2) {
+      setFaceQuery('failed');
+    } else {
+      setFaceQuery('passed');
+      handleFaceVerified(faceRecord);
+      setFaceRecord((prev) => (prev ? { ...prev, faceVerified: true, finalStatus: '待提交通道' } : prev));
+    }
+  };
+
+  /** 国通：刷新人脸识别链接（重置识别结果与查询进度） */
+  const handleRefreshFace = () => {
+    if (!faceRecord) return;
+    const serial = `GT-FACE-${Math.random().toString(36).slice(2, 10).toUpperCase()}`;
+    const link = `https://face.example.com/verify?serial=${serial}&merchant=${faceRecord.merchantId}`;
+    setFaceRecord({ ...faceRecord, faceLink: link, faceVerified: false });
+    setFaceQuery('idle');
+    setFaceQueryStep(0);
+    setFaceCopied(false);
+  };
+
+  /** 国通：人脸识别通过后，再次点击申请 → 提交通道方审核 */
+  const handleSubmitToChannel = (record: InfoChangeReviewRecord) => {
+    const patch = (r: InfoChangeReviewRecord): InfoChangeReviewRecord =>
+      r.id === record.id ? { ...r, finalStatus: '审核中' } : r;
+    setRecords((prev) => prev.map(patch));
+    setFilteredData((prev) => prev.map(patch));
+    updateSettlementApplicationStatus(toAppId(record.id), { finalStatus: '审核中' });
   };
 
   const columns: { key: string; title: string; width?: number; align?: string }[] = [
@@ -464,6 +662,7 @@ export default function MerchantInfoChangeReview() {
     { key: 'activityBefore', title: '变更前报名活动', width: 160 },
     { key: 'activityAfter', title: '变更后报名活动', width: 160 },
     { key: 'source', title: '录入源', width: 100 },
+    { key: 'submitter', title: '提交人', width: 110 },
     { key: 'auditStatus', title: '审核状态', width: 110 },
     { key: 'auditTime', title: '审核时间', width: 160 },
     { key: 'auditor', title: '审核人', width: 100 },
@@ -640,43 +839,106 @@ export default function MerchantInfoChangeReview() {
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.activityBefore}</td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.activityAfter}</td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.source}</td>
+                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.submitter}</td>
                     <td className="px-3 py-3 whitespace-nowrap">
                       <StatusTag value={r.auditStatus} />
                     </td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap tabular-nums">{r.auditTime}</td>
-                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.submitter}</td>
+                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.auditor || '—'}</td>
                     <td className="px-3 py-3 whitespace-nowrap">
                       <StatusTag value={r.finalStatus} />
                     </td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap tabular-nums">{r.thirdPartyUpdateTime}</td>
                     <td className="px-3 py-3 text-center whitespace-nowrap">
                       <div className="flex items-center justify-center gap-3">
-                        {(r.finalStatus === '终审通过' || r.finalStatus === '终审驳回') && (
+                        {/* 平台待审核：显示审核按钮（需具备「审核」按钮权限） */}
+                        {r.auditStatus === '待审核' && canAudit && (
+                          <button
+                            onClick={() => handleOpenAudit(r)}
+                            className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer"
+                          >
+                            审核
+                          </button>
+                        )}
+                        {/* 平台审核通过：展示三方终审相关的操作 */}
+                        {r.auditStatus === '审核通过' && (
+                          <>
+                            {/* 国通：审核通过后生成人脸链接 → 商户识别 → 提交通道 */}
+                            {/* 「查看人脸识别链接」需重点提醒：高亮+脉冲动效 */}
+                            {r.finalStatus === '待人脸识别' && (
+                              <button
+                                onClick={() => handleOpenFace(r)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-100 text-amber-700 border border-amber-300 font-semibold hover:bg-amber-200 animate-pulse transition-colors cursor-pointer whitespace-nowrap"
+                              >
+                                <AlertCircle size={13} /> 查看人脸识别链接
+                              </button>
+                            )}
+                            {r.finalStatus === '待提交通道' && (
+                              <>
+                                <button
+                                  onClick={() => handleOpenFace(r)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-700 border border-emerald-300 font-semibold hover:bg-emerald-200 transition-colors cursor-pointer whitespace-nowrap"
+                                >
+                                  <CheckCircle2 size={13} /> 查看人脸识别链接
+                                </button>
+                                <button
+                                  onClick={() => handleSubmitToChannel(r)}
+                                  className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer"
+                                >
+                                  申请
+                                </button>
+                              </>
+                            )}
+                            {r.finalStatus === '终审通过' && (
+                              <button
+                                onClick={() => setDetailRecord(r)}
+                                className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer"
+                              >
+                                详情
+                              </button>
+                            )}
+                            {r.finalStatus === '审核中' && (
+                              <>
+                                <button
+                                  onClick={() => setDetailRecord(r)}
+                                  className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer"
+                                >
+                                  详情
+                                </button>
+                                <button
+                                  onClick={() => handleOpenStatus(r)}
+                                  className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer"
+                                >
+                                  查看审核状态
+                                </button>
+                              </>
+                            )}
+                            {r.finalStatus === '终审驳回' && (
+                              <>
+                                <button
+                                  onClick={() => setDetailRecord(r)}
+                                  className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer"
+                                >
+                                  详情
+                                </button>
+                                <button
+                                  onClick={() => setRejectRecord(r)}
+                                  className="text-rose-600 hover:text-rose-800 font-semibold transition-colors cursor-pointer"
+                                >
+                                  查看驳回原因
+                                </button>
+                              </>
+                            )}
+                          </>
+                        )}
+                        {/* 平台审核驳回：仅可查看详情（含驳回原因） */}
+                        {r.auditStatus === '审核驳回' && (
                           <button
                             onClick={() => setDetailRecord(r)}
                             className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer"
                           >
                             详情
                           </button>
-                        )}
-                        {r.finalStatus === '审核中' && (
-                          <button
-                            onClick={() => handleOpenStatus(r)}
-                            className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer"
-                          >
-                            查看审核状态
-                          </button>
-                        )}
-                        {r.finalStatus === '终审驳回' && (
-                          <button
-                            onClick={() => setRejectRecord(r)}
-                            className="text-rose-600 hover:text-rose-800 font-semibold transition-colors cursor-pointer"
-                          >
-                            查看驳回原因
-                          </button>
-                        )}
-                        {r.finalStatus === '待审核' && (
-                          <button className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer">审核</button>
                         )}
                       </div>
                     </td>
@@ -735,6 +997,38 @@ export default function MerchantInfoChangeReview() {
                   ))
                 )}
               </div>
+
+              {/* 强制申请：展示不满足的平台条件与申请原因 */}
+              {detailRecord.applyKind === 'force' && (
+                <div className="space-y-3">
+                  <div className="text-xs">
+                    <div className="text-slate-400 mb-1.5">不满足的平台条件：</div>
+                    <ul className="list-disc list-inside text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 space-y-1">
+                      {(detailRecord.platformBlocks || []).length === 0 ? (
+                        <li>—</li>
+                      ) : (
+                        detailRecord.platformBlocks!.map((b) => <li key={b}>{b}</li>)
+                      )}
+                    </ul>
+                  </div>
+                  <div className="text-xs">
+                    <div className="text-slate-400 mb-1.5">申请原因：</div>
+                    <div className="text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 leading-relaxed whitespace-pre-wrap">
+                      {detailRecord.applyReason || '—'}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* 平台审核驳回：展示驳回原因 */}
+              {detailRecord.auditStatus === '审核驳回' && (
+                <div className="text-xs">
+                  <div className="text-slate-400 mb-1.5">审核驳回原因：</div>
+                  <div className="text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-4 py-2.5 leading-relaxed whitespace-pre-wrap">
+                    {detailRecord.auditOpinion || '—'}
+                  </div>
+                </div>
+              )}
             </div>
             <div className="px-7 py-5 border-t border-slate-100 flex justify-end">
               <button
@@ -835,6 +1129,219 @@ export default function MerchantInfoChangeReview() {
                 className="px-6 py-2.5 rounded-full border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-semibold transition-all cursor-pointer"
               >
                 关闭
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 平台审核弹窗 */}
+      {auditRecord && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[120] p-4">
+          <div className="bg-white rounded-[28px] shadow-2xl w-[640px] max-w-full border border-slate-100 overflow-hidden">
+            <div className="flex items-center justify-between px-7 py-5 border-b border-slate-100">
+              <h3 className="text-lg font-bold text-slate-900">变更审核</h3>
+              <button
+                onClick={() => setAuditRecord(null)}
+                className="w-10 h-10 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <div className="px-7 py-6 space-y-4 max-h-[70vh] overflow-y-auto">
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div><span className="text-slate-400">商户名称：</span><span className="text-slate-800 font-semibold">{auditRecord.merchantName}</span></div>
+                <div><span className="text-slate-400">所属通道：</span><span className="text-slate-800 font-semibold">{auditRecord.channel}</span></div>
+                <div><span className="text-slate-400">变更类型：</span><span className="text-slate-800 font-semibold">{auditRecord.changeType}</span></div>
+                <div><span className="text-slate-400">提交人：</span><span className="text-slate-800 font-semibold">{auditRecord.submitter}</span></div>
+                <div><span className="text-slate-400">提交时间：</span><span className="text-slate-800 font-semibold tabular-nums">{auditRecord.submitTime}</span></div>
+                <div><span className="text-slate-400">录入源：</span><span className="text-slate-800 font-semibold">{auditRecord.source}</span></div>
+              </div>
+
+              {/* 变更前后对照 */}
+              <div className="text-sm font-bold text-slate-800">
+                {auditRecord.changes.map((c, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <span className="shrink-0">{c.field}</span>
+                    <span className="flex items-center gap-2 shrink-0">
+                      <span className="text-slate-500 font-semibold">{c.before || '空'}</span>
+                      <span className="text-slate-300 font-normal">→</span>
+                      <span className="text-emerald-600">{c.after || '空'}</span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {/* 强制申请信息 */}
+              {auditRecord.applyKind === 'force' && (
+                <div className="space-y-3">
+                  <div className="text-xs">
+                    <div className="text-slate-400 mb-1.5">不满足的平台条件：</div>
+                    <ul className="list-disc list-inside text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 space-y-1">
+                      {(auditRecord.platformBlocks || []).length === 0 ? (
+                        <li>—</li>
+                      ) : (
+                        auditRecord.platformBlocks!.map((b) => <li key={b}>{b}</li>)
+                      )}
+                    </ul>
+                  </div>
+                  <div className="text-xs">
+                    <div className="text-slate-400 mb-1.5">申请原因：</div>
+                    <div className="text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 leading-relaxed whitespace-pre-wrap">
+                      {auditRecord.applyReason || '—'}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* 审核意见 */}
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                  审核意见 <span className="text-slate-400 font-normal text-xs">（审核驳回时必填）</span>
+                </label>
+                <textarea
+                  value={auditOpinion}
+                  onChange={(e) => { setAuditOpinion(e.target.value); if (e.target.value.trim()) setOpinionError(false); }}
+                  rows={3}
+                  placeholder="请填写审核意见"
+                  className={`w-full px-3.5 py-2.5 border rounded-xl text-sm outline-none transition-all resize-none ${
+                    opinionError
+                      ? 'border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20'
+                      : 'border-gray-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20'
+                  }`}
+                />
+                {opinionError && <div className="mt-1 text-xs text-rose-500">审核驳回时请填写审核意见</div>}
+              </div>
+            </div>
+            <div className="px-7 py-5 border-t border-slate-100 flex justify-end gap-3">
+              <button
+                onClick={() => setAuditRecord(null)}
+                className="px-6 py-2.5 rounded-full border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-semibold transition-all cursor-pointer"
+              >
+                取消
+              </button>
+              <button
+                onClick={() => handleSubmitAudit(false)}
+                className="px-6 py-2.5 rounded-full bg-rose-500 hover:bg-rose-600 text-white text-sm font-semibold shadow-md shadow-rose-500/25 transition-all active:scale-[0.97] cursor-pointer"
+              >
+                审核驳回
+              </button>
+              <button
+                onClick={() => handleSubmitAudit(true)}
+                className="px-6 py-2.5 rounded-full bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold shadow-md shadow-primary-500/25 transition-all active:scale-[0.97] cursor-pointer"
+              >
+                审核通过
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 国通人脸识别链接弹窗 */}
+      {faceRecord && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[120] p-4">
+          <div className="bg-white rounded-[28px] shadow-2xl w-[560px] max-w-full border border-slate-100 overflow-hidden">
+            <div className="flex items-center justify-between px-7 py-5 border-b border-slate-100">
+              <h3 className="text-lg font-bold text-slate-900">人脸识别链接</h3>
+              <button
+                onClick={() => setFaceRecord(null)}
+                className="w-10 h-10 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <div className="px-7 py-6 space-y-4">
+              <div className="text-xs space-y-2">
+                <div><span className="text-slate-400">商户名称：</span><span className="text-slate-800 font-semibold">{faceRecord.merchantName}</span></div>
+                <div><span className="text-slate-400">所属通道：</span><span className="text-slate-800 font-semibold">{faceRecord.channel}</span></div>
+              </div>
+
+              <div className="text-xs text-slate-500">
+                平台审核已通过。请将下方链接发送给商户完成人脸识别；识别通过后，再次点击「申请」即可向通道方提交。
+              </div>
+
+              <div className="flex items-center gap-2">
+                <input
+                  readOnly
+                  value={faceRecord.faceLink || ''}
+                  onFocus={(e) => e.currentTarget.select()}
+                  className="flex-1 min-w-0 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-700 bg-white outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 transition"
+                />
+                <button
+                  onClick={async () => {
+                    if (!faceRecord.faceLink) return;
+                    try {
+                      await navigator.clipboard.writeText(faceRecord.faceLink);
+                    } catch {
+                      const ta = document.createElement('textarea');
+                      ta.value = faceRecord.faceLink;
+                      ta.style.position = 'fixed';
+                      ta.style.opacity = '0';
+                      document.body.appendChild(ta);
+                      ta.select();
+                      document.execCommand('copy');
+                      document.body.removeChild(ta);
+                    }
+                    setFaceCopied(true);
+                    setTimeout(() => setFaceCopied(false), 2000);
+                  }}
+                  className={`shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                    faceCopied ? 'bg-emerald-600 text-white' : 'bg-primary-500 hover:bg-primary-600 text-white'
+                  }`}
+                >
+                  {faceCopied ? '已复制' : '复制链接'}
+                </button>
+                <button
+                  onClick={handleRefreshFace}
+                  className="shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold border border-slate-300 text-slate-700 hover:bg-slate-50 transition-all cursor-pointer"
+                >
+                  刷新链接
+                </button>
+              </div>
+
+              {/* 识别结果查询 */}
+              {faceQuery !== 'passed' && (
+                <div className="space-y-2">
+                  <button
+                    onClick={handleQueryFace}
+                    className="w-full px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-700 hover:bg-slate-800 text-white transition-all active:scale-[0.98] cursor-pointer"
+                  >
+                    查询人脸识别结果
+                  </button>
+                  {faceQuery === 'notfound' && (
+                    <div className="text-xs text-amber-600">
+                      查询不到商户人脸识别信息，请确认商户已进行操作。
+                    </div>
+                  )}
+                  {faceQuery === 'failed' && (
+                    <div className="text-xs text-rose-600">
+                      人脸识别不通过，请刷新链接后重新人脸识别。
+                    </div>
+                  )}
+                </div>
+              )}
+              {faceQuery === 'passed' && (
+                <div className="rounded-xl px-4 py-3 bg-emerald-50 border border-emerald-200 text-sm text-emerald-700">
+                  人脸识别通过，请在 24 小时内申请。
+                </div>
+              )}
+            </div>
+            <div className="px-7 py-5 border-t border-slate-100 flex justify-end gap-3">
+              <button
+                onClick={() => setFaceRecord(null)}
+                className="px-6 py-2.5 rounded-full border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-semibold transition-all cursor-pointer"
+              >
+                关闭
+              </button>
+              <button
+                onClick={() => {
+                  handleSubmitToChannel(faceRecord);
+                  setFaceRecord(null);
+                }}
+                disabled={faceQuery !== 'passed'}
+                className="px-6 py-2.5 rounded-full bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold shadow-md shadow-primary-500/25 transition-all active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
+                申请
               </button>
             </div>
           </div>

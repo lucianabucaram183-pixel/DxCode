@@ -265,9 +265,8 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
     name: '商户资料变更审核',
     module: '审核管理',
     buttons: [
-      { key: 'btn:audit:change:approve', name: '审批通过' },
-      { key: 'btn:audit:change:reject', name: '审批驳回' },
-      { key: 'btn:audit:change:detail', name: '查看变更详情' },
+      // 仅「审核」按钮单独配置权限；查看审核状态 / 详情 / 查看人脸识别链接 随页面权限
+      { key: 'btn:audit:change:audit', name: '审核' },
     ],
     fields: [
       { key: 'changeId', name: '变更申请单号' },

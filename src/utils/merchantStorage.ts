@@ -30,6 +30,19 @@ export interface StatusUpdateRecord {
   changes?: StatusUpdateChange[];
   /** 审核状态变更记录的驳回原因（独立于变更明细） */
   rejectReason?: string;
+  /**
+   * 强制申请（变更结算周期）时，商户不满足的平台条件。
+   * 仅当 operationType 为「变更结算周期」且为强制申请时存在。
+   */
+  platformBlocks?: string[];
+  /** 强制申请（变更结算周期）时填写的申请原因 */
+  applyReason?: string;
+  /**
+   * 终审状态（变更结算周期）：
+   * 终极状态为「终审通过 / 终审驳回」；中间态如「审核中 / 待人脸识别 / 待提交通道」。
+   * 用于「变更明细」弹窗联动展示 申请中 / 已驳回 / 已变更。
+   */
+  finalStatus?: string;
 }
 
 const STATUS_RECORDS_KEY = 'dxcl_merchant_status_update_records';
@@ -65,6 +78,21 @@ export interface SettlementApplication {
   thirdPartyUpdateTime?: string;
   /** 驳回原因（通道返回） */
   rejectReason?: string;
+  /**
+   * 申请类型：
+   * - normal：满足全部开通条件的常规申请
+   * - force：不满足平台规则（入网>90天 / 连续交易>30天）时的强制申请，需更高权限审核
+   */
+  applyKind?: 'normal' | 'force';
+  /** 强制申请时，该商户不满足的平台条件（用于审核详情展示） */
+  platformBlocks?: string[];
+  /** 强制申请时填写的申请原因 */
+  applyReason?: string;
+  /**
+   * 终审状态：如「审核中 / 待人脸识别 / 待提交通道 / 终审通过 / 终审驳回」。
+   * 与平台审核 status 一起决定「变更明细」中的展示状态。
+   */
+  finalStatus?: string;
 }
 
 /** 读取结算周期变更申请列表 */
@@ -88,6 +116,23 @@ export function appendSettlementApplication(app: SettlementApplication): void {
     localStorage.setItem(SETTLEMENT_APPLICATIONS_KEY, JSON.stringify(list.slice(0, 500)));
   } catch (e) {
     console.error('Failed to append settlement application to localStorage', e);
+  }
+}
+
+/**
+ * 更新某条结算周期变更申请的平台审核状态与终审状态。
+ * 供「商户资料变更审核」页在审核/流转时调用，使「商户资料变更记录」页可联动展示。
+ */
+export function updateSettlementApplicationStatus(
+  id: string,
+  patch: { status?: string; finalStatus?: string; thirdPartyUpdateTime?: string },
+): void {
+  try {
+    const list = readSettlementApplications();
+    const next = list.map((a) => (a.id === id ? { ...a, ...patch } : a));
+    localStorage.setItem(SETTLEMENT_APPLICATIONS_KEY, JSON.stringify(next));
+  } catch (e) {
+    console.error('Failed to update settlement application in localStorage', e);
   }
 }
 

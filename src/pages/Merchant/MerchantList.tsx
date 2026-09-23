@@ -100,10 +100,10 @@ export const MOCK_MERCHANTS: Merchant[] = [
   // 易生 — 不需要开卡（结算信息只显示一行）
   { id: '1', createTime: '2026-05-27 10:00:00', merchantName: '北京恒通商贸有限公司', merchantAbbr: 'S1', merchantType: '企业', operatingName: '经营1', contactPerson: '人1', contactPhone: '13900000001', aggregatedMerchantId: '8392017564839201', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13900000001', channel: '易生', auditStatus: '未提交', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人1' },
   { id: '2', createTime: '2026-05-27 10:01:00', merchantName: '上海鑫源科技发展有限公司', merchantAbbr: 'S2', merchantType: '企业', operatingName: '经营2', contactPerson: '人2', contactPhone: '13900000002', aggregatedMerchantId: '5728491036284759', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13900000002', channel: '易生', auditStatus: '待预检', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人2' },
-  { id: '3', createTime: '2026-05-27 10:02:00', merchantName: '广州百汇电子商务有限公司', merchantAbbr: 'S3', merchantType: '企业', operatingName: '经营3', contactPerson: '人3', contactPhone: '13900000003', aggregatedMerchantId: '1048573291048573', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13900000003', channel: '易生', auditStatus: '预检中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人3' },
+  { id: '3', createTime: '2026-05-27 10:02:00', merchantName: '广州百汇电子商务有限公司', merchantAbbr: 'S3', merchantType: '企业', operatingName: '经营3', contactPerson: '人3', contactPhone: '13900000003', aggregatedMerchantId: '1048573291048573', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13900000003', channel: '易生', auditStatus: '预检中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人3', settlementType: 'T1' },
   { id: '4', createTime: '2026-05-27 10:03:00', merchantName: '深圳鹏程物流有限公司', merchantAbbr: 'S4', merchantType: '个体户', operatingName: '经营4', contactPerson: '人4', contactPhone: '13900000004', aggregatedMerchantId: '9876543210987654', merchantNature: '个体户', accountType: '对公', duoxinbaoAccount: '13900000004', channel: '易生', auditStatus: '预检驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人4' },
   { id: '5', createTime: '2026-05-27 10:04:00', merchantName: '杭州锦绣文化传播有限公司', merchantAbbr: 'S5', merchantType: '个体户', operatingName: '经营5', contactPerson: '人5', contactPhone: '13900000005', aggregatedMerchantId: '3847561928374651', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13900000005', channel: '易生', auditStatus: '待签约', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人5' },
-  { id: '6', createTime: '2026-05-27 10:05:00', merchantName: '南京瑞丰进出口贸易有限公司', merchantAbbr: 'S6', merchantType: '个体户', operatingName: '经营6', contactPerson: '人6', contactPhone: '13900000006', aggregatedMerchantId: '7263548192736451', merchantNature: '个体户', accountType: '对私非法人', duoxinbaoAccount: '13900000006', channel: '易生', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人6' },
+  { id: '6', createTime: '2026-05-27 10:05:00', merchantName: '南京瑞丰进出口贸易有限公司', merchantAbbr: 'S6', merchantType: '个体户', operatingName: '经营6', contactPerson: '人6', contactPhone: '13900000006', aggregatedMerchantId: '7263548192736451', merchantNature: '个体户', accountType: '对私非法人', duoxinbaoAccount: '13900000006', channel: '易生', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人6', settlementType: 'D1' },
   { id: '7', createTime: '2026-05-27 10:06:00', merchantName: '成都锦城餐饮管理有限公司', merchantAbbr: 'S7', merchantType: '个人', operatingName: '经营7', contactPerson: '人7', contactPhone: '13900000007', aggregatedMerchantId: '9182736459182736', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13900000007', channel: '易生', auditStatus: '终审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人7' },
   // 乐刷
   { id: '8', createTime: '2026-05-27 10:07:00', merchantName: '武汉光谷信息技术有限公司', merchantAbbr: 'S8', merchantType: '企业', operatingName: '经营8', contactPerson: '人8', contactPhone: '13800000008', aggregatedMerchantId: '5647382915647382', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13800000008', channel: '乐刷', auditStatus: '终审拒绝', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人8' },
@@ -483,6 +483,16 @@ const SETTLEMENT_TYPE_OPTIONS = [
 
 const SETTLEMENT_TYPES = ['T1', 'D1', 'D0'] as const;
 
+/**
+ * 为未显式指定结算周期的商户生成默认值（按通道支持的类型，排除 D0）。
+ * 保证演示数据中不出现 D0，且 D1/T1 尽量平均。
+ */
+function defaultSettlementType(channel: string | undefined, index: number): SettlementType {
+  const supported = getSupportedSettlementTypes(channel).filter((t) => t !== 'D0');
+  const pool = supported.length > 0 ? supported : ['D1'];
+  return pool[index % pool.length] as SettlementType;
+}
+
 const DEVICE_TYPE_FILTER_OPTIONS = [
   { value: '全部', label: '全部' },
   { value: '哆鑫宝碰码牌', label: '哆鑫宝碰码牌' },
@@ -593,7 +603,7 @@ export default function MerchantList() {
         salesPerson: m.salesPerson || `业务员${(i % 10) + 1}`,
         salesPersonAccount: m.salesPersonAccount || `13500000${String((i % 10) + 1).padStart(2, '0')}`,
         teamName: m.teamName || `团队${Math.floor(i / 6) + 1}`,
-        settlementType: m.settlementType || SETTLEMENT_TYPES[i % 3],
+        settlementType: m.settlementType || defaultSettlementType(m.channel, i),
         deviceTypes: m.deviceTypes || (() => {
           // 约每 11 个商户有 1 个无设备；其余随机绑定 1~3 种设备，用于演示"包含"筛选
           if (i % 11 === 10) return [];
@@ -2206,18 +2216,18 @@ export default function MerchantList() {
           <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[100] p-4 animate-in fade-in duration-200">
             <div className="bg-white rounded-[28px] shadow-2xl w-[640px] max-w-full border border-gray-100 animate-in zoom-in-95 duration-200 overflow-hidden">
               {/* 标题栏 */}
-              <div className="flex items-center justify-between px-7 py-5 border-b border-gray-100">
+              <div className="flex items-center justify-between px-7 py-3.5 border-b border-gray-100">
                 <h3 className="text-lg font-bold text-gray-900">选择</h3>
                 <button
                   onClick={() => setChangeModal(null)}
-                  className="w-10 h-10 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-400 hover:text-gray-600 transition-colors"
+                  className="w-9 h-9 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-400 hover:text-gray-600 transition-colors"
                 >
                   <X size={20} />
                 </button>
               </div>
 
               {/* 按钮区域 */}
-              <div className="px-7 py-7 flex flex-wrap gap-3">
+              <div className="px-7 py-5 flex flex-wrap gap-3">
                 <button
                   onClick={() => { setChangeModal(null); setEditMerchant(changeModal); }}
                   className="px-5 py-2.5 rounded-full bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-all shadow-md shadow-blue-600/20 active:scale-[0.97]"
@@ -2246,10 +2256,10 @@ export default function MerchantList() {
               </div>
 
               {/* 底部按钮 */}
-              <div className="px-7 py-5 border-t border-gray-100 flex justify-end gap-3">
+              <div className="px-7 py-3 border-t border-gray-100 flex justify-end gap-3">
                 <button
                   onClick={() => setChangeModal(null)}
-                  className="px-6 py-2.5 rounded-full border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-semibold transition-all shadow-sm"
+                  className="px-6 py-2 rounded-full border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-semibold transition-all shadow-sm"
                 >
                   关闭
                 </button>
@@ -2258,7 +2268,7 @@ export default function MerchantList() {
                     setChangeModal(null);
                     showToast('变更操作已确认', 'success');
                   }}
-                  className="px-6 py-2.5 rounded-full bg-blue-500 hover:bg-blue-600 text-white text-sm font-semibold shadow-md shadow-blue-600/25 transition-all active:scale-[0.97]"
+                  className="px-6 py-2 rounded-full bg-blue-500 hover:bg-blue-600 text-white text-sm font-semibold shadow-md shadow-blue-600/25 transition-all active:scale-[0.97]"
                 >
                   确定
                 </button>
@@ -2361,9 +2371,14 @@ export default function MerchantList() {
               merchant={settleCycleModal}
               hasPendingChange={hasPending}
               onClose={() => setSettleCycleModal(null)}
-              onSubmitted={(updated) => {
-                // 申请已提交，等待三方审核通过后才生效，列表中的结算周期保持原值
-                showToast(`商户「${updated.merchantName}」结算周期变更申请已发送，等待通道审核（仅展示）`, 'success');
+              onSubmitted={(updated, _target, applyKind) => {
+                // 申请已提交，列表中的结算周期保持原值
+                if (applyKind === 'force') {
+                  // 不满足 90/30 条件但仍在平台内申请：需先通过平台审核，再自动发送通道审核
+                  showToast(`商户「${updated.merchantName}」结算周期变更已申请，待平台审核通过后可自动发送通道审核`, 'success');
+                } else {
+                  showToast(`商户「${updated.merchantName}」结算周期变更已申请，待通道审核`, 'success');
+                }
               }}
             />
           );
@@ -2409,7 +2424,7 @@ export function getMerchantsForVerify(): Merchant[] {
         salesPerson: m.salesPerson || `业务员${(i % 10) + 1}`,
         salesPersonAccount: m.salesPersonAccount || `13500000${String((i % 10) + 1).padStart(2, '0')}`,
         teamName: m.teamName || `团队${Math.floor(i / 6) + 1}`,
-        settlementType: m.settlementType || SETTLEMENT_TYPES[i % 3],
+        settlementType: m.settlementType || defaultSettlementType(m.channel, i),
       } as Merchant;
       // 所有商户均生成校验时间（必须晚于创建时间）
       base.verifyTime = computeVerifyTime(m.createTime);
