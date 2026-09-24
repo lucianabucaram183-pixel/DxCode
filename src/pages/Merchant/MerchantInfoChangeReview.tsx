@@ -851,6 +851,13 @@ export default function MerchantInfoChangeReview() {
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap tabular-nums">{r.thirdPartyUpdateTime}</td>
                     <td className="px-3 py-3 text-center whitespace-nowrap">
                       <div className="flex items-center justify-center gap-3">
+                        {/* 详情：始终展示 */}
+                        <button
+                          onClick={() => setDetailRecord(r)}
+                          className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer"
+                        >
+                          详情
+                        </button>
                         {/* 平台待审核：显示审核按钮（需具备「审核」按钮权限） */}
                         {r.auditStatus === '待审核' && canAudit && (
                           <button
@@ -860,84 +867,48 @@ export default function MerchantInfoChangeReview() {
                             审核
                           </button>
                         )}
-                        {/* 平台审核通过：展示三方终审相关的操作 */}
-                        {r.auditStatus === '审核通过' && (
+                        {/* 国通：审核通过后生成人脸链接 → 商户识别 → 提交通道 */}
+                        {/* 「查看人脸识别链接」需重点提醒：高亮+脉冲动效 */}
+                        {r.finalStatus === '待人脸识别' && (
+                          <button
+                            onClick={() => handleOpenFace(r)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-100 text-amber-700 border border-amber-300 font-semibold hover:bg-amber-200 animate-pulse transition-colors cursor-pointer whitespace-nowrap"
+                          >
+                            <AlertCircle size={13} /> 查看人脸识别链接
+                          </button>
+                        )}
+                        {r.finalStatus === '待提交通道' && (
                           <>
-                            {/* 国通：审核通过后生成人脸链接 → 商户识别 → 提交通道 */}
-                            {/* 「查看人脸识别链接」需重点提醒：高亮+脉冲动效 */}
-                            {r.finalStatus === '待人脸识别' && (
-                              <button
-                                onClick={() => handleOpenFace(r)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-100 text-amber-700 border border-amber-300 font-semibold hover:bg-amber-200 animate-pulse transition-colors cursor-pointer whitespace-nowrap"
-                              >
-                                <AlertCircle size={13} /> 查看人脸识别链接
-                              </button>
-                            )}
-                            {r.finalStatus === '待提交通道' && (
-                              <>
-                                <button
-                                  onClick={() => handleOpenFace(r)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-700 border border-emerald-300 font-semibold hover:bg-emerald-200 transition-colors cursor-pointer whitespace-nowrap"
-                                >
-                                  <CheckCircle2 size={13} /> 查看人脸识别链接
-                                </button>
-                                <button
-                                  onClick={() => handleSubmitToChannel(r)}
-                                  className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer"
-                                >
-                                  申请
-                                </button>
-                              </>
-                            )}
-                            {r.finalStatus === '终审通过' && (
-                              <button
-                                onClick={() => setDetailRecord(r)}
-                                className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer"
-                              >
-                                详情
-                              </button>
-                            )}
-                            {r.finalStatus === '审核中' && (
-                              <>
-                                <button
-                                  onClick={() => setDetailRecord(r)}
-                                  className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer"
-                                >
-                                  详情
-                                </button>
-                                <button
-                                  onClick={() => handleOpenStatus(r)}
-                                  className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer"
-                                >
-                                  查看审核状态
-                                </button>
-                              </>
-                            )}
-                            {r.finalStatus === '终审驳回' && (
-                              <>
-                                <button
-                                  onClick={() => setDetailRecord(r)}
-                                  className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer"
-                                >
-                                  详情
-                                </button>
-                                <button
-                                  onClick={() => setRejectRecord(r)}
-                                  className="text-rose-600 hover:text-rose-800 font-semibold transition-colors cursor-pointer"
-                                >
-                                  查看驳回原因
-                                </button>
-                              </>
-                            )}
+                            <button
+                              onClick={() => handleOpenFace(r)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-700 border border-emerald-300 font-semibold hover:bg-emerald-200 transition-colors cursor-pointer whitespace-nowrap"
+                            >
+                              <CheckCircle2 size={13} /> 查看人脸识别链接
+                            </button>
+                            <button
+                              onClick={() => handleSubmitToChannel(r)}
+                              className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer"
+                            >
+                              申请
+                            </button>
                           </>
                         )}
-                        {/* 平台审核驳回：仅可查看详情（含驳回原因） */}
-                        {r.auditStatus === '审核驳回' && (
+                        {/* 平台审核通过 + 三方审核中：查看审核状态 */}
+                        {r.auditStatus === '审核通过' && r.finalStatus === '审核中' && (
                           <button
-                            onClick={() => setDetailRecord(r)}
+                            onClick={() => handleOpenStatus(r)}
                             className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer"
                           >
-                            详情
+                            查看审核状态
+                          </button>
+                        )}
+                        {/* 终审驳回：查看驳回原因 */}
+                        {r.finalStatus === '终审驳回' && (
+                          <button
+                            onClick={() => setRejectRecord(r)}
+                            className="text-rose-600 hover:text-rose-800 font-semibold transition-colors cursor-pointer"
+                          >
+                            查看驳回原因
                           </button>
                         )}
                       </div>

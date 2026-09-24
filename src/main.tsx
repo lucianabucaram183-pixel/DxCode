@@ -26,16 +26,17 @@ document.addEventListener(
   true,
 );
 
-// [DEBUG-RESET] 还原演示数据：仅在「新会话首次打开」时清空，
-// 同一会话内的手动刷新不再清空，避免页面间跳转/刷新时丢失刚产生的申请记录。
+// [DEBUG-RESET] 还原演示数据：仅清空一次（用 localStorage 标记，跨标签页共享），
+// 避免页面间跳转、刷新或新开标签页时丢失刚产生的申请记录。
+// 如需重新生成干净数据，可在控制台执行 localStorage.removeItem('dxcl_debug_reset_done') 后刷新。
 // 注意：此为调试用途，正式环境请移除本段。
 try {
-  if (!sessionStorage.getItem('dxcl_debug_reset_done')) {
+  if (!localStorage.getItem('dxcl_debug_reset_done')) {
     localStorage.removeItem('dxcl_merchant_edit_overrides');
     localStorage.removeItem('dxcl_merchant_status_update_records');
     localStorage.removeItem('dxcl_merchant_seed_version');
     localStorage.removeItem('dxcl_settlement_change_applications');
-    sessionStorage.setItem('dxcl_debug_reset_done', '1');
+    localStorage.setItem('dxcl_debug_reset_done', '1');
   }
 } catch {
   /* 忽略隐私模式等场景下 localStorage 不可用 */
