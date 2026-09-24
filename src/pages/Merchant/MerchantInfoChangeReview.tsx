@@ -3,8 +3,9 @@ import { Search, RotateCcw, Download, CheckSquare, X, Inbox, AlertCircle, CheckC
 import M3Select from '../../components/ui/M3Select';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
-import { readSettlementApplications, updateSettlementApplicationStatus } from '../../utils/merchantStorage';
+import { readSettlementApplications, updateSettlementApplicationStatus, updateStatusUpdateRecordAuditStatus, appendStatusUpdateRecord } from '../../utils/merchantStorage';
 import { usePermission } from '../../hooks/usePermission';
+import { useTagsStore } from '../../store/useTagsStore';
 
 /** 变更前后单项明细 */
 export interface ChangeItem {
@@ -60,13 +61,13 @@ export interface InfoChangeReviewRecord {
 const MOCK_RECORDS: InfoChangeReviewRecord[] = [
   {
     id: '1',
-    merchantId: '330',
-    merchantName: '银盛场景-非首次开通D0',
-    operatingName: '银盛非首次开通D0',
-    aggregatedMerchantId: '9182736452918330',
+    merchantId: '323',
+    merchantName: '银盛D1测试商户B',
+    operatingName: '银盛D1-B',
+    aggregatedMerchantId: '9182736452918323',
     merchantNature: '企业',
     channel: '银盛',
-    thirdPartyMerchantId: '800000330',
+    thirdPartyMerchantId: '800000323',
     submitTime: '2026-09-21 18:49:21',
     submitter: '系统管理员',
     changeType: '变更结算周期',
@@ -76,11 +77,15 @@ const MOCK_RECORDS: InfoChangeReviewRecord[] = [
     auditStatus: '审核通过',
     auditTime: '2026-09-21 18:49:21',
     auditor: '李审核',
+    // 终审通过：三方已完成审核回传
     finalStatus: '终审通过',
     thirdPartyUpdateTime: '2026-09-21 18:51:00',
     changes: [
       { field: '结算周期', before: 'D1', after: 'D0' },
     ],
+    applyKind: 'force',
+    platformBlocks: ['未达到入网时间大于 90 天', '未连续交易超过 30 天'],
+    applyReason: '该商户为银盛渠道重点合作商户，业务上急需 D0 实时到账，特申请豁免入网时间与连续交易限制。',
   },
   {
     id: '2',
@@ -339,6 +344,9 @@ function applicationToRecord(app: ReturnType<typeof readSettlementApplications>[
     auditStatus,
     // 仅「审核通过 / 审核驳回」才展示审核时间；待审核为 —
     auditTime: auditStatus === '待审核' ? '—' : app.applyTime,
+    // 平台审核人 / 审核意见
+    auditor: app.auditor,
+    auditOpinion: app.auditOpinion,
     // 终审状态来自申请存储（审核通过后才流转至三方）
     finalStatus: app.finalStatus || '—',
     thirdPartyUpdateTime: app.thirdPartyUpdateTime || '—',
@@ -377,22 +385,50 @@ export default function MerchantInfoChangeReview() {
 
   const [filteredData, setFilteredData] = useState<InfoChangeReviewRecord[]>(records);
 
-  // 挂载时同步「结算周期变更申请」数据（仅强制申请，合并去重后写入列表）
+  // 页面被 KeepAlive 缓存时不会重新挂载，因此需要主动同步外部写入的新申请。
+  // 通过「标签页切换（zustand visitedViews）+ 窗口聚焦 + 页面可见性 + 自定义事件 + 定时兜底」
+  // 多路触发，确保无论从哪个入口提交后回到本页都能看到最新数据。
+  const visitedViews = useTagsStore((s) => s.visitedViews);
+  /** 记录已合并过的申请 id，避免重复合并 / 覆盖用户筛选 */
+  const syncedAppIdsRef = React.useRef<Set<string>>(new Set());
+
   useEffect(() => {
-    const appRecords = readSettlementApplications()
-      .map(applicationToRecord)
-      .filter((r) => r.applyKind === 'force');
-    if (appRecords.length === 0) return;
-    setRecords((prev) => {
-      const existIds = new Set(prev.map((r) => r.id));
-      const merged = [...appRecords.filter((r) => !existIds.has(r.id)), ...prev];
-      return merged;
-    });
-    setFilteredData((prev) => {
-      const existIds = new Set(prev.map((r) => r.id));
-      return [...appRecords.filter((r) => !existIds.has(r.id)), ...prev];
-    });
-  }, []);
+    const sync = () => {
+      const appRecords = readSettlementApplications()
+        .map(applicationToRecord)
+        .filter((r) => r.applyKind === 'force');
+      if (appRecords.length === 0) return;
+      const appMap = new Map(appRecords.map((r) => [r.id, r]));
+      // 无新增申请时跳过，避免干扰用户当前筛选
+      const hasNew = appRecords.some((r) => !syncedAppIdsRef.current.has(r.id));
+      if (!hasNew) return;
+      appRecords.forEach((r) => syncedAppIdsRef.current.add(r.id));
+      setRecords((prev) => {
+        const existIds = new Set(prev.map((r) => r.id));
+        const merged = prev.map((r) => (appMap.has(r.id) ? { ...r, ...appMap.get(r.id)! } : r));
+        return [...appRecords.filter((r) => !existIds.has(r.id)), ...merged];
+      });
+      // 新增记录置顶后同步展示列表，保证新申请立即可见
+      setFilteredData((prev) => {
+        const existIds = new Set(prev.map((r) => r.id));
+        const merged = prev.map((r) => (appMap.has(r.id) ? { ...r, ...appMap.get(r.id)! } : r));
+        return [...appRecords.filter((r) => !existIds.has(r.id)), ...merged];
+      });
+    };
+    sync();
+    window.addEventListener('focus', sync);
+    document.addEventListener('visibilitychange', sync);
+    window.addEventListener('settlement-application-changed', sync);
+    // 定时兜底（每 1.5s），覆盖 KeepAlive 缓存下其它触发均未命中的极端情况
+    const timer = window.setInterval(sync, 1500);
+    return () => {
+      window.removeEventListener('focus', sync);
+      document.removeEventListener('visibilitychange', sync);
+      window.removeEventListener('settlement-application-changed', sync);
+      window.clearInterval(timer);
+    };
+    // visitedViews 变化（切换标签页）时重新同步
+  }, [visitedViews]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -404,6 +440,8 @@ export default function MerchantInfoChangeReview() {
   /** 查看审核状态：模拟从三方拉取到的最新状态结果 */
   const [fetchedStatus, setFetchedStatus] = useState<string | null>(null);
   const [checkingStatus, setCheckingStatus] = useState(false);
+  /** 「查看审核状态」模拟查询的累计次数（用于按次数推进结果） */
+  const [statusQueryCount, setStatusQueryCount] = useState(0);
 
   // 平台审核弹窗
   const [auditRecord, setAuditRecord] = useState<InfoChangeReviewRecord | null>(null);
@@ -488,25 +526,20 @@ export default function MerchantInfoChangeReview() {
     });
 
   /** 打开「查看审核状态」弹窗，并模拟从三方拉取最新终审状态 */
+  /**
+   * 打开「审核状态」弹窗时自动向通道查询一次：
+   * 第 1、2 次查询返回「审核中」，第 3 次返回「终审通过」（按打开弹窗的累计次数推进）。
+   */
   const handleOpenStatus = (record: InfoChangeReviewRecord) => {
     setStatusRecord(record);
     setFetchedStatus(null);
     setCheckingStatus(true);
     window.setTimeout(() => {
-      // 仅做效果展示：实际场景中三方有更新后才会自动回传，
-      // 因此大多数情况下查询结果仍为「审核中」，仅小概率返回终审结果。
-      const roll = Math.random();
-      let latest: string;
-      if (roll < 0.8) {
-        latest = '审核中';
-      } else if (roll < 0.9) {
-        latest = '终审通过';
-      } else {
-        latest = '终审驳回';
-      }
-      setFetchedStatus(latest);
+      const next = statusQueryCount + 1;
+      setStatusQueryCount(next);
+      setFetchedStatus(next >= 3 ? '终审通过' : '审核中');
       setCheckingStatus(false);
-    }, 1200);
+    }, 1000);
   };
 
   /** 将拉取到的最新终审状态更新到列表 */
@@ -536,8 +569,27 @@ export default function MerchantInfoChangeReview() {
     );
     // 同步写回申请存储（终审状态），使「商户资料变更记录」页可联动展示
     if (statusRecord.id.startsWith('app-')) {
-      updateSettlementApplicationStatus(statusRecord.id.slice(4), { finalStatus: fetchedStatus });
+      updateSettlementApplicationStatus(statusRecord.id.slice(4), {
+        finalStatus: fetchedStatus,
+        status: fetchedStatus === '终审驳回' ? '已驳回' : '已通过',
+      });
     }
+    // 终审结果联动「商户资料变更记录」表：终审通过→已变更；终审驳回→已驳回+驳回理由
+    if (statusRecord.id.startsWith('app-')) {
+      const appId = statusRecord.id.slice(4);
+      if (fetchedStatus === '终审通过') {
+        updateStatusUpdateRecordAuditStatus({ appId, merchantId: statusRecord.merchantId, auditStatus: '已变更' });
+      } else if (fetchedStatus === '终审驳回') {
+        updateStatusUpdateRecordAuditStatus({
+          appId,
+          merchantId: statusRecord.merchantId,
+          auditStatus: '已驳回',
+          rejectReason: statusRecord.auditOpinion || '三方审核驳回',
+        });
+      }
+    }
+    // 广播事件，通知「商户资料变更记录」表刷新
+    window.dispatchEvent(new CustomEvent('settlement-application-changed'));
     setStatusRecord(null);
     setFetchedStatus(null);
   };
@@ -555,7 +607,8 @@ export default function MerchantInfoChangeReview() {
   /** 提交审核结果：通过后流转至三方终审；驳回则申请直接终止 */
   const handleSubmitAudit = (pass: boolean) => {
     if (!auditRecord) return;
-    if (!pass && !auditOpinion.trim()) {
+    // 审核驳回时，审核意见至少 5 个字
+    if (!pass && auditOpinion.trim().length < 5) {
       setOpinionError(true);
       return;
     }
@@ -583,10 +636,42 @@ export default function MerchantInfoChangeReview() {
     setRecords((prev) => prev.map(patch));
     setFilteredData((prev) => prev.map(patch));
     // 同步写回申请存储，使「商户资料变更记录」页可联动展示
-    updateSettlementApplicationStatus(toAppId(auditRecord.id), {
+    const appId = toAppId(auditRecord.id);
+    updateSettlementApplicationStatus(appId, {
       status: pass ? '已通过' : '已驳回',
       finalStatus: pass ? (isGuotong ? '待人脸识别' : '审核中') : '—',
+      auditor: '当前审核人',
+      auditOpinion: pass ? undefined : auditOpinion.trim(),
     });
+    // 平台审核通过 → 写入「商户资料变更记录表」，状态「待三方审核中」；
+    // 平台审核驳回 → 写入记录表，状态「未变更」并附驳回理由。
+    // 后续三方终审结果（终审通过/驳回）再更新该条记录状态。
+    appendStatusUpdateRecord({
+      id: 'SR-' + Date.now(),
+      appId,
+      merchantId: auditRecord.merchantId,
+      merchantName: auditRecord.merchantName,
+      operatingName: auditRecord.operatingName,
+      merchantNature: auditRecord.merchantNature,
+      thirdPartyMerchantId: auditRecord.thirdPartyMerchantId,
+      aggregatedMerchantId: auditRecord.aggregatedMerchantId,
+      channel: auditRecord.channel,
+      source: auditRecord.source || '管理后台',
+      operationType: '变更结算周期',
+      optType: '变更结算周期',
+      operator: auditRecord.submitter || '系统管理员',
+      operationTime: now,
+      auditStatus: pass ? '待三方审核中' : '已驳回',
+      rejectReason: pass ? undefined : auditOpinion.trim(),
+      recordTime: now,
+      changes: auditRecord.changes.map((c) => ({
+        field: c.field,
+        oldValue: (c.before as string) || '—',
+        newValue: (c.after as string) || '—',
+      })),
+    });
+    // 广播事件，通知（KeepAlive 缓存的）商户资料变更记录页同步最新数据
+    window.dispatchEvent(new CustomEvent('settlement-application-changed'));
     setAuditRecord(null);
     setAuditOpinion('');
     setOpinionError(false);
@@ -1043,6 +1128,7 @@ export default function MerchantInfoChangeReview() {
                   );
                 })()}
               </div>
+
               {checkingStatus ? (
                 <div className="text-sm text-blue-600 flex items-center gap-2">
                   <span className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
@@ -1168,20 +1254,20 @@ export default function MerchantInfoChangeReview() {
               {/* 审核意见 */}
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                  审核意见 <span className="text-slate-400 font-normal text-xs">（审核驳回时必填）</span>
+                  审核意见 <span className="text-slate-400 font-normal text-xs">（审核驳回时必填，至少 5 个字）</span>
                 </label>
                 <textarea
                   value={auditOpinion}
-                  onChange={(e) => { setAuditOpinion(e.target.value); if (e.target.value.trim()) setOpinionError(false); }}
+                  onChange={(e) => { setAuditOpinion(e.target.value); if (e.target.value.trim().length >= 5) setOpinionError(false); }}
                   rows={3}
-                  placeholder="请填写审核意见"
+                  placeholder="请填写审核意见（至少 5 个字）"
                   className={`w-full px-3.5 py-2.5 border rounded-xl text-sm outline-none transition-all resize-none ${
                     opinionError
                       ? 'border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20'
                       : 'border-gray-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20'
                   }`}
                 />
-                {opinionError && <div className="mt-1 text-xs text-rose-500">审核驳回时请填写审核意见</div>}
+                {opinionError && <div className="mt-1 text-xs text-rose-500">审核驳回时，审核意见至少填写 5 个字</div>}
               </div>
             </div>
             <div className="px-7 py-5 border-t border-slate-100 flex justify-end gap-3">

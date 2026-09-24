@@ -19,6 +19,8 @@ export interface StatusUpdateRecord {
   thirdPartyMerchantId?: string;
   aggregatedMerchantId?: string;
   channel?: string;
+  /** 录入源：管理后台 / 多鑫创联小程序 / 多鑫创联App / 哆鑫宝公众号 / 哆鑫宝App */
+  source?: string;
   deviceType?: string;
   codeId?: string;
   optType?: string;
@@ -30,6 +32,8 @@ export interface StatusUpdateRecord {
   changes?: StatusUpdateChange[];
   /** 审核状态变更记录的驳回原因（独立于变更明细） */
   rejectReason?: string;
+  /** 记录到本表的时间（仅记录已成功修改的记录时写入） */
+  recordTime?: string;
   /**
    * 强制申请（变更结算周期）时，商户不满足的平台条件。
    * 仅当 operationType 为「变更结算周期」且为强制申请时存在。
@@ -43,6 +47,10 @@ export interface StatusUpdateRecord {
    * 用于「变更明细」弹窗联动展示 申请中 / 已驳回 / 已变更。
    */
   finalStatus?: string;
+  /** 关联的结算周期变更申请 id（用于平台审核通过后按申请更新记录状态） */
+  appId?: string;
+  /** 最后一次更新时间（新增或状态流转时刷新），用于列表置顶排序 */
+  updatedTime?: string;
 }
 
 const STATUS_RECORDS_KEY = 'dxcl_merchant_status_update_records';
@@ -88,6 +96,10 @@ export interface SettlementApplication {
   platformBlocks?: string[];
   /** 强制申请时填写的申请原因 */
   applyReason?: string;
+  /** 平台审核人（执行审核操作的人） */
+  auditor?: string;
+  /** 平台审核意见 / 驳回原因 */
+  auditOpinion?: string;
   /**
    * 终审状态：如「审核中 / 待人脸识别 / 待提交通道 / 终审通过 / 终审驳回」。
    * 与平台审核 status 一起决定「变更明细」中的展示状态。
@@ -125,7 +137,13 @@ export function appendSettlementApplication(app: SettlementApplication): void {
  */
 export function updateSettlementApplicationStatus(
   id: string,
-  patch: { status?: string; finalStatus?: string; thirdPartyUpdateTime?: string },
+  patch: {
+    status?: string;
+    finalStatus?: string;
+    thirdPartyUpdateTime?: string;
+    auditor?: string;
+    auditOpinion?: string;
+  },
 ): void {
   try {
     const list = readSettlementApplications();
@@ -198,7 +216,9 @@ export function readStatusUpdateRecords(): StatusUpdateRecord[] {
 export function appendStatusUpdateRecord(record: StatusUpdateRecord): void {
   try {
     const records = readStatusUpdateRecords();
-    records.unshift(record);
+    // 新增记录：默认以当前时间作为 updatedTime，保证置顶
+    const withTime: StatusUpdateRecord = { updatedTime: formatNow(), ...record };
+    records.unshift(withTime);
     localStorage.setItem(STATUS_RECORDS_KEY, JSON.stringify(records.slice(0, 500)));
   } catch (e) {
     console.error('Failed to append status update record to localStorage', e);
@@ -206,11 +226,80 @@ export function appendStatusUpdateRecord(record: StatusUpdateRecord): void {
 }
 
 /**
- * 填充演示记录（仅当本地无记录时调用，不影响真实操作记录）
+ * 按操作类型删除商户资料变更记录表中的记录（用于清理演示 / 测试数据）。
+ * 同时清理与之关联（appId）的结算周期变更申请，避免残留。
+ */
+export function removeStatusUpdateRecordsByType(operationType: string): void {
+  try {
+    const records = readStatusUpdateRecords();
+    const removedAppIds = records
+      .filter((r) => r.operationType === operationType && r.appId)
+      .map((r) => r.appId as string);
+    const next = records.filter((r) => r.operationType !== operationType);
+    localStorage.setItem(STATUS_RECORDS_KEY, JSON.stringify(next.slice(0, 500)));
+
+    // 清理关联的变更申请
+    if (removedAppIds.length > 0) {
+      const apps = readSettlementApplications();
+      const kept = apps.filter((a) => !removedAppIds.includes(a.id));
+      localStorage.setItem(SETTLEMENT_APPLICATIONS_KEY, JSON.stringify(kept));
+    }
+  } catch (e) {
+    console.error('Failed to remove status update records by type', e);
+  }
+}
+
+/**
+ * 更新商户资料变更记录表中某条记录的状态。
+ * 用于结算周期变更申请经平台审核 / 三方终审后，联动 auditStatus。
+ * 优先按 appId 精确定位；未提供 appId 时按 merchantId + 「待三方审核中」兜底。
+ * @param opts.appId 关联的申请 id（推荐）
+ * @param opts.merchantId 商户 id（兜底匹配）
+ * @param opts.auditStatus 目标状态：'待三方审核中' | '已变更' | '未变更'
+ * @param opts.rejectReason 驳回时填写的理由
+ */
+export function updateStatusUpdateRecordAuditStatus(opts: {
+  appId?: string;
+  merchantId?: string;
+  auditStatus: string;
+  rejectReason?: string;
+}): void {
+  const { appId, merchantId, auditStatus, rejectReason } = opts;
+  try {
+    const records = readStatusUpdateRecords();
+    let matched = false;
+    const updatedTime = formatNow();
+    const next = records.map((r) => {
+      const hit = appId
+        ? r.appId === appId
+        : r.merchantId === merchantId && r.auditStatus === '待三方审核中';
+      if (hit) {
+        matched = true;
+        // 状态更新后刷新 updatedTime，使该记录在列表中置顶
+        return { ...r, auditStatus, rejectReason: rejectReason ?? r.rejectReason, updatedTime };
+      }
+      return r;
+    });
+    localStorage.setItem(STATUS_RECORDS_KEY, JSON.stringify(next.slice(0, 500)));
+    if (!matched && merchantId) {
+      // 未匹配到已有记录时（如平台审核通过前尚未写入），无需处理
+      console.warn('[updateStatusUpdateRecordAuditStatus] 未匹配到记录', { appId, merchantId, auditStatus });
+    }
+  } catch (e) {
+    console.error('Failed to update status update record audit status', e);
+  }
+}
+
+/**
+ * 填充演示记录（合并写入，不覆盖已有记录）。
+ * 已存在同 id 的记录以本地为准，仅补充缺失的种子记录，避免刷新种子版本时冲掉真实操作记录。
  */
 export function seedStatusUpdateRecords(records: StatusUpdateRecord[]): void {
   try {
-    localStorage.setItem(STATUS_RECORDS_KEY, JSON.stringify(records));
+    const existing = readStatusUpdateRecords();
+    const existingIds = new Set(existing.map((r) => r.id));
+    const missing = records.filter((r) => !existingIds.has(r.id));
+    localStorage.setItem(STATUS_RECORDS_KEY, JSON.stringify([...existing, ...missing].slice(0, 500)));
   } catch (e) {
     console.error('Failed to seed status update records to localStorage', e);
   }

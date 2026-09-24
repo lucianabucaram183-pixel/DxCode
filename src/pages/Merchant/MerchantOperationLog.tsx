@@ -5,7 +5,8 @@ import * as XLSX from 'xlsx';
 import dayjs from 'dayjs';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
-import { readStatusUpdateRecords, seedStatusUpdateRecords, readSettlementApplications, StatusUpdateRecord, StatusUpdateChange } from '../../utils/merchantStorage';
+import { readStatusUpdateRecords, seedStatusUpdateRecords, removeStatusUpdateRecordsByType, StatusUpdateRecord, StatusUpdateChange } from '../../utils/merchantStorage';
+import { useTagsStore } from '../../store/useTagsStore';
 
 const Card: any = AntdCard;
 const { Text } = Typography;
@@ -14,52 +15,20 @@ const { Text } = Typography;
 /** 操作类型 → 标签映射（仅供查阅展示）
  *  注意：旧数据可能存储 operationType 为「更新三方商户号」，需兼容映射到同一展示标签。 */
 const operationTypeMap: Record<string, { label: string; color: string }> = {
-  变更基础信息: { label: '变更基础信息', color: 'blue' },
+  基础信息变更: { label: '基础信息变更', color: 'blue' },
+  结算周期变更: { label: '结算周期变更', color: 'orange' },
   三方商户信息覆盖: { label: '三方商户信息覆盖', color: 'purple' },
   商户号变更: { label: '商户号变更', color: 'cyan' },
-  更新商户号: { label: '商户号变更', color: 'cyan' }, // 兼容
-  更新三方商户号: { label: '商户号变更', color: 'cyan' }, // 兼容旧数据
-  审核状态变更记录: { label: '审核状态变更记录', color: 'green' },
-  变更结算周期: { label: '变更结算周期', color: 'orange' },
-  华夏GT三方信息覆盖与国通报备: { label: '三方商户信息覆盖', color: 'purple' }, // 兼容旧类型并统一显示为三方商户信息覆盖
+  审核状态变更: { label: '审核状态变更', color: 'green' },
+  哆鑫宝账号变更: { label: '哆鑫宝账号变更', color: 'magenta' },
+  // —— 兼容旧数据（展示时统一归一到上面的新标签）——
+  变更基础信息: { label: '基础信息变更', color: 'blue' },
+  变更结算周期: { label: '结算周期变更', color: 'orange' },
+  审核状态变更记录: { label: '审核状态变更', color: 'green' },
+  更新商户号: { label: '商户号变更', color: 'cyan' },
+  更新三方商户号: { label: '商户号变更', color: 'cyan' },
+  华夏GT三方信息覆盖与国通报备: { label: '三方商户信息覆盖', color: 'purple' },
 };
-
-/**
- * 将「结算周期变更申请」转换为商户资料变更记录。
- * 覆盖满足条件的常规申请（先通道审核）与不满足条件的强制申请（先平台审核，再转通道审核）。
- */
-function settlementApplicationsToRecords(): StatusUpdateRecord[] {
-  return readSettlementApplications().map((app) => {
-    const auditStatusLabel =
-      app.status === '已通过'
-        ? '审核通过'
-        : app.status === '已驳回'
-        ? '审核驳回'
-        : app.applyKind === 'force'
-        ? '待平台审核'
-        : '待通道审核';
-    return {
-      id: `SA-REC-${app.id}`,
-      merchantId: app.merchantId,
-      merchantName: app.merchantName,
-      operatingName: app.operatingName,
-      merchantNature: app.merchantNature,
-      thirdPartyMerchantId: app.thirdPartyMerchantId,
-      aggregatedMerchantId: app.aggregatedMerchantId || app.merchantId,
-      channel: app.channel,
-      operationType: '变更结算周期',
-      operator: app.submitter || '系统管理员',
-      operationTime: app.applyTime,
-      auditStatus: auditStatusLabel,
-      merchantStatus: '正常',
-      changes: [{ field: '结算周期', oldValue: app.fromType, newValue: app.toType }],
-      // 强制申请：附带不满足的平台条件与申请原因，供「变更明细」弹窗展示
-      platformBlocks: app.platformBlocks,
-      applyReason: app.applyReason,
-      finalStatus: app.finalStatus,
-    } as StatusUpdateRecord;
-  });
-}
 
 /**
  * 演示种子数据：变更明细与操作类型联动——
@@ -69,7 +38,7 @@ function settlementApplicationsToRecords(): StatusUpdateRecord[] {
  *    银行客户经理联系方式、所属通道、银行客户经理姓名）不参与变更；
  * 3. 商户号变更：展示微信、支付宝、云闪付子商户号更新明细。
  */
-const SEED_VERSION = 'v11';
+const SEED_VERSION = 'v16';
 const SEED_VERSION_KEY = 'dxcl_merchant_seed_version';
 
 function buildSeedRecords(): StatusUpdateRecord[] {
@@ -82,6 +51,8 @@ function buildSeedRecords(): StatusUpdateRecord[] {
       aggId: string;
       thirdPartyId: string;
       codeId?: string;
+      /** 录入源：管理后台 / 多鑫创联小程序 / 多鑫创联App / 哆鑫宝公众号 / 哆鑫宝App */
+      source?: string;
     },
     operationType: string,
     operator: string,
@@ -101,10 +72,13 @@ function buildSeedRecords(): StatusUpdateRecord[] {
     aggregatedMerchantId: merchant.aggId,
     channel: merchant.channel,
     codeId: merchant.codeId,
+    source: merchant.source || '管理后台',
     optType: operationType,
     operationType,
     operator,
     operationTime,
+    // 记录时间：默认与操作时间一致（成功修改后即记录到本表）
+    recordTime: operationTime,
     auditStatus,
     merchantStatus,
     changes,
@@ -112,7 +86,7 @@ function buildSeedRecords(): StatusUpdateRecord[] {
 
   return [
     // 华夏自收单-GT：三方商户信息覆盖
-    mk('seed-13', { name: '广州市天河区星月便利店（个体工商户）', abbr: 'S301', channel: '华夏自收单-GT', aggId: '8029384756192837', thirdPartyId: 'GT8800000001', codeId: 'HX88000001' }, '三方商户信息覆盖', '系统管理员', '2026-08-28 16:30:00', '审核通过', '正常', [
+    mk('seed-13', { name: '广州市天河区星月便利店（个体工商户）', abbr: 'S301', channel: '华夏自收单-GT', aggId: '8029384756192837', thirdPartyId: 'GT8800000001', codeId: 'HX88000001', source: '管理后台' }, '三方商户信息覆盖', '系统管理员', '2026-08-28 16:30:00', '审核通过', '正常', [
       { field: '商户名称', oldValue: '广州市天河区星月便利店（个体工商户）', newValue: '广州市天河区星月便利店（个体工商户）' },
       { field: '统一社会信用代码', oldValue: '91440101MA5DEMPL01', newValue: '91440101MA5DEMPL01' },
       { field: '审核状态', oldValue: '终审中', newValue: '审核通过' },
@@ -122,17 +96,17 @@ function buildSeedRecords(): StatusUpdateRecord[] {
       { field: '支付宝商户号', oldValue: '—', newValue: '208800000301' },
     ]),
     // 华夏自收单-GT：审核状态变更记录
-    mk('seed-14', { name: '成都市锦江区悦来茶楼', abbr: 'S302', channel: '华夏自收单-GT', aggId: '8029384756192838', thirdPartyId: 'GT8800000002', codeId: 'HX88000002' }, '审核状态变更记录', '李审核', '2026-08-29 11:20:00', '终审驳回', '正常', [
+    mk('seed-14', { name: '成都市锦江区悦来茶楼', abbr: 'S302', channel: '华夏自收单-GT', aggId: '8029384756192838', thirdPartyId: 'GT8800000002', codeId: 'HX88000002', source: '多鑫创联小程序' }, '审核状态变更记录', '李审核', '2026-08-29 11:20:00', '终审驳回', '正常', [
       { field: '审核状态', oldValue: '终审中', newValue: '终审驳回' },
     ]),
     // 华夏自收单-GT：商户号变更
-    mk('seed-15', { name: '深圳市福田区鲜丰水果店', abbr: 'S307', channel: '华夏自收单-GT', aggId: '8029384756192842', thirdPartyId: 'GT8800000007', codeId: 'HX88000007' }, '商户号变更', '系统管理员', '2026-08-30 15:40:00', '审核通过', '正常', [
+    mk('seed-15', { name: '深圳市福田区鲜丰水果店', abbr: 'S307', channel: '华夏自收单-GT', aggId: '8029384756192842', thirdPartyId: 'GT8800000007', codeId: 'HX88000007', source: '多鑫创联App' }, '商户号变更', '系统管理员', '2026-08-30 15:40:00', '审核通过', '正常', [
       { field: '微信子商户号', oldValue: 'wx_gt_old307', newValue: 'wx_gt_307_new' },
       { field: '支付宝子商户号', oldValue: '208800000307', newValue: '208800000307' },
       { field: '云闪付子商户号', oldValue: '802000000307', newValue: '802000000399' },
     ]),
     // 三方商户信息覆盖（首次覆盖）：必含三方商户号，含微信/支付宝子商户号
-    mk('seed-03', { name: '云浮石材加工公司', abbr: 'S61', channel: '兴业自收单', aggId: '3849201762384920', thirdPartyId: 'TP201908003', codeId: 'XY57000003' }, '三方商户信息覆盖', '刘建军', '2026-08-18 17:05:00', '审核通过', '正常', [
+    mk('seed-03', { name: '云浮石材加工公司', abbr: 'S61', channel: '兴业自收单', aggId: '3849201762384920', thirdPartyId: 'TP201908003', codeId: 'XY57000003', source: '哆鑫宝公众号' }, '三方商户信息覆盖', '刘建军', '2026-08-18 17:05:00', '审核通过', '正常', [
       { field: '商户名称', oldValue: '云浮石材加工公司', newValue: '云浮云石石材加工有限公司' },
       { field: '统一社会信用代码', oldValue: '—', newValue: '91445300MA5K3H0X2T' },
       { field: '审核状态', oldValue: '终审驳回', newValue: '审核通过' },
@@ -142,7 +116,7 @@ function buildSeedRecords(): StatusUpdateRecord[] {
       { field: '银联商户号', oldValue: '—', newValue: 'unionpay_201908003' },
     ]),
     // 三方商户信息覆盖（二次覆盖）：三方商户号保持不变，微信子商户号更新，支付宝子商户号不变
-    mk('seed-07', { name: '潮州陶瓷工艺公司', abbr: 'S65', channel: '兴业自收单', aggId: '8374609758837460', thirdPartyId: 'TP201908007', codeId: 'XY57000007' }, '三方商户信息覆盖', '王丽华', '2026-08-16 09:12:00', '审核通过', '正常', [
+    mk('seed-07', { name: '潮州陶瓷工艺公司', abbr: 'S65', channel: '兴业自收单', aggId: '8374609758837460', thirdPartyId: 'TP201908007', codeId: 'XY57000007', source: '哆鑫宝App' }, '三方商户信息覆盖', '王丽华', '2026-08-16 09:12:00', '审核通过', '正常', [
       { field: '商户名称', oldValue: '潮州陶瓷工艺公司', newValue: '潮州枫溪陶瓷工艺有限公司' },
       { field: '统一社会信用代码', oldValue: '91445103MA5B2Q4W1L', newValue: '91445103MA5C8X7Y3M' },
       { field: '审核状态', oldValue: '终审驳回', newValue: '审核通过' },
@@ -152,7 +126,7 @@ function buildSeedRecords(): StatusUpdateRecord[] {
       { field: '银联商户号', oldValue: 'unionpay_201908007', newValue: 'unionpay_201908007' },
     ]),
     // 三方商户信息覆盖（首次覆盖）：固定 7 项（含支付宝子商户号）
-    mk('seed-09', { name: '南宁东盟跨境贸易公司', abbr: 'S67', channel: '兴业自收单', aggId: '6574839208657483', thirdPartyId: 'TP201908009', codeId: 'XY57000009' }, '三方商户信息覆盖', '王运营', '2026-08-15 10:58:00', '审核通过', '正常', [
+    mk('seed-09', { name: '南宁东盟跨境贸易公司', abbr: 'S67', channel: '兴业自收单', aggId: '6574839208657483', thirdPartyId: 'TP201908009', codeId: 'XY57000009', source: '多鑫创联小程序' }, '三方商户信息覆盖', '王运营', '2026-08-15 10:58:00', '审核通过', '正常', [
       { field: '商户名称', oldValue: '南宁东盟跨境贸易公司', newValue: '南宁东盟跨境贸易有限公司' },
       { field: '统一社会信用代码', oldValue: '—', newValue: '91450100MA5D1N6Z8Q' },
       { field: '审核状态', oldValue: '终审驳回', newValue: '审核通过' },
@@ -162,13 +136,13 @@ function buildSeedRecords(): StatusUpdateRecord[] {
       { field: '银联商户号', oldValue: '—', newValue: 'unionpay_201908009' },
     ]),
     // 变更基础信息：联动变更类型仅含 商户名称 / 经营名称 / 三方商户号
-    mk('seed-10', { name: '柳州汽车制造配套公司', abbr: 'S68', channel: '兴业自收单', aggId: '3849201763384920', thirdPartyId: 'TP201908010', codeId: 'XY57000010' }, '变更基础信息', '陈志远', '2026-08-14 13:09:00', '审核通过', '正常', [
+    mk('seed-10', { name: '柳州汽车制造配套公司', abbr: 'S68', channel: '兴业自收单', aggId: '3849201763384920', thirdPartyId: 'TP201908010', codeId: 'XY57000010', source: '哆鑫宝App' }, '变更基础信息', '陈志远', '2026-08-14 13:09:00', '审核通过', '正常', [
       { field: '商户名称', oldValue: '柳州汽车制造配套公司', newValue: '柳州汽车制造配套有限公司' },
       { field: '经营名称', oldValue: '经营S68', newValue: '柳州汽车制造配套经营部' },
       { field: '三方商户号', oldValue: 'TP201907010', newValue: 'TP201908010' },
     ]),
     // 审核状态变更记录：行级「修改审核状态」驳回，明细仅含审核状态变化；驳回原因作为独立字段
-    mk('seed-12', { name: '佛山陶瓷家居公司', abbr: 'S72', channel: '兴业自收单', aggId: '9201837465920183', thirdPartyId: 'TP201908012', codeId: 'XY57000012' }, '审核状态变更记录', '李审核', '2026-08-13 15:42:00', '终审驳回', '正常', [
+    mk('seed-12', { name: '佛山陶瓷家居公司', abbr: 'S72', channel: '兴业自收单', aggId: '9201837465920183', thirdPartyId: 'TP201908012', codeId: 'XY57000012', source: '多鑫创联App' }, '审核状态变更记录', '李审核', '2026-08-13 15:42:00', '终审驳回', '正常', [
       { field: '审核状态', oldValue: '终审中', newValue: '终审驳回' },
     ]),
   ].map((r) => {
@@ -179,26 +153,66 @@ function buildSeedRecords(): StatusUpdateRecord[] {
 }
 
 const MerchantOperationLog: React.FC = () => {
-  const [records] = useState<StatusUpdateRecord[]>(() => {
+  /** 读取全部记录（种子合并 + 结算周期变更申请），按操作时间倒序 */
+  const loadRecords = React.useCallback((): StatusUpdateRecord[] => {
     const existing = readStatusUpdateRecords();
     const seedVersion = localStorage.getItem(SEED_VERSION_KEY);
-    const base =
-      existing.length === 0 || seedVersion !== SEED_VERSION
-        ? (() => {
-            const seeds = buildSeedRecords();
-            seedStatusUpdateRecords(seeds);
-            localStorage.setItem(SEED_VERSION_KEY, SEED_VERSION);
-            return seeds;
-          })()
-        : existing;
-    // 合并「结算周期变更申请」记录（含常规申请与强制申请），按操作时间倒序
-    const settlementRecords = settlementApplicationsToRecords();
-    return [...settlementRecords, ...base].sort((a, b) =>
-      (b.operationTime || '').localeCompare(a.operationTime || ''),
+    if (existing.length === 0 || seedVersion !== SEED_VERSION) {
+      // 版本升级：清理本地遗留的「变更结算周期」测试记录，再合并写入种子
+      removeStatusUpdateRecordsByType('变更结算周期');
+      seedStatusUpdateRecords(buildSeedRecords());
+      localStorage.setItem(SEED_VERSION_KEY, SEED_VERSION);
+    }
+    const base = readStatusUpdateRecords();
+    // 结算周期变更记录由「变更审核」页在平台审核通过时写入本表并随流程更新状态，
+    // 此处无需再从申请数据二次生成，避免同一笔变更出现重复记录。
+    // 排序：以「最后更新时间」优先（新增或状态流转都会刷新），确保最新数据始终置顶。
+    return base.sort((a, b) =>
+      (b.updatedTime || b.operationTime || '').localeCompare(a.updatedTime || a.operationTime || ''),
     );
-  });
+  }, []);
+
+  const [records, setRecords] = useState<StatusUpdateRecord[]>(loadRecords);
+
+  // 页面被 KeepAlive 缓存时不会重新挂载，需主动同步外部写入的最新记录。
+  // 通过「标签页切换 + 窗口聚焦 + 页面可见性 + 自定义事件 + 定时兜底」多路触发刷新。
+  const visitedViews = useTagsStore((s) => s.visitedViews);
+  /** 上次同步的数据指纹：记录 id + 关键状态字段，用于检测新增与状态流转 */
+  const buildFingerprint = (list: StatusUpdateRecord[]) =>
+    JSON.stringify(list.map((r) => `${r.id}|${r.auditStatus}|${r.finalStatus}|${r.rejectReason || ''}`));
+  const knownFingerprintRef = React.useRef<string>(buildFingerprint(records));
+
+  React.useEffect(() => {
+    const sync = () => {
+      const latest = loadRecords();
+      const fingerprint = buildFingerprint(latest);
+      // 数据无变化（含状态流转）则跳过，避免无谓刷新与干扰筛选
+      if (fingerprint === knownFingerprintRef.current) return;
+      knownFingerprintRef.current = fingerprint;
+      setRecords(latest);
+      setFilteredData(latest);
+    };
+    sync();
+    window.addEventListener('focus', sync);
+    document.addEventListener('visibilitychange', sync);
+    window.addEventListener('settlement-application-changed', sync);
+    const timer = window.setInterval(sync, 1500);
+    return () => {
+      window.removeEventListener('focus', sync);
+      document.removeEventListener('visibilitychange', sync);
+      window.removeEventListener('settlement-application-changed', sync);
+      window.clearInterval(timer);
+    };
+  }, [loadRecords, visitedViews]);
 
   const [filteredData, setFilteredData] = useState<StatusUpdateRecord[]>(records);
+  /** 当前查看详情的记录 id（存 id 而非快照，确保状态流转后弹窗同步更新） */
+  const [detailRecordId, setDetailRecordId] = useState<string | null>(null);
+  /** 详情弹窗始终取「最新」的同 id 记录，避免展示打开时的旧状态快照 */
+  const detailRecord = React.useMemo(
+    () => (detailRecordId ? records.find((r) => r.id === detailRecordId) || null : null),
+    [detailRecordId, records],
+  );
   const [merchantName, setMerchantName] = useState('');
   const [channel, setChannel] = useState<string | undefined>(undefined);
   const [thirdPartyMerchantId, setThirdPartyMerchantId] = useState('');
@@ -206,7 +220,6 @@ const MerchantOperationLog: React.FC = () => {
   const [operationType, setOperationType] = useState<string | undefined>(undefined);
   const [operator, setOperator] = useState('');
   const [dateRange, setDateRange] = useState<[string, string]>(['', '']);
-  const [detailRecord, setDetailRecord] = useState<StatusUpdateRecord | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
@@ -219,11 +232,12 @@ const MerchantOperationLog: React.FC = () => {
   }, [records]);
 
   const operationTypeOptions = [
-    { value: '变更基础信息', label: '变更基础信息' },
-    { value: '变更结算周期', label: '变更结算周期' },
+    { value: '基础信息变更', label: '基础信息变更' },
+    { value: '结算周期变更', label: '结算周期变更' },
     { value: '三方商户信息覆盖', label: '三方商户信息覆盖' },
     { value: '商户号变更', label: '商户号变更' },
-    { value: '审核状态变更记录', label: '审核状态变更记录' },
+    { value: '审核状态变更', label: '审核状态变更' },
+    { value: '哆鑫宝账号变更', label: '哆鑫宝账号变更' },
   ];
 
   const handleSearch = () => {
@@ -244,23 +258,11 @@ const MerchantOperationLog: React.FC = () => {
       result = result.filter((r) => (r.aggregatedMerchantId || '').includes(kw));
     }
     if (operationType) {
-      if (operationType === '三方商户信息覆盖') {
-        result = result.filter(
-          (r) =>
-            r.operationType === '三方商户信息覆盖' ||
-            r.operationType === '华夏GT三方信息覆盖与国通报备' ||
-            r.operationType === '华夏GT三方信息覆盖与国通通道报备'
-        );
-      } else if (operationType === '商户号变更') {
-        result = result.filter(
-          (r) =>
-            r.operationType === '商户号变更' ||
-            r.operationType === '更新商户号' ||
-            r.operationType === '更新三方商户号'
-        );
-      } else {
-        result = result.filter((r) => r.operationType === operationType);
-      }
+      // 按「归一化后的展示标签」匹配，自动兼容旧 operationType 值
+      result = result.filter((r) => {
+        const display = operationTypeMap[r.operationType]?.label || r.operationType;
+        return display === operationType || r.operationType === operationType;
+      });
     }
     if (operator.trim()) {
       const kw = operator.trim();
@@ -387,6 +389,27 @@ const MerchantOperationLog: React.FC = () => {
       },
     },
     {
+      title: '录入源',
+      dataIndex: 'source',
+      key: 'source',
+      width: 150,
+      render: (text: string) => {
+        if (!text) return '—';
+        const isConsole = text === '管理后台';
+        return (
+          <span
+            className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold ${
+              isConsole
+                ? 'bg-purple-50 text-purple-700 border border-purple-200'
+                : 'bg-cyan-50 text-cyan-700 border border-cyan-200'
+            }`}
+          >
+            {text}
+          </span>
+        );
+      },
+    },
+    {
       title: '操作类型',
       dataIndex: 'operationType',
       key: 'operationType',
@@ -410,6 +433,13 @@ const MerchantOperationLog: React.FC = () => {
       width: 175,
     },
     {
+      title: '记录时间',
+      dataIndex: 'recordTime',
+      key: 'recordTime',
+      width: 175,
+      render: (text: string) => text || '—',
+    },
+    {
       title: '变更明细',
       key: 'changes',
       width: 200,
@@ -418,7 +448,7 @@ const MerchantOperationLog: React.FC = () => {
           return <Text type="secondary">—</Text>;
         }
         return (
-          <Button type="link" size="small" onClick={() => setDetailRecord(record)} style={{ padding: 0 }}>
+          <Button type="link" size="small" onClick={() => setDetailRecordId(record.id)} style={{ padding: 0 }}>
             查看 {record.changes.filter(c => c.field !== '驳回原因').length} 项变更
           </Button>
         );
@@ -517,9 +547,6 @@ const MerchantOperationLog: React.FC = () => {
             <HistoryOutlined />
             <span style={{ fontWeight: 600 }}>商户资料变更记录</span>
             <Tag color="blue">共 {filteredData.length} 条</Tag>
-            <span className="text-xs text-gray-500 font-normal ml-2">
-              此表仅记录无需审核的操作明细。
-            </span>
           </Space>
         }
         extra={
@@ -553,7 +580,7 @@ const MerchantOperationLog: React.FC = () => {
       <Modal
         title="变更明细"
         open={!!detailRecord}
-        onCancel={() => setDetailRecord(null)}
+        onCancel={() => setDetailRecordId(null)}
         footer={null}
         width={640}
       >
@@ -565,20 +592,42 @@ const MerchantOperationLog: React.FC = () => {
             detailRecord.rejectReason ||
             (detailRecord.changes || []).find(c => c.field === '驳回原因')?.newValue;
 
-          // 变更结算周期：状态由平台审核状态 + 终审状态联动决定
+          // 变更结算周期状态：auditStatus 已是业务态（待三方审核中 / 已变更 / 已驳回 / 未变更）
           const isSettlementRecord = detailRecord.operationType === '变更结算周期';
           const auditStatus = detailRecord.auditStatus || '';
           const finalStatus = detailRecord.finalStatus || '';
-          type SettlementState = '申请中' | '已驳回' | '已变更';
+          const hasRejectReason = !!(
+            detailRecord.rejectReason ||
+            (detailRecord.changes || []).some((c) => c.field === '驳回原因')
+          );
+          type SettlementState = '待三方审核中' | '申请中' | '已变更' | '已驳回' | '未变更';
           let settlementState: SettlementState = '申请中';
           if (isSettlementRecord) {
-            const isRejected = auditStatus.includes('驳回') || finalStatus.includes('驳回');
-            const isDone = auditStatus.includes('通过') && finalStatus === '终审通过';
-            settlementState = isRejected ? '已驳回' : isDone ? '已变更' : '申请中';
+            if (auditStatus === '待三方审核中') {
+              settlementState = '待三方审核中';
+            } else if (auditStatus === '已变更' || (auditStatus.includes('通过') && finalStatus === '终审通过')) {
+              settlementState = '已变更';
+            } else if (
+              auditStatus === '已驳回' ||
+              auditStatus.includes('驳回') ||
+              finalStatus.includes('驳回') ||
+              // 历史数据兼容：旧记录「未变更」但带驳回原因 → 视为「已驳回」
+              (auditStatus === '未变更' && hasRejectReason)
+            ) {
+              settlementState = '已驳回';
+            } else if (auditStatus === '未变更') {
+              settlementState = '未变更';
+            } else {
+              settlementState = '申请中';
+            }
           }
           const settlementTag: { color: string; label: SettlementState } =
-            settlementState === '已驳回'
+            settlementState === '待三方审核中'
+              ? { color: 'blue', label: '待三方审核中' }
+              : settlementState === '已驳回'
               ? { color: 'red', label: '已驳回' }
+              : settlementState === '未变更'
+              ? { color: 'red', label: '未变更' }
               : settlementState === '已变更'
               ? { color: 'green', label: '已变更' }
               : { color: 'orange', label: '申请中' };
@@ -596,6 +645,15 @@ const MerchantOperationLog: React.FC = () => {
                   操作类型：{operationTypeMap[detailRecord.operationType]?.label || detailRecord.operationType} ｜ 操作人：
                   {detailRecord.operator || '—'} ｜ 操作时间：{detailRecord.operationTime || '—'}
                 </Text>
+                <br />
+                {isSettlementRecord && (
+                  <Text type="secondary" style={{ fontSize: 12 }}>
+                    审核状态：
+                    <Tag color={settlementTag.color} style={{ margin: 0, fontSize: 12 }}>
+                      {settlementTag.label}
+                    </Tag>
+                  </Text>
+                )}
               </div>
               {displayChanges.length === 0 ? (
                 <Text type="secondary">暂无变更明细</Text>
@@ -663,7 +721,7 @@ const MerchantOperationLog: React.FC = () => {
                 </div>
               )}
               {/* 驳回原因以引用样式展示，放在变更明细下方，不属于变更项 */}
-              {isAuditRecord && rejectReason && (
+              {(isAuditRecord || settlementState === '未变更' || settlementState === '已驳回') && rejectReason && (
                 <div
                   style={{
                     marginTop: 8,

@@ -17,7 +17,7 @@ import { getMerchantSignupActivity } from '../../utils/merchantActivity';
 import RuleInfoModal from '../../components/ui/RuleInfoModal';
 import SettlementCycleChangeModal from '../../components/merchant/SettlementCycleChangeModal';
 import BatchSettlementCycleModal from '../../components/merchant/BatchSettlementCycleModal';
-import { getSupportedSettlementTypes, type SettlementType } from '../../data/d0SettlementRules';
+import { type SettlementType } from '../../data/d0SettlementRules';
 
 export interface Merchant {
   id: string;
@@ -47,6 +47,8 @@ export interface Merchant {
   settlePersonChanged?: boolean;
   /** 上次人脸识别是否未通过（仅用于演示「识别不通过」场景） */
   faceVerifyFailed?: boolean;
+  /** 商户当前生效费率（进件时选择 / 变更后持久化） */
+  channelFee?: Record<string, string>;
   legalPerson?: string;
   verifyTime?: string; // 校验时间（兴业通道入网校验）
   merchantAbbr?: string;
@@ -232,6 +234,9 @@ export const MOCK_MERCHANTS: Merchant[] = [
   { id: '328', createTime: '2026-09-01 13:02:00', merchantName: '国通场景-重开通免人脸', merchantAbbr: 'S328', merchantType: '企业', operatingName: '国通重开通免人脸', contactPerson: '人328', contactPhone: '13500000328', aggregatedMerchantId: '9182736453918328', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000328', channel: '国通', auditStatus: '审核通过', thirdPartyMerchantId: '800000328', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-01 13:32:00', lastTransactionTime: '2026-09-17 11:02:00', wechatPush: '绑定', legalPerson: '人328', settlementType: 'D1', d0Status: '已关闭', d0EverOpened: true, settlePersonChanged: false },
   // 场景4 曾开通D0后关闭、结算人已变：与正常开通一致，需人脸识别
   { id: '329', createTime: '2026-09-01 13:03:00', merchantName: '国通场景-重开通需人脸', merchantAbbr: 'S329', merchantType: '企业', operatingName: '国通重开通需人脸', contactPerson: '人329', contactPhone: '13500000329', aggregatedMerchantId: '9182736453918329', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000329', channel: '国通', auditStatus: '审核通过', thirdPartyMerchantId: '800000329', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-01 13:33:00', lastTransactionTime: '2026-09-17 11:03:00', wechatPush: '绑定', legalPerson: '人329', settlementType: 'D1', d0Status: '已关闭', d0EverOpened: true, settlePersonChanged: true },
+  // 场景5 全部条件已满足、仅差人脸识别：入网>90天 + 连续交易>30天 + 无其它变更中，首次开通 D0
+  //       → 弹窗内规则清单全部打对号，底部按钮为「获取人脸识别链接」，需完成识别后才能开通
+  { id: '331', createTime: '2026-09-01 13:04:00', merchantName: '国通场景-仅差人脸识别', merchantAbbr: 'S331', merchantType: '企业', operatingName: '国通仅差人脸识别', contactPerson: '人331', contactPhone: '13500000331', aggregatedMerchantId: '9182736453918331', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000331', channel: '国通', auditStatus: '审核通过', thirdPartyMerchantId: '800000331', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-01 13:34:00', lastTransactionTime: '2026-09-17 11:04:00', wechatPush: '绑定', legalPerson: '人331', settlementType: 'D1' },
   // ===== [TEST-DATA] 银盛「变更结算方式」专项场景数据 =====
   // 场景 非首次开通D0：银盛仅限 1 次机会开通 D0，该商户已开通过 → 点击变更直接提示不可再次申请
   { id: '330', createTime: '2026-09-01 14:00:00', merchantName: '银盛场景-非首次开通D0', merchantAbbr: 'S330', merchantType: '企业', operatingName: '银盛非首次开通D0', contactPerson: '人330', contactPhone: '13600000330', aggregatedMerchantId: '9182736452918330', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13600000330', channel: '银盛', auditStatus: '审核通过', thirdPartyMerchantId: '800000330', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-01 14:30:00', lastTransactionTime: '2026-09-18 11:00:00', wechatPush: '绑定', legalPerson: '人330', settlementType: 'D1', d0Status: '已开通', d0EverOpened: true },
@@ -476,9 +481,9 @@ const TRANSACTION_STATUS_OPTIONS = [
 
 const SETTLEMENT_TYPE_OPTIONS = [
   { value: '全部', label: '全部' },
-  { value: 'T1', label: 'T1' },
-  { value: 'D1', label: 'D1' },
   { value: 'D0', label: 'D0' },
+  { value: 'D1', label: 'D1' },
+  { value: 'T1', label: 'T1' },
 ];
 
 const SETTLEMENT_TYPES = ['T1', 'D1', 'D0'] as const;
@@ -487,10 +492,9 @@ const SETTLEMENT_TYPES = ['T1', 'D1', 'D0'] as const;
  * 为未显式指定结算周期的商户生成默认值（按通道支持的类型，排除 D0）。
  * 保证演示数据中不出现 D0，且 D1/T1 尽量平均。
  */
-function defaultSettlementType(channel: string | undefined, index: number): SettlementType {
-  const supported = getSupportedSettlementTypes(channel).filter((t) => t !== 'D0');
-  const pool = supported.length > 0 ? supported : ['D1'];
-  return pool[index % pool.length] as SettlementType;
+function defaultSettlementType(_channel: string | undefined, index: number): SettlementType {
+  const pool: SettlementType[] = ['D1', 'T1'];
+  return pool[index % pool.length];
 }
 
 const DEVICE_TYPE_FILTER_OPTIONS = [
@@ -641,33 +645,8 @@ export default function MerchantList() {
     deviceType: '全部',
   });
 
-  // 根据所属通道联动结算周期下拉选项（多个通道取支持方式的并集，避免选项被错误收窄）
-  const settlementTypeOptions = useMemo(() => {
-    const selected = filters.channel || ['全部'];
-    const concrete = selected.includes('全部') ? [] : selected;
-    if (concrete.length === 0) {
-      return SETTLEMENT_TYPE_OPTIONS;
-    }
-    const supported = concrete.flatMap((ch) => getSupportedSettlementTypes(ch));
-    const union = Array.from(new Set(supported));
-    // 保持 D0 / D1 / T1 的稳定展示顺序
-    const order: SettlementType[] = ['D0', 'D1', 'T1'];
-    const ordered = order.filter((t) => union.includes(t));
-    return [
-      { value: '全部', label: '全部' },
-      ...ordered.map((t) => ({ value: t, label: t })),
-    ];
-  }, [filters.channel]);
-
-  // 当通道变化导致当前结算周期不可选时，自动重置为"全部"
-  useEffect(() => {
-    if (
-      filters.settlementType !== '全部' &&
-      !settlementTypeOptions.some((o) => o.value === filters.settlementType)
-    ) {
-      setFilters((prev) => ({ ...prev, settlementType: '全部' }));
-    }
-  }, [filters.settlementType, settlementTypeOptions]);
+  // 结算周期选项固定为全部 / D0 / D1 / T1（不再与所属通道联动）
+  const settlementTypeOptions = SETTLEMENT_TYPE_OPTIONS;
 
   // [TEST-DATA] 保证「国通场景2（其它变更中）」商户在变更记录中存在一条进行中的记录
   useEffect(() => {
@@ -1419,12 +1398,6 @@ export default function MerchantList() {
           <div className="flex items-center gap-3 lg:col-span-3 justify-start pl-2 sm:pl-4">
             <button 
               onClick={() => {
-                const channelSel = Array.isArray(filters.channel) ? filters.channel : [filters.channel];
-                const onlyAllChannel = !channelSel.some((c) => c && c !== '全部');
-                if (filters.settlementType !== '全部' && onlyAllChannel) {
-                  showToast('按结算周期筛选时需先选择通道', 'error');
-                  return;
-                }
                 setCurrentPage(1);
               }}
               className="px-6 py-2.5 bg-primary-500 hover:bg-primary-600 active:scale-[0.98] text-white rounded-xl text-xs font-semibold flex items-center shadow-xs transition-all cursor-pointer"
@@ -1805,12 +1778,7 @@ export default function MerchantList() {
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left border-b border-gray-100">退款密码重置</button>
                                     <button 
                                       onClick={() => {
-                                        // 重复申请校验：已申请且未处理完成时提示，不打开弹窗
-                                        if (hasPendingSettlementApplication(item.id)) {
-                                          showToast('该商户已申请过变更结算周期，请勿重复操作', 'error');
-                                          setOpenMenuId(null);
-                                          return;
-                                        }
+                                        // 重复申请校验已挪到弹窗内（点击确定时校验），此处直接打开弹窗
                                         setSettleCycleModal(item);
                                         setOpenMenuId(null);
                                       }}
@@ -2242,10 +2210,7 @@ export default function MerchantList() {
                 </button>
                 <button
                   onClick={() => {
-                    if (changeModal && hasPendingSettlementApplication(changeModal.id)) {
-                      showToast('该商户已申请过变更结算周期，请勿重复操作', 'error');
-                      return;
-                    }
+                    // 重复申请校验已挪到弹窗内（点击确定时校验），此处直接打开弹窗
                     setChangeModal(null);
                     setSettleCycleModal(changeModal);
                   }}
@@ -2371,6 +2336,12 @@ export default function MerchantList() {
               merchant={settleCycleModal}
               hasPendingChange={hasPending}
               onClose={() => setSettleCycleModal(null)}
+              onNotify={showToast}
+              onFeeSubmitted={(fee) => {
+                // 持久化商户变更后的费率，供列表与下次打开弹窗回显
+                saveMerchantOverride({ id: settleCycleModal.id, channelFee: fee });
+                setMerchants((prev) => prev.map((m) => (m.id === settleCycleModal.id ? { ...m, channelFee: fee } : m)));
+              }}
               onSubmitted={(updated, _target, applyKind) => {
                 // 申请已提交，列表中的结算周期保持原值
                 if (applyKind === 'force') {

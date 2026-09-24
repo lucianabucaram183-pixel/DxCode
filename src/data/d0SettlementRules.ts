@@ -8,30 +8,12 @@ export type SettlementType = 'D0' | 'D1' | 'T1';
 /** 支持变更 D0 结算的 4 个通道；其余通道不做 / 不支持 */
 export const SUPPORTED_D0_CHANNELS = ['拉卡拉', '易生', '国通', '银盛'] as const;
 
-/** 各通道支持的结算方式映射（来源：通道和结算方式对应表） */
-export const CHANNEL_SETTLEMENT_TYPE_MAP: Record<string, SettlementType[]> = {
-  拉卡拉: ['D1', 'D0'],
-  易生: ['D1', 'T1', 'D0'],
-  国通: ['D1', 'D0'],
-  银盛: ['D1', 'D0'],
-  // 不在对应表中但系统已有的通道，保守兜底（均不支持 D0）
-  乐刷: ['D1'],
-  富友: ['D1'],
-  兴业自收单: ['T1'],
-  平安自收单: ['D1'],
-  易生特殊费率: ['D1', 'T1', 'D0'],
-  中投: ['D1'],
-  华夏自收单GT: ['D1'],
-};
+/** 全部结算周期（所有通道统一支持 D0 / D1 / T1） */
+export const ALL_SETTLEMENT_TYPES: SettlementType[] = ['D0', 'D1', 'T1'];
 
-/** 获取某通道支持的全部结算方式；未知通道默认返回 ['D1', 'T1'] */
-export function getSupportedSettlementTypes(channel?: string): SettlementType[] {
-  if (!channel) return ['D1', 'T1'];
-  const normalized = channel.replace(/[-\s]/g, '');
-  const types = CHANNEL_SETTLEMENT_TYPE_MAP[channel] || CHANNEL_SETTLEMENT_TYPE_MAP[normalized];
-  if (types && types.length > 0) return [...types];
-  // 兜底：未知通道给最常用的 D1/T1
-  return ['D1', 'T1'];
+/** 获取某通道支持的全部结算方式；所有通道统一返回 D0 / D1 / T1 */
+export function getSupportedSettlementTypes(_channel?: string): SettlementType[] {
+  return [...ALL_SETTLEMENT_TYPES];
 }
 
 export interface ChannelD0Rule {
@@ -54,6 +36,134 @@ export const D0_RULES: Record<string, ChannelD0Rule> = {
   兴业自收单: { channelName: '兴业自收单', canOpenD0: false, needFaceVerify: false, oneTimeOnly: false, autoCloseOnSettlePersonChange: false },
   平安自收单: { channelName: '平安自收单', canOpenD0: false, needFaceVerify: false, oneTimeOnly: false, autoCloseOnSettlePersonChange: false },
 };
+
+/** 单条规则校验结果（用于弹窗逐条展示 ✓ / ✗） */
+export interface D0ChecklistItem {
+  /** 规则名称 */
+  label: string;
+  /** 是否通过 */
+  pass: boolean;
+  /** 不通过时的说明 */
+  reason?: string;
+  /** 规则来源：平台 / 通道 / 人脸识别 */
+  source: 'platform' | 'channel' | 'face';
+  /** 是否属于 90/30 平台条件（不通过时可强制申请） */
+  forceable?: boolean;
+  /** 该商户的实际情况（有具体数值时才展示，如「当前 22 天」） */
+  actual?: string;
+}
+
+/**
+ * 生成 D0 开通/变更的完整规则校验清单（含通过与不通过），供弹窗逐条打勾/打叉。
+ * 仅当目标为 D0 时才有意义。
+ */
+export function getD0RuleChecklist(merchant: {
+  belongingChannel?: string;
+  channel?: string;
+  onboardTime?: string;
+  onboardingTime?: string;
+  lastTransactionTime?: string;
+  /** 最长连续交易天数（由交易流水统计得出；缺省时以最近一笔交易距今的天数估算） */
+  maxContinuousTxDays?: number;
+  d0Status?: string;
+  d0EverOpened?: boolean;
+  hasPendingChange?: boolean;
+  settlePersonChanged?: boolean;
+}): D0ChecklistItem[] {
+  const channel = merchant.belongingChannel || merchant.channel || '';
+  const rule = D0_RULES[channel];
+  const items: D0ChecklistItem[] = [];
+
+  // 通道是否支持 D0
+  const supportPass = !!rule && rule.canOpenD0;
+  items.push({
+    label: '通道支持 D0 结算',
+    pass: supportPass,
+    reason: supportPass ? undefined : `${channel || '该通道'} 不支持D0结算`,
+    source: 'channel',
+    // 不通过时在该条件后展示实际情况
+    actual: supportPass ? undefined : `${channel || '该'}通道暂不支持开通D0结算`,
+  });
+  if (!supportPass) return items;
+
+  // 入网 > 90 天
+  const onboardTime = merchant.onboardTime || merchant.onboardingTime;
+  const onboardDays = daysSince(onboardTime);
+  const onboardPass = onboardDays > 90;
+  items.push({
+    label: '入网时间大于 90 天',
+    pass: onboardPass,
+    reason: onboardPass ? undefined : '未达到入网时间大于 90 天',
+    source: 'platform',
+    forceable: true,
+    actual: onboardTime ? `当前已入网 ${onboardDays} 天` : undefined,
+  });
+
+  // 连续交易 > 30 天：以「最长连续交易天数」判定（> 30 天才算通过）
+  // 「最长」指该商户历史上去重后的有交易天数累计值，而非「最近一笔交易距今」的天数，
+  // 因此不能再按天数差值估算，否则会出现「最长连续交易天数 7 天」这类偏小值。
+  // 无显式传入时，按「有交易天数」估算：入网天数与「距今交易天数」取较大值。
+  const txDays = daysSinceLastTx(merchant.lastTransactionTime);
+  const hasTx = Number.isFinite(txDays);
+  const continuousTxDays =
+    merchant.maxContinuousTxDays ??
+    (hasTx ? Math.max(Math.max(txDays, 0), Math.max(onboardDays, 0)) : 0);
+  const txPass = continuousTxDays > 30;
+  items.push({
+    label: '连续交易超过 30 天',
+    pass: txPass,
+    reason: txPass ? undefined : '未连续交易超过 30 天',
+    source: 'platform',
+    forceable: true,
+    actual: `最长连续交易天数 ${continuousTxDays} 天`,
+  });
+
+  // 无其它正在进行的变更
+  const pendingPass = !merchant.hasPendingChange;
+  items.push({
+    label: '无其它正在进行的变更项目',
+    pass: pendingPass,
+    reason: pendingPass ? undefined : '该商户有其他的资料正在变更（如变更结算卡、银行活动、基础信息），请待变更完成后再重试',
+    source: 'platform',
+  });
+
+  // 银盛：仅限 1 次机会
+  if (rule.oneTimeOnly) {
+    const oneTimePass = merchant.d0Status !== '已开通';
+    items.push({
+      label: '银盛通道仅限 1 次开通 D0 机会',
+      pass: oneTimePass,
+      reason: oneTimePass ? undefined : '银盛通道仅限 1 次机会开通 D0 结算，该商户已开通过',
+      source: 'channel',
+    });
+  }
+
+  // 国通：结算人变更自动关闭 D0（仅当前已开通时阻止）
+  if (rule.autoCloseOnSettlePersonChange && merchant.d0Status === '已开通' && merchant.settlePersonChanged) {
+    items.push({
+      label: '结算人未发生变更',
+      pass: false,
+      reason: '国通通道：商户结算人已变更（变更账户类型/营业执照法人变更），D0 已自动关闭，需重新核验',
+      source: 'channel',
+    });
+  }
+
+  // 国通：人脸识别（曾开通后关闭且结算人未变时免识别）
+  if (rule.needFaceVerify) {
+    const reopenWithoutPersonChange =
+      (merchant.d0EverOpened === true || merchant.d0Status === '已关闭') &&
+      merchant.d0Status === '已关闭' &&
+      !merchant.settlePersonChanged;
+    items.push({
+      label: '完成人脸识别',
+      pass: reopenWithoutPersonChange, // 免识别场景视为已通过
+      reason: reopenWithoutPersonChange ? undefined : '需完成人脸识别',
+      source: 'face',
+    });
+  }
+
+  return items;
+}
 
 export type BlockSource = 'platform' | 'channel';
 export interface D0Block {
@@ -175,6 +285,160 @@ export function diagnoseD0Eligibility(
   };
 }
 
+/* ============================ 费率数据 ============================ */
+
+/** 费率项 key（与 UI 表单字段一一对应） */
+export type FeeFieldKey =
+  | 'wechatRate'
+  | 'alipayRate'
+  | 'yunshanFlash1000DebitRate'
+  | 'yunshanFlash1000DebitCap'
+  | 'yunshanFlash1000CreditRate'
+  | 'yunshanFlashOver1000DebitRate'
+  | 'yunshanFlashOver1000DebitCap'
+  | 'yunshanFlashOver1000CreditRate';
+
+/** 单个通道的费率配置 */
+export interface ChannelFeeProfile {
+  /** 通道名 */
+  channel: string;
+  /** 固定费率汇总（如「0.38%（D0 加价 +0.01%）」） */
+  fixedRateSummary: string;
+  /** 灵活费率区间（如「北 0.24~0.38% / 南 0.25~0.38%」） */
+  flexibleRateSummary: string;
+  /** D0 加价费率（如 0.01 表示 +0.01%），无则 0 */
+  d0Surcharge: number;
+  /** 固定费率明细文案（表内「固定费率明细」列原文） */
+  fixedRateDetail: string;
+  /** 备注（表内备注原文，可为空） */
+  remark?: string;
+  /** 费率字段值（不含 % / 元 单位；封顶为空表示无封顶） */
+  fields: Record<FeeFieldKey, string>;
+}
+
+/**
+ * 各通道固定费率明细（来源：《各通道结算周期开通对照表》→「固定费率明细」列）。
+ *
+ * 注意：此处仅为演示用模拟数据。实际业务中，费率取自「商户进件时选择的费率」，
+ * 而非按通道写死；接入真实接口后应以商户档案中的费率字段为准。
+ */
+export const CHANNEL_FEE_PROFILES: Record<string, ChannelFeeProfile> = {
+  国通: {
+    channel: '国通',
+    fixedRateSummary: '0.38%（D0 加价 +0.01%）',
+    flexibleRateSummary: '北 0.24~0.38% / 南 0.25~0.38%（D0 加价 +0.01%）',
+    d0Surcharge: 0.01,
+    fixedRateDetail:
+      '支付宝/微信 0.38%｜云闪付 借记≤1000 0.38% / >1000 0.46%｜贷记≤1000 0.38% / >1000 0.60%｜D0 费率 0.01%',
+    remark: '待确认——原终端费率即 0.38%，加 D0 后为 0.39%',
+    fields: {
+      wechatRate: '0.38',
+      alipayRate: '0.38',
+      yunshanFlash1000DebitRate: '0.38',
+      yunshanFlash1000DebitCap: '',
+      yunshanFlash1000CreditRate: '0.38',
+      yunshanFlashOver1000DebitRate: '0.46',
+      yunshanFlashOver1000DebitCap: '',
+      yunshanFlashOver1000CreditRate: '0.60',
+    },
+  },
+  银盛: {
+    channel: '银盛',
+    fixedRateSummary: '0.38%（D0 加价 +0.02%）',
+    flexibleRateSummary: '北 0.24~0.38% / 南 0.25~0.38%（D0 加价 +0.02%）',
+    d0Surcharge: 0.02,
+    fixedRateDetail:
+      '支付宝/微信 0.36%｜云闪付 借记≤1000 0.36% / >1000 0.44%｜贷记≤1000 0.36% / >1000 0.58%｜D0 费率 0.02%',
+    remark: '固定费率下，无论商户是否开通 D0，均按 0.38% 向商户收取',
+    fields: {
+      wechatRate: '0.36',
+      alipayRate: '0.36',
+      yunshanFlash1000DebitRate: '0.36',
+      yunshanFlash1000DebitCap: '',
+      yunshanFlash1000CreditRate: '0.36',
+      yunshanFlashOver1000DebitRate: '0.44',
+      yunshanFlashOver1000DebitCap: '',
+      yunshanFlashOver1000CreditRate: '0.58',
+    },
+  },
+  易生: {
+    channel: '易生',
+    fixedRateSummary: '0.38%（D0 加价 +0.01%）',
+    flexibleRateSummary: '北 0.24~0.38% / 南 0.25~0.38%（D0 加价 +0.01%）',
+    d0Surcharge: 0.01,
+    fixedRateDetail:
+      '支付宝/微信 0.37%｜云闪付 借记≤1000 0.37% / >1000 0.45%｜贷记≤1000 0.37% / >1000 0.59%｜D0 费率 0.01%',
+    remark: '固定费率下，无论商户是否开通 D0，均按 0.38% 向商户收取',
+    fields: {
+      wechatRate: '0.37',
+      alipayRate: '0.37',
+      yunshanFlash1000DebitRate: '0.37',
+      yunshanFlash1000DebitCap: '',
+      yunshanFlash1000CreditRate: '0.37',
+      yunshanFlashOver1000DebitRate: '0.45',
+      yunshanFlashOver1000DebitCap: '',
+      yunshanFlashOver1000CreditRate: '0.59',
+    },
+  },
+  拉卡拉: {
+    channel: '拉卡拉',
+    fixedRateSummary: '0.38%（D0 无加价）',
+    flexibleRateSummary: '北 0.24~0.38% / 南 0.25~0.38%（D0 加价 +0.01%）',
+    d0Surcharge: 0,
+    fixedRateDetail:
+      '支付宝/微信 0.38%｜云闪付 借记≤1000 0.38% / >1000 0.38%｜贷记≤1000 0.38% / >1000 0.60%｜D0 费率 0.00%',
+    remark: '固定费率下，无论商户是否开通 D0，均按 0.38% 向商户收取',
+    fields: {
+      wechatRate: '0.38',
+      alipayRate: '0.38',
+      yunshanFlash1000DebitRate: '0.38',
+      yunshanFlash1000DebitCap: '',
+      yunshanFlash1000CreditRate: '0.38',
+      yunshanFlashOver1000DebitRate: '0.38',
+      yunshanFlashOver1000DebitCap: '',
+      yunshanFlashOver1000CreditRate: '0.60',
+    },
+  },
+};
+
+/** 费率表单字段定义（key / 展示名 / 单位），顺序即 UI 展示顺序 */
+export const FEE_FIELDS: { key: FeeFieldKey; label: string; unit: '%' | '元' }[] = [
+  { key: 'wechatRate', label: '微信费率', unit: '%' },
+  { key: 'alipayRate', label: '支付宝费率', unit: '%' },
+  { key: 'yunshanFlash1000DebitRate', label: '云闪付1000以下借记卡费率', unit: '%' },
+  { key: 'yunshanFlash1000DebitCap', label: '云闪付1000以下借记卡封顶', unit: '元' },
+  { key: 'yunshanFlash1000CreditRate', label: '云闪付1000以下信用卡费率', unit: '%' },
+  { key: 'yunshanFlashOver1000DebitRate', label: '云闪付1000以上借记卡费率', unit: '%' },
+  { key: 'yunshanFlashOver1000DebitCap', label: '云闪付1000以上借记卡封顶', unit: '元' },
+  { key: 'yunshanFlashOver1000CreditRate', label: '云闪付1000以上信用卡费率', unit: '%' },
+];
+
+/** 无费率配置通道的兜底（空值，避免误展示其它通道的费率） */
+const EMPTY_FEE_FIELDS: Record<FeeFieldKey, string> = {
+  wechatRate: '',
+  alipayRate: '',
+  yunshanFlash1000DebitRate: '',
+  yunshanFlash1000DebitCap: '',
+  yunshanFlash1000CreditRate: '',
+  yunshanFlashOver1000DebitRate: '',
+  yunshanFlashOver1000DebitCap: '',
+  yunshanFlashOver1000CreditRate: '',
+};
+
+/** 按通道取费率配置（无配置时返回空配置，不串用其它通道费率） */
+export function getChannelFeeProfile(channel?: string): ChannelFeeProfile {
+  const profile = channel ? CHANNEL_FEE_PROFILES[channel] : undefined;
+  if (profile) return profile;
+  return {
+    channel: channel || '',
+    fixedRateSummary: '—',
+    flexibleRateSummary: '—',
+    d0Surcharge: 0,
+    fixedRateDetail: '该通道暂无固定费率明细，费率以商户进件时选择的费率为准',
+    fields: { ...EMPTY_FEE_FIELDS },
+  };
+}
+
 /**
  * 计算单户变更时可选的目标结算方式：
  * 先取该通道支持的全部结算方式，再剔除"当前的结算方式"。
@@ -189,21 +453,11 @@ export function getSingleChangeTargets(
 
 /**
  * 计算批量变更时可选的目标结算方式：
- * 取所有选中商户通道支持方式的交集，再剔除"当前的统一结算方式"。
+ * 所有通道统一支持 D0 / D1 / T1，再剔除"当前的统一结算方式"。
  */
 export function getBatchTargetOptions(
-  channels: string[],
+  _channels: string[],
   current?: string,
 ): SettlementType[] {
-  if (!channels.length) return [];
-  const sets = channels.map((c) => new Set(getSupportedSettlementTypes(c)));
-  const [first, ...rest] = sets;
-  const intersection: SettlementType[] = [];
-  first.forEach((t) => {
-    if (rest.every((s) => s.has(t))) intersection.push(t);
-  });
-  // 保持 D0/D1/T1 的展示顺序
-  const order: SettlementType[] = ['D0', 'D1', 'T1'];
-  const ordered = order.filter((t) => intersection.includes(t));
-  return current ? ordered.filter((t) => t !== current) : ordered;
+  return current ? ALL_SETTLEMENT_TYPES.filter((t) => t !== current) : [...ALL_SETTLEMENT_TYPES];
 }

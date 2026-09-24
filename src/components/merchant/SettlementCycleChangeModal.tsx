@@ -1,11 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { X, Info, CheckCircle2, AlertCircle, ScanFace, Link2, Copy, Check, Loader2, RefreshCw } from 'lucide-react';
 import type { Merchant } from '../../pages/Merchant/MerchantList';
-import { hasInProgressChange, hasPendingSettlementApplication, appendSettlementApplication, formatNow } from '../../utils/merchantStorage';
+import { hasInProgressChange, hasPendingSettlementApplication, appendSettlementApplication, appendStatusUpdateRecord, formatNow } from '../../utils/merchantStorage';
 import M3Select from '../ui/M3Select';
 import {
   diagnoseD0Eligibility,
   getSingleChangeTargets,
+  getD0RuleChecklist,
+  getChannelFeeProfile,
+  FEE_FIELDS,
   D0_RULES,
   type SettlementType,
 } from '../../data/d0SettlementRules';
@@ -18,6 +21,10 @@ interface Props {
   hasPendingChange?: boolean;
   /** 结算人是否发生变更（变更账户类型 / 营业执照法人变更） */
   settlePersonChanged?: boolean;
+  /** 轻提示（如重复申请等校验失败时的提示） */
+  onNotify?: (message: string, type?: 'success' | 'error' | 'info') => void;
+  /** 费率变更提交成功后回调，用于持久化商户费率 */
+  onFeeSubmitted?: (fee: Record<string, string>) => void;
 }
 
 /** 仅做效果展示：模拟向通道发送申请（不真实调用三方） */
@@ -25,10 +32,94 @@ function mockApplyToChannel(merchant: Merchant, target: SettlementType): Promise
   return new Promise((resolve) => setTimeout(() => resolve({ success: true }), 600));
 }
 
-export default function SettlementCycleChangeModal({ merchant, onClose, onSubmitted, hasPendingChange, settlePersonChanged }: Props) {
-  const channel = merchant.channel || '';
+/** 模拟 24 小时倒计时组件：点击三次后立即走完，用于演示超时失效。
+ *  onExpire：倒计时归零时通知父组件，使底部按钮切回「获取人脸识别链接」。
+ */
+function FaceCountdown({ onExpire }: { onExpire?: () => void }) {
+  const FULL = 24 * 60 * 60; // 24 小时（秒）
+  const [remain, setRemain] = useState(FULL);
+  const [expired, setExpired] = useState(false);
+  const [speedClicks, setSpeedClicks] = useState(0);
+  const intervalRef = useRef<number | null>(null);
+
+  const formatTime = (seconds: number) => {
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    const s = seconds % 60;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  };
+
+  useEffect(() => {
+    intervalRef.current = window.setInterval(() => {
+      setRemain((prev) => {
+        if (prev <= 1) {
+          setExpired(true);
+          if (intervalRef.current) {
+            window.clearInterval(intervalRef.current);
+            intervalRef.current = null;
+          }
+          onExpire?.();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => {
+      if (intervalRef.current) {
+        window.clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
+    };
+  }, [onExpire]);
+
+  const handleSpeed = () => {
+    setRemain(0);
+    setExpired(true);
+    if (intervalRef.current) {
+      window.clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+    onExpire?.();
+  };
+
+  if (expired) {
+    return (
+      <div className="space-y-1.5">
+        <div className="text-xs text-gray-600 leading-relaxed">
+          已超过 24 小时未完成 D0 开通，本次人脸识别结果已失效，需重新进行人脸识别。
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-3">
+        <div className="text-xl font-mono font-semibold text-blue-700">{formatTime(remain)}</div>
+        <button
+          onClick={handleSpeed}
+          className="text-xs px-2.5 py-1 rounded-lg border border-dashed border-blue-300 text-blue-600 bg-blue-50 hover:bg-blue-100 transition opacity-60 hover:opacity-100"
+          title="模拟 24 小时内未开通：点击将倒计时归零"
+        >
+          模拟未开通
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export default function SettlementCycleChangeModal({ merchant, onClose, onSubmitted, hasPendingChange, settlePersonChanged, onNotify, onFeeSubmitted }: Props) {
+  // 通道字段兼容：部分数据源使用 belongingChannel，商户列表使用 channel
+  const channel =
+    (merchant as Merchant & { belongingChannel?: string }).belongingChannel || merchant.channel || '';
   const rule = D0_RULES[channel];
   const isGuotong = rule?.needFaceVerify;
+
+  /**
+   * 该商户所属通道的固定费率明细（来源：《各通道结算周期开通对照表》）。
+   * 说明：实际业务中费率取「商户进件时选择的费率」，此处按通道填充模拟数据。
+   */
+  const feeProfile = useMemo(() => getChannelFeeProfile(channel), [channel]);
 
   // 是否存在正在进行的变更项目：优先使用外部传入值，未传入时由变更记录自行判定
   const pending = useMemo(
@@ -49,9 +140,13 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
   );
 
   // 是否需要人脸识别（国通：曾开通后关闭且结算人未变时免识别）
-  const needFace = isGuotong && result.faceVerifyRequired;
+  // 若该商户已提交结算周期变更申请且三方尚未审核（审核中），则本次视为免人脸，
+  // 即再次进入弹窗时人脸模块直接展示「免人脸」，确定按钮可点击触发重复校验。
+  const needFace = isGuotong && result.faceVerifyRequired && !alreadyApplied;
   // 上次人脸识别是否未通过（演示「识别不通过」场景）
   const [faceFailed, setFaceFailed] = useState(!!merchant.faceVerifyFailed);
+  // 人脸识别结果是否已超时失效（24 小时内未开通 D0）
+  const [faceExpired, setFaceExpired] = useState(false);
 
   const currentType: SettlementType = (merchant.settlementType as SettlementType) || 'T1';
   const targetOptions = getSingleChangeTargets(merchant.channel, currentType);
@@ -64,9 +159,63 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
   const [submitting, setSubmitting] = useState(false);
   const pollTimer = useRef<number | null>(null);
 
-  // 不满足平台规则（入网>90天 / 连续交易>30天）时的强制申请
-  const forceableBlocks = useMemo(() => result.blocks.filter((b) => b.forceable), [result.blocks]);
-  const canForceApply = !result.eligible && forceableBlocks.length > 0 && !alreadyApplied;
+  /**
+   * 商户当前生效费率：优先取商户已保存的费率（变更后持久化），
+   * 若商户尚未保存过，则回退为该通道的默认固定费率。
+   */
+  const merchantFee = useMemo<Record<string, string>>(() => {
+    const saved = (merchant as Merchant & { channelFee?: Record<string, string> }).channelFee;
+    return saved ? { ...feeProfile.fields, ...saved } : { ...feeProfile.fields };
+  }, [merchant, feeProfile]);
+
+  /** 费用变更表单：默认填商户当前生效费率（取自进件/上次变更后的费率） */
+  const [feeForm, setFeeForm] = useState<Record<string, string>>({ ...merchantFee });
+
+  // 切换商户 / 通道时，同步刷新为该商户当前生效费率
+  useEffect(() => {
+    setFeeForm({ ...merchantFee });
+  }, [merchantFee]);
+
+  /** 当前标签页：结算周期变更 / 费率变更 */
+  const [activeTab, setActiveTab] = useState<'cycle' | 'fee'>('cycle');
+  const updateFee = (key: string, value: string) =>
+    setFeeForm((prev) => ({ ...prev, [key]: value }));
+
+  /** 目标结算周期是否为 D0（仅 D0 需逐条规则校验） */
+  const isTargetD0 = target === 'D0';
+
+  /** 逐条规则校验清单（仅目标为 D0 时展示） */
+  const checklist = useMemo(
+    () =>
+      getD0RuleChecklist({
+        ...merchant,
+        hasPendingChange: pending,
+        settlePersonChanged: settlePersonChangedFinal,
+      }),
+    [merchant, pending, settlePersonChangedFinal],
+  );
+
+  /** 平台规则（90/30）中不通过的项 —— 可强制申请 */
+  const forceableFails = useMemo(
+    () => checklist.filter((it) => it.forceable && !it.pass),
+    [checklist],
+  );
+  /** 除人脸识别外，其它规则是否全部通过 */
+  const nonFaceAllPass = useMemo(
+    () => checklist.filter((it) => it.source !== 'face').every((it) => it.pass),
+    [checklist],
+  );
+  /** 是否存在不可强制申请的不通过项（通道规则 / 其它变更中） */
+  const hasHardFail = useMemo(
+    () => checklist.some((it) => !it.pass && it.source === 'channel'),
+    [checklist],
+  );
+  /** 人脸识别规则项 */
+  const faceItem = useMemo(() => checklist.find((it) => it.source === 'face'), [checklist]);
+  /** 是否需人脸且尚未完成（含超时失效后视为未完成） */
+  const facePending = needFace && !!faceItem && (!faceDone || faceExpired);
+
+  const canForceApply = isTargetD0 && forceableFails.length > 0 && !alreadyApplied;
   const [showReasonModal, setShowReasonModal] = useState(false);
   const [applyReason, setApplyReason] = useState('');
   const [reasonError, setReasonError] = useState(false);
@@ -81,6 +230,7 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
     // 重新获取链接时重置上次的识别结果，重新开始等待/轮询
     setFaceDone(false);
     setFaceFailed(false);
+    setFaceExpired(false);
   };
 
   // 刷新人脸识别链接：作废旧链接，重新生成并重置识别结果
@@ -137,18 +287,56 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
     };
   }, [faceSerial, faceDone, faceFailed, merchant.faceVerifyFailed]);
 
-  // 需要人脸识别时，必须识别通过（faceDone）且未处于失败态才可提交
-  const canSubmit = result.eligible && targetOptions.length > 0 && !alreadyApplied && (!needFace || (faceDone && !faceFailed));
+  /**
+   * 底部按钮形态：
+   * - 目标非 D0：确定（D1/T1 变更不受 D0 规则限制）
+   * - 目标 D0：
+   *   - 有 90/30 不通过 → 申请（需先走平台审核）
+   *   - 通道规则/其它变更中不通过 → 确定（置灰不可点）
+   *   - 其余全部通过且国通人脸未完成 → 获取人脸识别链接
+   *   - 全部通过 → 确定
+   */
+  const hasBlockingFail = forceableFails.length > 0 || hasHardFail || !nonFaceAllPass;
+  const buttonMode: 'confirm' | 'apply' | 'face' = !isTargetD0
+    ? 'confirm'
+    : forceableFails.length > 0
+    ? 'apply'
+    : !hasBlockingFail && facePending
+    ? 'face'
+    : 'confirm';
+
+  const canSubmit =
+    isTargetD0
+      ? forceableFails.length === 0 && !hasHardFail
+      : true;
 
   const handleSubmit = async () => {
     if (!canSubmit) return;
+    // 其它变更中校验：点击确定时提示，不再前置置灰
+    if (!nonFaceAllPass) {
+      const pendingItem = checklist.find((it) => !it.pass && it.source === 'pending');
+      onNotify?.(pendingItem?.reason || '该商户存在其它正在进行的变更项目，请等待完成后再操作', 'error');
+      return;
+    }
+    // 重复申请校验：选择完结算周期点击确定时再校验一次
+    // （打开弹窗到点击确定期间，可能已在其它入口/标签页提交过申请）
+    if (hasPendingSettlementApplication(merchant.id)) {
+      onNotify?.('该商户已申请过变更结算周期，请勿重复操作', 'error');
+      return;
+    }
+    // 人脸识别未完成校验（需要人脸但尚未识别或已失效）
+    if (needFace && (!faceDone || faceExpired)) {
+      onNotify?.('请先完成人脸识别，再进行结算周期变更', 'error');
+      return;
+    }
     setSubmitting(true);
     // 仅做效果展示：模拟向通道发送申请
     await mockApplyToChannel(merchant, target as SettlementType);
+    const appId = 'SA-' + Date.now();
     // 登记一条「审核中」的变更申请。此时结算周期尚未生效，
     // 需等待三方审核通过后回传数据才更新，因此不修改商户列表的结算周期。
     appendSettlementApplication({
-      id: 'SA-' + Date.now(),
+      id: appId,
       merchantId: merchant.id,
       merchantName: merchant.merchantName,
       operatingName: (merchant as Merchant & { operatingName?: string }).operatingName,
@@ -163,14 +351,39 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
       status: '审核中',
       applyTime: formatNow(),
     });
+    // 满足全部开通条件时，提交即视为在本平台操作完成（已提交至三方），
+    // 立即写入「商户资料变更记录表」，状态为「待三方审核中」；
+    // 后续三方终审结果再更新为「已变更 / 未变更」。
+    appendStatusUpdateRecord({
+      id: 'SR-' + Date.now(),
+      appId,
+      merchantId: merchant.id,
+      merchantName: merchant.merchantName,
+      operatingName: (merchant as Merchant & { operatingName?: string }).operatingName,
+      merchantNature: (merchant as Merchant & { merchantNature?: string }).merchantNature,
+      thirdPartyMerchantId: (merchant as Merchant & { thirdPartyMerchantId?: string }).thirdPartyMerchantId,
+      aggregatedMerchantId: merchant.id,
+      channel: merchant.channel,
+      source: '管理后台',
+      operationType: '变更结算周期',
+      optType: '变更结算周期',
+      operator: (merchant as Merchant & { submitter?: string }).submitter || '系统管理员',
+      operationTime: formatNow(),
+      auditStatus: '待三方审核中',
+      recordTime: formatNow(),
+      changes: [{ field: '结算周期', oldValue: currentType, newValue: target }],
+    });
     setSubmitting(false);
+    // 广播变更申请事件，通知（KeepAlive 缓存的）变更审核页同步最新数据
+    window.dispatchEvent(new CustomEvent('settlement-application-changed'));
     onSubmitted?.(merchant, target as SettlementType, 'normal');
     onClose();
   };
 
   // 不满足平台规则时的强制申请：填写原因后提交，交由更高权限角色审核
   const handleForceSubmit = () => {
-    if (!applyReason.trim()) {
+    // 申请原因至少 5 个字
+    if (applyReason.trim().length < 5) {
       setReasonError(true);
       return;
     }
@@ -190,28 +403,95 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
       status: '审核中',
       applyTime: formatNow(),
       applyKind: 'force',
-      platformBlocks: forceableBlocks.map((b) => b.reason),
+      platformBlocks: forceableFails.map((it) => it.reason as string),
       applyReason: applyReason.trim(),
     });
+    // 说明：不在提交时写入「商户资料变更记录表」，改由「平台审核通过」后写入。
     setShowReasonModal(false);
     setApplyReason('');
     setReasonError(false);
+    // 广播变更申请事件，通知（KeepAlive 缓存的）变更审核页同步最新数据
+    window.dispatchEvent(new CustomEvent('settlement-application-changed'));
     onSubmitted?.(merchant, target as SettlementType, 'force');
+    onClose();
+  };
+
+  /**
+   * 费率变更提交：对比各费率项的「变更前（默认费率）」与「变更后（当前表单）」，
+   * 写入商户资料变更记录表，状态为「已变更」，操作类型为「结算周期变更」。
+   */
+  const handleFeeSubmit = () => {
+    // 仅收集确有变化的费率项（与本商户当前生效费率对比）
+    const feeChanges = FEE_FIELDS.filter((f) => {
+      const before = (merchantFee[f.key] ?? '').trim();
+      const after = (feeForm[f.key] ?? '').trim();
+      return before !== after;
+    }).map((f) => ({
+      field: f.label,
+      oldValue: (merchantFee[f.key] ?? '') || '—',
+      newValue: (feeForm[f.key] ?? '') || '—',
+    }));
+    if (feeChanges.length === 0) {
+      onNotify?.('费率未发生变化，无需提交', 'info');
+      onClose();
+      return;
+    }
+    appendStatusUpdateRecord({
+      id: 'SR-' + Date.now(),
+      merchantId: merchant.id,
+      merchantName: merchant.merchantName,
+      operatingName: (merchant as Merchant & { operatingName?: string }).operatingName,
+      merchantNature: (merchant as Merchant & { merchantNature?: string }).merchantNature,
+      thirdPartyMerchantId: (merchant as Merchant & { thirdPartyMerchantId?: string }).thirdPartyMerchantId,
+      aggregatedMerchantId: merchant.id,
+      channel: merchant.channel,
+      contactPerson: (merchant as Merchant & { contactPerson?: string }).contactPerson,
+      contactPhone: (merchant as Merchant & { contactPhone?: string }).contactPhone,
+      source: '管理后台',
+      operationType: '变更结算周期',
+      optType: '变更结算周期',
+      operator: (merchant as Merchant & { submitter?: string }).submitter || '系统管理员',
+      operationTime: formatNow(),
+      auditStatus: '已变更',
+      recordTime: formatNow(),
+      changes: feeChanges,
+    });
+    // 持久化商户变更后的费率，供下次打开弹窗回显
+    onFeeSubmitted?.({ ...feeForm });
+    onNotify?.('费率变更已记录', 'success');
     onClose();
   };
 
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[110] p-4 animate-in fade-in duration-200">
-      <div className="bg-white rounded-[28px] shadow-2xl w-[560px] max-w-full border border-gray-100 animate-in zoom-in-95 duration-200 overflow-hidden">
-        {/* 标题栏 */}
-        <div className="flex items-center justify-between px-7 py-3.5 border-b border-gray-100">
-          <h3 className="text-lg font-bold text-gray-900">商户结算周期变更</h3>
+      <div className="bg-white rounded-[28px] shadow-2xl w-[640px] max-w-full border border-gray-100 animate-in zoom-in-95 duration-200 overflow-hidden flex flex-col max-h-[90vh]">
+        {/* 标题栏（标签页作为标题） */}
+        <div className="flex items-center justify-between px-7 border-b border-gray-100">
+          <div className="flex items-center gap-1">
+            {([
+              { key: 'cycle', label: '结算周期变更' },
+              { key: 'fee', label: '费率变更' },
+            ] as { key: 'cycle' | 'fee'; label: string }[]).map((t) => (
+              <button
+                key={t.key}
+                onClick={() => setActiveTab(t.key)}
+                className={`relative px-4 py-3.5 text-base font-bold transition-colors ${
+                  activeTab === t.key ? 'text-gray-900' : 'text-gray-400 hover:text-gray-600'
+                }`}
+              >
+                {t.label}
+                {activeTab === t.key && (
+                  <span className="absolute left-2 right-2 bottom-0 h-0.5 rounded-full bg-primary-500" />
+                )}
+              </button>
+            ))}
+          </div>
           <button onClick={onClose} className="w-9 h-9 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-400 hover:text-gray-600 transition-colors">
             <X size={20} />
           </button>
         </div>
 
-        <div className="px-7 py-6 space-y-4">
+        <div className="px-7 py-6 space-y-4 overflow-y-auto">
           {/* 商户信息 */}
           <div className="grid grid-cols-2 gap-3 text-sm">
             <div><span className="text-gray-400">商户名称: </span><span className="text-gray-800 font-semibold">{merchant.merchantName}</span></div>
@@ -220,124 +500,10 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
             <div><span className="text-gray-400">三方商户号: </span><span className="text-gray-800 font-semibold">{(merchant as Merchant & { thirdPartyMerchantId?: string }).thirdPartyMerchantId || '—'}</span></div>
           </div>
 
-          {/* 核验结果 */}
-          {!result.eligible ? (
-            <>
-              <div className="rounded-lg px-3 py-2 bg-amber-50 border border-amber-200">
-                <div className="flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                  <div className="text-xs flex-1 min-w-0">
-                    <span className="font-semibold text-amber-700">不满足D0结算条件</span>
-                    <ul className="mt-1 space-y-0.5 list-disc list-inside text-gray-600">
-                      {result.blocks.map((b) => (
-                        <li key={b.reason}>{b.reason}</li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              </div>
-              {canForceApply && (
-                <div className="flex items-center justify-between gap-3">
-                  <div className="text-xs text-gray-500">
-                    未达到 90/30 条件时不能直接开通，需要在平台内申请并通过审核。
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowReasonModal(true)}
-                    className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition-all active:scale-[0.97]"
-                  >
-                    申请
-                  </button>
-                </div>
-              )}
-            </>
-          ) : (
-            <div className="rounded-xl p-3 bg-emerald-50 border border-emerald-200 flex items-center gap-2 text-sm text-emerald-700">
-              <CheckCircle2 className="w-5 h-5" /> 已通过开通条件核验，可申请变更D0结算
-            </div>
-          )}
-
-          {/* 国通：人脸识别环节 */}
-          {result.eligible && isGuotong && (
-            <>
-              {/* 曾开通 D0 后关闭、结算人未变更 → 免人脸识别，直接通过 */}
-              {result.faceAutoPassed ? (
-                <div className="rounded-xl p-4 bg-emerald-50/70 border border-emerald-200 space-y-1.5">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-emerald-700">
-                    <ScanFace className="w-5 h-5" /> 人脸识别已通过
-                  </div>
-                  <div className="text-xs text-gray-600 leading-relaxed">
-                    该商户曾开通 D0 后关闭，且结算人未发生变更，无需再次人脸识别。
-                  </div>
-                </div>
-              ) : (
-                <div className="rounded-xl p-4 bg-blue-50/60 border border-blue-200 space-y-3">
-                  <div className="flex items-center gap-2 text-sm font-medium text-blue-700">
-                    <ScanFace className="w-5 h-5" /> 国通通道需完成人脸识别
-                  </div>
-                  {!faceSerial ? (
-                    <button
-                      onClick={handleGetFaceLink}
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-all"
-                    >
-                      <Link2 size={16} /> 获取人脸识别链接
-                    </button>
-                  ) : (
-                    <div className="text-sm space-y-2.5">
-                      <div className="flex items-center gap-3">
-                        <input
-                          readOnly
-                          value={faceUrl || ''}
-                          onFocus={(e) => e.currentTarget.select()}
-                          className="flex-1 min-w-0 border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-700 bg-white outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 transition"
-                        />
-                        <button
-                          onClick={handleCopyFaceLink}
-                          className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
-                            copied
-                              ? 'bg-emerald-600 text-white'
-                              : 'bg-blue-600 text-white hover:bg-blue-700'
-                          }`}
-                        >
-                          {copied ? <Check size={14} /> : <Copy size={14} />}
-                          {copied ? '已复制' : '一键复制'}
-                        </button>
-                        <button
-                          onClick={handleRefreshFaceLink}
-                          title="重新生成人脸识别链接"
-                          className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border border-gray-300 text-gray-700 bg-white hover:bg-gray-50 transition-all"
-                        >
-                          <RefreshCw size={14} /> 刷新链接
-                        </button>
-                      </div>
-                      <div className="text-xs text-gray-500">
-                        流水号：<span className="font-mono text-gray-700">{faceSerial}</span>，请将上方链接发送给商户完成人脸识别。
-                      </div>
-                      {faceFailed ? (
-                        <div className="space-y-1">
-                          <div className="text-rose-600 flex items-center gap-1.5 font-medium">
-                            <AlertCircle className="w-4 h-4" /> 人脸识别不通过
-                          </div>
-                          <div className="text-xs text-gray-600">请点击「刷新链接」后重新让商户进行人脸识别。</div>
-                        </div>
-                      ) : faceDone ? (
-                        <div className="text-emerald-700 flex items-start gap-1.5 font-medium">
-                          <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-                          <span>人脸识别已通过，请在 24 小时内开通 D0，否则需要重新进行人脸识别</span>
-                        </div>
-                      ) : (
-                        <div className="text-blue-600 flex items-center gap-1.5">
-                          <Loader2 size={14} className="animate-spin" /> {checking ? '等待商户完成人脸识别…' : '正在查询识别状态…'}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-            </>
-          )}
-
-          {/* 变更选择（核验不通过时仍展示，但无可选项、无法选择） */}
+          {/* ===== 标签页：结算周期变更 ===== */}
+          {activeTab === 'cycle' && (
+          <>
+          {/* 当前结算周期 + 变更后的结算周期 */}
           <div className="space-y-3">
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-2 text-sm shrink-0">
@@ -348,39 +514,206 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
                 <span className="text-gray-500 shrink-0">变更后的结算周期</span>
                 <div className="w-40 shrink-0">
                   <M3Select
-                    // 核验不通过时输入框留空，但下拉仍保留选项（置灰不可选）
-                    value={result.eligible ? target : ''}
+                    value={target}
                     onChange={(v) => setTarget(v as string)}
-                    options={targetOptions.map((t) => ({
-                      value: t,
-                      label: t,
-                      disabled: !result.eligible,
-                      disabledTip: !result.eligible ? '该商户不满足D0结算条件，暂不可选择' : undefined,
-                    }))}
+                    options={targetOptions.map((t) => ({ value: t, label: t }))}
                     placeholder="请选择"
                     searchable={false}
                   />
                 </div>
               </div>
             </div>
-            {result.eligible && targetOptions.length === 0 && (
+            {targetOptions.length === 0 && (
               <div className="text-xs text-amber-600 flex items-center gap-1">
                 <Info size={14} /> 除当前结算周期外暂无可选项（默认 D0/D1，已去重）
               </div>
             )}
           </div>
+
+          {/* 目标为 D0 时的逐条规则校验（人脸识别项不在清单内展示，改由下方人脸识别专区承载） */}
+          {isTargetD0 && (
+            <div className="rounded-xl border border-gray-200 divide-y divide-gray-100 overflow-hidden">
+              {checklist
+                .filter((it) => it.source !== 'face')
+                .map((it) => (
+                  <div key={it.label} className="flex items-start justify-between gap-3 px-3.5 py-2.5">
+                    <span className="text-xs text-gray-700">
+                      {it.label}
+                      {it.actual && (
+                        <span className="text-gray-400">（{it.actual}）</span>
+                      )}
+                    </span>
+                    {it.pass ? (
+                      <CheckCircle2 size={16} className="text-emerald-500 shrink-0 mt-0.5" />
+                    ) : (
+                      <AlertCircle size={16} className="text-rose-500 shrink-0 mt-0.5" />
+                    )}
+                  </div>
+                ))}
+            </div>
+          )}
+
+          {/* 国通免人脸识别专区（仅国通通道存在人脸识别要求） */}
+          {isGuotong && isTargetD0 && needFace === false && (result.faceAutoPassed || alreadyApplied) && (
+            <div className="rounded-xl p-4 bg-emerald-50/60 border border-emerald-200 space-y-3">
+              <div className="flex items-center gap-2 text-sm font-medium text-emerald-700">
+                <CheckCircle2 className="w-5 h-5" /> 本次开通免人脸识别
+              </div>
+              {alreadyApplied ? (
+                <div className="text-xs text-gray-600 leading-relaxed">
+                  该商户的结算周期变更申请已提交至三方，目前处于审核中，本次再次进入无需重复进行人脸识别。
+                </div>
+              ) : (
+                <div className="text-xs text-gray-600 leading-relaxed">
+                  该商户此前已开通过 D0 后关闭，且结算人信息未发生变更（未发生变更账户类型 / 营业执照法人变更），
+                  其历史人脸识别结果仍然有效，本次重新开通 D0 无需再次进行人脸识别。
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 国通人脸识别区（仅国通通道；需识别且目标为 D0 时全程展示） */}
+          {isGuotong && isTargetD0 && needFace && (
+            <div className="rounded-xl p-4 bg-blue-50/60 border border-blue-200 space-y-3">
+              <div className="flex items-center gap-2 text-sm font-medium text-blue-700">
+                <ScanFace className="w-5 h-5" />
+                {faceExpired
+                  ? '人脸识别结果已失效'
+                  : faceDone
+                  ? '人脸识别已通过，请在24小时内完成D0开通'
+                  : faceFailed
+                  ? '人脸识别不通过，请重新发起识别'
+                  : '国通通道需完成人脸识别'}
+              </div>
+              {faceExpired ? (
+                <div className="text-xs text-gray-600">
+                  已超过 24 小时未完成 D0 开通，本次人脸识别结果已失效，请点击下方「获取人脸识别链接」重新进行人脸识别。
+                </div>
+              ) : buttonMode === 'apply' ? (
+                <div className="text-xs text-gray-600">
+                  待审核通过后，再获取人脸识别链接。
+                </div>
+              ) : !faceSerial || faceFailed ? (
+                <div className="text-xs text-gray-600">
+                  {faceFailed
+                    ? '请点击下方「获取人脸识别链接」，重新发送给商户完成人脸识别。'
+                    : '请点击下方「获取人脸识别链接」，将链接发送给商户完成人脸识别。'}
+                </div>
+              ) : (
+                <div className="text-sm space-y-2.5">
+                  {/* 识别未通过时保留链接操作区，便于重新获取链接 */}
+                  {!faceDone && (
+                    <div className="flex items-center gap-3">
+                      <input
+                        readOnly
+                        value={faceUrl || ''}
+                        onFocus={(e) => e.currentTarget.select()}
+                        className="flex-1 min-w-0 border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-700 bg-white outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 transition"
+                      />
+                      <button
+                        onClick={handleCopyFaceLink}
+                        className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+                          copied ? 'bg-emerald-600 text-white' : 'bg-blue-600 text-white hover:bg-blue-700'
+                        }`}
+                      >
+                        {copied ? <Check size={14} /> : <Copy size={14} />}
+                        {copied ? '已复制' : '一键复制'}
+                      </button>
+                      <button
+                        onClick={handleRefreshFaceLink}
+                        title="重新生成人脸识别链接"
+                        className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border border-gray-300 text-gray-700 bg-white hover:bg-gray-50 transition-all"
+                      >
+                        <RefreshCw size={14} /> 刷新链接
+                      </button>
+                    </div>
+                  )}
+                  {!faceDone && !faceFailed && (
+                    <div className="text-xs text-gray-500">
+                      请将上方链接发送给商户完成人脸识别。
+                    </div>
+                  )}
+                  {faceDone ? (
+                    <FaceCountdown onExpire={() => setFaceExpired(true)} />
+                  ) : (
+                    <div className="text-blue-600 flex items-center gap-1.5">
+                      <Loader2 size={14} className="animate-spin" /> {checking ? '等待商户完成人脸识别…' : '正在查询识别状态…'}
+                    </div>
+                  )}
+                  {/* 90/30 不通过时的提示：放在人脸识别模块下方 */}
+                  {forceableFails.length > 0 && (
+                    <div className="text-xs text-amber-600 pt-1">
+                      未达到 90/30 条件时不能直接开通，需要在平台内申请并通过审核，待审核通过后再获取人脸识别链接。
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+          </>
+          )}
+
+          {/* ===== 标签页：费率变更 ===== */}
+          {activeTab === 'fee' && (
+              <div className="space-y-4">
+                <div className="space-y-2.5">
+                  {FEE_FIELDS.map((f) => (
+                    <div key={f.key} className="flex items-center gap-3">
+                      <label className="text-xs text-gray-600 w-52 shrink-0 text-right">{f.label}：</label>
+                      <div className="flex-1 min-w-0 relative">
+                        <input
+                          value={feeForm[f.key] ?? ''}
+                          onChange={(e) => updateFee(f.key, e.target.value)}
+                          placeholder={f.unit === '元' ? '20元' : ''}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs text-gray-700 outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+                        />
+                        {f.unit === '%' && (
+                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">%</span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+          )}
         </div>
 
         {/* 底部按钮 */}
         <div className="px-7 py-3 border-t border-gray-100 flex justify-end gap-3">
           <button onClick={onClose} className="px-6 py-2 rounded-full border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-semibold transition-all shadow-sm">取消</button>
-          <button
-            onClick={handleSubmit}
-            disabled={!canSubmit || submitting}
-            className="px-6 py-2.5 rounded-full bg-blue-500 hover:bg-blue-600 text-white text-sm font-semibold shadow-md shadow-blue-600/25 transition-all active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            {submitting ? '发送中…' : '确定'}
-          </button>
+          {activeTab === 'fee' ? (
+            // 费率变更：对比变更前后费率并写入商户资料变更记录表
+            <button
+              onClick={handleFeeSubmit}
+              className="px-6 py-2.5 rounded-full bg-blue-500 hover:bg-blue-600 text-white text-sm font-semibold shadow-md shadow-blue-600/25 transition-all active:scale-[0.97]"
+            >
+              确定
+            </button>
+          ) : buttonMode === 'apply' ? (
+            <button
+              onClick={() => setShowReasonModal(true)}
+              disabled={!canForceApply}
+              className="px-6 py-2.5 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold shadow-md shadow-amber-600/25 transition-all active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              申请
+            </button>
+          ) : buttonMode === 'face' ? (
+            <button
+              onClick={handleGetFaceLink}
+              disabled={!!faceSerial && !faceFailed && !faceExpired}
+              className="px-6 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-md shadow-blue-600/25 transition-all active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
+            >
+              <Link2 size={16} /> 获取人脸识别链接
+            </button>
+          ) : (
+            <button
+              onClick={handleSubmit}
+              disabled={!canSubmit || submitting}
+              className="px-6 py-2.5 rounded-full bg-blue-500 hover:bg-blue-600 text-white text-sm font-semibold shadow-md shadow-blue-600/25 transition-all active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {submitting ? '发送中…' : '确定'}
+            </button>
+          )}
         </div>
       </div>
 
@@ -402,8 +735,8 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
                 该商户不满足以下平台条件，填写申请原因后将提交至更高权限角色审核：
               </div>
               <ul className="list-disc list-inside text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 space-y-1">
-                {forceableBlocks.map((b) => (
-                  <li key={b.reason}>{b.reason}</li>
+                {forceableFails.map((it) => (
+                  <li key={it.label}>{it.reason}</li>
                 ))}
               </ul>
               <div>
@@ -414,14 +747,14 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
                   value={applyReason}
                   onChange={(e) => { setApplyReason(e.target.value); if (e.target.value.trim()) setReasonError(false); }}
                   rows={4}
-                  placeholder="请填写申请变更D0的原因"
+                  placeholder="请填写申请变更D0的原因（至少 5 个字）"
                   className={`w-full px-3.5 py-2.5 border rounded-xl text-sm outline-none transition-all resize-none ${
                     reasonError
                       ? 'border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20'
                       : 'border-gray-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20'
                   }`}
                 />
-                {reasonError && <div className="mt-1 text-xs text-rose-500">请填写申请原因</div>}
+                {reasonError && <div className="mt-1 text-xs text-rose-500">申请原因至少填写 5 个字</div>}
               </div>
             </div>
             <div className="px-7 py-5 border-t border-gray-100 flex justify-end gap-3">

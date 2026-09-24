@@ -26,21 +26,26 @@ document.addEventListener(
   true,
 );
 
-// [DEBUG-RESET] 还原演示数据：仅清空一次（用 localStorage 标记，跨标签页共享），
-// 避免页面间跳转、刷新或新开标签页时丢失刚产生的申请记录。
-// 如需重新生成干净数据，可在控制台执行 localStorage.removeItem('dxcl_debug_reset_done') 后刷新。
-// 注意：此为调试用途，正式环境请移除本段。
-try {
-  if (!localStorage.getItem('dxcl_debug_reset_done')) {
+// [DEMO-RESET] 演示数据重置：不再随页面加载自动执行，避免真实操作记录
+// （商户费率变更、结算周期变更申请、资料变更记录等）被意外清空。
+// 仅在用户主动「还原演示数据」时调用：可在控制台执行 window.__resetDemoData() 后刷新。
+declare global {
+  interface Window {
+    __resetDemoData?: () => void;
+  }
+}
+window.__resetDemoData = () => {
+  try {
     localStorage.removeItem('dxcl_merchant_edit_overrides');
     localStorage.removeItem('dxcl_merchant_status_update_records');
     localStorage.removeItem('dxcl_merchant_seed_version');
     localStorage.removeItem('dxcl_settlement_change_applications');
-    localStorage.setItem('dxcl_debug_reset_done', '1');
+    // eslint-disable-next-line no-console
+    console.log('[DEMO-RESET] 演示数据已清空，请刷新页面生效。');
+  } catch {
+    /* 忽略隐私模式等场景下 localStorage 不可用 */
   }
-} catch {
-  /* 忽略隐私模式等场景下 localStorage 不可用 */
-}
+};
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -120,9 +120,9 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
     [blocked, blockedPage, blockedPageSize],
   );
 
-  /** 已填写申请原因的强制申请商户（未填写理由的不提交变更） */
+  /** 已填写有效申请原因（≥5 字）的强制申请商户（未达标的不提交变更） */
   const forceApplyReady = useMemo(
-    () => blocked.filter((r) => r.forceable && (forceApply[r.merchant.id] || '').trim().length > 0),
+    () => blocked.filter((r) => r.forceable && (forceApply[r.merchant.id] || '').trim().length >= 5),
     [blocked, forceApply],
   );
 
@@ -264,8 +264,8 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
                     <tbody>
                       {pagedBlocked.map((r, i) => {
                         const applied = r.merchant.id in forceApply;
-                        // 仅当填写了申请原因时，该行底色才填充绿色
-                        const reasonFilled = (forceApply[r.merchant.id] || '').trim().length > 0;
+                        // 仅当申请原因填写有效（≥5 字）时，该行底色才填充绿色
+                        const reasonFilled = (forceApply[r.merchant.id] || '').trim().length >= 5;
                         return (
                           <tr
                             key={i}
@@ -289,7 +289,7 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
                                     setForceApply((prev) => ({ ...prev, [r.merchant.id]: e.target.value }))
                                   }
                                   rows={2}
-                                  placeholder="请填写申请原因（填写后该商户将一并提交变更）"
+                                  placeholder="请填写申请原因（至少 5 字，填写后该商户将一并提交变更）"
                                   className="mt-2 w-full px-2.5 py-1.5 border border-emerald-300 rounded-lg text-xs text-gray-700 bg-white outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition resize-none"
                                 />
                               )}
