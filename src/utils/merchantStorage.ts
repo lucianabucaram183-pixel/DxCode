@@ -53,7 +53,7 @@ export interface StatusUpdateRecord {
   updatedTime?: string;
 }
 
-const STATUS_RECORDS_KEY = 'dxcl_merchant_status_update_records';
+const STATUS_RECORDS_KEY = 'dxcl_merchant_status_update_records_v2';
 const MERCHANT_OVERRIDES_KEY = 'dxcl_merchant_edit_overrides';
 const SETTLEMENT_APPLICATIONS_KEY = 'dxcl_settlement_change_applications';
 
@@ -302,6 +302,15 @@ export function seedStatusUpdateRecords(records: StatusUpdateRecord[]): void {
     localStorage.setItem(STATUS_RECORDS_KEY, JSON.stringify([...existing, ...missing].slice(0, 500)));
   } catch (e) {
     console.error('Failed to seed status update records to localStorage', e);
+  }
+}
+
+/** 清空所有商户资料变更记录（用于种子版本升级时彻底重建演示数据） */
+export function clearStatusUpdateRecords(): void {
+  try {
+    localStorage.removeItem(STATUS_RECORDS_KEY);
+  } catch (e) {
+    console.error('Failed to clear status update records from localStorage', e);
   }
 }
 

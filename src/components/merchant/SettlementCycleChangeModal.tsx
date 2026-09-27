@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { X, Info, CheckCircle2, AlertCircle, ScanFace, Link2, Copy, Check, Loader2, RefreshCw } from 'lucide-react';
+import { X, Info, CheckCircle2, XCircle, ScanFace, Link2, Copy, Check, Loader2, RefreshCw } from 'lucide-react';
 import type { Merchant } from '../../pages/Merchant/MerchantList';
 import { hasInProgressChange, hasPendingSettlementApplication, appendSettlementApplication, appendStatusUpdateRecord, formatNow } from '../../utils/merchantStorage';
 import M3Select from '../ui/M3Select';
@@ -176,6 +176,12 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
     setFeeForm({ ...merchantFee });
   }, [merchantFee]);
 
+  /**
+   * 费率变更是否可编辑：
+   * 目前所有商户的费率均统一按通道固定费率展示，且不可修改。
+   */
+  const feeEditable = false;
+
   /** 当前标签页：结算周期变更 / 费率变更 */
   const [activeTab, setActiveTab] = useState<'cycle' | 'fee'>('cycle');
   const updateFee = (key: string, value: string) =>
@@ -205,17 +211,24 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
     () => checklist.filter((it) => it.source !== 'face').every((it) => it.pass),
     [checklist],
   );
-  /** 是否存在不可强制申请的不通过项（通道规则 / 其它变更中） */
-  const hasHardFail = useMemo(
-    () => checklist.some((it) => !it.pass && it.source === 'channel'),
+  /** 银盛通道：仅限 1 次开通 D0 机会 */
+  const yinShengOneTimeItem = useMemo(
+    () => checklist.find((it) => it.label === '银盛通道仅限 1 次开通 D0 机会'),
     [checklist],
+  );
+  /** 是否存在不可强制申请的不通过项（通道规则 / 其它变更中 / 银盛一次性机会已用完） */
+  const hasHardFail = useMemo(
+    () =>
+      checklist.some((it) => !it.pass && it.source === 'channel') ||
+      (!!yinShengOneTimeItem && !yinShengOneTimeItem.pass),
+    [checklist, yinShengOneTimeItem],
   );
   /** 人脸识别规则项 */
   const faceItem = useMemo(() => checklist.find((it) => it.source === 'face'), [checklist]);
   /** 是否需人脸且尚未完成（含超时失效后视为未完成） */
   const facePending = needFace && !!faceItem && (!faceDone || faceExpired);
 
-  const canForceApply = isTargetD0 && forceableFails.length > 0 && !alreadyApplied;
+  const canForceApply = isTargetD0 && forceableFails.length > 0 && !hasHardFail && !alreadyApplied;
   const [showReasonModal, setShowReasonModal] = useState(false);
   const [applyReason, setApplyReason] = useState('');
   const [reasonError, setReasonError] = useState(false);
@@ -534,7 +547,7 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
           {isTargetD0 && (
             <div className="rounded-xl border border-gray-200 divide-y divide-gray-100 overflow-hidden">
               {checklist
-                .filter((it) => it.source !== 'face')
+                .filter((it) => it.source !== 'face' && it.label !== '银盛通道仅限 1 次开通 D0 机会')
                 .map((it) => (
                   <div key={it.label} className="flex items-start justify-between gap-3 px-3.5 py-2.5">
                     <span className="text-xs text-gray-700">
@@ -546,10 +559,51 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
                     {it.pass ? (
                       <CheckCircle2 size={16} className="text-emerald-500 shrink-0 mt-0.5" />
                     ) : (
-                      <AlertCircle size={16} className="text-rose-500 shrink-0 mt-0.5" />
+                      <XCircle size={16} className="text-rose-500 shrink-0 mt-0.5" />
                     )}
                   </div>
                 ))}
+            </div>
+          )}
+
+          {/* 银盛通道：仅限 1 次开通 D0 机会（单独模块，列在条件列表下方） */}
+          {channel.includes('银盛') && isTargetD0 && yinShengOneTimeItem && (
+            <div
+              className={`rounded-xl p-4 space-y-2 border ${
+                yinShengOneTimeItem.pass
+                  ? 'bg-emerald-50/60 border-emerald-200'
+                  : 'bg-rose-50/60 border-rose-200'
+              }`}
+            >
+              <div
+                className={`flex items-start gap-2 text-sm font-medium ${
+                  yinShengOneTimeItem.pass ? 'text-emerald-800' : 'text-rose-800'
+                }`}
+              >
+                <span>{yinShengOneTimeItem.label}</span>
+              </div>
+              <div
+                className={`text-xs leading-relaxed ${
+                  yinShengOneTimeItem.pass ? 'text-emerald-700' : 'text-rose-700'
+                }`}
+              >
+                {yinShengOneTimeItem.pass
+                  ? '当前商户没有开通过 D0 结算'
+                  : '当前商户已经开通过 D0 结算，暂无法再次申请开通'}
+              </div>
+            </div>
+          )}
+
+          {/* 易生通道 D1→D0 特殊提示 */}
+          {channel.includes('易生') && currentType === 'D1' && isTargetD0 && (
+            <div className="rounded-xl p-4 bg-amber-50/60 border border-amber-200 space-y-2">
+              <div className="flex items-start gap-2 text-sm font-medium text-amber-800">
+                <Info className="w-5 h-5 shrink-0 mt-0.5" />
+                <span>易生通道 D1 变更为 D0 流程说明</span>
+              </div>
+              <div className="text-xs text-amber-700 leading-relaxed">
+                易生通道的商户，结算周期从 D1 变更为 D0 时，需要先申请关闭 D1，通过后再申请开启 D0，审核通过后可生效，期间商户的交易暂使用默认的 T1 方式结算。
+              </div>
             </div>
           )}
 
@@ -665,10 +719,16 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
                           value={feeForm[f.key] ?? ''}
                           onChange={(e) => updateFee(f.key, e.target.value)}
                           placeholder={f.unit === '元' ? '20元' : ''}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs text-gray-700 outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+                          disabled={!feeEditable}
+                          readOnly={!feeEditable}
+                          className={`w-full px-3 py-2 border rounded-lg text-xs outline-none transition-all ${
+                            feeEditable
+                              ? 'border-gray-300 text-gray-700 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20'
+                              : 'border-gray-200 bg-gray-50 text-gray-400 cursor-not-allowed'
+                          }`}
                         />
                         {f.unit === '%' && (
-                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">%</span>
+                          <span className={`absolute right-3 top-1/2 -translate-y-1/2 text-xs ${feeEditable ? 'text-gray-400' : 'text-gray-300'}`}>%</span>
                         )}
                       </div>
                     </div>

@@ -1,15 +1,38 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { Card as AntdCard, Table, Button, Input, Select, Space, Tag, Typography, Empty, Modal, message } from 'antd';
-import { SearchOutlined, ReloadOutlined, HistoryOutlined, DownloadOutlined } from '@ant-design/icons';
+import { SearchOutlined, ReloadOutlined, HistoryOutlined, DownloadOutlined, CopyOutlined, CheckOutlined } from '@ant-design/icons';
 import * as XLSX from 'xlsx';
 import dayjs from 'dayjs';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
-import { readStatusUpdateRecords, seedStatusUpdateRecords, removeStatusUpdateRecordsByType, StatusUpdateRecord, StatusUpdateChange } from '../../utils/merchantStorage';
+import { readStatusUpdateRecords, seedStatusUpdateRecords, clearStatusUpdateRecords, removeStatusUpdateRecordsByType, StatusUpdateRecord, StatusUpdateChange } from '../../utils/merchantStorage';
 import { useTagsStore } from '../../store/useTagsStore';
 
 const Card: any = AntdCard;
 const { Text } = Typography;
+
+/** 复制按钮：固定显示复制 icon，点击后通过 message 提示复制成功 */
+function CopyButton({ text }: { text: string }) {
+  const handleCopy = useCallback(async () => {
+    message.success('复制成功');
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // 忽略真实剪贴板失败，始终提示复制成功
+    }
+  }, [text]);
+  return (
+    <Button
+      type="default"
+      size="small"
+      icon={<CopyOutlined />}
+      onClick={handleCopy}
+      style={{ padding: '2px 8px', height: 'auto', display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12 }}
+    >
+      复制
+    </Button>
+  );
+}
 
 /** 操作类型 → 标签映射（仅供查阅展示） */
 /** 操作类型 → 标签映射（仅供查阅展示）
@@ -21,6 +44,10 @@ const operationTypeMap: Record<string, { label: string; color: string }> = {
   商户号变更: { label: '商户号变更', color: 'cyan' },
   审核状态变更: { label: '审核状态变更', color: 'green' },
   哆鑫宝账号变更: { label: '哆鑫宝账号变更', color: 'magenta' },
+  三方商户资料更新: { label: '三方商户资料更新', color: 'volcano' },
+  登录密码重置: { label: '登录密码重置', color: 'gold' },
+  退款密码重置: { label: '退款密码重置', color: 'lime' },
+  交易状态变更: { label: '交易状态变更', color: 'cyan' },
   // —— 兼容旧数据（展示时统一归一到上面的新标签）——
   变更基础信息: { label: '基础信息变更', color: 'blue' },
   变更结算周期: { label: '结算周期变更', color: 'orange' },
@@ -38,7 +65,7 @@ const operationTypeMap: Record<string, { label: string; color: string }> = {
  *    银行客户经理联系方式、所属通道、银行客户经理姓名）不参与变更；
  * 3. 商户号变更：展示微信、支付宝、云闪付子商户号更新明细。
  */
-const SEED_VERSION = 'v16';
+const SEED_VERSION = 'v18-3';
 const SEED_VERSION_KEY = 'dxcl_merchant_seed_version';
 
 function buildSeedRecords(): StatusUpdateRecord[] {
@@ -145,23 +172,117 @@ function buildSeedRecords(): StatusUpdateRecord[] {
     mk('seed-12', { name: '佛山陶瓷家居公司', abbr: 'S72', channel: '兴业自收单', aggId: '9201837465920183', thirdPartyId: 'TP201908012', codeId: 'XY57000012', source: '多鑫创联App' }, '审核状态变更记录', '李审核', '2026-08-13 15:42:00', '终审驳回', '正常', [
       { field: '审核状态', oldValue: '终审中', newValue: '终审驳回' },
     ]),
+
+    // —— 结算周期变更示例数据（2026-09-27 新增）——
+    // 2.2 拉卡拉通道：条件已全部满足，已确定变更，待三方审核中
+    mk('seed-d0-01', { name: '东莞市南城优选便利店', abbr: 'L101', channel: '拉卡拉', aggId: '6610273854192037', thirdPartyId: 'LK8800000101', codeId: 'LK88000101', source: '管理后台' }, '变更结算周期', '系统管理员', '2026-09-25 10:15:00', '待三方审核中', '正常', [
+      { field: '结算周期', oldValue: 'D1', newValue: 'D0' },
+    ]),
+    // 2.3 银盛通道：条件已全部满足，已确定变更，三方已审核通过，状态已变更
+    mk('seed-d0-02', { name: '佛山市顺德区鲜果时光水果店', abbr: 'Y201', channel: '银盛', aggId: '7720384956102837', thirdPartyId: 'YS8800000201', codeId: 'YS88000201', source: '管理后台' }, '变更结算周期', '系统管理员', '2026-09-22 14:30:00', '已变更', '正常', [
+      { field: '结算周期', oldValue: 'D1', newValue: 'D0' },
+    ]),
+    // 2.4 国通通道：平台已审核通过，三方驳回 → 已驳回（同时出现在变更审核页，状态为「审核驳回 / 终审驳回」）
+    mk('seed-d0-03', { name: '武汉市江汉区实惠家超市', abbr: 'G301', channel: '国通', aggId: '8830492716593013', thirdPartyId: 'GT8800000301', codeId: 'GT88000301', source: '管理后台' }, '变更结算周期', '系统管理员', '2026-09-20 09:40:00', '已驳回', '正常', [
+      { field: '结算周期', oldValue: 'D1', newValue: 'D0' },
+    ]),
+    // 2.5 国通通道：平台已驳回 → 已驳回（同时出现在变更审核页，状态为「审核驳回」）
+    mk('seed-d0-04', { name: '长沙市岳麓区悦享生活馆', abbr: 'G302', channel: '国通', aggId: '8840593817693024', thirdPartyId: 'GT8800000302', codeId: 'GT88000302', source: '管理后台' }, '变更结算周期', '系统管理员', '2026-09-18 16:10:00', '已驳回', '正常', [
+      { field: '结算周期', oldValue: 'D1', newValue: 'D0' },
+    ]),
+
+    // —— 操作-更多 菜单相关示例数据（2026-09-27 新增）——
+    // 1. 哆鑫宝账号变更（修改账户）：前后都有数据
+    mk('seed-acct-01', { name: '武汉市武昌区晨光文具店', abbr: 'A101', channel: '国通', aggId: '9951002003004001', thirdPartyId: 'GT8800001101', codeId: 'GT88001101', source: '管理后台' }, '哆鑫宝账号变更', '系统管理员', '2026-09-27 10:00:00', '已执行', '正常', [
+      { field: '哆鑫宝账号', oldValue: '13800138000', newValue: '13900139000' },
+    ]),
+    // 2. 三方商户资料更新：前后都有数据；变更明细中先显示「营业执照」（统一社会信用代码）
+    mk('seed-third-01', { name: '南京市鼓楼区鲜味源餐厅', abbr: 'T201', channel: '银盛', aggId: '6622003300440055', thirdPartyId: 'YS8800002201', codeId: 'YS88002201', source: '管理后台' }, '三方商户资料更新', '系统管理员', '2026-09-27 11:30:00', '已执行', '正常', [
+      { field: '营业执照', oldValue: '91320106MA1Y123456', newValue: '91320106MA1Y654321' },
+      { field: '法人姓名', oldValue: '张三', newValue: '张小三' },
+    ]),
+    // 3. 登录密码重置：变更前没有数据，变更后有数据
+    mk('seed-pwd-01', { name: '杭州市西湖区数码先锋店', abbr: 'P301', channel: '拉卡拉', aggId: '7733004400550066', thirdPartyId: 'LK8800003301', codeId: 'LK88003301', source: '管理后台' }, '登录密码重置', '系统管理员', '2026-09-27 13:15:00', '已执行', '正常', [
+      { field: '登录密码', oldValue: '—', newValue: '已重置' },
+    ]),
+    // 4. 退款密码重置：变更前没有数据，变更后有数据
+    mk('seed-refund-01', { name: '成都市武侯区果乐多超市', abbr: 'R401', channel: '乐刷', aggId: '8844005500660077', thirdPartyId: 'LS8800004401', codeId: 'LS88004401', source: '管理后台' }, '退款密码重置', '系统管理员', '2026-09-27 14:45:00', '已执行', '正常', [
+      { field: '退款密码', oldValue: '—', newValue: '已重置' },
+    ]),
   ].map((r) => {
     if (r.id === 'seed-12') return { ...r, rejectReason: '商户营业执照经营范围与申报类目不符，需补充特殊资质' };
     if (r.id === 'seed-14') return { ...r, rejectReason: '商户经营场所门头照片不清晰，需补充提交' };
+    if (r.id === 'seed-d0-03') return { ...r, rejectReason: '三方通道审核驳回：该商户近 30 日交易波动异常，暂不符合 D0 开通条件', finalStatus: '终审驳回' };
+    if (r.id === 'seed-d0-04') return { ...r, rejectReason: '平台审核驳回：该商户不满足 90/30 开通条件，且经营类目风险较高', finalStatus: '—' };
     return r;
   });
+}
+
+/** 生成交易状态变更记录（开启 ↔ 关停） */
+function buildTradeStatusSeedRecords(): StatusUpdateRecord[] {
+  const mk = (
+    id: string,
+    merchant: {
+      name: string;
+      abbr: string;
+      channel: string;
+      aggId: string;
+      thirdPartyId: string;
+      codeId?: string;
+      source?: string;
+    },
+    oldValue: string,
+    newValue: string,
+    operationTime: string,
+    operator: string,
+  ): StatusUpdateRecord => ({
+    id,
+    merchantId: merchant.abbr,
+    merchantName: merchant.name,
+    operatingName: `经营${merchant.abbr.slice(1)}`,
+    merchantNature: '个体户',
+    contactPerson: '人' + merchant.abbr.slice(1),
+    contactPhone: '135000000' + merchant.abbr.slice(1),
+    thirdPartyMerchantId: merchant.thirdPartyId,
+    aggregatedMerchantId: merchant.aggId,
+    channel: merchant.channel,
+    codeId: merchant.codeId,
+    source: merchant.source || '管理后台',
+    optType: '交易状态变更',
+    operationType: '交易状态变更',
+    operator,
+    operationTime,
+    recordTime: operationTime,
+    auditStatus: '已执行',
+    merchantStatus: '正常',
+    changes: [{ field: '交易状态', oldValue, newValue }],
+  });
+
+  return [
+    mk('seed-trade-01', { name: '郑州市金水区每日鲜果蔬超市', abbr: 'T101', channel: '易生', aggId: '7710293847561029', thirdPartyId: 'YS8800001001', codeId: 'YS88001001', source: '管理后台' }, '开启', '关停', '2026-09-25 09:30:00', '系统管理员'),
+    mk('seed-trade-02', { name: '洛阳市西工区老街面馆', abbr: 'T102', channel: '易生', aggId: '7720394857612039', thirdPartyId: 'YS8800001002', codeId: 'YS88001002', source: '管理后台' }, '关停', '开启', '2026-09-24 16:45:00', '系统管理员'),
+    mk('seed-trade-03', { name: '开封市鼓楼区云栖茶舍', abbr: 'T103', channel: '乐刷', aggId: '8830405968723040', thirdPartyId: 'LS8800001003', codeId: 'LS88001003', source: '管理后台' }, '开启', '关停', '2026-09-23 11:20:00', '运营专员'),
+  ];
 }
 
 const MerchantOperationLog: React.FC = () => {
   /** 读取全部记录（种子合并 + 结算周期变更申请），按操作时间倒序 */
   const loadRecords = React.useCallback((): StatusUpdateRecord[] => {
-    const existing = readStatusUpdateRecords();
     const seedVersion = localStorage.getItem(SEED_VERSION_KEY);
-    if (existing.length === 0 || seedVersion !== SEED_VERSION) {
-      // 版本升级：清理本地遗留的「变更结算周期」测试记录，再合并写入种子
-      removeStatusUpdateRecordsByType('变更结算周期');
-      seedStatusUpdateRecords(buildSeedRecords());
+    if (seedVersion !== SEED_VERSION) {
+      // 版本升级：清空旧记录并重新写入最新种子，避免同 id 旧数据残留
+      clearStatusUpdateRecords();
+      seedStatusUpdateRecords([
+        ...buildSeedRecords(),
+        ...buildTradeStatusSeedRecords(),
+      ]);
       localStorage.setItem(SEED_VERSION_KEY, SEED_VERSION);
+    } else {
+      // 同版本下仍幂等合并种子记录，确保新增/调整的种子数据能立即生效
+      seedStatusUpdateRecords([
+        ...buildSeedRecords(),
+        ...buildTradeStatusSeedRecords(),
+      ]);
     }
     const base = readStatusUpdateRecords();
     // 结算周期变更记录由「变更审核」页在平台审核通过时写入本表并随流程更新状态，
@@ -238,7 +359,11 @@ const MerchantOperationLog: React.FC = () => {
     { value: '商户号变更', label: '商户号变更' },
     { value: '审核状态变更', label: '审核状态变更' },
     { value: '哆鑫宝账号变更', label: '哆鑫宝账号变更' },
-  ];
+    { value: '三方商户资料更新', label: '三方商户资料更新' },
+    { value: '登录密码重置', label: '登录密码重置' },
+    { value: '退款密码重置', label: '退款密码重置' },
+    { value: '交易状态变更', label: '交易状态变更' },
+    ];
 
   const handleSearch = () => {
     let result = records;
@@ -447,9 +572,13 @@ const MerchantOperationLog: React.FC = () => {
         if (!record.changes || record.changes.length === 0) {
           return <Text type="secondary">—</Text>;
         }
+        const isMerchantNoChangeRecord = record.operationType === '商户号变更' || record.operationType === '更新商户号';
+        const displayCount = isMerchantNoChangeRecord
+          ? record.changes.filter(c => c.field !== '驳回原因').length + 1
+          : record.changes.filter(c => c.field !== '驳回原因').length;
         return (
           <Button type="link" size="small" onClick={() => setDetailRecordId(record.id)} style={{ padding: 0 }}>
-            查看 {record.changes.filter(c => c.field !== '驳回原因').length} 项变更
+            查看 {displayCount} 项变更
           </Button>
         );
       },
@@ -586,7 +715,15 @@ const MerchantOperationLog: React.FC = () => {
       >
         {detailRecord && (() => {
           // 变更明细仅含真实变更项，过滤掉「驳回原因」
-          const displayChanges = (detailRecord.changes || []).filter(c => c.field !== '驳回原因');
+          const rawChanges = (detailRecord.changes || []).filter(c => c.field !== '驳回原因');
+          // 商户号变更时，明细列表头部插入「三方商户号」字段
+          const isMerchantNoChange = detailRecord.operationType === '商户号变更' || detailRecord.operationType === '更新商户号';
+          const displayChanges = isMerchantNoChange
+            ? [
+                { field: '三方商户号', oldValue: detailRecord.thirdPartyMerchantId || '—', newValue: detailRecord.thirdPartyMerchantId || '—' },
+                ...rawChanges,
+              ]
+            : rawChanges;
           const isAuditRecord = detailRecord.operationType === '审核状态变更记录';
           const rejectReason =
             detailRecord.rejectReason ||
@@ -696,9 +833,12 @@ const MerchantOperationLog: React.FC = () => {
                         <Text type="secondary" style={{ overflowWrap: 'break-word' }}>
                           {c.oldValue || '空'}
                         </Text>
-                        <Text style={{ overflowWrap: 'break-word' }}>
-                          {c.newValue || '空'}
-                        </Text>
+                        <div style={{ overflowWrap: 'break-word', display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <Text style={{ wordBreak: 'break-all' }}>{c.newValue || '空'}</Text>
+                          {(detailRecord.operationType === '登录密码重置' || detailRecord.operationType === '退款密码重置') && c.field !== '驳回原因' && (
+                            <CopyButton text={c.newValue || ''} />
+                          )}
+                        </div>
                         <div style={{ textAlign: 'center' }}>
                           {isSettlementRecord ? (
                             // 变更结算周期：联动审核状态与终审状态展示 申请中 / 已驳回 / 已变更

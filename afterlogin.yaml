@@ -1,0 +1,376 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e57]:
+    - complementary [ref=e58]:
+      - generic [ref=e59]: 多鑫创联管理系统
+      - navigation [ref=e62]:
+        - link "首页" [ref=e63] [cursor=pointer]:
+          - /url: /
+        - button "组织架构管理" [ref=e69] [cursor=pointer]
+        - button "银行活动管理" [ref=e79] [cursor=pointer]
+        - button "审核管理" [ref=e87] [cursor=pointer]
+        - button "商户管理" [ref=e97] [cursor=pointer]
+        - button "数据分析" [ref=e108] [cursor=pointer]
+        - button "运维管理" [ref=e116] [cursor=pointer]
+        - button "智慧经营管理" [ref=e124] [cursor=pointer]
+        - button "库存管理" [ref=e133] [cursor=pointer]
+        - button "经营服务" [ref=e149] [cursor=pointer]
+        - button "增值服务" [ref=e159] [cursor=pointer]
+        - button "财务管理" [ref=e168] [cursor=pointer]
+        - link "通道管理" [ref=e176] [cursor=pointer]:
+          - /url: /channel
+        - button "风控管理" [ref=e184] [cursor=pointer]
+        - button "内容投放管理" [ref=e192] [cursor=pointer]
+        - button "系统管理" [ref=e202] [cursor=pointer]
+    - generic [ref=e210]:
+      - banner [ref=e211]:
+        - generic [ref=e212]:
+          - button [ref=e213]
+          - generic [ref=e215]: 首页
+        - generic [ref=e217]:
+          - generic [ref=e218]:
+            - generic [ref=e223] [cursor=pointer]:
+              - paragraph [ref=e224]: 系统公告
+              - paragraph [ref=e225]: 关于5月结算周期调整...
+            - generic [ref=e230] [cursor=pointer]:
+              - paragraph [ref=e231]: 业务通知
+              - paragraph [ref=e232]: 3 条新通知
+          - generic [ref=e233]:
+            - button "切换至深色模式" [ref=e234]
+            - button "切换系统主题色" [ref=e238]
+          - button [ref=e246]
+          - generic [ref=e251]: admin
+          - button "退出" [ref=e257]
+      - generic [ref=e262]: 首页
+      - main [ref=e265]:
+        - generic [ref=e267]:
+          - generic [ref=e268]:
+            - heading "数据总览" [level=2] [ref=e269]
+            - generic [ref=e271]:
+              - generic [ref=e272]:
+                - generic [ref=e277]:
+                  - generic [ref=e278]:
+                    - generic [ref=e279]: "较昨日:"
+                    - generic [ref=e280]: ↑ 12.5%
+                  - generic [ref=e281]:
+                    - generic [ref=e282]: "较上周:"
+                    - generic [ref=e283]: ↓ 5.2%
+                - paragraph [ref=e284]: 今日交易金额
+                - generic [ref=e285]: ¥ 1,280,455.00
+                - generic [ref=e287]:
+                  - generic [ref=e288]:
+                    - paragraph [ref=e289]: 本月交易金额
+                    - paragraph [ref=e290]: ¥ 2,345w
+                  - generic [ref=e291]:
+                    - generic [ref=e292]:
+                      - generic [ref=e293]: "较上月:"
+                      - generic [ref=e294]: ↑ 8.3%
+                    - generic [ref=e295]:
+                      - generic [ref=e296]: "较去年:"
+                      - generic [ref=e297]: ↑ 15.2%
+              - generic [ref=e298]:
+                - generic [ref=e304]:
+                  - generic [ref=e305]:
+                    - generic [ref=e306]: "较昨日:"
+                    - generic [ref=e307]: ↑ 8.1%
+                  - generic [ref=e308]:
+                    - generic [ref=e309]: "较上周:"
+                    - generic [ref=e310]: ↑ 2.3%
+                - paragraph [ref=e311]: 今日交易笔数
+                - generic [ref=e312]:
+                  - generic [ref=e313]: 42,560
+                  - generic [ref=e314]: 笔
+                - generic [ref=e315]:
+                  - generic [ref=e316]:
+                    - paragraph [ref=e317]: 本月交易笔数
+                    - paragraph [ref=e318]: 150.2w
+                  - generic [ref=e319]:
+                    - generic [ref=e320]:
+                      - generic [ref=e321]: "较上月:"
+                      - generic [ref=e322]: ↑ 12.3%
+                    - generic [ref=e323]:
+                      - generic [ref=e324]: "较去年:"
+                      - generic [ref=e325]: ↑ 20.1%
+              - generic [ref=e326]:
+                - generic [ref=e327]: HOT
+                - paragraph [ref=e335]: 今日新增商户
+                - generic [ref=e336]:
+                  - generic [ref=e337]: "128"
+                  - generic [ref=e338]: 户
+                - generic [ref=e339]:
+                  - generic [ref=e340]:
+                    - paragraph [ref=e341]: 本月新增商户
+                    - paragraph [ref=e342]: 3,450
+                  - generic [ref=e343]: +115 /日
+              - generic [ref=e344]:
+                - paragraph [ref=e352]: 效率指标
+                - generic [ref=e353]:
+                  - generic [ref=e354]:
+                    - generic [ref=e355]:
+                      - paragraph [ref=e356]: 本日笔均
+                      - paragraph [ref=e357]: ¥30.08
+                    - generic [ref=e358]:
+                      - paragraph [ref=e359]: 本月笔均
+                      - paragraph [ref=e360]: ¥28.45
+                  - generic [ref=e361]:
+                    - generic [ref=e362]:
+                      - paragraph [ref=e363]: 本日户均
+                      - paragraph [ref=e364]: ¥1.0w
+                    - generic [ref=e365]:
+                      - paragraph [ref=e366]: 本月户均
+                      - paragraph [ref=e367]: ¥25.2w
+                  - generic [ref=e369]:
+                    - generic [ref=e370]: 商户活跃度 (本日/本月)
+                    - generic [ref=e371]: 78.5% / 82.1%
+          - generic [ref=e377]:
+            - generic [ref=e378]:
+              - heading "平台任务完成度" [level=2] [ref=e379]
+              - generic [ref=e381]:
+                - combobox [ref=e382]:
+                  - option "月份" [selected]
+                  - option "季度"
+                  - option "本年"
+                - combobox [ref=e383]:
+                  - option "1月"
+                  - option "2月"
+                  - option "3月"
+                  - option "4月"
+                  - option "5月" [selected]
+            - generic [ref=e384]:
+              - generic [ref=e385]:
+                - paragraph [ref=e386]: 新增商户数
+                - generic [ref=e387]:
+                  - application [ref=e390]
+                  - generic [ref=e391]:
+                    - generic [ref=e392]: 75%
+                    - generic [ref=e393]: 进度
+                - generic [ref=e394]:
+                  - generic [ref=e395]:
+                    - paragraph [ref=e396]: 目标值
+                    - paragraph [ref=e397]: 500户
+                  - generic [ref=e398]:
+                    - paragraph [ref=e399]: 完成值
+                    - paragraph [ref=e400]: 377户
+              - generic [ref=e401]:
+                - paragraph [ref=e402]: 新增交易量
+                - generic [ref=e403]:
+                  - application [ref=e406]
+                  - generic [ref=e407]:
+                    - generic [ref=e408]: 60%
+                    - generic [ref=e409]: 进度
+                - generic [ref=e410]:
+                  - generic [ref=e411]:
+                    - paragraph [ref=e412]: 目标值
+                    - paragraph [ref=e413]: 2000w
+                  - generic [ref=e414]:
+                    - paragraph [ref=e415]: 完成值
+                    - paragraph [ref=e416]: 1204w
+              - generic [ref=e417]:
+                - paragraph [ref=e418]: 新增业务人员
+                - generic [ref=e419]:
+                  - application [ref=e422]
+                  - generic [ref=e423]:
+                    - generic [ref=e424]: 65%
+                    - generic [ref=e425]: 进度
+                - generic [ref=e426]:
+                  - generic [ref=e427]:
+                    - paragraph [ref=e428]: 目标值
+                    - paragraph [ref=e429]: 20人
+                  - generic [ref=e430]:
+                    - paragraph [ref=e431]: 完成值
+                    - paragraph [ref=e432]: 13人
+              - generic [ref=e433]:
+                - paragraph [ref=e434]: 新开分公司
+                - generic [ref=e435]:
+                  - application [ref=e438]
+                  - generic [ref=e439]:
+                    - generic [ref=e440]: 0%
+                    - generic [ref=e441]: 进度
+                - generic [ref=e442]:
+                  - generic [ref=e443]:
+                    - paragraph [ref=e444]: 目标值
+                    - paragraph [ref=e445]: 1家
+                  - generic [ref=e446]:
+                    - paragraph [ref=e447]: 完成值
+                    - paragraph [ref=e448]: 0家
+              - generic [ref=e449]:
+                - paragraph [ref=e450]: 碰激活数
+                - generic [ref=e451]:
+                  - application [ref=e454]
+                  - generic [ref=e455]:
+                    - generic [ref=e456]: 59%
+                    - generic [ref=e457]: 进度
+                - generic [ref=e458]:
+                  - generic [ref=e459]:
+                    - paragraph [ref=e460]: 目标值
+                    - paragraph [ref=e461]: 400台
+                  - generic [ref=e462]:
+                    - paragraph [ref=e463]: 完成值
+                    - paragraph [ref=e464]: 235台
+          - generic [ref=e465]:
+            - generic [ref=e466]:
+              - heading "新增绑定终端" [level=3] [ref=e467]
+              - generic [ref=e471]:
+                - generic [ref=e472]:
+                  - generic [ref=e473]: 总数
+                  - generic [ref=e474]: "580"
+                - generic [ref=e475]:
+                  - generic [ref=e477]:
+                    - generic [ref=e478]: 华智融云音响
+                    - generic [ref=e479]: "210"
+                  - generic [ref=e483]:
+                    - generic [ref=e484]: 碰一下云音箱
+                    - generic [ref=e485]: "150"
+                  - generic [ref=e489]:
+                    - generic [ref=e490]: 扫码王
+                    - generic [ref=e491]: "120"
+                  - generic [ref=e494]:
+                    - generic [ref=e496]:
+                      - generic [ref=e497]: 纯码牌
+                      - generic [ref=e498]: "100"
+                    - generic [ref=e501]:
+                      - generic [ref=e502]: "普通码牌: 60"
+                      - generic [ref=e504]: "微信物料: 40"
+            - generic [ref=e506]:
+              - heading "组织架构数据" [level=3] [ref=e507]
+              - generic [ref=e508]:
+                - generic [ref=e509]:
+                  - generic [ref=e510]: 集团数
+                  - generic [ref=e518]:
+                    - generic [ref=e519]: "12"
+                    - generic [ref=e520]: 本月 +2
+                - generic [ref=e521]:
+                  - generic [ref=e522]: 分公司数
+                  - generic [ref=e529]:
+                    - generic [ref=e530]: "45"
+                    - generic [ref=e531]: 本月 +5
+                - generic [ref=e532]:
+                  - generic [ref=e533]: 鑫战友数
+                  - generic [ref=e539]:
+                    - generic [ref=e540]: "120"
+                    - generic [ref=e541]: 本月 +8
+          - generic [ref=e542]:
+            - generic [ref=e544]:
+              - button "商户数据看板" [ref=e545]
+              - button "交易数据看板" [ref=e549]
+              - button "增值业务看板" [ref=e551]
+              - button "智慧经营看板" [ref=e555]
+              - button "营销数据看板" [ref=e559]
+            - generic [ref=e564]:
+              - generic [ref=e565]:
+                - heading "主趋势图表" [level=4] [ref=e566]
+                - application [ref=e571]:
+                  - generic [ref=e582]:
+                    - generic [ref=e583]:
+                      - generic [ref=e584]: 05-01
+                      - generic [ref=e586]: 05-02
+                      - generic [ref=e588]: 05-03
+                      - generic [ref=e590]: 05-04
+                      - generic [ref=e592]: 05-05
+                      - generic [ref=e594]: 05-06
+                      - generic [ref=e596]: 05-07
+                    - generic [ref=e598]:
+                      - generic [ref=e599]: "0"
+                      - generic [ref=e601]: "1000"
+                      - generic [ref=e603]: "2000"
+                      - generic [ref=e605]: "3000"
+                      - generic [ref=e607]: "4000"
+              - generic [ref=e609]:
+                - generic [ref=e610]:
+                  - generic [ref=e611]:
+                    - paragraph [ref=e612]: MCC划分
+                    - paragraph [ref=e613]: 餐饮美食 (38%)
+                    - paragraph [ref=e614]: 百货零售 (22%)
+                  - generic [ref=e615]:
+                    - paragraph [ref=e616]: 商户性质
+                    - paragraph [ref=e617]: 个体工商户 (65%)
+                    - paragraph [ref=e618]: 企业商户 (35%)
+                  - generic [ref=e619]:
+                    - paragraph [ref=e620]: 活跃度趋势
+                    - paragraph [ref=e621]: 增长 12%
+                    - paragraph [ref=e622]: "日活: 8.5w"
+                  - generic [ref=e623]:
+                    - paragraph [ref=e624]: 流失预警
+                    - paragraph [ref=e625]: 12 户
+                    - paragraph [ref=e626]: 较上周 -2
+                - generic [ref=e627]:
+                  - heading "六大运营中心布局 (树状预览)" [level=5] [ref=e628]
+                  - img [ref=e630]:
+                    - generic [ref=e631]:
+                      - generic [ref=e638]: 全平台
+                      - generic [ref=e641]:
+                        - generic [ref=e643]: 华东
+                        - generic [ref=e644]: 450w
+                      - generic [ref=e645]:
+                        - generic [ref=e647]: 华南
+                        - generic [ref=e648]: 380w
+                      - generic [ref=e649]:
+                        - generic [ref=e651]: 华北
+                        - generic [ref=e652]: 220w
+                      - generic [ref=e653]:
+                        - generic [ref=e655]: 西南
+                        - generic [ref=e656]: 180w
+                      - generic [ref=e657]:
+                        - generic [ref=e659]: 东北
+                        - generic [ref=e660]: 120w
+                      - generic [ref=e661]:
+                        - generic [ref=e663]: 西北
+                        - generic [ref=e664]: 80w
+                  - generic [ref=e665]:
+                    - generic [ref=e666]:
+                      - generic [ref=e667]: 华东
+                      - generic [ref=e669]: 450w
+                    - generic [ref=e670]:
+                      - generic [ref=e671]: 华南
+                      - generic [ref=e673]: 380w
+                    - generic [ref=e674]:
+                      - generic [ref=e675]: 华北
+                      - generic [ref=e677]: 220w
+                    - generic [ref=e678]:
+                      - generic [ref=e679]: 西南
+                      - generic [ref=e681]: 180w
+                    - generic [ref=e682]:
+                      - generic [ref=e683]: 东北
+                      - generic [ref=e685]: 120w
+                    - generic [ref=e686]:
+                      - generic [ref=e687]: 西北
+                      - generic [ref=e689]: 80w
+          - generic [ref=e690]:
+            - generic [ref=e691]:
+              - generic [ref=e692]:
+                - heading "系统公告" [level=3] [ref=e693]
+                - button "查看全部" [ref=e697]
+              - generic [ref=e698]:
+                - generic [ref=e699] [cursor=pointer]:
+                  - generic [ref=e700]:
+                    - generic [ref=e701]: 置顶
+                    - paragraph [ref=e702]: 关于5月结算周期调整的正式通知
+                  - generic [ref=e703]: 2026-05-07
+                - generic [ref=e704] [cursor=pointer]:
+                  - generic [ref=e705]:
+                    - generic [ref=e706]: 热点
+                    - paragraph [ref=e707]: 2026年度业务人员激励方案发布
+                  - generic [ref=e708]: 2026-05-06
+                - generic [ref=e709] [cursor=pointer]:
+                  - paragraph [ref=e711]: 系统维护公告：本周六凌晨2-4点
+                  - generic [ref=e712]: 2026-05-04
+            - generic [ref=e713]:
+              - generic [ref=e714]:
+                - heading "业务通知" [level=3] [ref=e715]
+                - generic [ref=e719]: 12条待读
+              - generic [ref=e720]:
+                - generic [ref=e727] [cursor=pointer]:
+                  - generic [ref=e728]:
+                    - generic [ref=e729]: 初审管理员
+                    - generic [ref=e730]: 15分钟前
+                  - paragraph [ref=e731]: 您有一个新的商户入网申请待审核
+                - generic [ref=e736] [cursor=pointer]:
+                  - generic [ref=e737]:
+                    - generic [ref=e738]: 风险中心
+                    - generic [ref=e739]: 1小时前
+                  - paragraph [ref=e740]: 异常大额交易预警：商户号 8812...012
+                - generic [ref=e744] [cursor=pointer]:
+                  - generic [ref=e745]:
+                    - generic [ref=e746]: 业绩中心
+                    - generic [ref=e747]: 3小时前
+                  - paragraph [ref=e748]: 4月份集团分红业绩报表已生成
+  - generic [aria-hidden] [ref=e749]: "0"

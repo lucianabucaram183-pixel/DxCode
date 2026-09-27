@@ -11,8 +11,16 @@ export const SUPPORTED_D0_CHANNELS = ['拉卡拉', '易生', '国通', '银盛']
 /** 全部结算周期（所有通道统一支持 D0 / D1 / T1） */
 export const ALL_SETTLEMENT_TYPES: SettlementType[] = ['D0', 'D1', 'T1'];
 
-/** 获取某通道支持的全部结算方式；所有通道统一返回 D0 / D1 / T1 */
-export function getSupportedSettlementTypes(_channel?: string): SettlementType[] {
+/** 仅支持 D1 / T1（不支持 D0）的通道：自收单类通道 */
+export const D1_T1_ONLY_CHANNELS = ['平安自收单', '兴业自收单', '华夏自收单-GT'];
+
+/** 获取某通道支持的全部结算方式；
+ * - 自收单类通道（平安自收单 / 兴业自收单 / 华夏自收单-GT）仅支持 D1 / T1；
+ * - 其余通道统一支持 D0 / D1 / T1。 */
+export function getSupportedSettlementTypes(channel?: string): SettlementType[] {
+  if (channel && D1_T1_ONLY_CHANNELS.includes(channel)) {
+    return ['D1', 'T1'];
+  }
   return [...ALL_SETTLEMENT_TYPES];
 }
 
@@ -335,10 +343,10 @@ export const CHANNEL_FEE_PROFILES: Record<string, ChannelFeeProfile> = {
       wechatRate: '0.38',
       alipayRate: '0.38',
       yunshanFlash1000DebitRate: '0.38',
-      yunshanFlash1000DebitCap: '',
+      yunshanFlash1000DebitCap: '20',
       yunshanFlash1000CreditRate: '0.38',
       yunshanFlashOver1000DebitRate: '0.46',
-      yunshanFlashOver1000DebitCap: '',
+      yunshanFlashOver1000DebitCap: '20',
       yunshanFlashOver1000CreditRate: '0.60',
     },
   },
@@ -351,14 +359,14 @@ export const CHANNEL_FEE_PROFILES: Record<string, ChannelFeeProfile> = {
       '支付宝/微信 0.36%｜云闪付 借记≤1000 0.36% / >1000 0.44%｜贷记≤1000 0.36% / >1000 0.58%｜D0 费率 0.02%',
     remark: '固定费率下，无论商户是否开通 D0，均按 0.38% 向商户收取',
     fields: {
-      wechatRate: '0.36',
-      alipayRate: '0.36',
-      yunshanFlash1000DebitRate: '0.36',
-      yunshanFlash1000DebitCap: '',
-      yunshanFlash1000CreditRate: '0.36',
-      yunshanFlashOver1000DebitRate: '0.44',
-      yunshanFlashOver1000DebitCap: '',
-      yunshanFlashOver1000CreditRate: '0.58',
+      wechatRate: '0.38',
+      alipayRate: '0.38',
+      yunshanFlash1000DebitRate: '0.38',
+      yunshanFlash1000DebitCap: '20',
+      yunshanFlash1000CreditRate: '0.38',
+      yunshanFlashOver1000DebitRate: '0.46',
+      yunshanFlashOver1000DebitCap: '20',
+      yunshanFlashOver1000CreditRate: '0.60',
     },
   },
   易生: {
@@ -370,14 +378,52 @@ export const CHANNEL_FEE_PROFILES: Record<string, ChannelFeeProfile> = {
       '支付宝/微信 0.37%｜云闪付 借记≤1000 0.37% / >1000 0.45%｜贷记≤1000 0.37% / >1000 0.59%｜D0 费率 0.01%',
     remark: '固定费率下，无论商户是否开通 D0，均按 0.38% 向商户收取',
     fields: {
-      wechatRate: '0.37',
-      alipayRate: '0.37',
-      yunshanFlash1000DebitRate: '0.37',
-      yunshanFlash1000DebitCap: '',
-      yunshanFlash1000CreditRate: '0.37',
-      yunshanFlashOver1000DebitRate: '0.45',
-      yunshanFlashOver1000DebitCap: '',
-      yunshanFlashOver1000CreditRate: '0.59',
+      wechatRate: '0.38',
+      alipayRate: '0.38',
+      yunshanFlash1000DebitRate: '0.38',
+      yunshanFlash1000DebitCap: '20',
+      yunshanFlash1000CreditRate: '0.38',
+      yunshanFlashOver1000DebitRate: '0.46',
+      yunshanFlashOver1000DebitCap: '20',
+      yunshanFlashOver1000CreditRate: '0.60',
+    },
+  },
+  乐刷: {
+    channel: '乐刷',
+    fixedRateSummary: '0.38%（D0 无加价）',
+    flexibleRateSummary: '北 0.24~0.38% / 南 0.25~0.38%（D0 加价 +0.01%）',
+    d0Surcharge: 0,
+    fixedRateDetail:
+      '支付宝/微信 0.38%｜云闪付 借记≤1000 0.38% / >1000 0.38%｜贷记≤1000 0.38% / >1000 0.60%｜D0 费率 0.00%',
+    remark: '固定费率下，无论商户是否开通 D0，均按 0.38% 向商户收取',
+    fields: {
+      wechatRate: '0.38',
+      alipayRate: '0.38',
+      yunshanFlash1000DebitRate: '0.38',
+      yunshanFlash1000DebitCap: '20',
+      yunshanFlash1000CreditRate: '0.38',
+      yunshanFlashOver1000DebitRate: '0.38',
+      yunshanFlashOver1000DebitCap: '20',
+      yunshanFlashOver1000CreditRate: '0.60',
+    },
+  },
+  富友: {
+    channel: '富友',
+    fixedRateSummary: '0.38%（D0 无加价）',
+    flexibleRateSummary: '北 0.24~0.38% / 南 0.25~0.38%（D0 加价 +0.01%）',
+    d0Surcharge: 0,
+    fixedRateDetail:
+      '支付宝/微信 0.38%｜云闪付 借记≤1000 0.38% / >1000 0.38%｜贷记≤1000 0.38% / >1000 0.60%｜D0 费率 0.00%',
+    remark: '固定费率下，无论商户是否开通 D0，均按 0.38% 向商户收取',
+    fields: {
+      wechatRate: '0.38',
+      alipayRate: '0.38',
+      yunshanFlash1000DebitRate: '0.38',
+      yunshanFlash1000DebitCap: '20',
+      yunshanFlash1000CreditRate: '0.38',
+      yunshanFlashOver1000DebitRate: '0.38',
+      yunshanFlashOver1000DebitCap: '20',
+      yunshanFlashOver1000CreditRate: '0.60',
     },
   },
   拉卡拉: {
@@ -392,10 +438,124 @@ export const CHANNEL_FEE_PROFILES: Record<string, ChannelFeeProfile> = {
       wechatRate: '0.38',
       alipayRate: '0.38',
       yunshanFlash1000DebitRate: '0.38',
-      yunshanFlash1000DebitCap: '',
+      yunshanFlash1000DebitCap: '20',
       yunshanFlash1000CreditRate: '0.38',
       yunshanFlashOver1000DebitRate: '0.38',
-      yunshanFlashOver1000DebitCap: '',
+      yunshanFlashOver1000DebitCap: '20',
+      yunshanFlashOver1000CreditRate: '0.60',
+    },
+  },
+  中投: {
+    channel: '中投',
+    fixedRateSummary: '0.38%（D0 无加价）',
+    flexibleRateSummary: '北 0.24~0.38% / 南 0.25~0.38%（D0 加价 +0.01%）',
+    d0Surcharge: 0,
+    fixedRateDetail:
+      '支付宝/微信 0.38%｜云闪付 借记≤1000 0.38% / >1000 0.38%｜贷记≤1000 0.38% / >1000 0.60%｜D0 费率 0.00%',
+    remark: '固定费率下，无论商户是否开通 D0，均按 0.38% 向商户收取',
+    fields: {
+      wechatRate: '0.38',
+      alipayRate: '0.38',
+      yunshanFlash1000DebitRate: '0.38',
+      yunshanFlash1000DebitCap: '20',
+      yunshanFlash1000CreditRate: '0.38',
+      yunshanFlashOver1000DebitRate: '0.38',
+      yunshanFlashOver1000DebitCap: '20',
+      yunshanFlashOver1000CreditRate: '0.60',
+    },
+  },
+  '华夏自收单-GT': {
+    channel: '华夏自收单-GT',
+    fixedRateSummary: '0.38%（D0 无加价）',
+    flexibleRateSummary: '北 0.24~0.38% / 南 0.25~0.38%（D0 加价 +0.01%）',
+    d0Surcharge: 0,
+    fixedRateDetail:
+      '支付宝/微信 0.38%｜云闪付 借记≤1000 0.38% / >1000 0.38%｜贷记≤1000 0.38% / >1000 0.60%｜D0 费率 0.00%',
+    remark: '固定费率下，无论商户是否开通 D0，均按 0.38% 向商户收取',
+    fields: {
+      wechatRate: '0.38',
+      alipayRate: '0.38',
+      yunshanFlash1000DebitRate: '0.38',
+      yunshanFlash1000DebitCap: '20',
+      yunshanFlash1000CreditRate: '0.38',
+      yunshanFlashOver1000DebitRate: '0.38',
+      yunshanFlashOver1000DebitCap: '20',
+      yunshanFlashOver1000CreditRate: '0.60',
+    },
+  },
+  兴业自收单: {
+    channel: '兴业自收单',
+    fixedRateSummary: '0.38%（D0 无加价）',
+    flexibleRateSummary: '北 0.24~0.38% / 南 0.25~0.38%（D0 加价 +0.01%）',
+    d0Surcharge: 0,
+    fixedRateDetail:
+      '支付宝/微信 0.38%｜云闪付 借记≤1000 0.38% / >1000 0.38%｜贷记≤1000 0.38% / >1000 0.60%｜D0 费率 0.00%',
+    remark: '固定费率下，无论商户是否开通 D0，均按 0.38% 向商户收取',
+    fields: {
+      wechatRate: '0.38',
+      alipayRate: '0.38',
+      yunshanFlash1000DebitRate: '0.38',
+      yunshanFlash1000DebitCap: '20',
+      yunshanFlash1000CreditRate: '0.38',
+      yunshanFlashOver1000DebitRate: '0.38',
+      yunshanFlashOver1000DebitCap: '20',
+      yunshanFlashOver1000CreditRate: '0.60',
+    },
+  },
+  畅捷: {
+    channel: '畅捷',
+    fixedRateSummary: '0.38%（D0 无加价）',
+    flexibleRateSummary: '北 0.24~0.38% / 南 0.25~0.38%（D0 加价 +0.01%）',
+    d0Surcharge: 0,
+    fixedRateDetail:
+      '支付宝/微信 0.38%｜云闪付 借记≤1000 0.38% / >1000 0.38%｜贷记≤1000 0.38% / >1000 0.60%｜D0 费率 0.00%',
+    remark: '固定费率下，无论商户是否开通 D0，均按 0.38% 向商户收取',
+    fields: {
+      wechatRate: '0.38',
+      alipayRate: '0.38',
+      yunshanFlash1000DebitRate: '0.38',
+      yunshanFlash1000DebitCap: '20',
+      yunshanFlash1000CreditRate: '0.38',
+      yunshanFlashOver1000DebitRate: '0.38',
+      yunshanFlashOver1000DebitCap: '20',
+      yunshanFlashOver1000CreditRate: '0.60',
+    },
+  },
+  易生特殊费率: {
+    channel: '易生特殊费率',
+    fixedRateSummary: '0.38%（D0 无加价）',
+    flexibleRateSummary: '北 0.24~0.38% / 南 0.25~0.38%（D0 加价 +0.01%）',
+    d0Surcharge: 0,
+    fixedRateDetail:
+      '支付宝/微信 0.38%｜云闪付 借记≤1000 0.38% / >1000 0.38%｜贷记≤1000 0.38% / >1000 0.60%｜D0 费率 0.00%',
+    remark: '固定费率下，无论商户是否开通 D0，均按 0.38% 向商户收取',
+    fields: {
+      wechatRate: '0.38',
+      alipayRate: '0.38',
+      yunshanFlash1000DebitRate: '0.38',
+      yunshanFlash1000DebitCap: '20',
+      yunshanFlash1000CreditRate: '0.38',
+      yunshanFlashOver1000DebitRate: '0.38',
+      yunshanFlashOver1000DebitCap: '20',
+      yunshanFlashOver1000CreditRate: '0.60',
+    },
+  },
+  平安自收单: {
+    channel: '平安自收单',
+    fixedRateSummary: '0.38%（D0 无加价）',
+    flexibleRateSummary: '北 0.24~0.38% / 南 0.25~0.38%（D0 加价 +0.01%）',
+    d0Surcharge: 0,
+    fixedRateDetail:
+      '支付宝/微信 0.38%｜云闪付 借记≤1000 0.38% / >1000 0.38%｜贷记≤1000 0.38% / >1000 0.60%｜D0 费率 0.00%',
+    remark: '固定费率下，无论商户是否开通 D0，均按 0.38% 向商户收取',
+    fields: {
+      wechatRate: '0.38',
+      alipayRate: '0.38',
+      yunshanFlash1000DebitRate: '0.38',
+      yunshanFlash1000DebitCap: '20',
+      yunshanFlash1000CreditRate: '0.38',
+      yunshanFlashOver1000DebitRate: '0.38',
+      yunshanFlashOver1000DebitCap: '20',
       yunshanFlashOver1000CreditRate: '0.60',
     },
   },
