@@ -1,0 +1,308 @@
+- generic [ref=e1]:
+  - generic [ref=e57]:
+    - complementary [ref=e58]:
+      - generic [ref=e59]: 多鑫创联管理系统
+      - navigation [ref=e62]:
+        - link "首页" [ref=e63] [cursor=pointer]:
+          - /url: /
+        - button "组织架构管理" [ref=e69] [cursor=pointer]
+        - button "银行活动管理" [ref=e79] [cursor=pointer]
+        - button "审核管理" [ref=e87] [cursor=pointer]
+        - button "商户管理" [ref=e97] [cursor=pointer]
+        - button "数据分析" [ref=e108] [cursor=pointer]
+        - button "运维管理" [ref=e116] [cursor=pointer]
+        - button "智慧经营管理" [ref=e124] [cursor=pointer]
+        - generic [ref=e132]:
+          - button "库存管理" [ref=e133] [cursor=pointer]
+          - generic [ref=e752]:
+            - link "软件列表" [ref=e753] [cursor=pointer]:
+              - /url: /inventory/software
+            - link "硬件列表" [active] [ref=e758] [cursor=pointer]:
+              - /url: /inventory/hardware
+            - link "设备列表" [ref=e764] [cursor=pointer]:
+              - /url: /inventory/devices
+            - link "设备划拨记录" [ref=e769] [cursor=pointer]:
+              - /url: /inventory/device-transfer-records
+            - link "软件划拨记录" [ref=e774] [cursor=pointer]:
+              - /url: /inventory/software-transfer-records
+            - link "硬件划拨记录" [ref=e779] [cursor=pointer]:
+              - /url: /inventory/hardware-transfer-records
+            - link "设备绑定与解绑记录" [ref=e784] [cursor=pointer]:
+              - /url: /inventory/device-bind-records
+            - link "硬件绑定与解绑记录" [ref=e792] [cursor=pointer]:
+              - /url: /inventory/hardware-bind-records
+            - link "支付设备押金记录表" [ref=e800] [cursor=pointer]:
+              - /url: /inventory/device-deposit-records
+            - link "入库审核" [ref=e805] [cursor=pointer]:
+              - /url: /inventory/inbound-audit
+        - button "经营服务" [ref=e149] [cursor=pointer]
+        - button "增值服务" [ref=e159] [cursor=pointer]
+        - button "财务管理" [ref=e168] [cursor=pointer]
+        - link "通道管理" [ref=e176] [cursor=pointer]:
+          - /url: /channel
+        - button "风控管理" [ref=e184] [cursor=pointer]
+        - button "内容投放管理" [ref=e192] [cursor=pointer]
+        - button "系统管理" [ref=e202] [cursor=pointer]
+    - generic [ref=e210]:
+      - banner [ref=e211]:
+        - generic [ref=e212]:
+          - button [ref=e213]
+          - generic [ref=e215]:
+            - generic [ref=e216] [cursor=pointer]: 首页
+            - generic [ref=e858] [cursor=pointer]: 库存管理
+            - generic [ref=e861]: 硬件列表
+        - generic [ref=e217]:
+          - generic [ref=e218]:
+            - generic [ref=e223] [cursor=pointer]:
+              - paragraph [ref=e224]: 系统公告
+              - paragraph [ref=e225]: 关于5月结算周期调整...
+            - generic [ref=e230] [cursor=pointer]:
+              - paragraph [ref=e231]: 业务通知
+              - paragraph [ref=e232]: 3 条新通知
+          - generic [ref=e233]:
+            - button "切换至深色模式" [ref=e234]
+            - button "切换系统主题色" [ref=e238]
+          - button [ref=e246]
+          - generic [ref=e251]: admin
+          - button "退出" [ref=e257]
+      - generic [ref=e262]:
+        - generic [ref=e263] [cursor=pointer]: 首页
+        - generic [ref=e865] [cursor=pointer]: 硬件列表
+      - main [ref=e265]:
+        - generic [ref=e871]:
+          - generic [ref=e872]:
+            - generic [ref=e873]:
+              - generic [ref=e874]: 硬件库存数据汇总统计
+              - button "规则说明" [ref=e878] [cursor=pointer]
+            - generic [ref=e882]:
+              - generic [ref=e883]:
+                - generic [ref=e884]: 库存总数
+                - generic [ref=e885]: 35 台
+              - generic [ref=e886]:
+                - generic [ref=e887]: 已使用
+                - generic [ref=e888]: 18 台
+              - generic [ref=e889]:
+                - generic [ref=e890]: 未使用
+                - generic [ref=e891]: 17 台
+              - generic [ref=e892]:
+                - generic [ref=e893]: 可划拨数
+                - generic [ref=e894]: 10 台
+          - generic [ref=e895]:
+            - generic [ref=e896]:
+              - generic [ref=e897]:
+                - generic [ref=e898]: 硬件 SN
+                - textbox "搜索硬件 SN" [ref=e899]
+              - generic [ref=e900]:
+                - generic [ref=e901]: 硬件名称 (支持多选)
+                - button "全部硬件名称" [ref=e902] [cursor=pointer]
+              - generic [ref=e906]:
+                - generic [ref=e907]: 使用状态
+                - button "全部使用状态" [ref=e909] [cursor=pointer]
+              - generic [ref=e914]:
+                - generic [ref=e915]: 归属团队 (支持多选)
+                - button "全部归属团队" [ref=e916] [cursor=pointer]
+            - generic [ref=e920]:
+              - button "展开高级拆分筛选 (归属运营中心/归属分公司/商户名称/业务员等)" [ref=e921] [cursor=pointer]
+              - generic [ref=e924]:
+                - button "查询" [ref=e925] [cursor=pointer]
+                - button "重置" [ref=e929] [cursor=pointer]
+                - button "导出列表" [ref=e933] [cursor=pointer]
+                - button "批量划拨" [ref=e938] [cursor=pointer]
+                - button "导入硬件库存" [ref=e942] [cursor=pointer]
+          - generic [ref=e946]:
+            - table [ref=e948]:
+              - rowgroup [ref=e949]:
+                - row [ref=e950]:
+                  - columnheader "硬件SN" [ref=e951]
+                  - columnheader "绑定码" [ref=e952]
+                  - columnheader "硬件名称" [ref=e953]
+                  - columnheader "使用状态" [ref=e954]
+                  - columnheader "商户名称" [ref=e955]
+                  - columnheader "商户经营名称" [ref=e956]
+                  - columnheader "聚合商户号" [ref=e957]
+                  - columnheader "业务员信息" [ref=e958]
+                  - columnheader "归属分公司" [ref=e959]
+                  - columnheader "归属运营中心" [ref=e960]
+                  - columnheader "归属团队" [ref=e961]
+                  - columnheader "操作" [ref=e962]
+              - rowgroup [ref=e963]:
+                - row [ref=e964]:
+                  - cell "SN-HW-77001" [ref=e965]
+                  - cell "—" [ref=e966]
+                  - cell "AI 智能蓝牙枪型扫码器" [ref=e967]
+                  - cell "已使用" [ref=e968]
+                  - cell "广州市悦食餐饮第1分店" [ref=e969]
+                  - cell "悦食悦味音乐餐吧 (1号店)" [ref=e970]
+                  - cell "M0010001" [ref=e971]
+                  - cell "周美玲 13612345678" [ref=e972]:
+                    - generic [ref=e973]: 周美玲
+                    - generic [ref=e974]: "13612345678"
+                  - cell "湖北分公司" [ref=e975]
+                  - cell "武汉运营中心" [ref=e976]
+                  - cell "华中精英团队" [ref=e977]
+                  - cell [ref=e978]:
+                    - button "划拨记录" [ref=e980] [cursor=pointer]
+                - row [ref=e981]:
+                  - cell "SN-HW-77002" [ref=e982]
+                  - cell "—" [ref=e983]
+                  - cell "AI 智能云开电子钱箱" [ref=e984]
+                  - cell "未使用" [ref=e985]
+                  - cell "—" [ref=e986]
+                  - cell "—" [ref=e987]
+                  - cell "—" [ref=e988]
+                  - cell "苏晓东 1763931429" [ref=e989]:
+                    - generic [ref=e990]: 苏晓东
+                    - generic [ref=e991]: "1763931429"
+                  - cell "浙江分公司" [ref=e992]
+                  - cell "杭州运营中心" [ref=e993]
+                  - cell "华东雷霆团队" [ref=e994]
+                  - cell [ref=e995]:
+                    - button "划拨记录" [ref=e997] [cursor=pointer]
+                - row [ref=e998]:
+                  - cell "SN-HW-77003" [ref=e999]
+                  - cell "—" [ref=e1000]
+                  - cell "商用双向高清客显副屏" [ref=e1001]
+                  - cell "已使用" [ref=e1002]
+                  - cell "广州市悦食餐饮第3分店" [ref=e1003]
+                  - cell "悦食悦味音乐餐吧 (3号店)" [ref=e1004]
+                  - cell "M0010003" [ref=e1005]
+                  - cell "王大壮 15045678901" [ref=e1006]:
+                    - generic [ref=e1007]: 王大壮
+                    - generic [ref=e1008]: "15045678901"
+                  - cell "北京分公司" [ref=e1009]
+                  - cell "北京运营中心" [ref=e1010]
+                  - cell "北方战友团队" [ref=e1011]
+                  - cell [ref=e1012]:
+                    - button "划拨记录" [ref=e1014] [cursor=pointer]
+                - row [ref=e1015]:
+                  - cell "SN-HW-77004" [ref=e1016]
+                  - cell "—" [ref=e1017]
+                  - cell "全自动条码重力电子秤" [ref=e1018]
+                  - cell "未使用" [ref=e1019]
+                  - cell "—" [ref=e1020]
+                  - cell "—" [ref=e1021]
+                  - cell "—" [ref=e1022]
+                  - cell "陈志远 13988887777" [ref=e1023]:
+                    - generic [ref=e1024]: 陈志远
+                    - generic [ref=e1025]: "13988887777"
+                  - cell "四川分公司" [ref=e1026]
+                  - cell "成都运营中心" [ref=e1027]
+                  - cell "西南领航团队" [ref=e1028]
+                  - cell [ref=e1029]:
+                    - button "划拨记录" [ref=e1031] [cursor=pointer]
+                - row [ref=e1032]:
+                  - cell "SN-HW-77005" [ref=e1033]
+                  - cell "0oo88c" [ref=e1034]
+                  - cell "哆鑫宝-大趋云打印机" [ref=e1035]
+                  - cell "已使用" [ref=e1036]
+                  - cell "广州市悦食餐饮第5分店" [ref=e1037]
+                  - cell "悦食悦味音乐餐吧 (5号店)" [ref=e1038]
+                  - cell "M0010005" [ref=e1039]
+                  - cell "张明峰 13800138000" [ref=e1040]:
+                    - generic [ref=e1041]: 张明峰
+                    - generic [ref=e1042]: "13800138000"
+                  - cell "广东分公司" [ref=e1043]
+                  - cell "深圳运营中心" [ref=e1044]
+                  - cell "西北开拓团队" [ref=e1045]
+                  - cell [ref=e1046]:
+                    - button "划拨记录" [ref=e1048] [cursor=pointer]
+                - row [ref=e1049]:
+                  - cell "SN-HW-77006" [ref=e1050]
+                  - cell "—" [ref=e1051]
+                  - cell "无线热敏云打印机" [ref=e1052]
+                  - cell "未使用" [ref=e1053]
+                  - cell "—" [ref=e1054]
+                  - cell "—" [ref=e1055]
+                  - cell "—" [ref=e1056]
+                  - cell "周美玲 13612345678" [ref=e1057]:
+                    - generic [ref=e1058]: 周美玲
+                    - generic [ref=e1059]: "13612345678"
+                  - cell "湖北分公司" [ref=e1060]
+                  - cell "武汉运营中心" [ref=e1061]
+                  - cell "华南先锋团队" [ref=e1062]
+                  - cell [ref=e1063]:
+                    - button "划拨记录" [ref=e1065] [cursor=pointer]
+                - row [ref=e1066]:
+                  - cell "SN-HW-77007" [ref=e1067]
+                  - cell "—" [ref=e1068]
+                  - cell "AI 智能蓝牙枪型扫码器" [ref=e1069]
+                  - cell "已使用" [ref=e1070]
+                  - cell "广州市悦食餐饮第7分店" [ref=e1071]
+                  - cell "悦食悦味音乐餐吧 (7号店)" [ref=e1072]
+                  - cell "M0010007" [ref=e1073]
+                  - cell "苏晓东 1763931429" [ref=e1074]:
+                    - generic [ref=e1075]: 苏晓东
+                    - generic [ref=e1076]: "1763931429"
+                  - cell "浙江分公司" [ref=e1077]
+                  - cell "杭州运营中心" [ref=e1078]
+                  - cell "华中精英团队" [ref=e1079]
+                  - cell [ref=e1080]:
+                    - button "划拨记录" [ref=e1082] [cursor=pointer]
+                - row [ref=e1083]:
+                  - cell "SN-HW-77008" [ref=e1084]
+                  - cell "—" [ref=e1085]
+                  - cell "AI 智能云开电子钱箱" [ref=e1086]
+                  - cell "未使用" [ref=e1087]
+                  - cell "—" [ref=e1088]
+                  - cell "—" [ref=e1089]
+                  - cell "—" [ref=e1090]
+                  - cell "王大壮 15045678901" [ref=e1091]:
+                    - generic [ref=e1092]: 王大壮
+                    - generic [ref=e1093]: "15045678901"
+                  - cell "北京分公司" [ref=e1094]
+                  - cell "北京运营中心" [ref=e1095]
+                  - cell "华东雷霆团队" [ref=e1096]
+                  - cell [ref=e1097]:
+                    - button "划拨记录" [ref=e1099] [cursor=pointer]
+                - row [ref=e1100]:
+                  - cell "SN-HW-77009" [ref=e1101]
+                  - cell "—" [ref=e1102]
+                  - cell "商用双向高清客显副屏" [ref=e1103]
+                  - cell "已使用" [ref=e1104]
+                  - cell "广州市悦食餐饮第9分店" [ref=e1105]
+                  - cell "悦食悦味音乐餐吧 (9号店)" [ref=e1106]
+                  - cell "M0010009" [ref=e1107]
+                  - cell "陈志远 13988887777" [ref=e1108]:
+                    - generic [ref=e1109]: 陈志远
+                    - generic [ref=e1110]: "13988887777"
+                  - cell "四川分公司" [ref=e1111]
+                  - cell "成都运营中心" [ref=e1112]
+                  - cell "北方战友团队" [ref=e1113]
+                  - cell [ref=e1114]:
+                    - button "划拨记录" [ref=e1116] [cursor=pointer]
+                - row [ref=e1117]:
+                  - cell "SN-HW-77010" [ref=e1118]
+                  - cell "—" [ref=e1119]
+                  - cell "全自动条码重力电子秤" [ref=e1120]
+                  - cell "未使用" [ref=e1121]
+                  - cell "—" [ref=e1122]
+                  - cell "—" [ref=e1123]
+                  - cell "—" [ref=e1124]
+                  - cell "张明峰 13800138000" [ref=e1125]:
+                    - generic [ref=e1126]: 张明峰
+                    - generic [ref=e1127]: "13800138000"
+                  - cell "广东分公司" [ref=e1128]
+                  - cell "深圳运营中心" [ref=e1129]
+                  - cell "西南领航团队" [ref=e1130]
+                  - cell [ref=e1131]:
+                    - button "划拨记录" [ref=e1133] [cursor=pointer]
+            - generic [ref=e1135]:
+              - generic [ref=e1136]: 显示 1-10 条，共 35 条记录
+              - generic [ref=e1138]:
+                - generic [ref=e1139]:
+                  - button [disabled] [ref=e1140]
+                  - button "1" [ref=e1143] [cursor=pointer]
+                  - button "2" [ref=e1144] [cursor=pointer]
+                  - button "3" [ref=e1145] [cursor=pointer]
+                  - button "4" [ref=e1146] [cursor=pointer]
+                  - button [ref=e1147] [cursor=pointer]
+                - combobox [ref=e1151] [cursor=pointer]:
+                  - option "10 条/页" [selected]
+                  - option "20 条/页"
+                  - option "50 条/页"
+                  - option "100 条/页"
+                - generic [ref=e1152]:
+                  - generic [ref=e1153]: 跳至
+                  - textbox "1" [ref=e1154]
+                  - generic [ref=e1155]: 页
+  - generic [aria-hidden] [ref=e749]: "0"

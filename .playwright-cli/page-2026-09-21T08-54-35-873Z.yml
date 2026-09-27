@@ -1,0 +1,559 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e57]:
+    - complementary [ref=e58]:
+      - generic [ref=e59]: 多鑫创联管理系统
+      - navigation [ref=e62]:
+        - link "首页" [ref=e63] [cursor=pointer]:
+          - /url: /
+        - button "组织架构管理" [ref=e69] [cursor=pointer]
+        - button "银行活动管理" [ref=e79] [cursor=pointer]
+        - button "审核管理" [ref=e87] [cursor=pointer]
+        - generic [ref=e96]:
+          - button "商户管理" [ref=e97] [cursor=pointer]
+          - generic [ref=e797]:
+            - link "商户列表" [ref=e798] [cursor=pointer]:
+              - /url: /merchant/list
+            - link "兴业异常商户表" [ref=e803] [cursor=pointer]:
+              - /url: /merchant/xingye-anomaly
+            - link "商户资料变更记录" [ref=e807] [cursor=pointer]:
+              - /url: /merchant/operation-log
+            - link "清除商户记录" [ref=e812] [cursor=pointer]:
+              - /url: /merchant/clear-records
+        - button "数据分析" [ref=e108] [cursor=pointer]
+        - button "运维管理" [ref=e116] [cursor=pointer]
+        - button "智慧经营管理" [ref=e124] [cursor=pointer]
+        - button "库存管理" [ref=e133] [cursor=pointer]
+        - button "经营服务" [ref=e149] [cursor=pointer]
+        - button "增值服务" [ref=e159] [cursor=pointer]
+        - button "财务管理" [ref=e168] [cursor=pointer]
+        - link "通道管理" [ref=e176] [cursor=pointer]:
+          - /url: /channel
+        - button "风控管理" [ref=e184] [cursor=pointer]
+        - button "内容投放管理" [ref=e192] [cursor=pointer]
+        - button "系统管理" [ref=e202] [cursor=pointer]
+    - generic [ref=e210]:
+      - banner [ref=e211]:
+        - generic [ref=e212]:
+          - button [ref=e213]
+          - generic [ref=e215]:
+            - generic [ref=e216] [cursor=pointer]: 首页
+            - generic [ref=e819] [cursor=pointer]: 商户管理
+            - generic [ref=e822]: 商户列表
+        - generic [ref=e217]:
+          - generic [ref=e218]:
+            - generic [ref=e223] [cursor=pointer]:
+              - paragraph [ref=e224]: 系统公告
+              - paragraph [ref=e225]: 关于5月结算周期调整...
+            - generic [ref=e230] [cursor=pointer]:
+              - paragraph [ref=e231]: 业务通知
+              - paragraph [ref=e232]: 3 条新通知
+          - generic [ref=e233]:
+            - button "切换至深色模式" [ref=e234]
+            - button "切换系统主题色" [ref=e238]
+          - button [ref=e246]
+          - generic [ref=e251]: admin
+          - button "退出" [ref=e257]
+      - generic [ref=e262]:
+        - generic [ref=e263] [cursor=pointer]: 首页
+        - generic [ref=e826] [cursor=pointer]: 商户列表
+      - main [ref=e265]:
+        - generic [ref=e832]:
+          - generic [ref=e834]:
+            - generic [ref=e835]:
+              - generic [ref=e836]: "商户名称:"
+              - textbox "请输入商户名称" [ref=e837]
+            - generic [ref=e838]:
+              - generic [ref=e839]: "经营名称:"
+              - textbox "请输入经营名称" [ref=e840]
+            - generic [ref=e841]:
+              - generic [ref=e842]: "商户ID:"
+              - textbox "请输入商户ID" [ref=e843]
+            - generic [ref=e844]:
+              - generic [ref=e845]: "聚合商户号:"
+              - textbox "请输入聚合商户号" [ref=e846]
+            - generic [ref=e847]:
+              - generic [ref=e848]: "三方商户号:"
+              - textbox "请输入三方商户号" [ref=e849]
+            - generic [ref=e850]:
+              - generic [ref=e851]: "审核状态:"
+              - generic [ref=e854] [cursor=pointer]:
+                - generic [ref=e856]:
+                  - text: 全部
+                  - button [ref=e857]
+                - button "清空已选" [ref=e862]
+            - generic [ref=e868]:
+              - generic [ref=e869]: "商户状态:"
+              - button "全部" [ref=e872] [cursor=pointer]
+            - generic [ref=e877]:
+              - generic [ref=e878]: "交易状态:"
+              - button "全部" [ref=e881] [cursor=pointer]
+            - generic [ref=e886]:
+              - generic [ref=e887]: "法人信息:"
+              - textbox "请输入法人姓名" [ref=e888]
+            - generic [ref=e889]:
+              - generic [ref=e890]: "创建时间:"
+              - generic [ref=e891]: 请选择日期范围
+            - generic [ref=e897]:
+              - generic [ref=e898]: "入网时间:"
+              - generic [ref=e899]: 请选择日期范围
+            - generic [ref=e905]:
+              - generic [ref=e906]: "哆鑫宝账号:"
+              - textbox "请输入哆鑫宝账号" [ref=e907]
+            - generic [ref=e908]:
+              - generic [ref=e909]: "设备类型:"
+              - button "全部" [ref=e912] [cursor=pointer]
+            - generic [ref=e917]:
+              - generic [ref=e918]: "所属通道:"
+              - generic [ref=e920]:
+                - generic [ref=e921] [cursor=pointer]:
+                  - generic [ref=e922]:
+                    - generic [ref=e1446]:
+                      - text: 银盛
+                      - button [ref=e1447]
+                    - generic [ref=e1923]:
+                      - text: 易生特殊费率
+                      - button [ref=e1924]
+                    - generic [ref=e2040]:
+                      - text: 易生
+                      - button [ref=e2041]
+                  - button "清空已选" [ref=e929]
+                - generic [ref=e1884]:
+                  - generic [ref=e1885] [cursor=pointer]: 全部
+                  - generic [ref=e1888] [cursor=pointer]: 易生
+                  - generic [ref=e1891] [cursor=pointer]: 乐刷
+                  - generic [ref=e1894] [cursor=pointer]: 富友
+                  - generic [ref=e1897] [cursor=pointer]: 银盛
+                  - generic [ref=e1902] [cursor=pointer]: 国通
+                  - generic [ref=e1905] [cursor=pointer]: 易生特殊费率
+                  - generic [ref=e1908] [cursor=pointer]: 中投
+                  - generic [ref=e1911] [cursor=pointer]: 兴业自收单
+                  - generic [ref=e1914] [cursor=pointer]: 拉卡拉
+                  - generic [ref=e1917] [cursor=pointer]: 平安自收单
+                  - generic [ref=e1920] [cursor=pointer]: 华夏自收单-GT
+            - generic [ref=e935]:
+              - generic [ref=e936]: "商户类型:"
+              - generic [ref=e939] [cursor=pointer]:
+                - generic [ref=e941]:
+                  - text: 全部
+                  - button [ref=e942]
+                - button "清空已选" [ref=e947]
+            - generic [ref=e953]:
+              - generic [ref=e954]: "业务员信息:"
+              - textbox "请输入账号/姓名" [ref=e955]
+            - generic [ref=e956]:
+              - generic [ref=e957]: "所属团队:"
+              - generic [ref=e960] [cursor=pointer]:
+                - generic [ref=e962]:
+                  - text: 全部
+                  - button [ref=e963]
+                - button "清空已选" [ref=e968]
+            - generic [ref=e974]:
+              - generic [ref=e975]: "结算类型:"
+              - button "D0" [ref=e1838] [cursor=pointer]
+            - generic [ref=e983]:
+              - button "筛选" [ref=e984] [cursor=pointer]
+              - button "重置" [ref=e988] [cursor=pointer]
+          - generic [ref=e994]:
+            - generic [ref=e995]:
+              - generic [ref=e996]:
+                - generic [ref=e997]: 商户信息列表
+                - generic [ref=e998]: 共 11 条
+                - button [ref=e999]
+              - generic [ref=e1002]:
+                - button "批量变更结算周期" [disabled] [ref=e1003]
+                - button "导入三方商户信息" [ref=e1004] [cursor=pointer]
+                - button "导出数据" [ref=e1008]
+            - table [ref=e1013]:
+              - rowgroup [ref=e1014]:
+                - row [ref=e1015]:
+                  - columnheader "ID" [ref=e1016]
+                  - columnheader [ref=e1017]:
+                    - checkbox [ref=e1018] [cursor=pointer]
+                  - columnheader "创建时间" [ref=e1019]
+                  - columnheader "商户名称" [ref=e1020]
+                  - columnheader "经营名称" [ref=e1021]
+                  - columnheader "联系人" [ref=e1022]
+                  - columnheader "联系电话" [ref=e1023]
+                  - columnheader "聚合商户号" [ref=e1024]
+                  - columnheader "商户性质" [ref=e1025]
+                  - columnheader "商户类型" [ref=e1026]
+                  - columnheader "账户类型" [ref=e1027]
+                  - columnheader "哆鑫宝账号" [ref=e1028]
+                  - columnheader "业务员信息" [ref=e1029]
+                  - columnheader "所属团队" [ref=e1030]
+                  - columnheader "所属通道" [ref=e1031]
+                  - columnheader "结算类型" [ref=e1032]
+                  - columnheader "审核状态" [ref=e1033]
+                  - columnheader "三方商户号" [ref=e1034]
+                  - columnheader "交易状态" [ref=e1035]
+                  - columnheader "商户状态" [ref=e1036]
+                  - columnheader "入网时间" [ref=e1037]
+                  - columnheader "微信推送" [ref=e1038]
+                  - columnheader "操作" [ref=e1039]
+              - rowgroup [ref=e1040]:
+                - row [ref=e2047]:
+                  - cell [ref=e2048]:
+                    - checkbox [ref=e2049] [cursor=pointer]
+                  - cell "3" [ref=e2050]
+                  - cell "2026-05-27 10:02:00" [ref=e2051]
+                  - cell "广州百汇电子商务有限公司" [ref=e2052]
+                  - cell "经营3" [ref=e2053]
+                  - cell "人3" [ref=e2054]
+                  - cell "13900000003" [ref=e2055]
+                  - cell "1048573291048573" [ref=e2056]
+                  - cell "企业" [ref=e2057]
+                  - cell "企业" [ref=e2058]
+                  - cell "对私非法人" [ref=e2059]
+                  - cell "13900000003" [ref=e2060]
+                  - cell "业务员3（13900000003）" [ref=e2061]
+                  - cell "团队1" [ref=e2062]
+                  - cell "易生" [ref=e2063]
+                  - cell "D0" [ref=e2064]
+                  - cell "预检中" [ref=e2065]
+                  - cell "-" [ref=e2066]
+                  - cell "开启" [ref=e2068]
+                  - cell "正常" [ref=e2069]
+                  - cell "-" [ref=e2070]
+                  - cell [ref=e2071]:
+                    - button "绑定" [ref=e2072]
+                  - cell [ref=e2073]:
+                    - generic [ref=e2074]:
+                      - button "详情" [ref=e2075]
+                      - button "更多" [ref=e2077]
+                - row [ref=e2080]:
+                  - cell [ref=e2081]:
+                    - checkbox [ref=e2082] [cursor=pointer]
+                  - cell "6" [ref=e2083]
+                  - cell "2026-05-27 10:05:00" [ref=e2084]
+                  - cell "南京瑞丰进出口贸易有限公司" [ref=e2085]
+                  - cell "经营6" [ref=e2086]
+                  - cell "人6" [ref=e2087]
+                  - cell "13900000006" [ref=e2088]
+                  - cell "7263548192736451" [ref=e2089]
+                  - cell "个体户" [ref=e2090]
+                  - cell "个体户" [ref=e2091]
+                  - cell "对私非法人" [ref=e2092]
+                  - cell "13900000006" [ref=e2093]
+                  - cell "业务员6（13900000006）" [ref=e2094]
+                  - cell "团队1" [ref=e2095]
+                  - cell "易生" [ref=e2096]
+                  - cell "D0" [ref=e2097]
+                  - cell "终审中" [ref=e2098]
+                  - cell "-" [ref=e2099]
+                  - cell "开启" [ref=e2101]
+                  - cell "正常" [ref=e2102]
+                  - cell "-" [ref=e2103]
+                  - cell [ref=e2104]:
+                    - button "绑定" [ref=e2105]
+                  - cell [ref=e2106]:
+                    - generic [ref=e2107]:
+                      - button "详情" [ref=e2108]
+                      - button "更多" [ref=e2110]
+                - row [ref=e1519]:
+                  - cell [ref=e1520]:
+                    - checkbox [ref=e1521] [cursor=pointer]
+                  - cell "24" [ref=e1522]
+                  - cell "2026-05-28 10:09:00" [ref=e1523]
+                  - cell "呼和浩特草原牧业发展有限公司" [ref=e1524]
+                  - cell "经营24" [ref=e1525]
+                  - cell "人24" [ref=e1526]
+                  - cell "13600000024" [ref=e1527]
+                  - cell "1928374652192837" [ref=e1528]
+                  - cell "企业" [ref=e1529]
+                  - cell "企业" [ref=e1530]
+                  - cell "对私非法人" [ref=e1531]
+                  - cell "13600000024" [ref=e1532]
+                  - cell "业务员4（13600000024）" [ref=e1533]
+                  - cell "团队4" [ref=e1534]
+                  - cell "银盛" [ref=e1535]
+                  - cell "D0" [ref=e1536]
+                  - cell "终审中" [ref=e1537]
+                  - cell "-" [ref=e1538]
+                  - cell "开启" [ref=e1540]
+                  - cell "正常" [ref=e1541]
+                  - cell "-" [ref=e1542]
+                  - cell [ref=e1543]:
+                    - button "绑定" [ref=e1544]
+                  - cell [ref=e1545]:
+                    - generic [ref=e1546]:
+                      - button "详情" [ref=e1547]
+                      - button "更多" [ref=e1549]
+                - row [ref=e1619]:
+                  - cell [ref=e1620]:
+                    - checkbox [ref=e1621] [cursor=pointer]
+                  - cell "27" [ref=e1622]
+                  - cell "2026-05-28 10:12:00" [ref=e1623]
+                  - cell "银川西夏文化旅游公司" [ref=e1624]
+                  - cell "经营27" [ref=e1625]
+                  - cell "人27" [ref=e1626]
+                  - cell "13600000027" [ref=e1627]
+                  - cell "7260918375726091" [ref=e1628]
+                  - cell "个体户" [ref=e1629]
+                  - cell "个体户" [ref=e1630]
+                  - cell "对私非法人" [ref=e1631]
+                  - cell "13600000027" [ref=e1632]
+                  - cell "业务员7（13600000027）" [ref=e1633]
+                  - cell "团队5" [ref=e1634]
+                  - cell "银盛" [ref=e1635]
+                  - cell "D0" [ref=e1636]
+                  - cell "审核通过" [ref=e1637]
+                  - cell "800000027 支付宝号： 208888044982938 微信号： 917908686 银联商户号： 800000027" [ref=e1638]:
+                    - generic [ref=e1639]:
+                      - generic [ref=e1640]: "800000027"
+                      - generic [ref=e1641]:
+                        - generic [ref=e1642]: 支付宝号：
+                        - generic [ref=e1643]: "208888044982938"
+                      - generic [ref=e1644]:
+                        - generic [ref=e1645]: 微信号：
+                        - generic [ref=e1646]: "917908686"
+                      - generic [ref=e1647]:
+                        - generic [ref=e1648]: 银联商户号：
+                        - generic [ref=e1649]: "800000027"
+                  - cell "开启" [ref=e1650]
+                  - cell "正常" [ref=e1651]
+                  - cell "2026-05-29 10:09:00" [ref=e1652]
+                  - cell [ref=e1653]:
+                    - button "绑定" [ref=e1654]
+                  - cell [ref=e1655]:
+                    - generic [ref=e1656]:
+                      - button "变更" [ref=e1657]
+                      - button "详情" [ref=e1658]
+                      - button "更多" [ref=e1660]
+                - row [ref=e1930]:
+                  - cell [ref=e1931]:
+                    - checkbox [ref=e1932] [cursor=pointer]
+                  - cell "36" [ref=e1933]
+                  - cell "2026-05-29 10:07:00" [ref=e1934]
+                  - cell "合肥江淮汽车制造公司" [ref=e1935]
+                  - cell "经营36" [ref=e1936]
+                  - cell "人36" [ref=e1937]
+                  - cell "13400000036" [ref=e1938]
+                  - cell "9182736454918273" [ref=e1939]
+                  - cell "企业" [ref=e1940]
+                  - cell "企业" [ref=e1941]
+                  - cell "对公" [ref=e1942]
+                  - cell "13400000036" [ref=e1943]
+                  - cell "业务员6（13400000036）" [ref=e1944]
+                  - cell "团队6" [ref=e1945]
+                  - cell "易生特殊费率" [ref=e1946]
+                  - cell "D0" [ref=e1947]
+                  - cell "审核通过" [ref=e1948]
+                  - cell "800000036 支付宝号： 208888044983955 微信号： 917908695 银联商户号： 800000036" [ref=e1949]:
+                    - generic [ref=e1950]:
+                      - generic [ref=e1951]: "800000036"
+                      - generic [ref=e1952]:
+                        - generic [ref=e1953]: 支付宝号：
+                        - generic [ref=e1954]: "208888044983955"
+                      - generic [ref=e1955]:
+                        - generic [ref=e1956]: 微信号：
+                        - generic [ref=e1957]: "917908695"
+                      - generic [ref=e1958]:
+                        - generic [ref=e1959]: 银联商户号：
+                        - generic [ref=e1960]: "800000036"
+                  - cell "开启" [ref=e1961]
+                  - cell "正常" [ref=e1962]
+                  - cell "2026-05-30 10:09:00" [ref=e1963]
+                  - cell [ref=e1964]:
+                    - button "绑定" [ref=e1965]
+                  - cell [ref=e1966]:
+                    - generic [ref=e1967]:
+                      - button "变更" [ref=e1968]
+                      - button "详情" [ref=e1969]
+                      - button "更多" [ref=e1971]
+                - row [ref=e1974]:
+                  - cell [ref=e1975]:
+                    - checkbox [ref=e1976] [cursor=pointer]
+                  - cell "39" [ref=e1977]
+                  - cell "2026-05-29 10:10:00" [ref=e1978]
+                  - cell "温州瓯江外贸公司" [ref=e1979]
+                  - cell "经营39" [ref=e1980]
+                  - cell "人39" [ref=e1981]
+                  - cell "13400000039" [ref=e1982]
+                  - cell "6574839204657483" [ref=e1983]
+                  - cell "个体户" [ref=e1984]
+                  - cell "个体户" [ref=e1985]
+                  - cell "对公" [ref=e1986]
+                  - cell "13400000039" [ref=e1987]
+                  - cell "业务员9（13400000039）" [ref=e1988]
+                  - cell "团队7" [ref=e1989]
+                  - cell "易生特殊费率" [ref=e1990]
+                  - cell "D0" [ref=e1991]
+                  - cell "预检中" [ref=e1992]
+                  - cell "-" [ref=e1993]
+                  - cell "开启" [ref=e1995]
+                  - cell "正常" [ref=e1996]
+                  - cell "-" [ref=e1997]
+                  - cell [ref=e1998]:
+                    - button "绑定" [ref=e1999]
+                  - cell [ref=e2000]:
+                    - generic [ref=e2001]:
+                      - button "详情" [ref=e2002]
+                      - button "更多" [ref=e2004]
+                - row [ref=e2007]:
+                  - cell [ref=e2008]:
+                    - checkbox [ref=e2009] [cursor=pointer]
+                  - cell "42" [ref=e2010]
+                  - cell "2026-05-29 10:13:00" [ref=e2011]
+                  - cell "金华义乌小商品批发公司" [ref=e2012]
+                  - cell "经营42" [ref=e2013]
+                  - cell "人42" [ref=e2014]
+                  - cell "13400000042" [ref=e2015]
+                  - cell "5647382915564738" [ref=e2016]
+                  - cell "个体户" [ref=e2017]
+                  - cell "个人" [ref=e2018]
+                  - cell "对私法人" [ref=e2019]
+                  - cell "13400000042" [ref=e2020]
+                  - cell "业务员2（13400000042）" [ref=e2021]
+                  - cell "团队7" [ref=e2022]
+                  - cell "易生特殊费率" [ref=e2023]
+                  - cell "D0" [ref=e2024]
+                  - cell "终审中" [ref=e2025]
+                  - cell "-" [ref=e2026]
+                  - cell "开启" [ref=e2028]
+                  - cell "正常" [ref=e2029]
+                  - cell "-" [ref=e2030]
+                  - cell [ref=e2031]:
+                    - button "绑定" [ref=e2032]
+                  - cell [ref=e2033]:
+                    - generic [ref=e2034]:
+                      - button "详情" [ref=e2035]
+                      - button "更多" [ref=e2037]
+                - row [ref=e2113]:
+                  - cell [ref=e2114]:
+                    - checkbox [ref=e2115] [cursor=pointer]
+                  - cell "312" [ref=e2116]
+                  - cell "2026-09-01 09:04:00" [ref=e2117]
+                  - cell "易生D0测试商户A" [ref=e2118]
+                  - cell "易生D0-A" [ref=e2119]
+                  - cell "人312" [ref=e2120]
+                  - cell "13900000312" [ref=e2121]
+                  - cell "8392017564839312" [ref=e2122]
+                  - cell "企业" [ref=e2123]
+                  - cell "企业" [ref=e2124]
+                  - cell "对公" [ref=e2125]
+                  - cell "13900000312" [ref=e2126]
+                  - cell "业务员2（13900000312）" [ref=e2127]
+                  - cell "团队16" [ref=e2128]
+                  - cell "易生" [ref=e2129]
+                  - cell "D0" [ref=e2130]
+                  - cell "审核通过" [ref=e2131]
+                  - cell "800000312 支付宝号： 208888044990283 微信号： 917908751 银联商户号： 800000312" [ref=e2132]:
+                    - generic [ref=e2133]:
+                      - generic [ref=e2134]: "800000312"
+                      - generic [ref=e2135]:
+                        - generic [ref=e2136]: 支付宝号：
+                        - generic [ref=e2137]: "208888044990283"
+                      - generic [ref=e2138]:
+                        - generic [ref=e2139]: 微信号：
+                        - generic [ref=e2140]: "917908751"
+                      - generic [ref=e2141]:
+                        - generic [ref=e2142]: 银联商户号：
+                        - generic [ref=e2143]: "800000312"
+                  - cell "开启" [ref=e2144]
+                  - cell "正常" [ref=e2145]
+                  - cell "2026-09-01 09:34:00" [ref=e2146]
+                  - cell [ref=e2147]:
+                    - button "绑定" [ref=e2148]
+                  - cell [ref=e2149]:
+                    - generic [ref=e2150]:
+                      - button "变更" [ref=e2151]
+                      - button "详情" [ref=e2152]
+                      - button "更多" [ref=e2154]
+                - row [ref=e2157]:
+                  - cell [ref=e2158]:
+                    - checkbox [ref=e2159] [cursor=pointer]
+                  - cell "313" [ref=e2160]
+                  - cell "2026-09-01 09:05:00" [ref=e2161]
+                  - cell "易生D0测试商户B" [ref=e2162]
+                  - cell "易生D0-B" [ref=e2163]
+                  - cell "人313" [ref=e2164]
+                  - cell "13900000313" [ref=e2165]
+                  - cell "8392017564839313" [ref=e2166]
+                  - cell "企业" [ref=e2167]
+                  - cell "企业" [ref=e2168]
+                  - cell "对私法人" [ref=e2169]
+                  - cell "13900000313" [ref=e2170]
+                  - cell "业务员3（13900000313）" [ref=e2171]
+                  - cell "团队16" [ref=e2172]
+                  - cell "易生" [ref=e2173]
+                  - cell "D0" [ref=e2174]
+                  - cell "审核通过" [ref=e2175]
+                  - cell "800000313 支付宝号： 208888044990396 微信号： 917908752 银联商户号： 800000313" [ref=e2176]:
+                    - generic [ref=e2177]:
+                      - generic [ref=e2178]: "800000313"
+                      - generic [ref=e2179]:
+                        - generic [ref=e2180]: 支付宝号：
+                        - generic [ref=e2181]: "208888044990396"
+                      - generic [ref=e2182]:
+                        - generic [ref=e2183]: 微信号：
+                        - generic [ref=e2184]: "917908752"
+                      - generic [ref=e2185]:
+                        - generic [ref=e2186]: 银联商户号：
+                        - generic [ref=e2187]: "800000313"
+                  - cell "开启" [ref=e2188]
+                  - cell "正常" [ref=e2189]
+                  - cell "2026-09-01 09:35:00" [ref=e2190]
+                  - cell [ref=e2191]:
+                    - button "绑定" [ref=e2192]
+                  - cell [ref=e2193]:
+                    - generic [ref=e2194]:
+                      - button "变更" [ref=e2195]
+                      - button "详情" [ref=e2196]
+                      - button "更多" [ref=e2198]
+                - row [ref=e1784]:
+                  - cell [ref=e1785]:
+                    - checkbox [ref=e1786] [cursor=pointer]
+                  - cell "324" [ref=e1787]
+                  - cell "2026-09-01 12:02:00" [ref=e1788]
+                  - cell "银盛D0测试商户A" [ref=e1789]
+                  - cell "银盛D0-A" [ref=e1790]
+                  - cell "人324" [ref=e1791]
+                  - cell "13600000324" [ref=e1792]
+                  - cell "9182736452918324" [ref=e1793]
+                  - cell "企业" [ref=e1794]
+                  - cell "企业" [ref=e1795]
+                  - cell "对公" [ref=e1796]
+                  - cell "13600000324" [ref=e1797]
+                  - cell "业务员4（13600000324）" [ref=e1798]
+                  - cell "团队18" [ref=e1799]
+                  - cell "银盛" [ref=e1800]
+                  - cell "D0" [ref=e1801]
+                  - cell "审核通过" [ref=e1802]
+                  - cell "800000324 支付宝号： 208888044991639 微信号： 917908663 银联商户号： 800000324" [ref=e1803]:
+                    - generic [ref=e1804]:
+                      - generic [ref=e1805]: "800000324"
+                      - generic [ref=e1806]:
+                        - generic [ref=e1807]: 支付宝号：
+                        - generic [ref=e1808]: "208888044991639"
+                      - generic [ref=e1809]:
+                        - generic [ref=e1810]: 微信号：
+                        - generic [ref=e1811]: "917908663"
+                      - generic [ref=e1812]:
+                        - generic [ref=e1813]: 银联商户号：
+                        - generic [ref=e1814]: "800000324"
+                  - cell "开启" [ref=e1815]
+                  - cell "正常" [ref=e1816]
+                  - cell "2026-09-01 12:32:00" [ref=e1817]
+                  - cell [ref=e1818]:
+                    - button "绑定" [ref=e1819]
+                  - cell [ref=e1820]:
+                    - generic [ref=e1821]:
+                      - button "变更" [ref=e1822]
+                      - button "详情" [ref=e1823]
+                      - button "更多" [ref=e1825]
+            - generic [ref=e1384]:
+              - generic [ref=e1385]: 1-10 共 11条
+              - generic [ref=e1386]:
+                - button [disabled] [ref=e1387]
+                - button "1" [ref=e1390]
+                - button "2" [ref=e2201]
+                - button [ref=e1397]
+              - combobox [ref=e1401]:
+                - option "10条/页" [selected]
+                - option "20条/页"
+                - option "50条/页"
+              - generic [ref=e1402]:
+                - generic [ref=e1403]: 跳至
+                - textbox "1" [ref=e1404]
+                - generic [ref=e1405]: 页
+  - generic [aria-hidden] [ref=e749]: "0"
