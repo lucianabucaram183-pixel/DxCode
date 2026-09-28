@@ -6,6 +6,8 @@ export interface StatusUpdateChange {
   field: string;
   oldValue: string;
   newValue: string;
+  /** 该行变更明细的独立状态；用于易生 D1->D0 两阶段展示等场景 */
+  status?: string;
 }
 
 export interface StatusUpdateRecord {
