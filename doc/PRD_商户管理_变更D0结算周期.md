@@ -36,6 +36,13 @@
 | 哆鑫宝 App | 商户信息、信息变更、结算周期变更（D0 开通 / 非 D0 变更）、人脸识别 |
 | 支付通道 | 国通、银盛、拉卡拉、易生 |
 
+通道接口文档：
+
+- 易生通道接口文档：https://easypaydoc.apifox.cn/api-75465832
+- 银盛通道接口文档：https://gateway-doc.ysepay.com/gatewayDocs/summary/N0000230/N0000231/I0000187.html
+- 拉卡拉通道接口文档：https://o.lakala.com/p/#/document/detail?id=1090
+- 国通通道接口文档：https://www.postar.cn/xyf/doc/341551881e0
+
 ---
 
 ## 主要修改内容
