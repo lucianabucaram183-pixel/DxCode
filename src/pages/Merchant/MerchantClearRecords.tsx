@@ -223,6 +223,9 @@ const channelOptions = [
   { value: '拉卡拉', label: '拉卡拉' },
   { value: '国通', label: '国通' },
   { value: '富友', label: '富友' },
+  { value: '兴业自收单', label: '兴业自收单' },
+  { value: '平安自收单', label: '平安自收单' },
+  { value: '华夏自收单', label: '华夏自收单' },
 ];
 
 const sourceOptions = [
