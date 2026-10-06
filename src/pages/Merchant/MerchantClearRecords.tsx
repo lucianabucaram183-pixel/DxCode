@@ -210,9 +210,12 @@ const MOCK_RECORDS: ClearRecord[] = [
 
 const auditStatusOptions = [
   { value: '全部', label: '全部' },
-  { value: '待审核', label: '待审核' },
-  { value: '审核通过', label: '审核通过' },
-  { value: '审核驳回', label: '审核驳回' },
+  { value: '未提交', label: '未提交' },
+  { value: '预检驳回', label: '预检驳回' },
+  { value: '待签约', label: '待签约' },
+  { value: '签约失败', label: '签约失败' },
+  { value: '终审通过', label: '终审通过' },
+  { value: '终审驳回', label: '终审驳回' },
 ];
 
 const channelOptions = [
