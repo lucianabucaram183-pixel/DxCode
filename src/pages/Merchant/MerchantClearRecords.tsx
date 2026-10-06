@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Search, RotateCcw, Inbox } from 'lucide-react';
+import { Search, RotateCcw, Inbox, Download } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import M3Select from '../../components/ui/M3Select';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
@@ -325,6 +326,23 @@ export default function MerchantClearRecords() {
     setCurrentPage(1);
   };
 
+  const handleExport = () => {
+    const headers = [
+      '商户ID', '创建时间', '商户名称', '经营名称', '聚合商户号', '审核状态',
+      '所属通道', '商户性质', '结算类型', '三方商户号', '操作人', '操作人账号',
+      '清除原因', '录入源', '清除时间',
+    ];
+    const rows = filteredData.map((r) => [
+      r.merchantId, r.createTime, r.merchantName, r.operatingName, r.aggregatedMerchantId,
+      r.auditStatus, r.channel, r.merchantNature, r.settlementType, r.thirdPartyMerchantId,
+      r.operator, r.operatorAccount, r.clearReason, r.source, r.clearTime,
+    ]);
+    const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '清除商户记录');
+    XLSX.writeFile(wb, `清除商户记录_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  };
+
   const pagedData = useMemo(
     () => filteredData.slice((currentPage - 1) * pageSize, currentPage * pageSize),
     [filteredData, currentPage, pageSize],
@@ -350,6 +368,17 @@ export default function MerchantClearRecords() {
 
   return (
     <div className="space-y-4">
+      {/* 标题 + 导出 */}
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-semibold text-slate-800">清除商户记录</h2>
+        <button
+          onClick={handleExport}
+          className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-primary-500 hover:bg-primary-600 active:scale-[0.98] transition-all flex items-center shadow-xs cursor-pointer"
+        >
+          <Download size={14} className="mr-1.5" /> 导出
+        </button>
+      </div>
+
       {/* 筛选区 */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-x-5 gap-y-3">
