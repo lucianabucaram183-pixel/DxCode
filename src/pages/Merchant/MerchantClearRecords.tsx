@@ -456,8 +456,9 @@ export default function MerchantClearRecords() {
 
       {/* 列表区 */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="overflow-auto p-4">
-          <table className="w-full text-xs">
+        <div className="p-4">
+          <div className="overflow-auto">
+            <table className="w-full text-xs">
             <thead className="bg-slate-50/80 text-slate-500">
               <tr>
                 {columns.map((c) => (
@@ -534,6 +535,7 @@ export default function MerchantClearRecords() {
             setCurrentPage(1);
           }}
         />
+      </div>
       </div>
     </div>
   );
