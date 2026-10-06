@@ -228,7 +228,6 @@ const channelOptions = [
 const sourceOptions = [
   { value: '全部', label: '全部' },
   { value: '管理后台', label: '管理后台' },
-  { value: '哆鑫宝App', label: '哆鑫宝App' },
   { value: '多鑫创联App', label: '多鑫创联App' },
 ];
 
