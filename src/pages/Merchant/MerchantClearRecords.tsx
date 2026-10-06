@@ -469,7 +469,7 @@ export default function MerchantClearRecords() {
                     {c.title}
                   </th>
                 ))}
-                <th className="px-3 py-3 text-center font-semibold whitespace-nowrap border-b border-slate-200 sticky right-0 z-10 bg-slate-50/80">操作</th>
+                <th className="px-3 py-3 text-center font-semibold whitespace-nowrap border-b border-slate-200 border-l border-slate-200 sticky right-0 z-10 bg-slate-50">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -512,7 +512,7 @@ export default function MerchantClearRecords() {
                     </td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.source}</td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap tabular-nums">{r.clearTime}</td>
-                    <td className="px-3 py-3 text-center whitespace-nowrap sticky right-0 z-10 bg-white group-hover:bg-primary-50/30">
+                    <td className="px-3 py-3 text-center whitespace-nowrap sticky right-0 z-10 bg-white border-l border-slate-200">
                       <button className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer">
                         详情
                       </button>
