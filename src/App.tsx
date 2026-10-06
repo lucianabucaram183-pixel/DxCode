@@ -15,6 +15,7 @@ import UserManagement from './pages/System/UserManagement';
 import MerchantList from './pages/Merchant/MerchantList';
 import MerchantOperationLog from './pages/Merchant/MerchantOperationLog';
 import MerchantInfoChangeReview from './pages/Merchant/MerchantInfoChangeReview';
+import MerchantClearRecords from './pages/Merchant/MerchantClearRecords';
 import MerchantXingyeAnomalyPage from './pages/Merchant/MerchantXingyeAnomalyPage';
 import DepositModeConfig from './pages/Deposit/DepositModeConfig';
 import ChannelAccess from './pages/Deposit/ChannelAccess';
@@ -108,7 +109,7 @@ export default function App() {
             <Route path="operation-log" element={<MerchantOperationLog />} />
             <Route path="initial-review" element={<Placeholder />} />
             <Route path="review-records" element={<Placeholder />} />
-            <Route path="clear-records" element={<Placeholder />} />
+            <Route path="clear-records" element={<MerchantClearRecords />} />
             <Route path="info-change-review" element={<MerchantInfoChangeReview />} />
           </Route>
           <Route path="report" element={<DataCockpit />} />
