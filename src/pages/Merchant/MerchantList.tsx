@@ -709,6 +709,7 @@ export default function MerchantList() {
   const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [channelSelectOpen, setChannelSelectOpen] = useState(false);
   const [huaxiaGtImportOpen, setHuaxiaGtImportOpen] = useState(false);
+  const [batchDropdownOpen, setBatchDropdownOpen] = useState(false);
 
   const handleSelectImportChannel = (channel: ImportChannelType) => {
     setChannelSelectOpen(false);
@@ -1454,52 +1455,92 @@ export default function MerchantList() {
             ]} iconOnly />
           </div>
           <div className="flex items-center space-x-3">
-            <button
-              onClick={() => {
-                // 勾选仅对当前页有效：只取当前页中已勾选的商户
-                const selected = paginatedData.filter((m) => selectedIds.has(m.id));
-                if (selected.length === 0) {
-                  showToast('请先勾选要批量变更的商户', 'error');
-                  return;
-                }
-                // 批量变更要求所选商户「所属通道」一致
-                const channelSet = new Set(selected.map((m) => m.channel));
-                if (channelSet.size > 1) {
-                  showToast('所选商户的所属通道不一致，请选择所属通道一致的商户', 'error');
-                  return;
-                }
-                // 国通通道需逐户进行人脸识别，不支持批量变更
-                if (channelSet.has('国通')) {
-                  showToast('国通通道需逐户进行人脸识别，不支持批量变更结算周期，请逐个变更', 'error');
-                  return;
-                }
-                // 批量变更要求所选商户「当前结算方式」一致
-                const typeSet = new Set(selected.map((m) => (m.settlementType as string) || 'T1'));
-                if (typeSet.size > 1) {
-                  showToast('所选商户的当前结算周期不一致，请选择当前结算周期一致的商户', 'error');
-                  return;
-                }
-                setBatchSettleModal(selected);
-              }}
-              disabled={selectedIds.size === 0}
-              className="border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-1.5 rounded text-sm transition-colors flex items-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <RefreshCw size={14} className="mr-1.5" />
-              批量变更结算周期{selectedIds.size > 0 ? ` (${selectedIds.size})` : ''}
-            </button>
+            <div className="relative">
+              <button
+                onClick={() => setBatchDropdownOpen((v) => !v)}
+                className="border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-1.5 rounded text-sm transition-colors flex items-center cursor-pointer"
+              >
+                批量操作
+                <ChevronDown size={14} className={`ml-1.5 transition-transform ${batchDropdownOpen ? 'rotate-180' : ''}`} />
+              </button>
+              {batchDropdownOpen && (
+                <div className="absolute right-0 mt-1 bg-white border border-gray-200 rounded-md shadow-lg z-20 py-1 min-w-[180px]">
+                  <button
+                    onClick={() => {
+                      setBatchDropdownOpen(false);
+                      // 勾选仅对当前页有效：只取当前页中已勾选的商户
+                      const selected = paginatedData.filter((m) => selectedIds.has(m.id));
+                      if (selected.length === 0) {
+                        showToast('请先勾选要批量变更的商户', 'error');
+                        return;
+                      }
+                      // 批量变更要求所选商户「所属通道」一致
+                      const channelSet = new Set(selected.map((m) => m.channel));
+                      if (channelSet.size > 1) {
+                        showToast('所选商户的所属通道不一致，请选择所属通道一致的商户', 'error');
+                        return;
+                      }
+                      // 国通通道需逐户进行人脸识别，不支持批量变更
+                      if (channelSet.has('国通')) {
+                        showToast('国通通道需逐户进行人脸识别，不支持批量变更结算周期，请逐个变更', 'error');
+                        return;
+                      }
+                      // 批量变更要求所选商户「当前结算方式」一致
+                      const typeSet = new Set(selected.map((m) => (m.settlementType as string) || 'T1'));
+                      if (typeSet.size > 1) {
+                        showToast('所选商户的当前结算周期不一致，请选择当前结算周期一致的商户', 'error');
+                        return;
+                      }
+                      setBatchSettleModal(selected);
+                    }}
+                    disabled={selectedIds.size === 0}
+                    className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                  >
+                    <RefreshCw size={14} className="mr-2" />
+                    批量变更结算周期{selectedIds.size > 0 ? ` (${selectedIds.size})` : ''}
+                  </button>
+                  <button
+                    onClick={() => {
+                      setBatchDropdownOpen(false);
+                      showToast('导出数据功能开发中', 'success');
+                    }}
+                    className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center"
+                  >
+                    <Download size={14} className="mr-2" />
+                    导出数据
+                  </button>
+                  <button
+                    onClick={() => {
+                      setBatchDropdownOpen(false);
+                      const selected = paginatedData.filter((m) => selectedIds.has(m.id));
+                      if (selected.length === 0) {
+                        showToast('请先勾选要清除的商户', 'error');
+                        return;
+                      }
+                      setMerchants((prev) => prev.map((m) => (selectedIds.has(m.id) ? { ...m, merchantStatus: '已清除' } : m)));
+                      const clearedIds = new Set(selected.map((s) => s.id));
+                      setSelectedIds((prev) => {
+                        const next = new Set(prev);
+                        clearedIds.forEach((id) => next.delete(id));
+                        return next;
+                      });
+                      showToast(`已清除 ${selected.length} 个商户`, 'success');
+                    }}
+                    disabled={selectedIds.size === 0}
+                    className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 flex items-center disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                  >
+                    <XCircle size={14} className="mr-2" />
+                    批量清除商户{selectedIds.size > 0 ? ` (${selectedIds.size})` : ''}
+                  </button>
+                </div>
+              )}
+            </div>
             <button
               onClick={() => setChannelSelectOpen(true)}
               className="border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-1.5 rounded text-sm transition-colors flex items-center cursor-pointer"
             >
               <UploadCloud size={14} className="mr-1.5" />
               导入三方商户信息
-            </button>
-            <button
-              onClick={() => {}}
-              className="border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-1.5 rounded text-sm transition-colors flex items-center"
-            >
-              <Download size={14} className="mr-1.5" />
-              导出数据
             </button>
           </div>
         </div>
