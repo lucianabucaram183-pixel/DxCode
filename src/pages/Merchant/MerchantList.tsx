@@ -1460,9 +1460,8 @@ export default function MerchantList() {
                 onClick={() => setBatchDropdownOpen((v) => !v)}
                 className="border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-1.5 rounded text-sm transition-colors flex items-center cursor-pointer"
               >
-                <span>批量操作</span>
-                <span className="mx-2 h-4 w-px bg-gray-300" />
-                <MoreHorizontal size={14} />
+                批量操作
+                <ChevronDown size={14} className={`ml-1.5 transition-transform ${batchDropdownOpen ? 'rotate-180' : ''}`} />
               </button>
               {batchDropdownOpen && (
                 <div className="absolute right-0 mt-1 bg-white border border-gray-200 rounded-md shadow-lg z-20 py-1 min-w-[180px]">
