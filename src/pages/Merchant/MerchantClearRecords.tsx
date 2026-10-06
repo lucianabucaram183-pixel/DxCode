@@ -469,7 +469,7 @@ export default function MerchantClearRecords() {
                     {c.title}
                   </th>
                 ))}
-                <th className="px-3 py-3 text-center font-semibold whitespace-nowrap border-b border-slate-200">操作</th>
+                <th className="px-3 py-3 text-center font-semibold whitespace-nowrap border-b border-slate-200 sticky right-0 z-10 bg-slate-50/80">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -484,7 +484,7 @@ export default function MerchantClearRecords() {
                 </tr>
               ) : (
                 pagedData.map((r) => (
-                  <tr key={r.id} className="border-b border-slate-100 last:border-0 hover:bg-primary-50/30 transition-colors">
+                  <tr key={r.id} className="border-b border-slate-100 last:border-0 hover:bg-primary-50/30 transition-colors group">
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap tabular-nums">{r.merchantId}</td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap tabular-nums">{r.createTime}</td>
                     <td className="px-3 py-3 text-slate-800 font-medium whitespace-nowrap" title={r.merchantName}>
@@ -512,7 +512,7 @@ export default function MerchantClearRecords() {
                     </td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.source}</td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap tabular-nums">{r.clearTime}</td>
-                    <td className="px-3 py-3 text-center whitespace-nowrap">
+                    <td className="px-3 py-3 text-center whitespace-nowrap sticky right-0 z-10 bg-white group-hover:bg-primary-50/30">
                       <button className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer">
                         详情
                       </button>
