@@ -457,7 +457,7 @@ export default function MerchantClearRecords() {
       {/* 列表区 */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="overflow-auto p-4">
-          <table className="w-full text-xs border-separate border-spacing-0">
+          <table className="w-full text-xs">
             <thead className="bg-slate-50/80 text-slate-500">
               <tr>
                 {columns.map((c) => (
@@ -484,35 +484,35 @@ export default function MerchantClearRecords() {
                 </tr>
               ) : (
                 pagedData.map((r) => (
-                  <tr key={r.id} className="hover:bg-primary-50/30 transition-colors group">
-                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap tabular-nums border-b border-slate-100">{r.merchantId}</td>
-                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap tabular-nums border-b border-slate-100">{r.createTime}</td>
-                    <td className="px-3 py-3 text-slate-800 font-medium whitespace-nowrap border-b border-slate-100" title={r.merchantName}>
+                  <tr key={r.id} className="border-b border-slate-100 last:border-0 hover:bg-primary-50/30 transition-colors group">
+                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap tabular-nums">{r.merchantId}</td>
+                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap tabular-nums">{r.createTime}</td>
+                    <td className="px-3 py-3 text-slate-800 font-medium whitespace-nowrap" title={r.merchantName}>
                       <div className="max-w-[200px] truncate">{r.merchantName}</div>
                     </td>
-                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap border-b border-slate-100" title={r.operatingName}>
+                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap" title={r.operatingName}>
                       <div className="max-w-[150px] truncate">{r.operatingName}</div>
                     </td>
-                    <td className="px-3 py-3 text-slate-600 font-mono whitespace-nowrap tabular-nums border-b border-slate-100">{r.aggregatedMerchantId}</td>
-                    <td className="px-3 py-3 whitespace-nowrap border-b border-slate-100">
+                    <td className="px-3 py-3 text-slate-600 font-mono whitespace-nowrap tabular-nums">{r.aggregatedMerchantId}</td>
+                    <td className="px-3 py-3 whitespace-nowrap">
                       <StatusTag value={r.auditStatus} />
                     </td>
-                    <td className="px-3 py-3 whitespace-nowrap border-b border-slate-100">
+                    <td className="px-3 py-3 whitespace-nowrap">
                       <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold">
                         {r.channel}
                       </span>
                     </td>
-                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap border-b border-slate-100">{r.merchantNature}</td>
-                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap border-b border-slate-100">{r.settlementType}</td>
-                    <td className="px-3 py-3 text-slate-600 font-mono whitespace-nowrap tabular-nums border-b border-slate-100">{r.thirdPartyMerchantId}</td>
-                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap border-b border-slate-100">{r.operator}</td>
-                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap border-b border-slate-100">{r.operatorAccount}</td>
-                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap border-b border-slate-100" title={r.clearReason}>
+                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.merchantNature}</td>
+                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.settlementType}</td>
+                    <td className="px-3 py-3 text-slate-600 font-mono whitespace-nowrap tabular-nums">{r.thirdPartyMerchantId}</td>
+                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.operator}</td>
+                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.operatorAccount}</td>
+                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap" title={r.clearReason}>
                       <div className="max-w-[200px] truncate">{r.clearReason}</div>
                     </td>
-                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap border-b border-slate-100">{r.source}</td>
-                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap tabular-nums border-b border-slate-100">{r.clearTime}</td>
-                    <td className="px-3 py-3 text-center whitespace-nowrap sticky right-0 z-20 !bg-white border-b border-l border-slate-200 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.05)]">
+                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.source}</td>
+                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap tabular-nums">{r.clearTime}</td>
+                    <td className="px-3 py-3 text-center whitespace-nowrap sticky right-0 z-10 bg-white group-hover:bg-primary-50/30 border-l border-slate-200 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.05)]">
                       <button className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer">
                         详情
                       </button>
