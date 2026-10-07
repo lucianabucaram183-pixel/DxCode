@@ -410,15 +410,15 @@ function AuditModal({
             </div>
           </div>
 
-          {/* 清除所需信息 */}
-          <div className="space-y-4">
-            <ReadOnlyField label="设备绑定情况" value={record.deviceBinding} />
-            <ReadOnlyField label="服务费退款情况" value={`${record.serviceFeeRefund}，${record.serviceFeeRefundTime}`} />
-            <ReadOnlyField label="申请人" value={record.operator} />
-            <ReadOnlyField label="申请人账号" value={record.operatorAccount} />
-            <ReadOnlyField label="组织架构信息" value={record.orgStructure} />
-            <ReadOnlyField label="录入源" value={record.source} />
-            <ReadOnlyField label="申请清除原因" value={`「${record.clearType}」${record.clearReason}`} />
+          {/* 清除所需信息：横向长方形卡片，一行两个 */}
+          <div className="grid grid-cols-2 gap-4">
+            <ReadOnlyField label="设备绑定情况" value={record.deviceBinding} horizontal />
+            <ReadOnlyField label="服务费退款情况" value={`${record.serviceFeeRefund}，${record.serviceFeeRefundTime}`} horizontal />
+            <ReadOnlyField label="申请人" value={record.operator} horizontal />
+            <ReadOnlyField label="申请人账号" value={record.operatorAccount} horizontal />
+            <ReadOnlyField label="组织架构信息" value={record.orgStructure} horizontal />
+            <ReadOnlyField label="录入源" value={record.source} horizontal />
+            <ReadOnlyField className="col-span-2" label="申请清除原因" value={`「${record.clearType}」${record.clearReason}`} horizontal />
           </div>
 
           {/* 审核驳回原因输入 */}
@@ -467,10 +467,36 @@ function AuditModal({
   );
 }
 
-/** MD3 风格只读字段：label 在上，value 在下 */
-function ReadOnlyField({ label, value, bold, mono }: { label: string; value: React.ReactNode; bold?: boolean; mono?: boolean }) {
+/** MD3 风格只读字段 */
+function ReadOnlyField({
+  label,
+  value,
+  bold,
+  mono,
+  horizontal,
+  className = '',
+}: {
+  label: string;
+  value: React.ReactNode;
+  bold?: boolean;
+  mono?: boolean;
+  horizontal?: boolean;
+  className?: string;
+}) {
+  if (horizontal) {
+    return (
+      <div className={`rounded-xl bg-slate-50 px-4 py-3 flex items-start gap-3 min-h-[60px] ${className}`}>
+        <span className="w-20 shrink-0 text-xs font-medium text-slate-500 pt-0.5">{label}</span>
+        <span
+          className={`flex-1 text-sm break-all ${bold ? 'font-semibold text-slate-900' : 'font-medium text-slate-800'} ${mono ? 'font-mono' : ''}`}
+        >
+          {value}
+        </span>
+      </div>
+    );
+  }
   return (
-    <div className="space-y-1.5 min-w-0">
+    <div className={`space-y-1.5 min-w-0 ${className}`}>
       <div className="text-xs font-medium text-slate-500">{label}</div>
       <div className={`text-sm break-all ${bold ? 'font-semibold text-slate-900' : 'font-medium text-slate-800'} ${mono ? 'font-mono' : ''}`}>
         {value}
