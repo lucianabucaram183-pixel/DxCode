@@ -379,7 +379,7 @@ function AuditModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-[28px] bg-white shadow-2xl overflow-hidden"
+        className="w-full max-w-2xl rounded-[28px] bg-white shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* MD3 风格标题栏 */}
