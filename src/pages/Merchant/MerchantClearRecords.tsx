@@ -373,7 +373,7 @@ export default function MerchantClearRecords() {
     ];
     const rows = filteredData.map((r) => [
       r.merchantId, r.createTime, r.merchantName, r.operatingName, r.aggregatedMerchantId,
-      r.auditStatus, r.channel, r.merchantNature, r.settlementType, r.thirdPartyMerchantId,
+      r.auditStatus, r.channel, r.merchantNature, r.settlementType, r.auditStatus === '审核通过' ? r.thirdPartyMerchantId : '—',
       r.operator, r.operatorAccount, r.clearType, r.clearReason, r.source, r.auditPerson, r.auditTime, r.clearTime,
     ]);
     const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
@@ -541,7 +541,9 @@ export default function MerchantClearRecords() {
                     </td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.merchantNature}</td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.settlementType}</td>
-                    <td className="px-3 py-3 text-slate-600 font-mono whitespace-nowrap tabular-nums">{r.thirdPartyMerchantId}</td>
+                    <td className="px-3 py-3 text-slate-600 font-mono whitespace-nowrap tabular-nums">
+                      {r.auditStatus === '审核通过' ? r.thirdPartyMerchantId : '—'}
+                    </td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.operator}</td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.operatorAccount}</td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap" title={`「${r.clearType}」${r.clearReason}`}>
