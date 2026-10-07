@@ -26,6 +26,10 @@ export interface ClearRecord {
   auditPerson: string;
   auditTime: string;
   clearTime: string;
+  deviceBinding: string;
+  serviceFeeRefund: string;
+  orgStructure: string;
+  rejectReason?: string;
 }
 
 const MOCK_RECORDS: ClearRecord[] = [
@@ -49,6 +53,9 @@ const MOCK_RECORDS: ClearRecord[] = [
     auditPerson: '审核员-周敏',
     auditTime: '2026-09-21 15:10:00',
     clearTime: '2026-09-21 14:30:00',
+    deviceBinding: '已绑定 2 台（POS+扫码盒）',
+    serviceFeeRefund: '已全额退还 1200 元',
+    orgStructure: '华北大区 / 北京分公司 / 直销一组',
   },
   {
     id: '2',
@@ -70,6 +77,9 @@ const MOCK_RECORDS: ClearRecord[] = [
     auditPerson: '—',
     auditTime: '—',
     clearTime: '2026-09-22 14:30:00',
+    deviceBinding: '未绑定设备',
+    serviceFeeRefund: '未收取服务费',
+    orgStructure: '华东大区 / 上海分公司 / 渠道二组',
   },
   {
     id: '3',
@@ -91,6 +101,9 @@ const MOCK_RECORDS: ClearRecord[] = [
     auditPerson: '审核员-李强',
     auditTime: '2026-09-19 17:20:00',
     clearTime: '2026-09-19 16:00:00',
+    deviceBinding: '已绑定 1 台（POS）',
+    serviceFeeRefund: '已退还 600 元',
+    orgStructure: '华南大区 / 广州分公司 / 直销三组',
   },
   {
     id: '4',
@@ -112,6 +125,9 @@ const MOCK_RECORDS: ClearRecord[] = [
     auditPerson: '审核员-周敏',
     auditTime: '2026-09-23 10:30:00',
     clearTime: '2026-09-23 09:00:00',
+    deviceBinding: '已绑定 3 台（POS×2+扫码盒）',
+    serviceFeeRefund: '无需退还',
+    orgStructure: '华北大区 / 深圳分公司 / 直销一组',
   },
   {
     id: '5',
@@ -133,6 +149,9 @@ const MOCK_RECORDS: ClearRecord[] = [
     auditPerson: '—',
     auditTime: '—',
     clearTime: '2026-09-24 10:00:00',
+    deviceBinding: '未绑定设备',
+    serviceFeeRefund: '未收取服务费',
+    orgStructure: '华东大区 / 杭州分公司 / 渠道一组',
   },
   {
     id: '6',
@@ -154,6 +173,9 @@ const MOCK_RECORDS: ClearRecord[] = [
     auditPerson: '审核员-王芳',
     auditTime: '2026-09-20 11:00:00',
     clearTime: '2026-09-20 10:10:00',
+    deviceBinding: '已绑定 1 台（扫码盒）',
+    serviceFeeRefund: '已全额退还 800 元',
+    orgStructure: '华东大区 / 南京分公司 / 直销二组',
   },
   {
     id: '7',
@@ -175,6 +197,9 @@ const MOCK_RECORDS: ClearRecord[] = [
     auditPerson: '审核员-王芳',
     auditTime: '2026-09-25 14:00:00',
     clearTime: '2026-09-25 11:00:00',
+    deviceBinding: '已绑定 2 台（POS+扫码盒）',
+    serviceFeeRefund: '已全额退还 1000 元',
+    orgStructure: '西南大区 / 成都分公司 / 直销一组',
   },
   {
     id: '8',
@@ -196,6 +221,9 @@ const MOCK_RECORDS: ClearRecord[] = [
     auditPerson: '—',
     auditTime: '—',
     clearTime: '2026-09-26 11:30:00',
+    deviceBinding: '未绑定设备',
+    serviceFeeRefund: '未收取服务费',
+    orgStructure: '华中大区 / 武汉分公司 / 渠道二组',
   },
   {
     id: '9',
@@ -217,6 +245,9 @@ const MOCK_RECORDS: ClearRecord[] = [
     auditPerson: '审核员-周敏',
     auditTime: '2026-09-18 17:30:00',
     clearTime: '2026-09-18 16:00:00',
+    deviceBinding: '已绑定 1 台（POS）',
+    serviceFeeRefund: '已退还 500 元',
+    orgStructure: '西北大区 / 西安分公司 / 直销一组',
   },
   {
     id: '10',
@@ -238,6 +269,9 @@ const MOCK_RECORDS: ClearRecord[] = [
     auditPerson: '审核员-李强',
     auditTime: '2026-09-27 10:00:00',
     clearTime: '2026-09-27 09:30:00',
+    deviceBinding: '已绑定 2 台（POS+扫码盒）',
+    serviceFeeRefund: '退款处理中',
+    orgStructure: '西南大区 / 重庆分公司 / 直销二组',
   },
 ];
 
@@ -304,8 +338,115 @@ function StatusTag({ value }: { value: string }) {
   );
 }
 
+/** 审核弹窗 */
+function AuditModal({
+  record,
+  onClose,
+  onAudit,
+}: {
+  record: ClearRecord | null;
+  onClose: () => void;
+  onAudit: (id: string, status: string, rejectReason: string) => void;
+}) {
+  const [rejectReason, setRejectReason] = useState('');
+  const [error, setError] = useState('');
+
+  if (!record) return null;
+
+  const infoRows: { label: string; value: React.ReactNode }[] = [
+    { label: '商户名称', value: record.merchantName },
+    { label: '聚合商户号', value: record.aggregatedMerchantId },
+    { label: '三方商户号', value: record.auditStatus === '审核通过' ? record.thirdPartyMerchantId : '—' },
+    { label: '审核状态', value: <StatusTag value={record.auditStatus} /> },
+    { label: '所属通道', value: record.channel },
+    { label: '设备绑定情况', value: record.deviceBinding },
+    { label: '服务费退款情况', value: record.serviceFeeRefund },
+    { label: '负责业务员账号', value: record.operatorAccount },
+    { label: '组织架构信息', value: record.orgStructure },
+    { label: '录入源', value: record.source },
+    { label: '申请清除时间', value: record.clearTime },
+  ];
+
+  const handlePass = () => onAudit(record.id, '审核通过', '');
+  const handleReject = () => {
+    if (rejectReason.trim().length < 5) {
+      setError('审核驳回原因至少需填写 5 个字');
+      return;
+    }
+    setError('');
+    onAudit(record.id, '审核驳回', rejectReason.trim());
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-lg rounded-2xl bg-white shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+          <h3 className="text-base font-semibold text-slate-800">商户清除审核</h3>
+          <button
+            onClick={onClose}
+            className="text-slate-400 hover:text-slate-600 cursor-pointer text-xl leading-none"
+          >
+            ×
+          </button>
+        </div>
+        <div className="space-y-3 px-6 py-5 max-h-[60vh] overflow-y-auto">
+          {infoRows.map((it) => (
+            <div key={it.label} className="flex gap-2 text-xs">
+              <span className="w-28 shrink-0 text-right font-semibold text-slate-500">{it.label}：</span>
+              <span className="flex-1 text-slate-800 break-all">{it.value}</span>
+            </div>
+          ))}
+          <div className="flex gap-2 text-xs pt-1">
+            <span className="w-28 shrink-0 text-right font-semibold text-slate-500">审核驳回原因：</span>
+            <div className="flex-1">
+              <textarea
+                value={rejectReason}
+                onChange={(e) => {
+                  setRejectReason(e.target.value);
+                  if (error) setError('');
+                }}
+                rows={3}
+                placeholder="请填写驳回原因（至少 5 个字）"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-slate-800 outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+              />
+              {error && <p className="mt-1 text-rose-600">{error}</p>}
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center justify-end gap-3 border-t border-slate-100 px-6 py-4">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
+          >
+            取消
+          </button>
+          <button
+            onClick={handleReject}
+            className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-rose-500 hover:bg-rose-600 transition-colors cursor-pointer"
+          >
+            审核驳回
+          </button>
+          <button
+            onClick={handlePass}
+            className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-500 hover:bg-emerald-600 transition-colors cursor-pointer"
+          >
+            审核通过
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function MerchantClearRecords() {
-  const [records] = useState<ClearRecord[]>(MOCK_RECORDS);
+  const [records, setRecords] = useState<ClearRecord[]>(MOCK_RECORDS);
+  const [auditTarget, setAuditTarget] = useState<ClearRecord | null>(null);
 
   // 筛选条件
   const [merchantName, setMerchantName] = useState('');
@@ -386,6 +527,22 @@ export default function MerchantClearRecords() {
     () => filteredData.slice((currentPage - 1) * pageSize, currentPage * pageSize),
     [filteredData, currentPage, pageSize],
   );
+
+  const handleAudit = (id: string, status: string, rejectReason: string) => {
+    const person = '审核员-本人';
+    const time = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    setRecords((prev) =>
+      prev.map((r) =>
+        r.id === id ? { ...r, auditStatus: status, auditPerson: person, auditTime: time, rejectReason } : r,
+      ),
+    );
+    setFilteredData((prev) =>
+      prev.map((r) =>
+        r.id === id ? { ...r, auditStatus: status, auditPerson: person, auditTime: time, rejectReason } : r,
+      ),
+    );
+    setAuditTarget(null);
+  };
 
   const columns = [
     { key: 'merchantId', title: '商户ID', width: 90 },
@@ -554,7 +711,10 @@ export default function MerchantClearRecords() {
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap tabular-nums">{r.auditTime}</td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap tabular-nums">{r.clearTime}</td>
                     <td className="px-3 py-3 text-center whitespace-nowrap sticky right-0 z-10 bg-white group-hover:bg-primary-50 border-l border-slate-200 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.05)]">
-                      <button className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer">
+                      <button
+                        onClick={() => setAuditTarget(r)}
+                        className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer"
+                      >
                         审核
                       </button>
                       <span className="text-slate-300 mx-2">|</span>
@@ -580,6 +740,12 @@ export default function MerchantClearRecords() {
           }}
         />
       </div>
+
+      <AuditModal
+        record={auditTarget}
+        onClose={() => setAuditTarget(null)}
+        onAudit={handleAudit}
+      />
       </div>
     </div>
   );
