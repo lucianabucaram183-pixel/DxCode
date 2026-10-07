@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Search, RotateCcw, Inbox, Download, FileCheck, X } from 'lucide-react';
+import { Search, RotateCcw, Inbox, Download, FileCheck, X, Building2 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import M3Select from '../../components/ui/M3Select';
 import DateRangePicker from '../../components/ui/DateRangePicker';
@@ -401,10 +401,18 @@ function AuditModal({
         <div className="px-6 py-5 max-h-[60vh] overflow-y-auto space-y-5">
           {/* 商户基础信息 */}
           <div className="rounded-2xl bg-slate-50/70 p-5 space-y-4">
-            <ReadOnlyField label="商户名称" value={record.merchantName} bold />
-            <ReadOnlyField label="聚合商户号" value={record.aggregatedMerchantId} mono />
-            <ReadOnlyField label="商户入网审核状态" value={<StatusTag value={record.auditStatus} />} />
-            <div className="grid grid-cols-2 gap-4 pt-3 border-t border-slate-200">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-primary-50 flex items-center justify-center text-primary-600">
+                <Building2 size={16} />
+              </div>
+              <h4 className="text-sm font-semibold text-slate-800">商户基础信息</h4>
+            </div>
+            <div className="grid grid-cols-3 gap-4">
+              <ReadOnlyField label="商户名称" value={record.merchantName} block />
+              <ReadOnlyField label="聚合商户号" value={record.aggregatedMerchantId} mono block />
+              <ReadOnlyField label="商户入网审核状态" value={<StatusTag value={record.auditStatus} />} block />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
               <ReadOnlyField label="三方商户号" value={record.auditStatus === '审核通过' ? record.thirdPartyMerchantId : '—'} mono block />
               <ReadOnlyField label="所属通道" value={<span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold">{record.channel}</span>} block />
             </div>
