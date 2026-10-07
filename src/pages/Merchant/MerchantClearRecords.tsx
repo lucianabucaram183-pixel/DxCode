@@ -364,7 +364,6 @@ function AuditModal({
     { label: '申请人账号', value: record.operatorAccount },
     { label: '组织架构信息', value: record.orgStructure },
     { label: '录入源', value: record.source },
-    { label: '申请清除时间', value: record.clearTime },
   ];
 
   const handlePass = () => onAudit(record.id, '审核通过', '');
