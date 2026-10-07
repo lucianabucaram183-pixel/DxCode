@@ -63,7 +63,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     clearType: '商户无法参加银行活动',
     clearReason: '活动门槛要求月交易≥50万，该商户长期不达标',
     source: '多鑫创联App',
-    clearTime: '—',
+    clearTime: '2026-09-22 14:30:00',
   },
   {
     id: '3',
@@ -82,7 +82,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     clearType: '其他',
     clearReason: '商户自行决定终止合作，无明确业务原因',
     source: '管理后台',
-    clearTime: '—',
+    clearTime: '2026-09-19 16:00:00',
   },
   {
     id: '4',
@@ -120,7 +120,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     clearType: '商户不接受收取服务费',
     clearReason: '不认可代扣0.5%的提现服务费，涉嫌违规被风控清退',
     source: '管理后台',
-    clearTime: '—',
+    clearTime: '2026-09-24 10:00:00',
   },
   {
     id: '6',
@@ -177,7 +177,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     clearType: '商户无法参加银行活动',
     clearReason: '行业类目不在活动支持范围内，营业执照已注销',
     source: '多鑫创联App',
-    clearTime: '—',
+    clearTime: '2026-09-26 11:30:00',
   },
   {
     id: '9',
@@ -215,7 +215,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     clearType: '商户觉得贵',
     clearReason: '费率上调后成本激增，存在未结清交易故驳回清除',
     source: '管理后台',
-    clearTime: '—',
+    clearTime: '2026-09-27 09:30:00',
   },
 ];
 
