@@ -575,7 +575,7 @@ export default function MerchantClearRecords() {
 
   const handleExport = () => {
     const headers = [
-      '商户ID', '创建时间', '商户名称', '经营名称', '聚合商户号', '审核状态',
+      '商户ID', '创建时间', '商户名称', '经营名称', '聚合商户号', '入网审核状态',
       '所属通道', '商户性质', '结算类型', '三方商户号', '申请人', '申请人账号',
       '清除类型', '录入源', '申请清除原因', '审核人', '审核时间', '清除时间',
     ];
@@ -618,7 +618,7 @@ export default function MerchantClearRecords() {
     { key: 'merchantName', title: '商户名称', width: 200 },
     { key: 'operatingName', title: '经营名称', width: 150 },
     { key: 'aggregatedMerchantId', title: '聚合商户号', width: 170 },
-    { key: 'auditStatus', title: '审核状态', width: 110 },
+    { key: 'auditStatus', title: '入网审核状态', width: 110 },
     { key: 'channel', title: '所属通道', width: 100 },
     { key: 'merchantNature', title: '商户性质', width: 100 },
     { key: 'settlementType', title: '结算类型', width: 100 },
@@ -661,7 +661,7 @@ export default function MerchantClearRecords() {
             <input className={inputCls} placeholder="请输入" value={aggregatedMerchantId} onChange={(e) => setAggregatedMerchantId(e.target.value)} />
           </Field>
 
-          <Field label="审核状态">
+          <Field label="入网审核状态">
             <M3Select value={auditStatus} onChange={(v) => setAuditStatus(v as string)} options={auditStatusOptions} searchable={false} />
           </Field>
           <Field label="所属通道">
