@@ -20,6 +20,7 @@ export interface ClearRecord {
   thirdPartyMerchantId: string;
   operator: string;
   operatorAccount: string;
+  clearType: string;
   clearReason: string;
   source: string;
   clearTime: string;
@@ -40,7 +41,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     thirdPartyMerchantId: '800000001',
     operator: '系统管理员',
     operatorAccount: '13800138000',
-    clearReason: '商户主动申请注销',
+    clearType: '商户觉得贵',
+    clearReason: '商户主动申请，觉得费率偏高',
     source: '管理后台',
     clearTime: '2026-09-21 14:30:00',
   },
@@ -58,7 +60,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     thirdPartyMerchantId: '800000002',
     operator: '李运营',
     operatorAccount: '13900139000',
-    clearReason: '长期未交易，清理沉睡商户',
+    clearType: '商户无法参加银行的活动',
+    clearReason: '长期未交易，属沉睡商户',
     source: '多鑫创联App',
     clearTime: '—',
   },
@@ -76,7 +79,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     thirdPartyMerchantId: '800000003',
     operator: '王主管',
     operatorAccount: '13700137000',
-    clearReason: '证件信息过期未更新',
+    clearType: '商户不会接受服务费的',
+    clearReason: '证件过期未按时代更新',
     source: '哆鑫宝App',
     clearTime: '—',
   },
@@ -94,7 +98,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     thirdPartyMerchantId: '800000004',
     operator: '系统管理员',
     operatorAccount: '13800138001',
-    clearReason: '法人变更，原主体停用',
+    clearType: '商户无法参加银行的活动',
+    clearReason: '法人变更原主体停用',
     source: '管理后台',
     clearTime: '2026-09-23 09:00:00',
   },
@@ -112,7 +117,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     thirdPartyMerchantId: '800000005',
     operator: '赵经理',
     operatorAccount: '13600136000',
-    clearReason: '涉嫌违规交易，风控要求清除',
+    clearType: '商户不会接受服务费的',
+    clearReason: '涉嫌违规被风控清退',
     source: '管理后台',
     clearTime: '—',
   },
@@ -130,7 +136,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     thirdPartyMerchantId: '800000006',
     operator: '系统管理员',
     operatorAccount: '13800138002',
-    clearReason: '商户主动申请注销',
+    clearType: '商户觉得贵',
+    clearReason: '商户主动申请注销账户',
     source: '哆鑫宝App',
     clearTime: '2026-09-20 10:10:00',
   },
@@ -148,7 +155,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     thirdPartyMerchantId: '800000007',
     operator: '李运营',
     operatorAccount: '13900139001',
-    clearReason: '门店关闭，终止合作',
+    clearType: '商户觉得贵',
+    clearReason: '门店关闭终止合作',
     source: '管理后台',
     clearTime: '2026-09-25 11:00:00',
   },
@@ -166,7 +174,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     thirdPartyMerchantId: '800000008',
     operator: '王主管',
     operatorAccount: '13700137001',
-    clearReason: '营业执照注销',
+    clearType: '商户无法参加银行的活动',
+    clearReason: '营业执照已注销',
     source: '多鑫创联App',
     clearTime: '—',
   },
@@ -184,7 +193,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     thirdPartyMerchantId: '800000009',
     operator: '系统管理员',
     operatorAccount: '13800138003',
-    clearReason: '商户主动申请注销',
+    clearType: '商户不会接受服务费的',
+    clearReason: '主动申请不再使用',
     source: '哆鑫宝App',
     clearTime: '2026-09-18 16:00:00',
   },
@@ -202,7 +212,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     thirdPartyMerchantId: '800000010',
     operator: '赵经理',
     operatorAccount: '13600136001',
-    clearReason: '存在未结清交易，驳回清除',
+    clearType: '商户觉得贵',
+    clearReason: '有未结清交易驳回',
     source: '管理后台',
     clearTime: '—',
   },
@@ -336,12 +347,12 @@ export default function MerchantClearRecords() {
     const headers = [
       '商户ID', '创建时间', '商户名称', '经营名称', '聚合商户号', '审核状态',
       '所属通道', '商户性质', '结算类型', '三方商户号', '操作人', '操作人账号',
-      '清除原因', '录入源', '清除时间',
+      '清除类型', '清除原因', '录入源', '清除时间',
     ];
     const rows = filteredData.map((r) => [
       r.merchantId, r.createTime, r.merchantName, r.operatingName, r.aggregatedMerchantId,
       r.auditStatus, r.channel, r.merchantNature, r.settlementType, r.thirdPartyMerchantId,
-      r.operator, r.operatorAccount, r.clearReason, r.source, r.clearTime,
+      r.operator, r.operatorAccount, r.clearType, r.clearReason, r.source, r.clearTime,
     ]);
     const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
     const wb = XLSX.utils.book_new();
@@ -509,8 +520,8 @@ export default function MerchantClearRecords() {
                     <td className="px-3 py-3 text-slate-600 font-mono whitespace-nowrap tabular-nums">{r.thirdPartyMerchantId}</td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.operator}</td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.operatorAccount}</td>
-                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap" title={r.clearReason}>
-                      <div className="max-w-[200px] truncate">{r.clearReason}</div>
+                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap" title={`${r.clearType}：${r.clearReason}`}>
+                      <div className="max-w-[260px] truncate">{r.clearType}：{r.clearReason}</div>
                     </td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.source}</td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap tabular-nums">{r.clearTime}</td>
