@@ -28,6 +28,7 @@ export interface ClearRecord {
   clearTime: string;
   deviceBinding: string;
   serviceFeeRefund: string;
+  serviceFeeRefundTime: string;
   orgStructure: string;
   rejectReason?: string;
 }
@@ -54,7 +55,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     auditTime: '2026-09-21 15:10:00',
     clearTime: '2026-09-21 14:30:00',
     deviceBinding: '无绑定任何设备',
-    serviceFeeRefund: '已退',
+    serviceFeeRefund: '已线上原路退款',
+    serviceFeeRefundTime: '2026-09-20 16:00:00',
     orgStructure: '华北大区 / 北京分公司 / 直销一组',
   },
   {
@@ -78,7 +80,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     auditTime: '—',
     clearTime: '—',
     deviceBinding: '无绑定任何设备',
-    serviceFeeRefund: '已退',
+    serviceFeeRefund: '已线下退款',
+    serviceFeeRefundTime: '2026-09-21 15:00:00',
     orgStructure: '华东大区 / 上海分公司 / 渠道二组',
   },
   {
@@ -102,7 +105,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     auditTime: '2026-09-19 17:20:00',
     clearTime: '—',
     deviceBinding: '无绑定任何设备',
-    serviceFeeRefund: '已退',
+    serviceFeeRefund: '已线上原路退款',
+    serviceFeeRefundTime: '2026-09-18 14:00:00',
     orgStructure: '华南大区 / 广州分公司 / 直销三组',
   },
   {
@@ -126,7 +130,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     auditTime: '2026-09-23 10:30:00',
     clearTime: '2026-09-23 09:00:00',
     deviceBinding: '无绑定任何设备',
-    serviceFeeRefund: '已退',
+    serviceFeeRefund: '已线下退款',
+    serviceFeeRefundTime: '2026-09-22 18:00:00',
     orgStructure: '华北大区 / 深圳分公司 / 直销一组',
   },
   {
@@ -150,7 +155,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     auditTime: '—',
     clearTime: '—',
     deviceBinding: '无绑定任何设备',
-    serviceFeeRefund: '已退',
+    serviceFeeRefund: '已线上原路退款',
+    serviceFeeRefundTime: '2026-09-23 16:00:00',
     orgStructure: '华东大区 / 杭州分公司 / 渠道一组',
   },
   {
@@ -174,7 +180,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     auditTime: '2026-09-20 11:00:00',
     clearTime: '2026-09-20 10:10:00',
     deviceBinding: '无绑定任何设备',
-    serviceFeeRefund: '已退',
+    serviceFeeRefund: '已线下退款',
+    serviceFeeRefundTime: '2026-09-19 12:00:00',
     orgStructure: '华东大区 / 南京分公司 / 直销二组',
   },
   {
@@ -198,7 +205,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     auditTime: '2026-09-25 14:00:00',
     clearTime: '2026-09-25 11:00:00',
     deviceBinding: '无绑定任何设备',
-    serviceFeeRefund: '已退',
+    serviceFeeRefund: '已线上原路退款',
+    serviceFeeRefundTime: '2026-09-24 14:00:00',
     orgStructure: '西南大区 / 成都分公司 / 直销一组',
   },
   {
@@ -222,7 +230,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     auditTime: '—',
     clearTime: '—',
     deviceBinding: '无绑定任何设备',
-    serviceFeeRefund: '已退',
+    serviceFeeRefund: '已线下退款',
+    serviceFeeRefundTime: '2026-09-25 17:00:00',
     orgStructure: '华中大区 / 武汉分公司 / 渠道二组',
   },
   {
@@ -246,7 +255,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     auditTime: '2026-09-18 17:30:00',
     clearTime: '2026-09-18 16:00:00',
     deviceBinding: '无绑定任何设备',
-    serviceFeeRefund: '已退',
+    serviceFeeRefund: '已线上原路退款',
+    serviceFeeRefundTime: '2026-09-17 12:00:00',
     orgStructure: '西北大区 / 西安分公司 / 直销一组',
   },
   {
@@ -270,7 +280,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     auditTime: '2026-09-27 10:00:00',
     clearTime: '—',
     deviceBinding: '无绑定任何设备',
-    serviceFeeRefund: '已退',
+    serviceFeeRefund: '已线下退款',
+    serviceFeeRefundTime: '2026-09-26 13:00:00',
     orgStructure: '西南大区 / 重庆分公司 / 直销二组',
   },
 ];
@@ -353,19 +364,6 @@ function AuditModal({
 
   if (!record) return null;
 
-  const infoRows: { label: string; value: React.ReactNode }[] = [
-    { label: '商户名称', value: record.merchantName },
-    { label: '聚合商户号', value: record.aggregatedMerchantId },
-    { label: '三方商户号', value: record.auditStatus === '审核通过' ? record.thirdPartyMerchantId : '—' },
-    { label: '审核状态', value: <StatusTag value={record.auditStatus} /> },
-    { label: '所属通道', value: record.channel },
-    { label: '设备绑定情况', value: record.deviceBinding },
-    { label: '服务费退款情况', value: record.serviceFeeRefund },
-    { label: '申请人账号', value: record.operatorAccount },
-    { label: '组织架构信息', value: record.orgStructure },
-    { label: '录入源', value: record.source },
-  ];
-
   const handlePass = () => onAudit(record.id, '审核通过', '');
   const handleReject = () => {
     if (rejectReason.trim().length < 5) {
@@ -394,13 +392,66 @@ function AuditModal({
             ×
           </button>
         </div>
-        <div className="space-y-3 px-6 py-5 max-h-[60vh] overflow-y-auto">
-          {infoRows.map((it) => (
-            <div key={it.label} className="flex gap-2 text-xs">
-              <span className="w-28 shrink-0 text-right font-semibold text-slate-500">{it.label}：</span>
-              <span className="flex-1 text-slate-800 break-all">{it.value}</span>
+        <div className="space-y-4 px-6 py-5 max-h-[60vh] overflow-y-auto">
+          {/* 上半部分：商户基础信息（重点显示） */}
+          <div className="rounded-xl bg-gradient-to-r from-primary-50 to-blue-50 border border-primary-100 p-4 space-y-3">
+            <div className="flex gap-2 items-baseline">
+              <span className="w-28 shrink-0 text-right text-sm font-semibold text-slate-600">商户名称：</span>
+              <span className="flex-1 text-base font-bold text-slate-900 break-all">{record.merchantName}</span>
             </div>
-          ))}
+            <div className="flex gap-2 items-baseline">
+              <span className="w-28 shrink-0 text-right text-sm font-semibold text-slate-600">聚合商户号：</span>
+              <span className="flex-1 text-base font-bold text-slate-900 font-mono break-all">{record.aggregatedMerchantId}</span>
+            </div>
+            <div className="flex gap-2 items-center">
+              <span className="w-28 shrink-0 text-right text-sm font-semibold text-slate-600">商户入网审核状态：</span>
+              <StatusTag value={record.auditStatus} />
+            </div>
+            <div className="grid grid-cols-2 gap-3 pt-3 border-t border-primary-100 text-xs">
+              <div>
+                <span className="text-slate-500">三方商户号：</span>
+                <span className="text-slate-800 font-mono break-all">{record.auditStatus === '审核通过' ? record.thirdPartyMerchantId : '—'}</span>
+              </div>
+              <div>
+                <span className="text-slate-500">所属通道：</span>
+                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold">{record.channel}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* 下半部分：清除所需信息 */}
+          <div className="space-y-3">
+            <div className="flex gap-2 text-xs">
+              <span className="w-28 shrink-0 text-right font-semibold text-slate-500">设备绑定情况：</span>
+              <span className="flex-1 text-slate-800 break-all">{record.deviceBinding}</span>
+            </div>
+            <div className="flex gap-2 text-xs">
+              <span className="w-28 shrink-0 text-right font-semibold text-slate-500">服务费退款情况：</span>
+              <span className="flex-1 text-slate-800 break-all">{record.serviceFeeRefund}，{record.serviceFeeRefundTime}</span>
+            </div>
+            <div className="flex gap-2 text-xs">
+              <span className="w-28 shrink-0 text-right font-semibold text-slate-500">申请人：</span>
+              <span className="flex-1 text-slate-800 break-all">{record.operator}</span>
+            </div>
+            <div className="flex gap-2 text-xs">
+              <span className="w-28 shrink-0 text-right font-semibold text-slate-500">申请人账号：</span>
+              <span className="flex-1 text-slate-800 break-all">{record.operatorAccount}</span>
+            </div>
+            <div className="flex gap-2 text-xs">
+              <span className="w-28 shrink-0 text-right font-semibold text-slate-500">组织架构信息：</span>
+              <span className="flex-1 text-slate-800 break-all">{record.orgStructure}</span>
+            </div>
+            <div className="flex gap-2 text-xs">
+              <span className="w-28 shrink-0 text-right font-semibold text-slate-500">录入源：</span>
+              <span className="flex-1 text-slate-800 break-all">{record.source}</span>
+            </div>
+            <div className="flex gap-2 text-xs">
+              <span className="w-28 shrink-0 text-right font-semibold text-slate-500">申请清除原因：</span>
+              <span className="flex-1 text-slate-800 break-all">「{record.clearType}」{record.clearReason}</span>
+            </div>
+          </div>
+
+          {/* 底部：审核驳回原因 */}
           <div className="flex gap-2 text-xs pt-1">
             <span className="w-28 shrink-0 text-right font-semibold text-slate-500">审核驳回原因：</span>
             <div className="flex-1">
