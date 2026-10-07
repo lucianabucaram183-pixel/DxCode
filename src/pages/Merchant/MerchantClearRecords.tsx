@@ -30,6 +30,7 @@ export interface ClearRecord {
   serviceFeeRefund: string;
   serviceFeeRefundTime: string;
   orgStructure: string;
+  bankActivity: string;
   rejectReason?: string;
 }
 
@@ -58,6 +59,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     serviceFeeRefund: '已线上原路退款',
     serviceFeeRefundTime: '2026-09-20 16:00:00',
     orgStructure: '华北大区 / 北京分公司 / 直销一组',
+    bankActivity: '民生南京分行活动',
   },
   {
     id: '2',
@@ -83,6 +85,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     serviceFeeRefund: '已线下退款',
     serviceFeeRefundTime: '2026-09-21 15:00:00',
     orgStructure: '华东大区 / 上海分公司 / 渠道二组',
+    bankActivity: '浦发上海分行活动',
   },
   {
     id: '3',
@@ -108,6 +111,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     serviceFeeRefund: '已线上原路退款',
     serviceFeeRefundTime: '2026-09-18 14:00:00',
     orgStructure: '华南大区 / 广州分公司 / 直销三组',
+    bankActivity: '招商广州分行活动',
   },
   {
     id: '4',
@@ -133,6 +137,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     serviceFeeRefund: '已线下退款',
     serviceFeeRefundTime: '2026-09-22 18:00:00',
     orgStructure: '华北大区 / 深圳分公司 / 直销一组',
+    bankActivity: '平安深圳分行活动',
   },
   {
     id: '5',
@@ -158,6 +163,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     serviceFeeRefund: '已线上原路退款',
     serviceFeeRefundTime: '2026-09-23 16:00:00',
     orgStructure: '华东大区 / 杭州分公司 / 渠道一组',
+    bankActivity: '中信杭州分行活动',
   },
   {
     id: '6',
@@ -183,6 +189,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     serviceFeeRefund: '已线下退款',
     serviceFeeRefundTime: '2026-09-19 12:00:00',
     orgStructure: '华东大区 / 南京分公司 / 直销二组',
+    bankActivity: '民生南京分行活动',
   },
   {
     id: '7',
@@ -208,6 +215,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     serviceFeeRefund: '已线上原路退款',
     serviceFeeRefundTime: '2026-09-24 14:00:00',
     orgStructure: '西南大区 / 成都分公司 / 直销一组',
+    bankActivity: '光大成都分行活动',
   },
   {
     id: '8',
@@ -233,6 +241,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     serviceFeeRefund: '已线下退款',
     serviceFeeRefundTime: '2026-09-25 17:00:00',
     orgStructure: '华中大区 / 武汉分公司 / 渠道二组',
+    bankActivity: '兴业武汉分行活动',
   },
   {
     id: '9',
@@ -258,6 +267,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     serviceFeeRefund: '已线上原路退款',
     serviceFeeRefundTime: '2026-09-17 12:00:00',
     orgStructure: '西北大区 / 西安分公司 / 直销一组',
+    bankActivity: '华夏西安分行活动',
   },
   {
     id: '10',
@@ -283,6 +293,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     serviceFeeRefund: '已线下退款',
     serviceFeeRefundTime: '2026-09-26 13:00:00',
     orgStructure: '西南大区 / 重庆分公司 / 直销二组',
+    bankActivity: '广发重庆分行活动',
   },
 ];
 
@@ -336,6 +347,7 @@ function StatusTag({ value }: { value: string }) {
     审核通过: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     待审核: 'bg-amber-50 text-amber-700 border-amber-200',
     审核驳回: 'bg-rose-50 text-rose-700 border-rose-200',
+    未提交: 'bg-blue-50 text-blue-700 border-blue-200',
   };
   if (!value || value === '—') return <span className="text-slate-400">—</span>;
   return (
@@ -517,10 +529,61 @@ function RejectReasonModal({ record, onClose }: { record: ClearRecord | null; on
   );
 }
 
+/** 商户详情弹窗（图片样式：label 在上、value 在下，5 列网格） */
+function DetailModal({ record, onClose }: { record: ClearRecord | null; onClose: () => void }) {
+  if (!record) return null;
+  const fields = [
+    { label: '商户名称', value: record.merchantName },
+    { label: '经营名称', value: record.operatingName },
+    { label: '商户性质', value: record.merchantNature },
+    { label: '聚合商户号', value: record.aggregatedMerchantId },
+    { label: '三方商户号', value: record.auditStatus === '审核通过' ? record.thirdPartyMerchantId : '—' },
+    { label: '业务员账号', value: record.operatorAccount },
+    { label: '审核状态', value: <StatusTag value={record.auditStatus} /> },
+    { label: '入网时间', value: record.createTime },
+    { label: '所属通道', value: record.channel },
+    { label: '报名银行活动', value: record.bankActivity },
+  ];
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+      <div className="w-full max-w-5xl rounded-2xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+          <h3 className="text-base font-semibold text-slate-800">商户详情</h3>
+          <button
+            onClick={onClose}
+            className="text-slate-400 hover:text-slate-600 cursor-pointer text-xl leading-none"
+          >
+            ×
+          </button>
+        </div>
+        <div className="px-6 py-6">
+          <div className="grid grid-cols-5 gap-x-6 gap-y-6">
+            {fields.map((it) => (
+              <div key={it.label} className="min-w-0">
+                <div className="text-xs text-slate-500 mb-1.5">{it.label}</div>
+                <div className="text-sm font-semibold text-slate-900 break-all">{it.value}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="flex items-center justify-end border-t border-slate-100 px-6 py-4">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
+          >
+            关闭
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function MerchantClearRecords() {
   const [records, setRecords] = useState<ClearRecord[]>(MOCK_RECORDS);
   const [auditTarget, setAuditTarget] = useState<ClearRecord | null>(null);
   const [rejectViewTarget, setRejectViewTarget] = useState<ClearRecord | null>(null);
+  const [detailTarget, setDetailTarget] = useState<ClearRecord | null>(null);
 
   // 筛选条件
   const [merchantName, setMerchantName] = useState('');
@@ -808,7 +871,10 @@ export default function MerchantClearRecords() {
                           <span className="text-slate-300 mx-2">|</span>
                         </>
                       )}
-                      <button className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer">
+                      <button
+                        onClick={() => setDetailTarget(r)}
+                        className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer"
+                      >
                         详情
                       </button>
                     </td>
@@ -839,6 +905,10 @@ export default function MerchantClearRecords() {
       <RejectReasonModal
         record={rejectViewTarget}
         onClose={() => setRejectViewTarget(null)}
+      />
+      <DetailModal
+        record={detailTarget}
+        onClose={() => setDetailTarget(null)}
       />
       </div>
     </div>
