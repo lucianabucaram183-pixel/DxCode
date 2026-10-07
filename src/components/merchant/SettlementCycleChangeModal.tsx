@@ -364,12 +364,13 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
       status: '审核中',
       applyTime: formatNow(),
     });
-    // 满足全部开通条件时，提交即视为在本平台操作完成（已提交至三方），
-    // 立即写入「商户资料变更记录表」，状态为「待三方审核中」；
-    // 后续三方终审结果再更新为「已变更 / 未变更」。
-    appendStatusUpdateRecord({
-      id: 'SR-' + Date.now(),
-      appId,
+
+    // 易生通道 D1→D0：业务上需先关闭 D1（期间暂用 T1 结算），再开启 D0，
+    // 因此写入两条「商户资料变更记录」：① 结算周期 D1→T1（立即生效） ② 结算周期 T1→D0（待三方审核中）。
+    const isYiShengD1ToD0 =
+      channel.includes('易生') && currentType === 'D1' && target === 'D0';
+    const recordNow = Date.now();
+    const baseRecord = {
       merchantId: merchant.id,
       merchantName: merchant.merchantName,
       operatingName: (merchant as Merchant & { operatingName?: string }).operatingName,
@@ -378,14 +379,40 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
       aggregatedMerchantId: merchant.id,
       channel: merchant.channel,
       source: '管理后台',
-      operationType: '变更结算周期',
+      operationType: '变更结算周期' as const,
       optType: '变更结算周期',
       operator: (merchant as Merchant & { submitter?: string }).submitter || '系统管理员',
       operationTime: formatNow(),
-      auditStatus: '待三方审核中',
       recordTime: formatNow(),
-      changes: [{ field: '结算周期', oldValue: currentType, newValue: target }],
-    });
+    };
+    if (isYiShengD1ToD0) {
+      appendStatusUpdateRecord({
+        ...baseRecord,
+        id: 'SR-' + recordNow,
+        appId,
+        auditStatus: '已变更',
+        finalStatus: '终审通过',
+        changes: [{ field: '结算周期', oldValue: 'D1', newValue: 'T1' }],
+      });
+      appendStatusUpdateRecord({
+        ...baseRecord,
+        id: 'SR-' + (recordNow + 1),
+        appId,
+        auditStatus: '待三方审核中',
+        changes: [{ field: '结算周期', oldValue: 'T1', newValue: 'D0' }],
+      });
+    } else {
+      // 满足全部开通条件时，提交即视为在本平台操作完成（已提交至三方），
+      // 立即写入「商户资料变更记录表」，状态为「待三方审核中」；
+      // 后续三方终审结果再更新为「已变更 / 未变更」。
+      appendStatusUpdateRecord({
+        ...baseRecord,
+        id: 'SR-' + recordNow,
+        appId,
+        auditStatus: '待三方审核中',
+        changes: [{ field: '结算周期', oldValue: currentType, newValue: target }],
+      });
+    }
     setSubmitting(false);
     // 广播变更申请事件，通知（KeepAlive 缓存的）变更审核页同步最新数据
     window.dispatchEvent(new CustomEvent('settlement-application-changed'));
