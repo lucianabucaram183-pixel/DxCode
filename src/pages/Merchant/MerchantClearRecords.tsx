@@ -42,7 +42,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     operator: '系统管理员',
     operatorAccount: '13800138000',
     clearType: '商户觉得贵',
-    clearReason: '商户主动申请，觉得费率偏高',
+    clearReason: '商户觉得费率偏高，只能接受0.35%的费率',
     source: '管理后台',
     clearTime: '2026-09-21 14:30:00',
   },
@@ -61,7 +61,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     operator: '李运营',
     operatorAccount: '13900139000',
     clearType: '商户无法参加银行的活动',
-    clearReason: '长期未交易，属沉睡商户',
+    clearReason: '活动门槛要求月交易≥50万，该商户长期不达标',
     source: '多鑫创联App',
     clearTime: '—',
   },
@@ -80,7 +80,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     operator: '王主管',
     operatorAccount: '13700137000',
     clearType: '商户不会接受服务费的',
-    clearReason: '证件过期未按时代更新',
+    clearReason: '拒绝缴纳每年1200元的账户服务费，故未更新证件',
     source: '哆鑫宝App',
     clearTime: '—',
   },
@@ -99,7 +99,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     operator: '系统管理员',
     operatorAccount: '13800138001',
     clearType: '商户无法参加银行的活动',
-    clearReason: '法人变更原主体停用',
+    clearReason: '活动仅面向连锁品牌商户，法人变更后原主体停用',
     source: '管理后台',
     clearTime: '2026-09-23 09:00:00',
   },
@@ -118,7 +118,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     operator: '赵经理',
     operatorAccount: '13600136000',
     clearType: '商户不会接受服务费的',
-    clearReason: '涉嫌违规被风控清退',
+    clearReason: '不认可代扣0.5%的提现服务费，涉嫌违规被风控清退',
     source: '管理后台',
     clearTime: '—',
   },
@@ -137,7 +137,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     operator: '系统管理员',
     operatorAccount: '13800138002',
     clearType: '商户觉得贵',
-    clearReason: '商户主动申请注销账户',
+    clearReason: '手续费高于同行，商户主动申请注销账户',
     source: '哆鑫宝App',
     clearTime: '2026-09-20 10:10:00',
   },
@@ -156,7 +156,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     operator: '李运营',
     operatorAccount: '13900139001',
     clearType: '商户觉得贵',
-    clearReason: '门店关闭终止合作',
+    clearReason: '综合费率太高，门店关闭后终止合作',
     source: '管理后台',
     clearTime: '2026-09-25 11:00:00',
   },
@@ -175,7 +175,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     operator: '王主管',
     operatorAccount: '13700137001',
     clearType: '商户无法参加银行的活动',
-    clearReason: '营业执照已注销',
+    clearReason: '行业类目不在活动支持范围内，营业执照已注销',
     source: '多鑫创联App',
     clearTime: '—',
   },
@@ -194,7 +194,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     operator: '系统管理员',
     operatorAccount: '13800138003',
     clearType: '商户不会接受服务费的',
-    clearReason: '主动申请不再使用',
+    clearReason: '明确拒绝开通增值服务费项目，主动申请不再使用',
     source: '哆鑫宝App',
     clearTime: '2026-09-18 16:00:00',
   },
@@ -213,7 +213,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     operator: '赵经理',
     operatorAccount: '13600136001',
     clearType: '商户觉得贵',
-    clearReason: '有未结清交易驳回',
+    clearReason: '费率上调后成本激增，存在未结清交易故驳回清除',
     source: '管理后台',
     clearTime: '—',
   },
@@ -520,8 +520,8 @@ export default function MerchantClearRecords() {
                     <td className="px-3 py-3 text-slate-600 font-mono whitespace-nowrap tabular-nums">{r.thirdPartyMerchantId}</td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.operator}</td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.operatorAccount}</td>
-                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap" title={`${r.clearType}：${r.clearReason}`}>
-                      <div className="max-w-[260px] truncate">{r.clearType}：{r.clearReason}</div>
+                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap" title={`「${r.clearType}」${r.clearReason}`}>
+                      <div className="max-w-[300px] truncate">「{r.clearType}」{r.clearReason}</div>
                     </td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.source}</td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap tabular-nums">{r.clearTime}</td>
