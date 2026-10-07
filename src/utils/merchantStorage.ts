@@ -59,6 +59,11 @@ const STATUS_RECORDS_KEY = 'dxcl_merchant_status_update_records_v2';
 const MERCHANT_OVERRIDES_KEY = 'dxcl_merchant_edit_overrides';
 const SETTLEMENT_APPLICATIONS_KEY = 'dxcl_settlement_change_applications';
 
+/** 商户资料变更记录种子数据版本号；升级时触发旧记录清空与重新播种 */
+export const SEED_VERSION = 'v18-4';
+/** localStorage 中保存种子版本的 key */
+export const SEED_VERSION_KEY = 'dxcl_merchant_seed_version';
+
 /** 结算周期变更申请（向通道发起，审核通过后才生效） */
 export interface SettlementApplication {
   id: string;
@@ -321,15 +326,17 @@ export function clearStatusUpdateRecords(): void {
  * 1) 商户资料变更记录
  * 2) 结算周期变更申请
  * 3) 商户编辑覆盖（基础信息修改等）
- * 4) 种子版本标记（使下次加载重新写入最新种子）
  * 使页面在手动刷新后回到「未做任何操作」的初始状态。
+ * 保留当前种子版本标记，避免会话内后续首次进入记录页时把新写入的手动记录误清空。
  */
 export function resetMerchantDemoData(): void {
   try {
     clearStatusUpdateRecords();
     localStorage.removeItem(SETTLEMENT_APPLICATIONS_KEY);
     localStorage.removeItem(MERCHANT_OVERRIDES_KEY);
-    localStorage.removeItem('dxcl_merchant_seed_version');
+    // 关键：设置版本号，让「商户资料变更记录」页在复位后首次加载时走「幂等合并种子」分支，
+    // 而不是走「版本不匹配→清空全部记录」分支，否则刚审批通过写入的手动记录会被清掉。
+    localStorage.setItem(SEED_VERSION_KEY, SEED_VERSION);
   } catch (e) {
     console.error('Failed to reset merchant demo data', e);
   }

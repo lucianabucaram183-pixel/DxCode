@@ -5,7 +5,7 @@ import * as XLSX from 'xlsx';
 import dayjs from 'dayjs';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
-import { readStatusUpdateRecords, seedStatusUpdateRecords, clearStatusUpdateRecords, removeStatusUpdateRecordsByType, StatusUpdateRecord, StatusUpdateChange } from '../../utils/merchantStorage';
+import { readStatusUpdateRecords, seedStatusUpdateRecords, clearStatusUpdateRecords, removeStatusUpdateRecordsByType, StatusUpdateRecord, StatusUpdateChange, SEED_VERSION, SEED_VERSION_KEY } from '../../utils/merchantStorage';
 import { useTagsStore } from '../../store/useTagsStore';
 
 const Card: any = AntdCard;
@@ -65,9 +65,6 @@ const operationTypeMap: Record<string, { label: string; color: string }> = {
  *    银行客户经理联系方式、所属通道、银行客户经理姓名）不参与变更；
  * 3. 商户号变更：展示微信、支付宝、云闪付子商户号更新明细。
  */
-const SEED_VERSION = 'v18-4';
-const SEED_VERSION_KEY = 'dxcl_merchant_seed_version';
-
 function buildSeedRecords(): StatusUpdateRecord[] {
   const mk = (
     id: string,
