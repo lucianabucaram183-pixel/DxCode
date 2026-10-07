@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Search, RotateCcw, Inbox, Download, FileCheck, X, Building2 } from 'lucide-react';
+import { Search, RotateCcw, Inbox, Download, FileCheck, X } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import M3Select from '../../components/ui/M3Select';
 import DateRangePicker from '../../components/ui/DateRangePicker';
@@ -401,12 +401,6 @@ function AuditModal({
         <div className="px-6 py-5 max-h-[60vh] overflow-y-auto space-y-5">
           {/* 商户基础信息 */}
           <div className="rounded-2xl bg-slate-50/70 p-5 space-y-4">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-primary-50 flex items-center justify-center text-primary-600">
-                <Building2 size={16} />
-              </div>
-              <h4 className="text-sm font-semibold text-slate-800">商户基础信息</h4>
-            </div>
             <div className="grid grid-cols-3 gap-4">
               <ReadOnlyField label="商户名称" value={record.merchantName} block />
               <ReadOnlyField label="聚合商户号" value={record.aggregatedMerchantId} mono block />
