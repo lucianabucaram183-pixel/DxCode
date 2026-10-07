@@ -729,11 +729,17 @@ export default function MerchantInfoChangeReview() {
       auditOpinion: pass ? undefined : auditOpinion.trim(),
     });
     // 平台审核通过 → 写入「商户资料变更记录表」，状态「待三方审核中」；
-    // 平台审核驳回 → 写入记录表，状态「未变更」并附驳回理由。
+    // 平台审核驳回 → 写入记录表，状态「已驳回」并附驳回理由。
     // 后续三方终审结果（终审通过/驳回）再更新该条记录状态。
-    appendStatusUpdateRecord({
-      id: 'SR-' + Date.now(),
-      appId,
+    const settlementChange = auditRecord.changes.find((c) => c.field === '结算周期');
+    const isYiShengD1ToD0 =
+      pass &&
+      !!settlementChange &&
+      (auditRecord.channel || '').includes('易生') &&
+      settlementChange.before === 'D1' &&
+      settlementChange.after === 'D0';
+
+    const baseStatusRecord = {
       merchantId: auditRecord.merchantId,
       merchantName: auditRecord.merchantName,
       operatingName: auditRecord.operatingName,
@@ -742,19 +748,45 @@ export default function MerchantInfoChangeReview() {
       aggregatedMerchantId: auditRecord.aggregatedMerchantId,
       channel: auditRecord.channel,
       source: auditRecord.source || '管理后台',
-      operationType: '变更结算周期',
+      operationType: '变更结算周期' as const,
       optType: '变更结算周期',
       operator: auditRecord.submitter || '系统管理员',
       operationTime: now,
-      auditStatus: pass ? '待三方审核中' : '已驳回',
-      rejectReason: pass ? undefined : auditOpinion.trim(),
       recordTime: now,
-      changes: auditRecord.changes.map((c) => ({
-        field: c.field,
-        oldValue: (c.before as string) || '—',
-        newValue: (c.after as string) || '—',
-      })),
-    });
+    };
+
+    if (isYiShengD1ToD0) {
+      // 易生通道 D1→D0：先关闭 D1（期间暂用 T1 结算，立即生效），再开启 D0（待三方审核）
+      const recordNow = Date.now();
+      appendStatusUpdateRecord({
+        ...baseStatusRecord,
+        id: 'SR-' + recordNow,
+        appId,
+        auditStatus: '已变更',
+        finalStatus: '终审通过',
+        changes: [{ field: '结算周期', oldValue: 'D1', newValue: 'T1' }],
+      });
+      appendStatusUpdateRecord({
+        ...baseStatusRecord,
+        id: 'SR-' + (recordNow + 1),
+        appId,
+        auditStatus: '待三方审核中',
+        changes: [{ field: '结算周期', oldValue: 'T1', newValue: 'D0' }],
+      });
+    } else {
+      appendStatusUpdateRecord({
+        ...baseStatusRecord,
+        id: 'SR-' + Date.now(),
+        appId,
+        auditStatus: pass ? '待三方审核中' : '已驳回',
+        rejectReason: pass ? undefined : auditOpinion.trim(),
+        changes: auditRecord.changes.map((c) => ({
+          field: c.field,
+          oldValue: (c.before as string) || '—',
+          newValue: (c.after as string) || '—',
+        })),
+      });
+    }
     // 广播事件，通知（KeepAlive 缓存的）商户资料变更记录页同步最新数据
     window.dispatchEvent(new CustomEvent('settlement-application-changed'));
     setAuditRecord(null);
