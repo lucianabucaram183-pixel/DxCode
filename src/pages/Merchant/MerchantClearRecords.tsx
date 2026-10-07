@@ -801,7 +801,7 @@ export default function MerchantClearRecords() {
                         <>
                           <button
                             onClick={() => setRejectViewTarget(r)}
-                            className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer"
+                            className="text-rose-600 hover:text-rose-700 font-semibold transition-colors cursor-pointer"
                           >
                             查看审核驳回原因
                           </button>
