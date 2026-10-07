@@ -386,20 +386,17 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
       recordTime: formatNow(),
     };
     if (isYiShengD1ToD0) {
+      // 易生通道 D1→D0：业务上先关闭 D1（期间暂用 T1 结算），再开启 D0，
+      // 合并为一条记录，变更明细里分阶段展示各自状态。
       appendStatusUpdateRecord({
         ...baseRecord,
         id: 'SR-' + recordNow,
         appId,
-        auditStatus: '已变更',
-        finalStatus: '终审通过',
-        changes: [{ field: '结算周期', oldValue: 'D1', newValue: 'T1' }],
-      });
-      appendStatusUpdateRecord({
-        ...baseRecord,
-        id: 'SR-' + (recordNow + 1),
-        appId,
         auditStatus: '待三方审核中',
-        changes: [{ field: '结算周期', oldValue: 'T1', newValue: 'D0' }],
+        changes: [
+          { field: '结算周期', oldValue: 'D1', newValue: 'T1', status: '已变更' },
+          { field: '结算周期', oldValue: 'T1', newValue: 'D0' },
+        ],
       });
     } else {
       // 满足全部开通条件时，提交即视为在本平台操作完成（已提交至三方），
