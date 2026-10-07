@@ -76,7 +76,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     source: '多鑫创联App',
     auditPerson: '—',
     auditTime: '—',
-    clearTime: '2026-09-22 14:30:00',
+    clearTime: '—',
     deviceBinding: '无绑定任何设备',
     serviceFeeRefund: '已退',
     orgStructure: '华东大区 / 上海分公司 / 渠道二组',
@@ -100,7 +100,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     source: '管理后台',
     auditPerson: '审核员-李强',
     auditTime: '2026-09-19 17:20:00',
-    clearTime: '2026-09-19 16:00:00',
+    clearTime: '—',
     deviceBinding: '无绑定任何设备',
     serviceFeeRefund: '已退',
     orgStructure: '华南大区 / 广州分公司 / 直销三组',
@@ -148,7 +148,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     source: '管理后台',
     auditPerson: '—',
     auditTime: '—',
-    clearTime: '2026-09-24 10:00:00',
+    clearTime: '—',
     deviceBinding: '无绑定任何设备',
     serviceFeeRefund: '已退',
     orgStructure: '华东大区 / 杭州分公司 / 渠道一组',
@@ -220,7 +220,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     source: '多鑫创联App',
     auditPerson: '—',
     auditTime: '—',
-    clearTime: '2026-09-26 11:30:00',
+    clearTime: '—',
     deviceBinding: '无绑定任何设备',
     serviceFeeRefund: '已退',
     orgStructure: '华中大区 / 武汉分公司 / 渠道二组',
@@ -268,7 +268,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     source: '管理后台',
     auditPerson: '审核员-李强',
     auditTime: '2026-09-27 10:00:00',
-    clearTime: '2026-09-27 09:30:00',
+    clearTime: '—',
     deviceBinding: '无绑定任何设备',
     serviceFeeRefund: '已退',
     orgStructure: '西南大区 / 重庆分公司 / 直销二组',
@@ -444,9 +444,33 @@ function AuditModal({
   );
 }
 
+/** 查看审核驳回原因弹窗 */
+function RejectReasonModal({ record, onClose }: { record: ClearRecord | null; onClose: () => void }) {
+  if (!record) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+      <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl p-6" onClick={(e) => e.stopPropagation()}>
+        <h3 className="text-base font-semibold text-slate-800 mb-4">审核驳回原因</h3>
+        <p className="text-sm text-slate-700 bg-slate-50 p-4 rounded-xl min-h-[80px] break-all">
+          {record.rejectReason || '—'}
+        </p>
+        <div className="mt-5 flex justify-end">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
+          >
+            关闭
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function MerchantClearRecords() {
   const [records, setRecords] = useState<ClearRecord[]>(MOCK_RECORDS);
   const [auditTarget, setAuditTarget] = useState<ClearRecord | null>(null);
+  const [rejectViewTarget, setRejectViewTarget] = useState<ClearRecord | null>(null);
 
   // 筛选条件
   const [merchantName, setMerchantName] = useState('');
@@ -531,14 +555,15 @@ export default function MerchantClearRecords() {
   const handleAudit = (id: string, status: string, rejectReason: string) => {
     const person = '审核员-本人';
     const time = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    const clearTime = status === '审核通过' ? time : '—';
     setRecords((prev) =>
       prev.map((r) =>
-        r.id === id ? { ...r, auditStatus: status, auditPerson: person, auditTime: time, rejectReason } : r,
+        r.id === id ? { ...r, auditStatus: status, auditPerson: person, auditTime: time, clearTime, rejectReason } : r,
       ),
     );
     setFilteredData((prev) =>
       prev.map((r) =>
-        r.id === id ? { ...r, auditStatus: status, auditPerson: person, auditTime: time, rejectReason } : r,
+        r.id === id ? { ...r, auditStatus: status, auditPerson: person, auditTime: time, clearTime, rejectReason } : r,
       ),
     );
     setAuditTarget(null);
@@ -711,13 +736,28 @@ export default function MerchantClearRecords() {
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap tabular-nums">{r.auditTime}</td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap tabular-nums">{r.clearTime}</td>
                     <td className="px-3 py-3 text-center whitespace-nowrap sticky right-0 z-10 bg-white group-hover:bg-primary-50 border-l border-slate-200 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.05)]">
-                      <button
-                        onClick={() => setAuditTarget(r)}
-                        className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer"
-                      >
-                        审核
-                      </button>
-                      <span className="text-slate-300 mx-2">|</span>
+                      {r.auditStatus === '待审核' && (
+                        <>
+                          <button
+                            onClick={() => setAuditTarget(r)}
+                            className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer"
+                          >
+                            审核
+                          </button>
+                          <span className="text-slate-300 mx-2">|</span>
+                        </>
+                      )}
+                      {r.auditStatus === '审核驳回' && (
+                        <>
+                          <button
+                            onClick={() => setRejectViewTarget(r)}
+                            className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer"
+                          >
+                            查看审核驳回原因
+                          </button>
+                          <span className="text-slate-300 mx-2">|</span>
+                        </>
+                      )}
                       <button className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer">
                         详情
                       </button>
@@ -745,6 +785,10 @@ export default function MerchantClearRecords() {
         record={auditTarget}
         onClose={() => setAuditTarget(null)}
         onAudit={handleAudit}
+      />
+      <RejectReasonModal
+        record={rejectViewTarget}
+        onClose={() => setRejectViewTarget(null)}
       />
       </div>
     </div>
