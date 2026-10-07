@@ -405,20 +405,20 @@ function AuditModal({
             <ReadOnlyField label="聚合商户号" value={record.aggregatedMerchantId} mono />
             <ReadOnlyField label="商户入网审核状态" value={<StatusTag value={record.auditStatus} />} />
             <div className="grid grid-cols-2 gap-4 pt-3 border-t border-slate-200">
-              <ReadOnlyField label="三方商户号" value={record.auditStatus === '审核通过' ? record.thirdPartyMerchantId : '—'} mono />
-              <ReadOnlyField label="所属通道" value={<span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold">{record.channel}</span>} />
+              <ReadOnlyField label="三方商户号" value={record.auditStatus === '审核通过' ? record.thirdPartyMerchantId : '—'} mono block />
+              <ReadOnlyField label="所属通道" value={<span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold">{record.channel}</span>} block />
             </div>
           </div>
 
-          {/* 清除所需信息：横向长方形卡片，一行两个 */}
+          {/* 清除所需信息：标题在上、数据在下，一个块一行两个 */}
           <div className="grid grid-cols-2 gap-4">
-            <ReadOnlyField label="设备绑定情况" value={record.deviceBinding} horizontal />
-            <ReadOnlyField label="服务费退款情况" value={`${record.serviceFeeRefund}，${record.serviceFeeRefundTime}`} horizontal />
-            <ReadOnlyField label="申请人" value={record.operator} horizontal />
-            <ReadOnlyField label="申请人账号" value={record.operatorAccount} horizontal />
-            <ReadOnlyField label="组织架构信息" value={record.orgStructure} horizontal />
-            <ReadOnlyField label="录入源" value={record.source} horizontal />
-            <ReadOnlyField className="col-span-2" label="申请清除原因" value={`「${record.clearType}」${record.clearReason}`} horizontal />
+            <ReadOnlyField label="设备绑定情况" value={record.deviceBinding} block />
+            <ReadOnlyField label="服务费退款情况" value={`${record.serviceFeeRefund}，${record.serviceFeeRefundTime}`} block />
+            <ReadOnlyField label="申请人" value={record.operator} block />
+            <ReadOnlyField label="申请人账号" value={record.operatorAccount} block />
+            <ReadOnlyField label="组织架构信息" value={record.orgStructure} block />
+            <ReadOnlyField label="录入源" value={record.source} block />
+            <ReadOnlyField className="col-span-2" label="申请清除原因" value={`「${record.clearType}」${record.clearReason}`} block />
           </div>
 
           {/* 审核驳回原因输入 */}
@@ -473,34 +473,29 @@ function ReadOnlyField({
   value,
   bold,
   mono,
-  horizontal,
+  block,
   className = '',
 }: {
   label: string;
   value: React.ReactNode;
   bold?: boolean;
   mono?: boolean;
-  horizontal?: boolean;
+  block?: boolean;
   className?: string;
 }) {
-  if (horizontal) {
+  const valueCls = `text-sm break-all ${bold ? 'font-semibold text-slate-900' : 'font-medium text-slate-800'} ${mono ? 'font-mono' : ''}`;
+  if (block) {
     return (
-      <div className={`rounded-xl bg-slate-50 px-4 py-3 flex items-start gap-3 min-h-[60px] ${className}`}>
-        <span className="w-20 shrink-0 text-xs font-medium text-slate-500 pt-0.5">{label}</span>
-        <span
-          className={`flex-1 text-sm break-all ${bold ? 'font-semibold text-slate-900' : 'font-medium text-slate-800'} ${mono ? 'font-mono' : ''}`}
-        >
-          {value}
-        </span>
+      <div className={`rounded-xl bg-slate-50 px-4 py-3 space-y-1 ${className}`}>
+        <div className="text-xs font-medium text-slate-500">{label}</div>
+        <div className={valueCls}>{value}</div>
       </div>
     );
   }
   return (
     <div className={`space-y-1.5 min-w-0 ${className}`}>
       <div className="text-xs font-medium text-slate-500">{label}</div>
-      <div className={`text-sm break-all ${bold ? 'font-semibold text-slate-900' : 'font-medium text-slate-800'} ${mono ? 'font-mono' : ''}`}>
-        {value}
-      </div>
+      <div className={valueCls}>{value}</div>
     </div>
   );
 }
