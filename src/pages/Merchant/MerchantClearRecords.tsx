@@ -361,7 +361,7 @@ function AuditModal({
     { label: '所属通道', value: record.channel },
     { label: '设备绑定情况', value: record.deviceBinding },
     { label: '服务费退款情况', value: record.serviceFeeRefund },
-    { label: '负责业务员账号', value: record.operatorAccount },
+    { label: '申请人账号', value: record.operatorAccount },
     { label: '组织架构信息', value: record.orgStructure },
     { label: '录入源', value: record.source },
     { label: '申请清除时间', value: record.clearTime },
@@ -533,7 +533,7 @@ export default function MerchantClearRecords() {
   const handleExport = () => {
     const headers = [
       '商户ID', '创建时间', '商户名称', '经营名称', '聚合商户号', '审核状态',
-      '所属通道', '商户性质', '结算类型', '三方商户号', '操作人', '操作人账号',
+      '所属通道', '商户性质', '结算类型', '三方商户号', '申请人', '申请人账号',
       '清除类型', '录入源', '清除原因', '审核人', '审核时间', '清除时间',
     ];
     const rows = filteredData.map((r) => [
@@ -580,8 +580,8 @@ export default function MerchantClearRecords() {
     { key: 'merchantNature', title: '商户性质', width: 100 },
     { key: 'settlementType', title: '结算类型', width: 100 },
     { key: 'thirdPartyMerchantId', title: '三方商户号', width: 130 },
-    { key: 'operator', title: '操作人', width: 110 },
-    { key: 'operatorAccount', title: '操作人账号', width: 120 },
+    { key: 'operator', title: '申请人', width: 110 },
+    { key: 'operatorAccount', title: '申请人账号', width: 120 },
     { key: 'source', title: '录入源', width: 110 },
     { key: 'clearReason', title: '清除原因', width: 200 },
     { key: 'auditPerson', title: '审核人', width: 110 },
@@ -624,10 +624,10 @@ export default function MerchantClearRecords() {
           <Field label="所属通道">
             <M3Select value={channel} onChange={(v) => setChannel(v as string)} options={channelOptions} searchable={false} />
           </Field>
-          <Field label="操作人">
+          <Field label="申请人">
             <input className={inputCls} placeholder="请输入" value={operator} onChange={(e) => setOperator(e.target.value)} />
           </Field>
-          <Field label="操作人账号">
+          <Field label="申请人账号">
             <input className={inputCls} placeholder="请输入" value={operatorAccount} onChange={(e) => setOperatorAccount(e.target.value)} />
           </Field>
 
