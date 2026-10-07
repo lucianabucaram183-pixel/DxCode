@@ -316,6 +316,25 @@ export function clearStatusUpdateRecords(): void {
   }
 }
 
+/**
+ * 复位商户演示数据：清空手动操作产生的
+ * 1) 商户资料变更记录
+ * 2) 结算周期变更申请
+ * 3) 商户编辑覆盖（基础信息修改等）
+ * 4) 种子版本标记（使下次加载重新写入最新种子）
+ * 使页面在手动刷新后回到「未做任何操作」的初始状态。
+ */
+export function resetMerchantDemoData(): void {
+  try {
+    clearStatusUpdateRecords();
+    localStorage.removeItem(SETTLEMENT_APPLICATIONS_KEY);
+    localStorage.removeItem(MERCHANT_OVERRIDES_KEY);
+    localStorage.removeItem('dxcl_merchant_seed_version');
+  } catch (e) {
+    console.error('Failed to reset merchant demo data', e);
+  }
+}
+
 /** 变更记录中属于「已完成/已终结」的状态（其余视为进行中） */
 const FINAL_AUDIT_STATUSES = ['已通过', '已拒绝', '已驳回', '审批通过', '审批拒绝', '审核通过', '审核驳回', '已撤销', '已取消'];
 

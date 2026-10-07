@@ -26,26 +26,20 @@ document.addEventListener(
   true,
 );
 
-// [DEMO-RESET] 演示数据重置：不再随页面加载自动执行，避免真实操作记录
-// （商户费率变更、结算周期变更申请、资料变更记录等）被意外清空。
-// 仅在用户主动「还原演示数据」时调用：可在控制台执行 window.__resetDemoData() 后刷新。
+// [DEMO-RESET] 每次手动刷新（整页加载）后自动复位商户演示数据，
+// 使手动操作产生的记录 / 变更申请 / 商户编辑覆盖回到「未操作」前的初始状态。
+// 整页刷新才会重新执行本文件，SPA 内部路由跳转不会触发，因此不影响会话内的连续操作。
+import { resetMerchantDemoData } from './utils/merchantStorage';
+
 declare global {
   interface Window {
     __resetDemoData?: () => void;
   }
 }
-window.__resetDemoData = () => {
-  try {
-    localStorage.removeItem('dxcl_merchant_edit_overrides');
-    localStorage.removeItem('dxcl_merchant_status_update_records');
-    localStorage.removeItem('dxcl_merchant_seed_version');
-    localStorage.removeItem('dxcl_settlement_change_applications');
-    // eslint-disable-next-line no-console
-    console.log('[DEMO-RESET] 演示数据已清空，请刷新页面生效。');
-  } catch {
-    /* 忽略隐私模式等场景下 localStorage 不可用 */
-  }
-};
+// 自动复位（开发热更新也会触发，效果与手动刷新一致）
+resetMerchantDemoData();
+// 保留手动触发入口，便于在控制台随时还原：window.__resetDemoData()
+window.__resetDemoData = resetMerchantDemoData;
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
