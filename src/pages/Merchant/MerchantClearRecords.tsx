@@ -529,6 +529,10 @@ export default function MerchantClearRecords() {
                       <button className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer">
                         详情
                       </button>
+                      <span className="text-slate-300 mx-2">|</span>
+                      <button className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer">
+                        审核
+                      </button>
                     </td>
                   </tr>
                 ))
