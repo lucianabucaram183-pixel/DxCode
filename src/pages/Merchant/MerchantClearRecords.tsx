@@ -534,7 +534,7 @@ export default function MerchantClearRecords() {
     const headers = [
       '商户ID', '创建时间', '商户名称', '经营名称', '聚合商户号', '审核状态',
       '所属通道', '商户性质', '结算类型', '三方商户号', '申请人', '申请人账号',
-      '清除类型', '录入源', '清除原因', '审核人', '审核时间', '清除时间',
+      '清除类型', '录入源', '申请清除原因', '审核人', '审核时间', '清除时间',
     ];
     const rows = filteredData.map((r) => [
       r.merchantId, r.createTime, r.merchantName, r.operatingName, r.aggregatedMerchantId,
@@ -583,7 +583,7 @@ export default function MerchantClearRecords() {
     { key: 'operator', title: '申请人', width: 110 },
     { key: 'operatorAccount', title: '申请人账号', width: 120 },
     { key: 'source', title: '录入源', width: 110 },
-    { key: 'clearReason', title: '清除原因', width: 200 },
+    { key: 'clearReason', title: '申请清除原因', width: 200 },
     { key: 'auditPerson', title: '审核人', width: 110 },
     { key: 'auditTime', title: '审核时间', width: 160 },
     { key: 'clearTime', title: '清除时间', width: 160 },
