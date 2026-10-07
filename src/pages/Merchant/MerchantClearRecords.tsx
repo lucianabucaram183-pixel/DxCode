@@ -534,12 +534,12 @@ export default function MerchantClearRecords() {
     const headers = [
       '商户ID', '创建时间', '商户名称', '经营名称', '聚合商户号', '审核状态',
       '所属通道', '商户性质', '结算类型', '三方商户号', '操作人', '操作人账号',
-      '清除类型', '清除原因', '录入源', '审核人', '审核时间', '清除时间',
+      '清除类型', '录入源', '清除原因', '审核人', '审核时间', '清除时间',
     ];
     const rows = filteredData.map((r) => [
       r.merchantId, r.createTime, r.merchantName, r.operatingName, r.aggregatedMerchantId,
       r.auditStatus, r.channel, r.merchantNature, r.settlementType, r.auditStatus === '审核通过' ? r.thirdPartyMerchantId : '—',
-      r.operator, r.operatorAccount, r.clearType, r.clearReason, r.source, r.auditPerson, r.auditTime, r.clearTime,
+      r.operator, r.operatorAccount, r.clearType, r.source, r.clearReason, r.auditPerson, r.auditTime, r.clearTime,
     ]);
     const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
     const wb = XLSX.utils.book_new();
@@ -582,8 +582,8 @@ export default function MerchantClearRecords() {
     { key: 'thirdPartyMerchantId', title: '三方商户号', width: 130 },
     { key: 'operator', title: '操作人', width: 110 },
     { key: 'operatorAccount', title: '操作人账号', width: 120 },
-    { key: 'clearReason', title: '清除原因', width: 200 },
     { key: 'source', title: '录入源', width: 110 },
+    { key: 'clearReason', title: '清除原因', width: 200 },
     { key: 'auditPerson', title: '审核人', width: 110 },
     { key: 'auditTime', title: '审核时间', width: 160 },
     { key: 'clearTime', title: '清除时间', width: 160 },
@@ -728,10 +728,10 @@ export default function MerchantClearRecords() {
                     </td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.operator}</td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.operatorAccount}</td>
+                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.source}</td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap" title={`「${r.clearType}」${r.clearReason}`}>
                       <div className="max-w-[300px] truncate">「{r.clearType}」{r.clearReason}</div>
                     </td>
-                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.source}</td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.auditPerson}</td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap tabular-nums">{r.auditTime}</td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap tabular-nums">{r.clearTime}</td>
