@@ -380,80 +380,61 @@ function AuditModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-2xl bg-white shadow-2xl"
+        className="w-full max-w-xl rounded-[28px] bg-white shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-          <h3 className="text-base font-semibold text-slate-800">商户清除审核</h3>
+        {/* MD3 顶部标题栏 */}
+        <div className="flex items-center justify-between px-6 pt-5 pb-2">
+          <h3 className="text-lg font-medium text-slate-900">商户清除审核</h3>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 cursor-pointer text-xl leading-none"
+            className="w-8 h-8 flex items-center justify-center rounded-full text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
           >
-            ×
+            <span className="text-xl leading-none">×</span>
           </button>
         </div>
-        <div className="space-y-4 px-6 py-5 max-h-[60vh] overflow-y-auto">
-          {/* 上半部分：商户基础信息（重点显示） */}
-          <div className="rounded-xl bg-gradient-to-r from-primary-50 to-blue-50 border border-primary-100 p-4 space-y-3">
-            <div className="flex gap-2 items-baseline">
-              <span className="w-28 shrink-0 text-right text-sm font-semibold text-slate-600">商户名称：</span>
-              <span className="flex-1 text-base font-bold text-slate-900 break-all">{record.merchantName}</span>
+
+        <div className="space-y-5 px-6 py-4 max-h-[60vh] overflow-y-auto">
+          {/* 上半部分：商户基础信息（MD3 Surface Container Low 卡片） */}
+          <div className="rounded-2xl bg-slate-50 p-5 space-y-4">
+            <div className="flex gap-3 items-baseline">
+              <span className="w-28 shrink-0 text-right text-sm font-medium text-slate-500">商户名称：</span>
+              <span className="flex-1 text-base font-semibold text-slate-900 break-all">{record.merchantName}</span>
             </div>
-            <div className="flex gap-2 items-baseline">
-              <span className="w-28 shrink-0 text-right text-sm font-semibold text-slate-600">聚合商户号：</span>
-              <span className="flex-1 text-base font-bold text-slate-900 font-mono break-all">{record.aggregatedMerchantId}</span>
+            <div className="flex gap-3 items-baseline">
+              <span className="w-28 shrink-0 text-right text-sm font-medium text-slate-500">聚合商户号：</span>
+              <span className="flex-1 text-base font-semibold text-slate-900 font-mono break-all">{record.aggregatedMerchantId}</span>
             </div>
-            <div className="flex gap-2 items-center">
-              <span className="w-28 shrink-0 text-right text-sm font-semibold text-slate-600">商户入网审核状态：</span>
+            <div className="flex gap-3 items-center">
+              <span className="w-28 shrink-0 text-right text-sm font-medium text-slate-500">商户入网审核状态：</span>
               <StatusTag value={record.auditStatus} />
             </div>
-            <div className="grid grid-cols-2 gap-3 pt-3 border-t border-primary-100 text-xs">
+            <div className="grid grid-cols-2 gap-4 pt-4 border-t border-slate-200 text-sm">
               <div>
-                <span className="text-slate-500">三方商户号：</span>
+                <span className="text-slate-500 font-medium">三方商户号：</span>
                 <span className="text-slate-800 font-mono break-all">{record.auditStatus === '审核通过' ? record.thirdPartyMerchantId : '—'}</span>
               </div>
               <div>
-                <span className="text-slate-500">所属通道：</span>
-                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold">{record.channel}</span>
+                <span className="text-slate-500 font-medium">所属通道：</span>
+                <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold">{record.channel}</span>
               </div>
             </div>
           </div>
 
           {/* 下半部分：清除所需信息 */}
           <div className="space-y-3">
-            <div className="flex gap-2 text-xs">
-              <span className="w-28 shrink-0 text-right font-semibold text-slate-500">设备绑定情况：</span>
-              <span className="flex-1 text-slate-800 break-all">{record.deviceBinding}</span>
-            </div>
-            <div className="flex gap-2 text-xs">
-              <span className="w-28 shrink-0 text-right font-semibold text-slate-500">服务费退款情况：</span>
-              <span className="flex-1 text-slate-800 break-all">{record.serviceFeeRefund}，{record.serviceFeeRefundTime}</span>
-            </div>
-            <div className="flex gap-2 text-xs">
-              <span className="w-28 shrink-0 text-right font-semibold text-slate-500">申请人：</span>
-              <span className="flex-1 text-slate-800 break-all">{record.operator}</span>
-            </div>
-            <div className="flex gap-2 text-xs">
-              <span className="w-28 shrink-0 text-right font-semibold text-slate-500">申请人账号：</span>
-              <span className="flex-1 text-slate-800 break-all">{record.operatorAccount}</span>
-            </div>
-            <div className="flex gap-2 text-xs">
-              <span className="w-28 shrink-0 text-right font-semibold text-slate-500">组织架构信息：</span>
-              <span className="flex-1 text-slate-800 break-all">{record.orgStructure}</span>
-            </div>
-            <div className="flex gap-2 text-xs">
-              <span className="w-28 shrink-0 text-right font-semibold text-slate-500">录入源：</span>
-              <span className="flex-1 text-slate-800 break-all">{record.source}</span>
-            </div>
-            <div className="flex gap-2 text-xs">
-              <span className="w-28 shrink-0 text-right font-semibold text-slate-500">申请清除原因：</span>
-              <span className="flex-1 text-slate-800 break-all">「{record.clearType}」{record.clearReason}</span>
-            </div>
+            <InfoRow label="设备绑定情况" value={record.deviceBinding} />
+            <InfoRow label="服务费退款情况" value={`${record.serviceFeeRefund}，${record.serviceFeeRefundTime}`} />
+            <InfoRow label="申请人" value={record.operator} />
+            <InfoRow label="申请人账号" value={record.operatorAccount} />
+            <InfoRow label="组织架构信息" value={record.orgStructure} />
+            <InfoRow label="录入源" value={record.source} />
+            <InfoRow label="申请清除原因" value={`「${record.clearType}」${record.clearReason}`} />
           </div>
 
           {/* 底部：审核驳回原因 */}
-          <div className="flex gap-2 text-xs pt-1">
-            <span className="w-28 shrink-0 text-right font-semibold text-slate-500">审核驳回原因：</span>
+          <div className="flex gap-3 text-sm pt-1">
+            <span className="w-28 shrink-0 text-right font-medium text-slate-500">审核驳回原因：</span>
             <div className="flex-1">
               <textarea
                 value={rejectReason}
@@ -463,33 +444,45 @@ function AuditModal({
                 }}
                 rows={3}
                 placeholder="请填写驳回原因（至少 5 个字）"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-slate-800 outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+                className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-800 outline-none transition-all hover:bg-white hover:border-slate-300 focus:bg-white focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
               />
-              {error && <p className="mt-1 text-rose-600">{error}</p>}
+              {error && <p className="mt-1.5 text-sm text-rose-600 font-medium">{error}</p>}
             </div>
           </div>
         </div>
+
+        {/* MD3 底部操作按钮 */}
         <div className="flex items-center justify-end gap-3 border-t border-slate-100 px-6 py-4">
           <button
             onClick={onClose}
-            className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
+            className="px-5 py-2.5 rounded-full text-sm font-semibold text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
           >
             取消
           </button>
           <button
             onClick={handleReject}
-            className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-rose-500 hover:bg-rose-600 transition-colors cursor-pointer"
+            className="px-5 py-2.5 rounded-full text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 shadow-sm hover:shadow transition-all cursor-pointer"
           >
             审核驳回
           </button>
           <button
             onClick={handlePass}
-            className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-500 hover:bg-emerald-600 transition-colors cursor-pointer"
+            className="px-5 py-2.5 rounded-full text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm hover:shadow transition-all cursor-pointer"
           >
             审核通过
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** MD3 风格 label-value 行 */
+function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="flex gap-3 text-sm">
+      <span className="w-28 shrink-0 text-right font-medium text-slate-500">{label}：</span>
+      <span className="flex-1 text-slate-800 break-all">{value}</span>
     </div>
   );
 }
