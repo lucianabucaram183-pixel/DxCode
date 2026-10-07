@@ -36,8 +36,19 @@ declare global {
     __resetDemoData?: () => void;
   }
 }
-// 自动复位（开发热更新也会触发，效果与手动刷新一致）
-resetMerchantDemoData();
+// 仅在浏览器「刷新/重新加载」时复位演示数据，避免首次打开页面或 SPA 内部切页时误清。
+const isReload = (() => {
+  try {
+    const entry = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+    return entry?.type === 'reload';
+  } catch {
+    // 兼容旧浏览器
+    return (window.performance as any)?.navigation?.type === 1;
+  }
+})();
+if (isReload) {
+  resetMerchantDemoData();
+}
 // 保留手动触发入口，便于在控制台随时还原：window.__resetDemoData()
 window.__resetDemoData = resetMerchantDemoData;
 
