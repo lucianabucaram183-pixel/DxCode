@@ -23,6 +23,8 @@ export interface ClearRecord {
   clearType: string;
   clearReason: string;
   source: string;
+  auditPerson: string;
+  auditTime: string;
   clearTime: string;
 }
 
@@ -44,6 +46,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     clearType: '商户觉得贵',
     clearReason: '商户觉得费率偏高，只能接受0.35%的费率',
     source: '管理后台',
+    auditPerson: '审核员-周敏',
+    auditTime: '2026-09-21 15:10:00',
     clearTime: '2026-09-21 14:30:00',
   },
   {
@@ -63,6 +67,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     clearType: '商户无法参加银行活动',
     clearReason: '活动门槛要求月交易≥50万，该商户长期不达标',
     source: '多鑫创联App',
+    auditPerson: '—',
+    auditTime: '—',
     clearTime: '2026-09-22 14:30:00',
   },
   {
@@ -82,6 +88,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     clearType: '其他',
     clearReason: '商户自行决定终止合作，无明确业务原因',
     source: '管理后台',
+    auditPerson: '审核员-李强',
+    auditTime: '2026-09-19 17:20:00',
     clearTime: '2026-09-19 16:00:00',
   },
   {
@@ -101,6 +109,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     clearType: '商户无法参加银行活动',
     clearReason: '活动仅面向连锁品牌商户，法人变更后原主体停用',
     source: '管理后台',
+    auditPerson: '审核员-周敏',
+    auditTime: '2026-09-23 10:30:00',
     clearTime: '2026-09-23 09:00:00',
   },
   {
@@ -120,6 +130,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     clearType: '商户不接受收取服务费',
     clearReason: '不认可代扣0.5%的提现服务费，涉嫌违规被风控清退',
     source: '管理后台',
+    auditPerson: '—',
+    auditTime: '—',
     clearTime: '2026-09-24 10:00:00',
   },
   {
@@ -139,6 +151,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     clearType: '商户觉得贵',
     clearReason: '手续费高于同行，商户主动申请注销账户',
     source: '管理后台',
+    auditPerson: '审核员-王芳',
+    auditTime: '2026-09-20 11:00:00',
     clearTime: '2026-09-20 10:10:00',
   },
   {
@@ -158,6 +172,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     clearType: '商户觉得贵',
     clearReason: '综合费率太高，门店关闭后终止合作',
     source: '管理后台',
+    auditPerson: '审核员-王芳',
+    auditTime: '2026-09-25 14:00:00',
     clearTime: '2026-09-25 11:00:00',
   },
   {
@@ -177,6 +193,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     clearType: '商户无法参加银行活动',
     clearReason: '行业类目不在活动支持范围内，营业执照已注销',
     source: '多鑫创联App',
+    auditPerson: '—',
+    auditTime: '—',
     clearTime: '2026-09-26 11:30:00',
   },
   {
@@ -196,6 +214,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     clearType: '商户不接受收取服务费',
     clearReason: '明确拒绝开通增值服务费项目，主动申请不再使用',
     source: '管理后台',
+    auditPerson: '审核员-周敏',
+    auditTime: '2026-09-18 17:30:00',
     clearTime: '2026-09-18 16:00:00',
   },
   {
@@ -215,6 +235,8 @@ const MOCK_RECORDS: ClearRecord[] = [
     clearType: '商户觉得贵',
     clearReason: '费率上调后成本激增，存在未结清交易故驳回清除',
     source: '管理后台',
+    auditPerson: '审核员-李强',
+    auditTime: '2026-09-27 10:00:00',
     clearTime: '2026-09-27 09:30:00',
   },
 ];
@@ -347,12 +369,12 @@ export default function MerchantClearRecords() {
     const headers = [
       '商户ID', '创建时间', '商户名称', '经营名称', '聚合商户号', '审核状态',
       '所属通道', '商户性质', '结算类型', '三方商户号', '操作人', '操作人账号',
-      '清除类型', '清除原因', '录入源', '清除时间',
+      '清除类型', '清除原因', '录入源', '审核人', '审核时间', '清除时间',
     ];
     const rows = filteredData.map((r) => [
       r.merchantId, r.createTime, r.merchantName, r.operatingName, r.aggregatedMerchantId,
       r.auditStatus, r.channel, r.merchantNature, r.settlementType, r.thirdPartyMerchantId,
-      r.operator, r.operatorAccount, r.clearType, r.clearReason, r.source, r.clearTime,
+      r.operator, r.operatorAccount, r.clearType, r.clearReason, r.source, r.auditPerson, r.auditTime, r.clearTime,
     ]);
     const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
     const wb = XLSX.utils.book_new();
@@ -380,6 +402,8 @@ export default function MerchantClearRecords() {
     { key: 'operatorAccount', title: '操作人账号', width: 120 },
     { key: 'clearReason', title: '清除原因', width: 200 },
     { key: 'source', title: '录入源', width: 110 },
+    { key: 'auditPerson', title: '审核人', width: 110 },
+    { key: 'auditTime', title: '审核时间', width: 160 },
     { key: 'clearTime', title: '清除时间', width: 160 },
   ];
 
@@ -524,6 +548,8 @@ export default function MerchantClearRecords() {
                       <div className="max-w-[300px] truncate">「{r.clearType}」{r.clearReason}</div>
                     </td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.source}</td>
+                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.auditPerson}</td>
+                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap tabular-nums">{r.auditTime}</td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap tabular-nums">{r.clearTime}</td>
                     <td className="px-3 py-3 text-center whitespace-nowrap sticky right-0 z-10 bg-white group-hover:bg-primary-50 border-l border-slate-200 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.05)]">
                       <button className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer">
