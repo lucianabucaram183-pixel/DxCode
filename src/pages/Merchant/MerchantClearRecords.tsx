@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Search, RotateCcw, Inbox, Download } from 'lucide-react';
+import { Search, RotateCcw, Inbox, Download, FileCheck, X } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import M3Select from '../../components/ui/M3Select';
 import DateRangePicker from '../../components/ui/DateRangePicker';
@@ -379,74 +379,65 @@ function AuditModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl rounded-[28px] bg-white shadow-2xl overflow-hidden"
+        className="w-full max-w-lg rounded-[28px] bg-white shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* MD3 顶部标题栏 */}
-        <div className="flex items-center justify-between px-6 pt-5 pb-2">
-          <h3 className="text-lg font-medium text-slate-900">商户清除审核</h3>
+        {/* MD3 风格标题栏 */}
+        <div className="flex items-center justify-between px-6 pt-6 pb-2">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-2xl bg-primary-50 flex items-center justify-center text-primary-600">
+              <FileCheck size={18} />
+            </div>
+            <h3 className="text-lg font-medium text-slate-900">商户清除审核</h3>
+          </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 flex items-center justify-center rounded-full text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+            className="w-8 h-8 flex items-center justify-center rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
           >
-            <span className="text-xl leading-none">×</span>
+            <X size={18} />
           </button>
         </div>
 
-        <div className="space-y-5 px-6 py-4 max-h-[60vh] overflow-y-auto">
-          {/* 上半部分：商户基础信息（MD3 Surface Container Low 卡片） */}
-          <div className="rounded-2xl bg-slate-50 p-5 space-y-4">
-            <div className="flex gap-3 items-baseline">
-              <span className="w-28 shrink-0 text-right text-sm font-medium text-slate-500">商户名称：</span>
-              <span className="flex-1 text-base font-semibold text-slate-900 break-all">{record.merchantName}</span>
-            </div>
-            <div className="flex gap-3 items-baseline">
-              <span className="w-28 shrink-0 text-right text-sm font-medium text-slate-500">聚合商户号：</span>
-              <span className="flex-1 text-base font-semibold text-slate-900 font-mono break-all">{record.aggregatedMerchantId}</span>
-            </div>
-            <div className="flex gap-3 items-center">
-              <span className="w-28 shrink-0 text-right text-sm font-medium text-slate-500">商户入网审核状态：</span>
-              <StatusTag value={record.auditStatus} />
-            </div>
-            <div className="grid grid-cols-2 gap-4 pt-4 border-t border-slate-200 text-sm">
-              <div>
-                <span className="text-slate-500 font-medium">三方商户号：</span>
-                <span className="text-slate-800 font-mono break-all">{record.auditStatus === '审核通过' ? record.thirdPartyMerchantId : '—'}</span>
-              </div>
-              <div>
-                <span className="text-slate-500 font-medium">所属通道：</span>
-                <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold">{record.channel}</span>
-              </div>
+        <div className="px-6 py-5 max-h-[60vh] overflow-y-auto space-y-5">
+          {/* 商户基础信息 */}
+          <div className="rounded-2xl bg-slate-50/70 p-5 space-y-4">
+            <ReadOnlyField label="商户名称" value={record.merchantName} bold />
+            <ReadOnlyField label="聚合商户号" value={record.aggregatedMerchantId} mono />
+            <ReadOnlyField label="商户入网审核状态" value={<StatusTag value={record.auditStatus} />} />
+            <div className="grid grid-cols-2 gap-4 pt-3 border-t border-slate-200">
+              <ReadOnlyField label="三方商户号" value={record.auditStatus === '审核通过' ? record.thirdPartyMerchantId : '—'} mono />
+              <ReadOnlyField label="所属通道" value={<span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold">{record.channel}</span>} />
             </div>
           </div>
 
-          {/* 下半部分：清除所需信息 */}
-          <div className="space-y-3">
-            <InfoRow label="设备绑定情况" value={record.deviceBinding} />
-            <InfoRow label="服务费退款情况" value={`${record.serviceFeeRefund}，${record.serviceFeeRefundTime}`} />
-            <InfoRow label="申请人" value={record.operator} />
-            <InfoRow label="申请人账号" value={record.operatorAccount} />
-            <InfoRow label="组织架构信息" value={record.orgStructure} />
-            <InfoRow label="录入源" value={record.source} />
-            <InfoRow label="申请清除原因" value={`「${record.clearType}」${record.clearReason}`} />
+          {/* 清除所需信息 */}
+          <div className="space-y-4">
+            <ReadOnlyField label="设备绑定情况" value={record.deviceBinding} />
+            <ReadOnlyField label="服务费退款情况" value={`${record.serviceFeeRefund}，${record.serviceFeeRefundTime}`} />
+            <ReadOnlyField label="申请人" value={record.operator} />
+            <ReadOnlyField label="申请人账号" value={record.operatorAccount} />
+            <ReadOnlyField label="组织架构信息" value={record.orgStructure} />
+            <ReadOnlyField label="录入源" value={record.source} />
+            <ReadOnlyField label="申请清除原因" value={`「${record.clearType}」${record.clearReason}`} />
           </div>
 
-          {/* 底部：审核驳回原因 */}
-          <div className="flex gap-3 text-sm pt-1">
-            <span className="w-28 shrink-0 text-right font-medium text-slate-500">审核驳回原因：</span>
-            <div className="flex-1">
-              <textarea
-                value={rejectReason}
-                onChange={(e) => {
-                  setRejectReason(e.target.value);
-                  if (error) setError('');
-                }}
-                rows={3}
-                placeholder="请填写驳回原因（至少 5 个字）"
-                className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-800 outline-none transition-all hover:bg-white hover:border-slate-300 focus:bg-white focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
-              />
-              {error && <p className="mt-1.5 text-sm text-rose-600 font-medium">{error}</p>}
-            </div>
+          {/* 审核驳回原因输入 */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-slate-700 flex items-center gap-1">
+              <span className="text-rose-500">*</span>
+              审核驳回原因
+            </label>
+            <textarea
+              value={rejectReason}
+              onChange={(e) => {
+                setRejectReason(e.target.value);
+                if (error) setError('');
+              }}
+              rows={3}
+              placeholder="请填写驳回原因（至少 5 个字）"
+              className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-800 outline-none transition-all hover:bg-white hover:border-slate-300 focus:bg-white focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 placeholder:text-slate-400"
+            />
+            {error && <p className="text-xs text-rose-600 font-medium">{error}</p>}
           </div>
         </div>
 
@@ -454,19 +445,19 @@ function AuditModal({
         <div className="flex items-center justify-end gap-3 border-t border-slate-100 px-6 py-4">
           <button
             onClick={onClose}
-            className="px-5 py-2.5 rounded-full text-sm font-semibold text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+            className="px-5 py-2.5 rounded-full text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
           >
             取消
           </button>
           <button
             onClick={handleReject}
-            className="px-5 py-2.5 rounded-full text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 shadow-sm hover:shadow transition-all cursor-pointer"
+            className="px-5 py-2.5 rounded-full text-sm font-semibold text-rose-700 bg-rose-100 hover:bg-rose-200 transition-colors cursor-pointer"
           >
             审核驳回
           </button>
           <button
             onClick={handlePass}
-            className="px-5 py-2.5 rounded-full text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm hover:shadow transition-all cursor-pointer"
+            className="px-5 py-2.5 rounded-full text-sm font-semibold text-white bg-primary-600 hover:bg-primary-700 shadow-md hover:shadow-lg transition-all cursor-pointer"
           >
             审核通过
           </button>
@@ -476,12 +467,14 @@ function AuditModal({
   );
 }
 
-/** MD3 风格 label-value 行 */
-function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
+/** MD3 风格只读字段：label 在上，value 在下 */
+function ReadOnlyField({ label, value, bold, mono }: { label: string; value: React.ReactNode; bold?: boolean; mono?: boolean }) {
   return (
-    <div className="flex gap-3 text-sm">
-      <span className="w-28 shrink-0 text-right font-medium text-slate-500">{label}：</span>
-      <span className="flex-1 text-slate-800 break-all">{value}</span>
+    <div className="space-y-1.5 min-w-0">
+      <div className="text-xs font-medium text-slate-500">{label}</div>
+      <div className={`text-sm break-all ${bold ? 'font-semibold text-slate-900' : 'font-medium text-slate-800'} ${mono ? 'font-mono' : ''}`}>
+        {value}
+      </div>
     </div>
   );
 }
