@@ -527,11 +527,11 @@ export default function MerchantClearRecords() {
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap tabular-nums">{r.clearTime}</td>
                     <td className="px-3 py-3 text-center whitespace-nowrap sticky right-0 z-10 bg-white group-hover:bg-primary-50 border-l border-slate-200 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.05)]">
                       <button className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer">
-                        详情
+                        审核
                       </button>
                       <span className="text-slate-300 mx-2">|</span>
                       <button className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer">
-                        审核
+                        详情
                       </button>
                     </td>
                   </tr>
