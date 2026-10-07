@@ -75,7 +75,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     operatorAccount: '13900139000',
     clearType: '商户无法参加银行活动',
     clearReason: '活动门槛要求月交易≥50万，该商户长期不达标',
-    source: '多鑫创联App',
+    source: '多鑫创联',
     auditPerson: '—',
     auditTime: '—',
     clearTime: '—',
@@ -225,7 +225,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     operatorAccount: '13700137001',
     clearType: '商户无法参加银行活动',
     clearReason: '行业类目不在活动支持范围内，营业执照已注销',
-    source: '多鑫创联App',
+    source: '多鑫创联',
     auditPerson: '—',
     auditTime: '—',
     clearTime: '—',
@@ -312,8 +312,7 @@ const channelOptions = [
 const sourceOptions = [
   { value: '全部', label: '全部' },
   { value: '管理后台', label: '管理后台' },
-  { value: '多鑫创联App', label: '多鑫创联App' },
-  { value: '管理后台', label: '管理后台' },
+  { value: '多鑫创联', label: '多鑫创联' },
 ];
 
 /** MD3 风格输入框 */
