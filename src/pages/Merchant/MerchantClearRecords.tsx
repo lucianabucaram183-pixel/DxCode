@@ -81,7 +81,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     operatorAccount: '13700137000',
     clearType: '其他',
     clearReason: '商户自行决定终止合作，无明确业务原因',
-    source: '哆鑫宝App',
+    source: '管理后台',
     clearTime: '—',
   },
   {
@@ -138,7 +138,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     operatorAccount: '13800138002',
     clearType: '商户觉得贵',
     clearReason: '手续费高于同行，商户主动申请注销账户',
-    source: '哆鑫宝App',
+    source: '管理后台',
     clearTime: '2026-09-20 10:10:00',
   },
   {
@@ -195,7 +195,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     operatorAccount: '13800138003',
     clearType: '商户不接受收取服务费',
     clearReason: '明确拒绝开通增值服务费项目，主动申请不再使用',
-    source: '哆鑫宝App',
+    source: '管理后台',
     clearTime: '2026-09-18 16:00:00',
   },
   {
@@ -246,7 +246,7 @@ const sourceOptions = [
   { value: '全部', label: '全部' },
   { value: '管理后台', label: '管理后台' },
   { value: '多鑫创联App', label: '多鑫创联App' },
-  { value: '哆鑫宝App', label: '哆鑫宝App' },
+  { value: '管理后台', label: '管理后台' },
 ];
 
 /** MD3 风格输入框 */
