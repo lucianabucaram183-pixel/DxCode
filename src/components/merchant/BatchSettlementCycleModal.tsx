@@ -194,7 +194,7 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
 
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[110] p-4 animate-in fade-in duration-200">
-      <div className="bg-white rounded-[28px] shadow-2xl w-[920px] max-w-full border border-gray-100 animate-in zoom-in-95 duration-200 overflow-hidden max-h-[90vh] flex flex-col">
+      <div className="bg-white rounded-[28px] shadow-2xl w-[1120px] max-w-full border border-gray-100 animate-in zoom-in-95 duration-200 overflow-hidden max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between px-7 py-3.5 border-b border-gray-100">
           <h3 className="text-lg font-bold text-gray-900">批量变更结算周期</h3>
           <button onClick={onClose} className="w-9 h-9 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-400 hover:text-gray-600 transition-colors">
@@ -248,13 +248,13 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
                 <div className="overflow-auto max-h-[320px]">
                   <table className="w-full text-sm table-fixed">
                     <colgroup>
-                      <col className="w-[150px]" />
-                      <col className="w-[120px]" />
-                      <col className="w-[72px]" />
-                      <col className="w-[92px]" />
-                      <col />
-                      <col className="w-[84px]" />
-                      <col />
+                      <col className="w-[130px]" />
+                      <col className="w-[100px]" />
+                      <col className="w-[60px]" />
+                      <col className="w-[80px]" />
+                      <col className="w-[200px]" />
+                      <col className="w-[80px]" />
+                      <col className="w-[280px]" />
                     </colgroup>
                     <thead className="bg-gray-50 text-gray-500 sticky top-0 z-10">
                       <tr>
@@ -319,7 +319,7 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
                                   onChange={(e) =>
                                     setForceApply((prev) => ({ ...prev, [id]: e.target.value }))
                                   }
-                                  rows={2}
+                                  rows={3}
                                   placeholder="请填写申请原因（至少 5 字，填写后该商户将一并提交变更）"
                                   className="w-full px-2.5 py-1.5 border border-emerald-300 rounded-lg text-xs text-gray-700 bg-white outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition resize-none"
                                 />
