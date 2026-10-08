@@ -756,17 +756,13 @@ export default function MerchantInfoChangeReview() {
     };
 
     if (isYiShengD1ToD0) {
-      // 易生通道 D1→D0：先关闭 D1（期间暂用 T1 结算，立即生效），再开启 D0（待三方审核）
-      // 合并为一条记录，变更明细里分阶段展示各自状态。
+      // 易生通道 D1→D0：合并为一条记录，变更明细仅一项：结算周期 D1 → D0
       appendStatusUpdateRecord({
         ...baseStatusRecord,
         id: 'SR-' + Date.now(),
         appId,
         auditStatus: '待三方审核中',
-        changes: [
-          { field: '结算周期', oldValue: 'D1', newValue: 'T1', status: '已变更' },
-          { field: '结算周期', oldValue: 'T1', newValue: 'D0' },
-        ],
+        changes: [{ field: '结算周期', oldValue: 'D1', newValue: 'D0' }],
       });
     } else {
       appendStatusUpdateRecord({
