@@ -175,10 +175,9 @@ function buildSeedRecords(): StatusUpdateRecord[] {
     mk('seed-d0-01', { name: '东莞市南城优选便利店', abbr: 'L101', channel: '拉卡拉', aggId: '6610273854192037', thirdPartyId: 'LK8800000101', codeId: 'LK88000101', source: '管理后台' }, '变更结算周期', '系统管理员', '2026-09-25 10:15:00', '待三方审核中', '正常', [
       { field: '结算周期', oldValue: 'D1', newValue: 'D0' },
     ]),
-    // 2.2a 易生通道：D1 -> D0 需要先关闭 D1（T1 过渡），两阶段同时展示
+    // 2.2a 易生通道：D1 -> D0 合并为一条记录，变更明细仅一项 D1 -> D0
     mk('seed-d0-01a', { name: '东莞南城优选便利店（易生）', abbr: 'Y101', channel: '易生', aggId: '6610273854192038', thirdPartyId: 'YS8800000101', codeId: 'YS88000101', source: '管理后台' }, '变更结算周期', '系统管理员', '2026-09-25 10:15:00', '待三方审核中', '正常', [
-      { field: '结算周期', oldValue: 'D1', newValue: 'T1', status: '已变更' },
-      { field: '结算周期', oldValue: 'T1', newValue: 'D0' },
+      { field: '结算周期', oldValue: 'D1', newValue: 'D0' },
     ]),
     // 2.3 银盛通道：条件已全部满足，已确定变更，三方已审核通过，状态已变更
     mk('seed-d0-02', { name: '佛山市顺德区鲜果时光水果店', abbr: 'Y201', channel: '银盛', aggId: '7720384956102837', thirdPartyId: 'YS8800000201', codeId: 'YS88000201', source: '管理后台' }, '变更结算周期', '系统管理员', '2026-09-22 14:30:00', '已变更', '正常', [

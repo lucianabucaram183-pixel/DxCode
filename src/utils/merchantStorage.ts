@@ -60,7 +60,7 @@ const MERCHANT_OVERRIDES_KEY = 'dxcl_merchant_edit_overrides';
 const SETTLEMENT_APPLICATIONS_KEY = 'dxcl_settlement_change_applications';
 
 /** 商户资料变更记录种子数据版本号；升级时触发旧记录清空与重新播种 */
-export const SEED_VERSION = 'v18-4';
+export const SEED_VERSION = 'v18-5';
 /** localStorage 中保存种子版本的 key */
 export const SEED_VERSION_KEY = 'dxcl_merchant_seed_version';
 
