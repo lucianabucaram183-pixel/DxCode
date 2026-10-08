@@ -253,8 +253,8 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
                       <col className="w-[72px]" />
                       <col className="w-[92px]" />
                       <col />
-                      <col />
                       <col className="w-[84px]" />
+                      <col />
                     </colgroup>
                     <thead className="bg-gray-50 text-gray-500 sticky top-0 z-10">
                       <tr>
@@ -263,8 +263,8 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
                         <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">通道</th>
                         <th className="text-center px-4 py-2.5 font-medium whitespace-nowrap">现结算周期</th>
                         <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">不满足的理由</th>
-                        <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">申请理由</th>
                         <th className="text-center px-4 py-2.5 font-medium whitespace-nowrap">操作</th>
+                        <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">申请理由</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -289,21 +289,6 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
                             <td className="px-4 py-3 text-amber-700 leading-relaxed">
                               <div>{r.reason}</div>
                             </td>
-                            <td className="px-4 py-3">
-                              {active ? (
-                                <textarea
-                                  value={forceApply[id] || ''}
-                                  onChange={(e) =>
-                                    setForceApply((prev) => ({ ...prev, [id]: e.target.value }))
-                                  }
-                                  rows={2}
-                                  placeholder="请填写申请原因（至少 5 字，填写后该商户将一并提交变更）"
-                                  className="w-full px-2.5 py-1.5 border border-emerald-300 rounded-lg text-xs text-gray-700 bg-white outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition resize-none"
-                                />
-                              ) : (
-                                <span className="text-gray-300">—</span>
-                              )}
-                            </td>
                             <td className="px-4 py-3 text-center">
                               {r.forceable ? (
                                 <button
@@ -323,6 +308,21 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
                                 >
                                   {active ? '取消申请' : '申请'}
                                 </button>
+                              ) : (
+                                <span className="text-gray-300">—</span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3">
+                              {active ? (
+                                <textarea
+                                  value={forceApply[id] || ''}
+                                  onChange={(e) =>
+                                    setForceApply((prev) => ({ ...prev, [id]: e.target.value }))
+                                  }
+                                  rows={2}
+                                  placeholder="请填写申请原因（至少 5 字，填写后该商户将一并提交变更）"
+                                  className="w-full px-2.5 py-1.5 border border-emerald-300 rounded-lg text-xs text-gray-700 bg-white outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition resize-none"
+                                />
                               ) : (
                                 <span className="text-gray-300">—</span>
                               )}
