@@ -349,7 +349,7 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
         </div>
 
         {/* 底部提交区 */}
-        <div className="px-7 py-4 border-t border-gray-100 flex items-center justify-between bg-white">
+        <div className="px-7 py-4 border-t border-gray-100 flex items-center justify-end gap-4 bg-white">
           <p className="text-xs text-gray-500">
             包含了
             <span className="mx-1 font-semibold text-gray-700">{eligible.length}</span>
