@@ -1,4 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDown, Check, Search, X } from 'lucide-react';
 
 export interface M3SelectOption {
@@ -36,7 +37,9 @@ export default function M3Select({
 }: M3SelectProps) {
   const [open, setOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [coords, setCoords] = useState<{ top: number; left: number; width: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   // 多选模式下的已选集合
@@ -44,7 +47,14 @@ export default function M3Select({
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      // 下拉菜单通过 portal 渲染在 body 下，需同时判断菜单容器
+      if (
+        ref.current &&
+        !ref.current.contains(target) &&
+        menuRef.current &&
+        !menuRef.current.contains(target)
+      ) {
         setOpen(false);
         setSearchTerm('');
       }
@@ -60,6 +70,39 @@ export default function M3Select({
       }, 50);
     }
   }, [open, searchable]);
+
+  // 下拉菜单通过 portal 渲染到 body，按触发框位置计算 fixed 定位，避免被弹窗/滚动容器裁剪或遮挡
+  const computePosition = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const menuHeight = menuRef.current?.offsetHeight ?? 240;
+    let top = rect.bottom + 6;
+    const useTop =
+      dropdownPlacement === 'top' ||
+      (dropdownPlacement === 'auto' && window.innerHeight - rect.bottom < menuHeight + 12);
+    if (useTop) top = rect.top - menuHeight - 6;
+    setCoords({ top, left: rect.left, width: rect.width });
+  }, [dropdownPlacement]);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setCoords(null);
+      return;
+    }
+    computePosition();
+  }, [open, computePosition, options.length]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handler = () => computePosition();
+    window.addEventListener('scroll', handler, true);
+    window.addEventListener('resize', handler);
+    return () => {
+      window.removeEventListener('scroll', handler, true);
+      window.removeEventListener('resize', handler);
+    };
+  }, [open, computePosition]);
 
   const safeOptions = Array.isArray(options) ? options : [];
   const selectedOpt = !multiple ? safeOptions.find((o) => o && o.value === value) : undefined;
@@ -121,10 +164,12 @@ export default function M3Select({
         />
       </button>
 
-      {open && !disabled && (
-        <div className={`absolute z-50 w-full bg-white dark:bg-zinc-800 rounded-2xl border border-slate-200 dark:border-zinc-700 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-100 max-h-64 flex flex-col ${
-          dropdownPlacement === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
-        }`}>
+      {open && !disabled && coords && createPortal(
+        <div
+          ref={menuRef}
+          style={{ position: 'fixed', top: coords.top, left: coords.left, width: coords.width }}
+          className="z-[1000] bg-white dark:bg-zinc-800 rounded-2xl border border-slate-200 dark:border-zinc-700 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-100 max-h-64 flex flex-col"
+        >
           {showSearch && (
             <div className="p-2 border-b border-slate-100 dark:border-zinc-700/80 bg-slate-50/80 dark:bg-zinc-900/80 sticky top-0 z-10">
               <div className="relative">
@@ -180,7 +225,8 @@ export default function M3Select({
               })
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

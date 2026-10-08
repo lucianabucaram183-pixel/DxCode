@@ -552,7 +552,6 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
                     options={targetOptions.map((t) => ({ value: t, label: t }))}
                     placeholder="请选择"
                     searchable={false}
-                    dropdownPlacement="top"
                   />
                 </div>
               </div>
