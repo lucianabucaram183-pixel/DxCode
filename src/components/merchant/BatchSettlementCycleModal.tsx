@@ -362,7 +362,7 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
             disabled={submitting || submitCount === 0}
             className="px-6 py-2 rounded-full bg-blue-500 hover:bg-blue-600 text-white text-sm font-semibold shadow-md shadow-blue-600/25 transition-all active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
           >
-            {submitting ? '发送中…' : '确定'}
+            {submitting ? '发送中…' : `确定 (${submitCount})`}
           </button>
         </div>
       </div>
