@@ -19,6 +19,8 @@ export interface M3SelectProps {
   searchable?: boolean;
   multiple?: boolean;
   className?: string;
+  /** 下拉菜单位置：自动 / 上方 / 下方（默认下方） */
+  dropdownPlacement?: 'auto' | 'top' | 'bottom';
 }
 
 export default function M3Select({
@@ -29,7 +31,8 @@ export default function M3Select({
   disabled = false,
   searchable = true,
   multiple = false,
-  className = ''
+  className = '',
+  dropdownPlacement = 'bottom'
 }: M3SelectProps) {
   const [open, setOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -119,7 +122,9 @@ export default function M3Select({
       </button>
 
       {open && !disabled && (
-        <div className="absolute z-50 mt-1.5 w-full bg-white dark:bg-zinc-800 rounded-2xl border border-slate-200 dark:border-zinc-700 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-100 max-h-64 flex flex-col">
+        <div className={`absolute z-50 w-full bg-white dark:bg-zinc-800 rounded-2xl border border-slate-200 dark:border-zinc-700 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-100 max-h-64 flex flex-col ${
+          dropdownPlacement === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+        }`}>
           {showSearch && (
             <div className="p-2 border-b border-slate-100 dark:border-zinc-700/80 bg-slate-50/80 dark:bg-zinc-900/80 sticky top-0 z-10">
               <div className="relative">
