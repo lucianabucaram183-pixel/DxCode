@@ -211,17 +211,10 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
     () => checklist.filter((it) => it.source !== 'face').every((it) => it.pass),
     [checklist],
   );
-  /** 银盛通道：仅限 1 次开通 D0 机会 */
-  const yinShengOneTimeItem = useMemo(
-    () => checklist.find((it) => it.label === '银盛通道仅限 1 次开通 D0 机会'),
-    [checklist],
-  );
-  /** 是否存在不可强制申请的不通过项（通道规则 / 其它变更中 / 银盛一次性机会已用完） */
+  /** 是否存在不可强制申请的不通过项（通道规则 / 其它变更中） */
   const hasHardFail = useMemo(
-    () =>
-      checklist.some((it) => !it.pass && it.source === 'channel') ||
-      (!!yinShengOneTimeItem && !yinShengOneTimeItem.pass),
-    [checklist, yinShengOneTimeItem],
+    () => checklist.some((it) => !it.pass && it.source === 'channel'),
+    [checklist],
   );
   /** 人脸识别规则项 */
   const faceItem = useMemo(() => checklist.find((it) => it.source === 'face'), [checklist]);
@@ -567,7 +560,7 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
           {isTargetD0 && (
             <div className="rounded-xl border border-gray-200 divide-y divide-gray-100 overflow-hidden">
               {checklist
-                .filter((it) => it.source !== 'face' && it.label !== '银盛通道仅限 1 次开通 D0 机会')
+                .filter((it) => it.source !== 'face')
                 .map((it) => (
                   <div key={it.label} className="flex items-start justify-between gap-3 px-3.5 py-2.5">
                     <span className="text-xs text-gray-700">
@@ -585,35 +578,6 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
                 ))}
             </div>
           )}
-
-          {/* 银盛通道：仅限 1 次开通 D0 机会（单独模块，列在条件列表下方） */}
-          {channel.includes('银盛') && isTargetD0 && yinShengOneTimeItem && (
-            <div
-              className={`rounded-xl p-4 space-y-2 border ${
-                yinShengOneTimeItem.pass
-                  ? 'bg-emerald-50/60 border-emerald-200'
-                  : 'bg-rose-50/60 border-rose-200'
-              }`}
-            >
-              <div
-                className={`flex items-start gap-2 text-sm font-medium ${
-                  yinShengOneTimeItem.pass ? 'text-emerald-800' : 'text-rose-800'
-                }`}
-              >
-                <span>{yinShengOneTimeItem.label}</span>
-              </div>
-              <div
-                className={`text-xs leading-relaxed ${
-                  yinShengOneTimeItem.pass ? 'text-emerald-700' : 'text-rose-700'
-                }`}
-              >
-                {yinShengOneTimeItem.pass
-                  ? '当前商户没有开通过 D0 结算'
-                  : '当前商户已经开通过 D0 结算，暂无法再次申请开通'}
-              </div>
-            </div>
-          )}
-
 
           {/* 国通免人脸识别专区（仅国通通道存在人脸识别要求） */}
           {isGuotong && isTargetD0 && needFace === false && (result.faceAutoPassed || alreadyApplied) && (

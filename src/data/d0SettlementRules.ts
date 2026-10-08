@@ -28,21 +28,20 @@ export interface ChannelD0Rule {
   channelName: string;
   canOpenD0: boolean;
   needFaceVerify: boolean; // 仅国通
-  oneTimeOnly: boolean; // 仅银盛：仅 1 次变更机会
   autoCloseOnSettlePersonChange: boolean; // 国通：结算人变更自动关闭 D0
   /** 触发结算人变更的变更类型（仅用于说明，UI 暂不涉及） */
 }
 
 export const D0_RULES: Record<string, ChannelD0Rule> = {
-  拉卡拉: { channelName: '拉卡拉', canOpenD0: true, needFaceVerify: false, oneTimeOnly: false, autoCloseOnSettlePersonChange: false },
-  易生: { channelName: '易生', canOpenD0: true, needFaceVerify: false, oneTimeOnly: false, autoCloseOnSettlePersonChange: false },
-  国通: { channelName: '国通', canOpenD0: true, needFaceVerify: true, oneTimeOnly: false, autoCloseOnSettlePersonChange: true },
-  银盛: { channelName: '银盛', canOpenD0: true, needFaceVerify: false, oneTimeOnly: true, autoCloseOnSettlePersonChange: false },
+  拉卡拉: { channelName: '拉卡拉', canOpenD0: true, needFaceVerify: false, autoCloseOnSettlePersonChange: false },
+  易生: { channelName: '易生', canOpenD0: true, needFaceVerify: false, autoCloseOnSettlePersonChange: false },
+  国通: { channelName: '国通', canOpenD0: true, needFaceVerify: true, autoCloseOnSettlePersonChange: true },
+  银盛: { channelName: '银盛', canOpenD0: true, needFaceVerify: false, autoCloseOnSettlePersonChange: false },
   // 本次不做 / 不支持 D0 的通道
-  乐刷: { channelName: '乐刷', canOpenD0: false, needFaceVerify: false, oneTimeOnly: false, autoCloseOnSettlePersonChange: false },
-  富友: { channelName: '富友', canOpenD0: false, needFaceVerify: false, oneTimeOnly: false, autoCloseOnSettlePersonChange: false },
-  兴业自收单: { channelName: '兴业自收单', canOpenD0: false, needFaceVerify: false, oneTimeOnly: false, autoCloseOnSettlePersonChange: false },
-  平安自收单: { channelName: '平安自收单', canOpenD0: false, needFaceVerify: false, oneTimeOnly: false, autoCloseOnSettlePersonChange: false },
+  乐刷: { channelName: '乐刷', canOpenD0: false, needFaceVerify: false, autoCloseOnSettlePersonChange: false },
+  富友: { channelName: '富友', canOpenD0: false, needFaceVerify: false, autoCloseOnSettlePersonChange: false },
+  兴业自收单: { channelName: '兴业自收单', canOpenD0: false, needFaceVerify: false, autoCloseOnSettlePersonChange: false },
+  平安自收单: { channelName: '平安自收单', canOpenD0: false, needFaceVerify: false, autoCloseOnSettlePersonChange: false },
 };
 
 /** 单条规则校验结果（用于弹窗逐条展示 ✓ / ✗） */
@@ -135,17 +134,6 @@ export function getD0RuleChecklist(merchant: {
     source: 'platform',
   });
 
-  // 银盛：仅限 1 次机会
-  if (rule.oneTimeOnly) {
-    const oneTimePass = merchant.d0Status !== '已开通';
-    items.push({
-      label: '银盛通道仅限 1 次开通 D0 机会',
-      pass: oneTimePass,
-      reason: oneTimePass ? undefined : '银盛通道仅限 1 次机会开通 D0 结算，该商户已开通过',
-      source: 'channel',
-    });
-  }
-
   // 国通：结算人变更自动关闭 D0（仅当前已开通时阻止）
   if (rule.autoCloseOnSettlePersonChange && merchant.d0Status === '已开通' && merchant.settlePersonChanged) {
     items.push({
@@ -215,7 +203,7 @@ function daysSinceLastTx(dateStr?: string): number {
  * 1) 入网 > 90 天
  * 2) 交易连续超过 30 天（最近一笔交易距今 ≤ 30 天）
  * 3) 当前无别的正在变更的项目（hasPendingChange）
- * 4) 通道特殊规则：银盛仅 1 次机会(已开过则不可)、国通结算人变更自动关闭 D0
+ * 4) 通道特殊规则：国通结算人变更自动关闭 D0
  * 5) 通道本身支持 D0（乐刷/富友/兴业/平安 不支持）
  */
 export function diagnoseD0Eligibility(
@@ -272,11 +260,6 @@ export function diagnoseD0Eligibility(
   // 3) 无别的正在变更的项目（变更结算卡 / 银行活动 / 基础信息等）
   if (merchant.hasPendingChange) {
     blocks.push({ source: 'platform', reason: '该商户有其他的资料正在变更（如变更结算卡、银行活动、基础信息），请待变更完成后再重试' });
-  }
-
-  // 银盛：仅限 1 次机会开通 D0，已开通过则不可再次申请
-  if (rule.oneTimeOnly && merchant.d0Status === '已开通') {
-    blocks.push({ source: 'channel', reason: '银盛通道仅限 1 次机会开通 D0 结算，该商户已开通过' });
   }
 
   // 国通：当前 D0 处于「已开通」状态下结算人变更 → D0 自动关闭，需先重新核验
