@@ -614,18 +614,6 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
             </div>
           )}
 
-          {/* 易生通道 D1→D0 特殊提示 */}
-          {channel.includes('易生') && currentType === 'D1' && isTargetD0 && (
-            <div className="rounded-xl p-4 bg-amber-50/60 border border-amber-200 space-y-2">
-              <div className="flex items-start gap-2 text-sm font-medium text-amber-800">
-                <Info className="w-5 h-5 shrink-0 mt-0.5" />
-                <span>易生通道 D1 变更为 D0 流程说明</span>
-              </div>
-              <div className="text-xs text-amber-700 leading-relaxed">
-                易生通道的商户，结算周期从 D1 变更为 D0 时，需要先申请关闭 D1，通过后再申请开启 D0，审核通过后可生效，期间商户的交易暂使用默认的 T1 方式结算。
-              </div>
-            </div>
-          )}
 
           {/* 国通免人脸识别专区（仅国通通道存在人脸识别要求） */}
           {isGuotong && isTargetD0 && needFace === false && (result.faceAutoPassed || alreadyApplied) && (
