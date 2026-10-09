@@ -528,11 +528,7 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
             {activeTab === 'fee' && (
               <div className="col-span-2 flex items-center gap-2">
                 <span className="text-gray-400">商户费率类型: </span>
-                <span
-                  className={`inline-flex items-center px-2 py-0.5 rounded-md text-sm font-semibold ${
-                    isFlexible ? 'bg-blue-50 text-blue-600' : 'bg-gray-100 text-gray-800'
-                  }`}
-                >
+                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-sm font-semibold bg-blue-50 text-blue-600">
                   {isFlexible ? '灵活费率' : '固定费率'}
                 </span>
               </div>
