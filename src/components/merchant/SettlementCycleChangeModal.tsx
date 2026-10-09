@@ -121,6 +121,10 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
    */
   const feeProfile = useMemo(() => getChannelFeeProfile(channel), [channel]);
 
+  // 商户费率类型：固定费率 / 灵活费率
+  const rateType = (merchant as Merchant & { rateType?: 'fixed' | 'flexible' }).rateType || 'fixed';
+  const isFlexible = rateType === 'flexible';
+
   // 是否存在正在进行的变更项目：优先使用外部传入值，未传入时由变更记录自行判定
   const pending = useMemo(
     () => (hasPendingChange !== undefined ? hasPendingChange : hasInProgressChange(merchant.id)),
@@ -178,9 +182,10 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
 
   /**
    * 费率变更是否可编辑：
-   * 目前所有商户的费率均统一按通道固定费率展示，且不可修改。
+   * - 固定费率：所有费率字段按通道固定费率展示，不可修改。
+   * - 灵活费率：微信/支付宝/借记卡/信用卡费率可修改；借记卡封顶不可修改。
    */
-  const feeEditable = false;
+  const feeEditable = isFlexible;
 
   /** 当前标签页：结算周期变更 / 费率变更 */
   const [activeTab, setActiveTab] = useState<'cycle' | 'fee'>('cycle');
@@ -518,6 +523,22 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
         </div>
 
         <div className="px-7 py-6 space-y-4 overflow-y-auto">
+          {/* 费率类型标记（仅在费率变更页显示） */}
+          {activeTab === 'fee' && (
+            <div className="flex items-center gap-2 mb-1">
+              <span className="text-xs text-gray-500">商户费率类型：</span>
+              <span
+                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                  isFlexible
+                    ? 'bg-blue-50 text-blue-600 border-blue-200'
+                    : 'bg-gray-100 text-gray-700 border-gray-200'
+                }`}
+              >
+                {isFlexible ? '灵活费率' : '固定费率'}
+              </span>
+            </div>
+          )}
+
           {/* 商户信息 */}
           <div className="grid grid-cols-2 gap-3 text-sm">
             <div><span className="text-gray-400">商户名称: </span><span className="text-gray-800 font-semibold">{merchant.merchantName}</span></div>
@@ -683,28 +704,32 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
           {activeTab === 'fee' && (
               <div className="space-y-4">
                 <div className="space-y-2.5">
-                  {FEE_FIELDS.map((f) => (
-                    <div key={f.key} className="flex items-center gap-3">
-                      <label className="text-xs text-gray-600 w-52 shrink-0 text-right">{f.label}：</label>
-                      <div className="flex-1 min-w-0 relative">
-                        <input
-                          value={feeForm[f.key] ?? ''}
-                          onChange={(e) => updateFee(f.key, e.target.value)}
-                          placeholder={f.unit === '元' ? '20元' : ''}
-                          disabled={!feeEditable}
-                          readOnly={!feeEditable}
-                          className={`w-full px-3 py-2 border rounded-lg text-xs outline-none transition-all ${
-                            feeEditable
-                              ? 'border-gray-300 text-gray-700 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20'
-                              : 'border-gray-200 bg-gray-50 text-gray-400 cursor-not-allowed'
-                          }`}
-                        />
-                        {f.unit === '%' && (
-                          <span className={`absolute right-3 top-1/2 -translate-y-1/2 text-xs ${feeEditable ? 'text-gray-400' : 'text-gray-300'}`}>%</span>
-                        )}
+                  {FEE_FIELDS.map((f) => {
+                    const isDebitCap = f.key.includes('DebitCap');
+                    const fieldEditable = feeEditable && !isDebitCap;
+                    return (
+                      <div key={f.key} className="flex items-center gap-3">
+                        <label className="text-xs text-gray-600 w-52 shrink-0 text-right">{f.label}：</label>
+                        <div className="flex-1 min-w-0 relative">
+                          <input
+                            value={feeForm[f.key] ?? ''}
+                            onChange={(e) => updateFee(f.key, e.target.value)}
+                            placeholder={f.unit === '元' ? '20元' : ''}
+                            disabled={!fieldEditable}
+                            readOnly={!fieldEditable}
+                            className={`w-full px-3 py-2 border rounded-lg text-xs outline-none transition-all ${
+                              fieldEditable
+                                ? 'border-gray-300 text-gray-700 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20'
+                                : 'border-gray-200 bg-gray-50 text-gray-400 cursor-not-allowed'
+                            }`}
+                          />
+                          {f.unit === '%' && (
+                            <span className={`absolute right-3 top-1/2 -translate-y-1/2 text-xs ${fieldEditable ? 'text-gray-400' : 'text-gray-300'}`}>%</span>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
           )}
