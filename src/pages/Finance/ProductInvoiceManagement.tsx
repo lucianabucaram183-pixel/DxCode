@@ -27,7 +27,8 @@ import {
   UploadCloud,
   Trash2,
   ZoomIn,
-  ImagePlus
+  ImagePlus,
+  StickyNote
 } from 'lucide-react';
 
 const STATUS_MAP: Record<InvoiceStatus, { label: string; color: string }> = {
@@ -818,6 +819,21 @@ export default function ProductInvoiceManagement() {
                   <div>接收邮箱: <span className="font-mono">{detailModalItem.receiverEmail}</span></div>
                   <div>接收手机: <span className="font-mono">{detailModalItem.receiverPhone}</span></div>
                   <div>开票金额: <span className="font-bold text-emerald-600 font-mono">¥{detailModalItem.invoiceAmount.toFixed(2)}</span></div>
+                </div>
+              </div>
+
+              {/* 商户备注 */}
+              <div className="p-3.5 bg-slate-50 dark:bg-zinc-800/40 border border-slate-200 dark:border-zinc-700 rounded-xl space-y-2">
+                <span className="font-bold block text-slate-900 dark:text-white flex items-center gap-1">
+                  <StickyNote size={15} className="text-primary-500" />
+                  商户备注
+                </span>
+                <div className="text-slate-700 dark:text-zinc-300 text-[11px] leading-relaxed">
+                  {detailModalItem.remark?.trim() ? (
+                    detailModalItem.remark
+                  ) : (
+                    <span className="text-slate-400">无</span>
+                  )}
                 </div>
               </div>
 
