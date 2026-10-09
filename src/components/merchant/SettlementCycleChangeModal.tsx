@@ -523,22 +523,20 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
         </div>
 
         <div className="px-7 py-6 space-y-4 overflow-y-auto">
-          {/* 费率类型标记（仅在费率变更页显示） */}
-          {activeTab === 'fee' && (
-            <div className="flex items-center gap-2 text-sm">
-              <span className="text-gray-400">商户费率类型: </span>
-              <span
-                className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold ${
-                  isFlexible ? 'bg-blue-50 text-blue-600' : 'bg-gray-100 text-gray-800'
-                }`}
-              >
-                {isFlexible ? '灵活费率' : '固定费率'}
-              </span>
-            </div>
-          )}
-
           {/* 商户信息 */}
           <div className="grid grid-cols-2 gap-3 text-sm">
+            {activeTab === 'fee' && (
+              <div className="col-span-2 flex items-center gap-2">
+                <span className="text-gray-400">商户费率类型: </span>
+                <span
+                  className={`inline-flex items-center px-2 py-0.5 rounded-md text-sm font-semibold ${
+                    isFlexible ? 'bg-blue-50 text-blue-600' : 'bg-gray-100 text-gray-800'
+                  }`}
+                >
+                  {isFlexible ? '灵活费率' : '固定费率'}
+                </span>
+              </div>
+            )}
             <div><span className="text-gray-400">商户名称: </span><span className="text-gray-800 font-semibold">{merchant.merchantName}</span></div>
             <div><span className="text-gray-400">所属通道: </span><span className="text-gray-800 font-semibold">{channel}</span></div>
             <div><span className="text-gray-400">聚合商户号: </span><span className="text-gray-800 font-semibold">{merchant.aggregatedMerchantId || '—'}</span></div>
