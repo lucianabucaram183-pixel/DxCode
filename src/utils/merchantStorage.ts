@@ -55,7 +55,7 @@ export interface StatusUpdateRecord {
   updatedTime?: string;
 }
 
-const STATUS_RECORDS_KEY = 'dxcl_merchant_status_update_records_v2';
+export const STATUS_RECORDS_KEY = 'dxcl_merchant_status_update_records_v2';
 const MERCHANT_OVERRIDES_KEY = 'dxcl_merchant_edit_overrides';
 const SETTLEMENT_APPLICATIONS_KEY = 'dxcl_settlement_change_applications';
 
@@ -298,6 +298,13 @@ export function updateStatusUpdateRecordAuditStatus(opts: {
 }
 
 /**
+ * 判断记录 id 是否为演示种子记录
+ */
+export function isSeedRecordId(id?: string): boolean {
+  return !!id && (id.startsWith('seed-') || id.startsWith('trade-status-seed-'));
+}
+
+/**
  * 填充演示记录（合并写入，不覆盖已有记录）。
  * 已存在同 id 的记录以本地为准，仅补充缺失的种子记录，避免刷新种子版本时冲掉真实操作记录。
  */
@@ -355,6 +362,14 @@ export function hasInProgressChange(merchantId?: string): boolean {
   return readStatusUpdateRecords().some(
     (r) => r.merchantId === merchantId && !FINAL_AUDIT_STATUSES.includes((r.auditStatus || '').trim()),
   );
+}
+
+/**
+ * 综合判断商户是否还有进行中的变更（资料变更记录 + 结算周期变更申请）
+ * 用于结算周期变更弹窗的「无其它正在进行的变更项目」校验。
+ */
+export function hasPendingChange(merchantId: string): boolean {
+  return hasInProgressChange(merchantId) || hasPendingSettlementApplication(merchantId);
 }
 
 /**

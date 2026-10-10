@@ -12,7 +12,7 @@ import ImportChannelSelectModal, { ImportChannelType } from '../../components/me
 import HuaxiaGtCsvImportModal from '../../components/merchant/HuaxiaGtCsvImportModal';
 import { useAuthStore } from '../../store/useAuthStore';
 import { usePermission } from '../../hooks/usePermission';
-import { appendStatusUpdateRecord, applyMerchantOverrides, saveMerchantOverride, formatNow, readStatusUpdateRecords, hasInProgressChange, hasPendingSettlementApplication } from '../../utils/merchantStorage';
+import { appendStatusUpdateRecord, applyMerchantOverrides, saveMerchantOverride, formatNow, readStatusUpdateRecords, hasPendingChange, hasPendingSettlementApplication } from '../../utils/merchantStorage';
 import { getMerchantSignupActivity } from '../../utils/merchantActivity';
 import RuleInfoModal from '../../components/ui/RuleInfoModal';
 import SettlementCycleChangeModal from '../../components/merchant/SettlementCycleChangeModal';
@@ -2336,7 +2336,7 @@ export default function MerchantList() {
 
         {/* 单户结算方式变更弹窗 */}
         {settleCycleModal && (() => {
-          const hasPending = hasInProgressChange(settleCycleModal.id);
+          const hasPending = hasPendingChange(settleCycleModal.id);
           return (
             <SettlementCycleChangeModal
               merchant={settleCycleModal}
