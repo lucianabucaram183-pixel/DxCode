@@ -10,6 +10,7 @@ import UpdateHuaxiaSubMerchantModal from '../../components/merchant/UpdateHuaxia
 import CsvImportModal from '../../components/merchant/CsvImportModal';
 import ImportChannelSelectModal, { ImportChannelType } from '../../components/merchant/ImportChannelSelectModal';
 import HuaxiaGtCsvImportModal from '../../components/merchant/HuaxiaGtCsvImportModal';
+import ImportClearMerchantDataModal from '../../components/merchant/ImportClearMerchantDataModal';
 import { useAuthStore } from '../../store/useAuthStore';
 import { usePermission } from '../../hooks/usePermission';
 import { appendStatusUpdateRecord, applyMerchantOverrides, saveMerchantOverride, formatNow, readStatusUpdateRecords, hasPendingChange, hasPendingSettlementApplication } from '../../utils/merchantStorage';
@@ -716,6 +717,7 @@ export default function MerchantList() {
   const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [channelSelectOpen, setChannelSelectOpen] = useState(false);
   const [huaxiaGtImportOpen, setHuaxiaGtImportOpen] = useState(false);
+  const [clearImportOpen, setClearImportOpen] = useState(false);
 
   const handleSelectImportChannel = (channel: ImportChannelType) => {
     setChannelSelectOpen(false);
@@ -1503,6 +1505,13 @@ export default function MerchantList() {
               导入三方商户信息
             </button>
             <button
+              onClick={() => setClearImportOpen(true)}
+              className="border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-1.5 rounded text-sm transition-colors flex items-center cursor-pointer"
+            >
+              <UploadCloud size={14} className="mr-1.5" />
+              导入清除商户数据
+            </button>
+            <button
               onClick={() => {}}
               className="border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-1.5 rounded text-sm transition-colors flex items-center"
             >
@@ -2050,6 +2059,13 @@ export default function MerchantList() {
               }
             }
           }}
+        />
+
+        {/* 导入清除商户数据弹窗 */}
+        <ImportClearMerchantDataModal
+          open={clearImportOpen}
+          onClose={() => setClearImportOpen(false)}
+          merchants={merchants}
         />
         {confirmModal && (
           <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[10002] p-4 backdrop-blur-sm animate-in fade-in duration-200">
