@@ -5,7 +5,7 @@ import * as XLSX from 'xlsx';
 import dayjs from 'dayjs';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
-import { readStatusUpdateRecords, seedStatusUpdateRecords, clearStatusUpdateRecords, removeStatusUpdateRecordsByType, StatusUpdateRecord, StatusUpdateChange, SEED_VERSION, SEED_VERSION_KEY } from '../../utils/merchantStorage';
+import { readStatusUpdateRecords, seedStatusUpdateRecords, removeStatusUpdateRecordsByType, StatusUpdateRecord, StatusUpdateChange, SEED_VERSION, SEED_VERSION_KEY, isSeedRecordId, STATUS_RECORDS_KEY } from '../../utils/merchantStorage';
 import { useTagsStore } from '../../store/useTagsStore';
 
 const Card: any = AntdCard;
@@ -271,8 +271,10 @@ const MerchantOperationLog: React.FC = () => {
   const loadRecords = React.useCallback((): StatusUpdateRecord[] => {
     const seedVersion = localStorage.getItem(SEED_VERSION_KEY);
     if (seedVersion !== SEED_VERSION) {
-      // 版本升级：清空旧记录并重新写入最新种子，避免同 id 旧数据残留
-      clearStatusUpdateRecords();
+      // 版本升级：只清理旧种子记录，保留用户真实操作记录，避免变更记录被误删
+      const existing = readStatusUpdateRecords();
+      const userRecords = existing.filter((r) => !isSeedRecordId(r.id));
+      localStorage.setItem(STATUS_RECORDS_KEY, JSON.stringify(userRecords.slice(0, 500)));
       seedStatusUpdateRecords([
         ...buildSeedRecords(),
         ...buildTradeStatusSeedRecords(),
