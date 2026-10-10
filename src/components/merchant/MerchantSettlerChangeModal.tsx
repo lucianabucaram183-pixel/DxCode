@@ -18,10 +18,10 @@ const labelCls = 'text-sm font-medium text-gray-600';
 export default function MerchantSettlerChangeModal({ merchant, onClose, onNotify }: Props) {
   const [merchantNature, setMerchantNature] = useState(merchant.merchantNature || '个体户');
   const [accountType, setAccountType] = useState(merchant.accountType || '对私法人');
-  const [branchName, setBranchName] = useState('');
-  const [accountName, setAccountName] = useState('');
-  const [accountNo, setAccountNo] = useState('');
-  const [phone, setPhone] = useState('');
+  const [branchName, setBranchName] = useState(merchant.branchName || '');
+  const [accountName, setAccountName] = useState(merchant.accountHolderName || '');
+  const [accountNo, setAccountNo] = useState(merchant.accountNumber || '');
+  const [phone, setPhone] = useState(merchant.reservedPhone || '');
   const [bankCardFront, setBankCardFront] = useState<File | null>(null);
   const [bankCardBack, setBankCardBack] = useState<File | null>(null);
   const [frontPreviewOpen, setFrontPreviewOpen] = useState(false);
@@ -135,7 +135,7 @@ export default function MerchantSettlerChangeModal({ merchant, onClose, onNotify
   }) => (
     <div className="flex flex-col gap-2">
       <span className={labelCls}>{label}</span>
-      <div className="relative w-32 h-24 rounded-2xl border border-gray-200 bg-gray-50 overflow-hidden shadow-sm">
+      <div className="relative w-full h-28 rounded-2xl border border-gray-200 bg-gray-50 overflow-hidden shadow-sm">
         {preview ? (
           <>
             <img src={preview} alt={label} className="w-full h-full object-cover" />
@@ -237,36 +237,36 @@ export default function MerchantSettlerChangeModal({ merchant, onClose, onNotify
           <div>
             <h4 className="text-base font-semibold text-gray-900 dark:text-zinc-100 mb-4">结算信息</h4>
             <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className={labelCls}>商户性质</label>
-                  <M3Select
-                    value={merchantNature}
-                    onChange={(v) => setMerchantNature(v as string)}
-                    options={[
-                      { value: '个体户', label: '个体户' },
-                      { value: '企业', label: '企业' },
-                    ]}
-                    placeholder="请选择商户性质"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className={labelCls}>结算类型</label>
-                  <M3Select
-                    value={accountType}
-                    onChange={(v) => setAccountType(v as string)}
-                    options={[
-                      { value: '对私法人', label: '对私法人' },
-                      { value: '对私非法人', label: '对私非法人' },
-                      { value: '对公', label: '对公' },
-                    ]}
-                    placeholder="请选择结算类型"
-                  />
-                </div>
+              <div className="space-y-1.5">
+                <label className={labelCls}>商户性质</label>
+                <M3Select
+                  value={merchantNature}
+                  onChange={() => {}}
+                  options={[
+                    { value: '个体户', label: '个体户' },
+                    { value: '企业', label: '企业' },
+                  ]}
+                  placeholder="请选择商户性质"
+                  disabled
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className={labelCls}>结算类型</label>
+                <M3Select
+                  value={accountType}
+                  onChange={(v) => setAccountType(v as string)}
+                  options={[
+                    { value: '对私法人', label: '对私法人' },
+                    { value: '对私非法人', label: '对私非法人' },
+                    { value: '对公', label: '对公' },
+                  ]}
+                  placeholder="请选择结算类型"
+                />
               </div>
 
               {/* 银行卡照片 */}
-              <div className="flex flex-wrap gap-6 pt-1">
+              <div className="grid grid-cols-2 gap-4 pt-1">
                 <ImageBox
                   label="银行卡卡号面"
                   file={bankCardFront}
@@ -311,27 +311,26 @@ export default function MerchantSettlerChangeModal({ merchant, onClose, onNotify
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className={labelCls}>账户名称</label>
-                  <input
-                    type="text"
-                    value={accountName}
-                    onChange={(e) => setAccountName(e.target.value)}
-                    placeholder="请输入账户名称"
-                    className={inputCls}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className={labelCls}>账号</label>
-                  <input
-                    type="text"
-                    value={accountNo}
-                    onChange={(e) => setAccountNo(e.target.value)}
-                    placeholder="请输入银行账号"
-                    className={inputCls}
-                  />
-                </div>
+              <div className="space-y-1.5">
+                <label className={labelCls}>账户名称</label>
+                <input
+                  type="text"
+                  value={accountName}
+                  onChange={(e) => setAccountName(e.target.value)}
+                  placeholder="请输入账户名称"
+                  className={inputCls}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className={labelCls}>账号</label>
+                <input
+                  type="text"
+                  value={accountNo}
+                  onChange={(e) => setAccountNo(e.target.value)}
+                  placeholder="请输入银行账号"
+                  className={inputCls}
+                />
               </div>
 
               <div className="space-y-1.5">
