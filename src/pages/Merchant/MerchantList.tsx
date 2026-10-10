@@ -17,6 +17,7 @@ import { getMerchantSignupActivity } from '../../utils/merchantActivity';
 import RuleInfoModal from '../../components/ui/RuleInfoModal';
 import SettlementCycleChangeModal from '../../components/merchant/SettlementCycleChangeModal';
 import BatchSettlementCycleModal from '../../components/merchant/BatchSettlementCycleModal';
+import MerchantSettlerChangeModal from '../../components/merchant/MerchantSettlerChangeModal';
 import { type SettlementType } from '../../data/d0SettlementRules';
 
 export interface Merchant {
@@ -731,6 +732,7 @@ export default function MerchantList() {
   const [signupActivityModal, setSignupActivityModal] = useState<Merchant | null>(null);
   const [signupActivityForm, setSignupActivityForm] = useState<string>('');
   const [signupActivityError, setSignupActivityError] = useState<string>('');
+  const [settlerChangeModal, setSettlerChangeModal] = useState<Merchant | null>(null);
   const [toastMsg, setToastMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [updatingThirdPartyId, setUpdatingThirdPartyId] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -2224,6 +2226,14 @@ export default function MerchantList() {
                 >
                   商户结算周期变更
                 </button>
+                {changeModal.channel === '国通' && changeModal.auditStatus.trim() === '审核通过' && (
+                  <button
+                    onClick={() => { setChangeModal(null); setSettlerChangeModal(changeModal); }}
+                    className="px-5 py-2.5 rounded-full bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-all shadow-md shadow-blue-600/20 active:scale-[0.97]"
+                  >
+                    商户结算人变更
+                  </button>
+                )}
               </div>
 
               {/* 底部按钮 */}
@@ -2332,6 +2342,15 @@ export default function MerchantList() {
               </div>
             </div>
           </div>
+        )}
+
+        {/* 商户结算人变更弹窗 */}
+        {settlerChangeModal && (
+          <MerchantSettlerChangeModal
+            merchant={settlerChangeModal}
+            onClose={() => setSettlerChangeModal(null)}
+            onNotify={showToast}
+          />
         )}
 
         {/* 单户结算方式变更弹窗 */}
