@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { X, FileDown, UploadCloud, CheckCircle2, Check, Loader2, Unlink, Coins, Tag, AlertCircle, XCircle } from 'lucide-react';
+import { X, FileDown, UploadCloud, CheckCircle2, Check, Loader2, Unlink, Coins, XCircle, ChevronDown, ChevronUp } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import type { Merchant } from '../../pages/Merchant/MerchantList';
 
@@ -12,8 +12,8 @@ interface Props {
 /** 步骤定义（共四步，目前先实现前两步，后两步占位） */
 const STEPS = [
   { key: 'import', label: '导入表格' },
-  { key: 'verify', label: '核实信息' },
-  { key: 'step3', label: '第三步' },
+  { key: 'verify', label: '处理符合条件的商户' },
+  { key: 'step3', label: '处理不符合条件商户' },
   { key: 'step4', label: '第四步' },
 ] as const;
 
@@ -188,6 +188,9 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants 
 
   const [rowStates, setRowStates] = useState<Record<number, RowState>>({});
   const [toast, setToast] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+  const [unbinding, setUnbinding] = useState(false);
+  const [refunding, setRefunding] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -201,6 +204,8 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants 
     setImportRows([]);
     setRowStates({});
     setDragActive(false);
+    setRefunding(false);
+    setSubmitting(false);
   }
 
   function handleClose() {
@@ -213,12 +218,22 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants 
     setTimeout(() => setToast(null), 3000);
   }
 
+  /** 发起清除：loading 3 秒后进入下一步并提示已提交 */
+  function handleSubmitClear() {
+    setSubmitting(true);
+    window.setTimeout(() => {
+      setSubmitting(false);
+      showToast('已提交申请', 'success');
+      setCurrentStep((s) => s + 1);
+    }, 3000);
+  }
+
   /** 加载演示数据：点击“选择文件”时直接模拟已导入 24 条商户数据，其中 6 条默认可清除 */
   function loadDemoData() {
     const sample = merchants.slice(0, 24).map((m) => ({
       商户名称: m.merchantName || '',
-      码牌ID: m.qrCodeId || '',
-      设备SN: m.deviceInfo || '',
+      码牌ID: m.qrCodeId || `MP${m.id.padStart(6, '0')}`,
+      设备SN: m.deviceInfo || `SN${m.id.padStart(6, '0')}`,
       法人姓名: m.legalPerson || '',
       所属业务员: m.salesPerson || '',
       聚合商户号: m.aggregatedMerchantId || '',
@@ -323,21 +338,22 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants 
         merchants.find((m) => m.aggregatedMerchantId && m.aggregatedMerchantId === row.聚合商户号) ||
         merchants.find((m) => m.merchantName && m.merchantName === row.商户名称);
 
-      // 确定性演示种子：用索引均匀覆盖四类，真实设备信息优先
-      const mod = idx % 4;
-      const hasRealDevice = !!merchant?.deviceInfo;
+      // 确定性演示种子：用索引均匀覆盖五类场景
+      const mod = idx % 6;
       let seed: RowSeed;
-      if (mod === 3) {
+      if (mod === 5) {
         seed = {
-          hasDevice: hasRealDevice,
+          hasDevice: false,
           serviceFeeReturned: true,
           alreadyApplied: true,
           appliedTime: '2026-09-01 10:23:45',
           appliedOperator: OPERATOR,
         };
-      } else if (mod === 1 || hasRealDevice) {
+      } else if (mod === 1) {
         seed = { hasDevice: true, serviceFeeReturned: false, alreadyApplied: false };
       } else if (mod === 2) {
+        seed = { hasDevice: true, serviceFeeReturned: true, alreadyApplied: false };
+      } else if (mod === 3) {
         seed = { hasDevice: false, serviceFeeReturned: false, alreadyApplied: false };
       } else {
         seed = { hasDevice: false, serviceFeeReturned: true, alreadyApplied: false };
@@ -347,12 +363,19 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants 
     });
   }, [importRows, merchants]);
 
-  /** 计算单条记录的最终分类 */
+  /** 计算单条记录的最终分类
+   * - 已解绑的商户仍保留在对应分组，便于就地填写清除原因
+   * - 未解绑/未退费则分别进入 unbind/refund
+   * - 障碍全部清除后仍留在原组，直到用户发起清除
+   */
   function computeCategory(item: { idx: number; seed: RowSeed }, st?: RowState) {
     const s = st || rowStates[item.idx] || EMPTY_ROW_STATE;
     if (item.seed.alreadyApplied) return 'already' as const;
     if (item.seed.hasDevice && !s.unbindDone) return 'unbind' as const;
+    if (item.seed.hasDevice && s.unbindDone && !item.seed.serviceFeeReturned && !s.refundDone) return 'refund' as const;
+    if (item.seed.hasDevice && s.unbindDone) return 'unbind' as const;
     if (!item.seed.serviceFeeReturned && !s.refundDone) return 'refund' as const;
+    if (!item.seed.serviceFeeReturned && s.refundDone && !item.seed.hasDevice) return 'refund' as const;
     return 'clearable' as const;
   }
 
@@ -365,14 +388,54 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants 
     return g;
   }, [matched, rowStates]);
 
-  /** 符合清除条件且已填完整清除原因的数量 */
+  /** 第三步（处理不符合条件商户）需要展示的商户：未解绑设备或未退费
+   *  排序按初始状态确定：仅未解绑 → 设备未解绑且未退费 → 仅未退费，后续操作不改变顺序 */
+  const step3Items = useMemo(() => {
+    const items = matched.filter((item) => item.seed.hasDevice || !item.seed.serviceFeeReturned);
+    return items.sort((a, b) => {
+      const aNeedsUnbind = a.seed.hasDevice;
+      const aNeedsRefund = !a.seed.serviceFeeReturned;
+      const bNeedsUnbind = b.seed.hasDevice;
+      const bNeedsRefund = !b.seed.serviceFeeReturned;
+      const order = (u: boolean, r: boolean) => {
+        if (u && !r) return 0;      // 仅未解绑
+        if (u && r) return 1;       // 设备未解绑且未退费
+        if (!u && r) return 2;      // 仅未退费
+        return 3;
+      };
+      return order(aNeedsUnbind, aNeedsRefund) - order(bNeedsUnbind, bNeedsRefund);
+    });
+  }, [matched]);
+
+  /** 所有障碍已清除且已填完整清除原因的商户数量 */
   const clearReadyCount = useMemo(() => {
-    return grouped.clearable.filter((item) => {
+    const all = currentStep === 2 ? step3Items : [...grouped.clearable, ...grouped.unbind, ...grouped.refund];
+    return all.filter((item) => {
       const st = rowStates[item.idx] || EMPTY_ROW_STATE;
       const textValid = (st.reasonText || '').replace(/\s/g, '').length >= 5;
-      return st.reasons.length >= 1 && textValid;
+      const obstacleCleared =
+        (!item.seed.hasDevice || st.unbindDone) && (item.seed.serviceFeeReturned || st.refundDone);
+      return st.reasons.length >= 1 && textValid && obstacleCleared;
     }).length;
-  }, [grouped, rowStates]);
+  }, [currentStep, grouped, step3Items, rowStates]);
+
+  /** 第二步：尚未解绑的商户数量 */
+  const unbindPendingCount = useMemo(() => {
+    return grouped.unbind.filter((item) => !(rowStates[item.idx]?.unbindDone)).length;
+  }, [grouped.unbind, rowStates]);
+
+  /** 第二步：尚未申请退费的商户数量 */
+  const refundPendingCount = useMemo(() => {
+    return grouped.refund.filter((item) => !(rowStates[item.idx]?.refundDone)).length;
+  }, [grouped.refund, rowStates]);
+
+  /** 第三步：尚未解绑 / 未退费的商户数量 */
+  const step3UnbindPendingCount = useMemo(() => {
+    return step3Items.filter((item) => item.seed.hasDevice && !rowStates[item.idx]?.unbindDone).length;
+  }, [step3Items, rowStates]);
+  const step3RefundPendingCount = useMemo(() => {
+    return step3Items.filter((item) => !item.seed.serviceFeeReturned && !rowStates[item.idx]?.refundDone).length;
+  }, [step3Items, rowStates]);
 
   function toggleReason(idx: number, tag: string) {
     setRowStates((prev) => {
@@ -398,11 +461,49 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants 
     });
   }
 
+  function handleUnbindAll(items: { idx: number }[]) {
+    if (unbinding) return;
+    setUnbinding(true);
+    setTimeout(() => {
+      setRowStates((prev) => {
+        const next = { ...prev };
+        items.forEach((item) => {
+          const cur = next[item.idx] || { reasons: [], reasonText: '', unbindDone: false, refundDone: false };
+          if (!cur.unbindDone) {
+            next[item.idx] = { ...cur, unbindDone: true };
+          }
+        });
+        return next;
+      });
+      setUnbinding(false);
+      showToast('已解绑成功', 'success');
+    }, 3000);
+  }
+
   function handleRefund(idx: number) {
     setRowStates((prev) => {
       const cur = prev[idx] || { reasons: [], reasonText: '', unbindDone: false, refundDone: false };
       return { ...prev, [idx]: { ...cur, refundDone: true, refundNote: REFUND_REASON } };
     });
+  }
+
+  function handleRefundAll(items: { idx: number }[]) {
+    if (refunding) return;
+    setRefunding(true);
+    setTimeout(() => {
+      setRowStates((prev) => {
+        const next = { ...prev };
+        items.forEach((item) => {
+          const cur = next[item.idx] || { reasons: [], reasonText: '', unbindDone: false, refundDone: false };
+          if (!cur.refundDone) {
+            next[item.idx] = { ...cur, refundDone: true, refundNote: REFUND_REASON };
+          }
+        });
+        return next;
+      });
+      setRefunding(false);
+      showToast('已申请，等待财务审核', 'success');
+    }, 3000);
   }
 
   if (!open) return null;
@@ -581,125 +682,17 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants 
                 {grouped.clearable.length === 0 ? (
                   <EmptyHint />
                 ) : (
-                  grouped.clearable.map((item) => {
-                    const st = rowStates[item.idx] || EMPTY_ROW_STATE;
-                    const textValid = (st.reasonText || '').replace(/\s/g, '').length >= 5;
-                    return (
-                      <div key={item.idx} className="border-t border-slate-100 px-4 py-4 dark:border-zinc-800">
-                        <ClearRow item={item} />
-                        <div className="mt-3">
-                          <div className="mb-2 flex flex-wrap items-center gap-2">
-                            <span className="text-xs font-medium text-slate-500">清除原因（至少选择 1 个标签，并补充文字不少于 5 个汉字）：</span>
-                            {REASON_TAGS.map((tag) => {
-                              const active = st.reasons.includes(tag);
-                              return (
-                                <button
-                                  key={tag}
-                                  onClick={() => toggleReason(item.idx, tag)}
-                                  className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                                    active
-                                      ? 'border-primary-500 bg-primary-50 text-primary-700 dark:border-primary-400 dark:bg-primary-900/40 dark:text-primary-300'
-                                      : 'border-slate-200 bg-white text-slate-600 hover:border-primary-300 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
-                                  }`}
-                                >
-                                  <Tag size={12} />
-                                  {tag}
-                                </button>
-                              );
-                            })}
-                          </div>
-                          <input
-                            type="text"
-                            value={st.reasonText || ''}
-                            onChange={(e) => setReasonText(item.idx, e.target.value)}
-                            placeholder="请补充清除原因描述（不少于 5 个汉字）"
-                            className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 dark:border-zinc-600 dark:bg-zinc-800"
-                          />
-                          {st.reasons.length > 0 && !textValid && (
-                            <p className="mt-1 text-xs text-amber-600">已选标签，仍需补充文字不少于 5 个汉字</p>
-                          )}
-                          {st.reasons.length >= 1 && textValid && (
-                            <p className="mt-1 inline-flex items-center gap-1 text-xs text-emerald-600">
-                              <CheckCircle2 size={12} /> 清除原因已填写完整
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </CategoryCard>
-
-              {/* 有正在绑定的设备，需解绑 */}
-              <CategoryCard
-                title="检测到正在绑定设备"
-                desc="存在设备绑定，需先一键解绑后方可清除"
-                color="amber"
-                count={grouped.unbind.length}
-              >
-                {grouped.unbind.length === 0 ? (
-                  <EmptyHint />
-                ) : (
-                  grouped.unbind.map((item) => {
-                    const st = rowStates[item.idx] || EMPTY_ROW_STATE;
-                    return (
-                      <div key={item.idx} className="flex items-center justify-between gap-4 border-t border-slate-100 px-4 py-4 dark:border-zinc-800">
-                        <ClearRow item={item} />
-                        <button
-                          onClick={() => handleUnbind(item.idx)}
-                          disabled={st.unbindDone}
-                          className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-medium transition-all cursor-pointer ${
-                            st.unbindDone
-                              ? 'bg-emerald-50 text-emerald-600'
-                              : 'bg-amber-500 text-white shadow-sm hover:bg-amber-600'
-                          }`}
-                        >
-                          {st.unbindDone ? <CheckCircle2 size={13} /> : <Unlink size={13} />}
-                          {st.unbindDone ? '已解绑' : '一键解绑'}
-                        </button>
-                      </div>
-                    );
-                  })
-                )}
-              </CategoryCard>
-
-              {/* 未退费，需申请 */}
-              <CategoryCard
-                title="检测到未退费"
-                desc="服务费尚未返还，需先向财务申请退费"
-                color="sky"
-                count={grouped.refund.length}
-              >
-                {grouped.refund.length === 0 ? (
-                  <EmptyHint />
-                ) : (
-                  grouped.refund.map((item) => {
-                    const st = rowStates[item.idx] || EMPTY_ROW_STATE;
-                    return (
-                      <div key={item.idx} className="border-t border-slate-100 px-4 py-4 dark:border-zinc-800">
-                        <div className="flex items-center justify-between gap-4">
-                          <ClearRow item={item} />
-                          <button
-                            onClick={() => handleRefund(item.idx)}
-                            disabled={st.refundDone}
-                            className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-medium transition-all cursor-pointer ${
-                              st.refundDone
-                                ? 'bg-emerald-50 text-emerald-600'
-                                : 'bg-sky-500 text-white shadow-sm hover:bg-sky-600'
-                            }`}
-                          >
-                            {st.refundDone ? <CheckCircle2 size={13} /> : <Coins size={13} />}
-                            {st.refundDone ? '已申请退费' : '一键申请'}
-                          </button>
-                        </div>
-                        {st.refundDone && st.refundNote && (
-                          <p className="mt-2 inline-flex items-center gap-1 rounded-lg bg-sky-50 px-3 py-1.5 text-xs text-sky-700 dark:bg-sky-900/30 dark:text-sky-300">
-                            <Coins size={12} /> 已向财务申请退费：{st.refundNote}
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })
+                  <ClearTable
+                    items={grouped.clearable}
+                    variant="clear"
+                    rowStates={rowStates}
+                    emptyState={EMPTY_ROW_STATE}
+                    reasonTags={REASON_TAGS}
+                    onToggleReason={toggleReason}
+                    onSetReasonText={setReasonText}
+                    onUnbind={handleUnbind}
+                    onRefund={handleRefund}
+                  />
                 )}
               </CategoryCard>
 
@@ -709,22 +702,78 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants 
                 desc="系统检测到该商户已申请过清除或已清除，无需重复处理"
                 color="slate"
                 count={grouped.already.length}
+                defaultExpanded={false}
               >
                 {grouped.already.length === 0 ? (
                   <EmptyHint />
                 ) : (
-                  grouped.already.map((item) => (
-                    <div key={item.idx} className="border-t border-slate-100 px-4 py-4 dark:border-zinc-800">
-                      <ClearRow item={item} />
-                      <p className="mt-2 inline-flex items-center gap-1 rounded-lg bg-slate-100 px-3 py-1.5 text-xs text-slate-600 dark:bg-zinc-800 dark:text-zinc-300">
-                        <AlertCircle size={12} />
-                        该商户已申请清除，申请时间：{item.seed.appliedTime} ，操作人：{item.seed.appliedOperator}
-                      </p>
-                    </div>
-                  ))
+                  <ClearTable
+                    items={grouped.already}
+                    variant="already"
+                    rowStates={rowStates}
+                    emptyState={EMPTY_ROW_STATE}
+                    reasonTags={REASON_TAGS}
+                    onToggleReason={toggleReason}
+                    onSetReasonText={setReasonText}
+                    onUnbind={handleUnbind}
+                    onRefund={handleRefund}
+                  />
                 )}
               </CategoryCard>
             </div>
+          ) : currentStep === 2 ? (
+            /* 第三步：处理不符合条件商户（设备绑定中或未退费，统一表格） */
+            <CategoryCard
+              title="设备绑定中或未退费商户"
+              desc="需先完成设备解绑或退费申请，并填写清除原因后方可申请清除"
+              color="slate"
+              count={step3Items.length}
+              action={
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => handleUnbindAll(step3Items)}
+                    disabled={step3UnbindPendingCount === 0 || unbinding}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 shadow-sm transition-colors hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-red-900/40 dark:bg-red-900/20 dark:text-red-300 dark:hover:bg-red-900/30"
+                  >
+                    {unbinding ? (
+                      <Loader2 size={13} className="animate-spin" />
+                    ) : (
+                      <Unlink size={13} />
+                    )}
+                    {unbinding
+                      ? '解绑中…'
+                      : `一键解绑 ${step3UnbindPendingCount > 0 ? `(${step3UnbindPendingCount} 户)` : ''}`}
+                  </button>
+                  <button
+                    onClick={() => handleRefundAll(step3Items)}
+                    disabled={step3RefundPendingCount === 0 || refunding}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-medium text-sky-700 shadow-sm transition-colors hover:bg-sky-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-sky-900/40 dark:bg-sky-900/20 dark:text-sky-300 dark:hover:bg-sky-900/30"
+                  >
+                    {refunding ? (
+                      <Loader2 size={13} className="animate-spin" />
+                    ) : (
+                      <Coins size={13} />
+                    )}
+                    {refunding
+                      ? '申请中…'
+                      : `一键申请 ${step3RefundPendingCount > 0 ? `(${step3RefundPendingCount} 户)` : ''}`}
+                  </button>
+                </div>
+              }
+            >
+              {step3Items.length === 0 ? (
+                <EmptyHint />
+              ) : (
+                <Step3Table
+                  items={step3Items}
+                  rowStates={rowStates}
+                  emptyState={EMPTY_ROW_STATE}
+                  reasonTags={REASON_TAGS}
+                  onToggleReason={toggleReason}
+                  onSetReasonText={setReasonText}
+                />
+              )}
+            </CategoryCard>
           ) : (
             <div className="py-16 text-center text-sm text-slate-500">步骤内容待补充</div>
           )}
@@ -759,15 +808,46 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants 
                   取消
                 </button>
                 <button
-                  onClick={() => setCurrentStep(2)}
-                  disabled={clearReadyCount === 0}
+                  onClick={handleSubmitClear}
+                  disabled={clearReadyCount === 0 || submitting}
                   className="rounded-xl bg-primary-600 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-primary-600/25 transition-all hover:bg-primary-700 active:scale-[0.97] disabled:opacity-40 disabled:shadow-none disabled:cursor-not-allowed cursor-pointer"
                 >
-                  发起清除 {clearReadyCount} 个商户
+                  {submitting ? (
+                    <span className="inline-flex items-center gap-2">
+                      <Loader2 className="animate-spin" size={16} />
+                      提交中…
+                    </span>
+                  ) : (
+                    `申请清除${clearReadyCount}个商户`
+                  )}
                 </button>
               </>
             )}
-            {currentStep > 1 && (
+            {currentStep === 2 && (
+              <>
+                <button
+                  onClick={handleClose}
+                  className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700 cursor-pointer"
+                >
+                  关闭
+                </button>
+                <button
+                  onClick={handleSubmitClear}
+                  disabled={clearReadyCount === 0 || submitting}
+                  className="rounded-xl bg-primary-600 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-primary-600/25 transition-all hover:bg-primary-700 active:scale-[0.97] disabled:opacity-40 disabled:shadow-none disabled:cursor-not-allowed cursor-pointer"
+                >
+                  {submitting ? (
+                    <span className="inline-flex items-center gap-2">
+                      <Loader2 className="animate-spin" size={16} />
+                      提交中…
+                    </span>
+                  ) : (
+                    `申请清除${clearReadyCount}个商户`
+                  )}
+                </button>
+              </>
+            )}
+            {currentStep > 2 && (
               <button
                 onClick={handleClose}
                 className="rounded-xl bg-primary-600 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-primary-600/25 transition-all hover:bg-primary-700 active:scale-[0.97] cursor-pointer"
@@ -789,31 +869,54 @@ function CategoryCard({
   color,
   count,
   children,
+  action,
+  defaultExpanded = true,
 }: {
   title: string;
   desc: string;
   color: 'emerald' | 'amber' | 'sky' | 'slate';
   count: number;
   children: React.ReactNode;
+  action?: React.ReactNode;
+  defaultExpanded?: boolean;
 }) {
+  const [expanded, setExpanded] = useState(defaultExpanded);
   const colorCls: Record<string, string> = {
-    emerald: 'border-emerald-200 bg-emerald-50/40 dark:border-emerald-900/40 dark:bg-emerald-900/10',
-    amber: 'border-amber-200 bg-amber-50/40 dark:border-amber-900/40 dark:bg-amber-900/10',
-    sky: 'border-sky-200 bg-sky-50/40 dark:border-sky-900/40 dark:bg-sky-900/10',
-    slate: 'border-slate-200 bg-slate-50/60 dark:border-zinc-700 dark:bg-zinc-800/40',
+    emerald: 'border-slate-200 dark:border-zinc-700',
+    amber: 'border-slate-200 dark:border-zinc-700',
+    sky: 'border-slate-200 dark:border-zinc-700',
+    slate: 'border-slate-200 dark:border-zinc-700',
+  };
+  const titleColorCls: Record<string, string> = {
+    emerald: 'text-emerald-600 dark:text-emerald-400',
+    amber: 'text-amber-600 dark:text-amber-400',
+    sky: 'text-sky-600 dark:text-sky-400',
+    slate: 'text-slate-700 dark:text-zinc-300',
   };
   return (
-    <div className={`overflow-hidden rounded-2xl border ${colorCls[color]}`}>
-      <div className="flex items-center justify-between gap-3 px-4 py-3">
-        <div>
-          <h4 className="text-sm font-semibold text-slate-800 dark:text-zinc-200">{title}</h4>
-          <p className="mt-0.5 text-xs text-slate-500">{desc}</p>
+    <div className="space-y-2">
+      <div className="px-1">
+        <div className="flex items-center gap-2">
+          <h4 className={`text-[15px] font-semibold ${titleColorCls[color]}`}>{title}</h4>
+          <span className="text-sm text-slate-500 dark:text-zinc-400">（{count} 户）</span>
+          <button
+            onClick={() => setExpanded((v) => !v)}
+            className="rounded-full border border-slate-200 bg-white p-1 text-slate-500 shadow-sm transition-colors hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700"
+            aria-label={expanded ? '收起' : '展开'}
+          >
+            {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          </button>
         </div>
-        <span className="shrink-0 rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 shadow-sm dark:bg-zinc-800 dark:text-zinc-300">
-          {count} 户
-        </span>
+        <div className="mt-0.5 flex items-center justify-between gap-2">
+          <p className="text-sm text-slate-500">{desc}</p>
+          {action}
+        </div>
       </div>
-      {children}
+      {expanded && (
+        <div className={`overflow-hidden rounded-2xl border ${colorCls[color]}`}>
+          {children}
+        </div>
+      )}
     </div>
   );
 }
@@ -822,38 +925,321 @@ function EmptyHint() {
   return <div className="px-4 py-6 text-center text-xs text-slate-400">暂无可匹配的商户</div>;
 }
 
-/** 单行：导入字段 + 匹配到的商户信息 */
-function ClearRow({ item }: { item: { row: ImportRow; merchant?: Merchant } }) {
-  const { row, merchant } = item;
-  const cell = 'px-3 py-2.5 text-xs';
+/** 分类表格：同一情况下的商户共用一个表头；清除原因在「选择清除原因」列内填写 */
+type ClearTableItem = { idx: number; row: ImportRow; merchant?: Merchant; seed?: RowSeed };
+
+/** 清除原因编辑器：提取为模块级组件，保持函数引用稳定，避免受控 textarea 在每次输入时被重建导致中文输入法（IME）中断 */
+function ReasonEditor({
+  rowIdx,
+  rowState,
+  reasonTags,
+  onToggleReason,
+  onSetReasonText,
+}: {
+  rowIdx: number;
+  rowState: RowState;
+  reasonTags: string[];
+  onToggleReason: (idx: number, tag: string) => void;
+  onSetReasonText: (idx: number, text: string) => void;
+}) {
+  return (
+    <div className="rounded-lg border border-slate-200 px-2.5 py-2 focus-within:border-primary-500 focus-within:ring-2 focus-within:ring-primary-500/20 dark:border-zinc-700 dark:bg-zinc-800">
+      <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+        {reasonTags.map((tag) => {
+          const active = rowState.reasons.includes(tag);
+          return (
+            <button
+              key={tag}
+              onClick={() => onToggleReason(rowIdx, tag)}
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] font-medium transition-colors cursor-pointer ${
+                active
+                  ? 'border-primary-500 bg-primary-50 text-primary-700 dark:border-primary-400 dark:bg-primary-900/40 dark:text-primary-300'
+                  : 'border-slate-200 bg-white text-slate-600 hover:border-primary-300 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+              }`}
+            >
+              {tag}
+            </button>
+          );
+        })}
+      </div>
+      <textarea
+        value={rowState.reasonText || ''}
+        onChange={(e) => onSetReasonText(rowIdx, e.target.value)}
+        placeholder="请选择至少一个合适的标签，并补充说明不少于5个字"
+        className="h-[2rem] w-full resize-none border-0 bg-transparent p-0 text-sm outline-none placeholder:text-slate-400"
+      />
+    </div>
+  );
+}
+
+/** 第三步统一表格：设备绑定中或未退费商户 */
+function Step3Table({
+  items,
+  rowStates,
+  emptyState,
+  reasonTags,
+  onToggleReason,
+  onSetReasonText,
+}: {
+  items: ClearTableItem[];
+  rowStates: Record<number, RowState>;
+  emptyState: RowState;
+  reasonTags: string[];
+  onToggleReason: (idx: number, tag: string) => void;
+  onSetReasonText: (idx: number, text: string) => void;
+}) {
+  const cell = 'px-3 py-2.5 text-sm align-top whitespace-nowrap';
+
+  function obstacleCleared(item: ClearTableItem) {
+    const st = rowStates[item.idx] || emptyState;
+    // 仅当服务费已返还（退费情况显示“是”）且设备已解绑时，才允许填写清除原因
+    return item.seed.serviceFeeReturned && (!item.seed.hasDevice || st.unbindDone);
+  }
+
+  const showReasonColumn = items.some(obstacleCleared);
+
+  /** 导出未能正常申请清除的商户：未解绑/未退费/未填写清除原因的商户 */
+  function handleExport() {
+    const failed = items.filter((item) => {
+      const st = rowStates[item.idx] || emptyState;
+      const textValid = (st.reasonText || '').replace(/\s/g, '').length >= 5;
+      return !(item.seed.serviceFeeReturned && (!item.seed.hasDevice || st.unbindDone) && st.reasons.length >= 1 && textValid);
+    });
+    const rows = failed.map((item) => ({
+      商户名称: item.row.商户名称 || '',
+      聚合商户号: item.row.聚合商户号 || '',
+      所属通道: item.merchant?.channel || '',
+      码牌ID: item.seed.hasDevice ? item.row.码牌ID || item.merchant?.qrCodeId || '' : '',
+      设备SN: item.seed.hasDevice ? item.row.设备SN || item.merchant?.deviceInfo || '' : '',
+      退费情况: item.seed.serviceFeeReturned ? '是' : rowStates[item.idx]?.refundDone ? '已申请' : '否',
+      法人姓名: item.row.法人姓名 || '',
+      所属业务员: item.row.所属业务员 || '',
+      入网审核状态: item.merchant?.auditStatus || '',
+      三方商户号: item.merchant?.thirdPartyMerchantId || '',
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '未能正常申请清除的商户');
+    XLSX.writeFile(wb, '未能正常申请清除的商户.xlsx');
+  }
+
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left">
-        <thead className="bg-white/60 dark:bg-zinc-800/40">
+      <table className="w-auto whitespace-nowrap text-left">
+        <thead>
           <tr className="text-slate-500">
             <th className={`${cell} font-semibold`}>商户名称</th>
-            <th className={`${cell} font-semibold`}>码牌ID</th>
-            <th className={`${cell} font-semibold`}>设备SN</th>
-            <th className={`${cell} font-semibold`}>法人姓名</th>
-            <th className={`${cell} font-semibold`}>所属业务员</th>
             <th className={`${cell} font-semibold`}>聚合商户号</th>
             <th className={`${cell} font-semibold`}>所属通道</th>
+            <th className={`${cell} font-semibold`}>码牌ID</th>
+            <th className={`${cell} font-semibold`}>设备SN</th>
+            <th className={`${cell} font-semibold`}>退费情况</th>
+            <th className={`${cell} font-semibold`}>法人姓名</th>
+            <th className={`${cell} font-semibold`}>所属业务员</th>
             <th className={`${cell} font-semibold`}>入网审核状态</th>
             <th className={`${cell} font-semibold`}>三方商户号</th>
+            {showReasonColumn && (
+              <th className={`${cell} font-semibold min-w-[28rem]`}>选择清除原因</th>
+            )}
           </tr>
         </thead>
         <tbody>
-          <tr className="border-t border-slate-100 text-slate-700 dark:border-zinc-800 dark:text-zinc-300">
-            <td className={`${cell} font-medium`}>{row.商户名称 || '-'}</td>
-            <td className={cell}>{row.码牌ID || '-'}</td>
-            <td className={cell}>{row.设备SN || '-'}</td>
-            <td className={cell}>{row.法人姓名 || '-'}</td>
-            <td className={cell}>{row.所属业务员 || '-'}</td>
-            <td className={`${cell} font-mono`}>{row.聚合商户号 || '-'}</td>
-            <td className={cell}>{merchant?.channel || '-'}</td>
-            <td className={cell}>{merchant?.auditStatus || '-'}</td>
-            <td className={`${cell} font-mono`}>{merchant?.thirdPartyMerchantId || '-'}</td>
+          {items.map((item) => {
+            const { row, merchant, idx } = item;
+            const st = rowStates[idx] || emptyState;
+            const cleared = obstacleCleared(item);
+            const textValid = (st.reasonText || '').replace(/\s/g, '').length >= 5;
+            return (
+              <tr key={idx} className="border-t border-slate-200 text-slate-700 dark:border-zinc-700 dark:text-zinc-300">
+                <td className={`${cell} font-medium`}>{row.商户名称 || '-'}</td>
+                <td className={`${cell} font-mono`}>{row.聚合商户号 || '-'}</td>
+                <td className={cell}>{merchant?.channel || '-'}</td>
+                <td className={cell}>{item.seed.hasDevice ? row.码牌ID || merchant?.qrCodeId || '-' : '-'}</td>
+                <td className={cell}>
+                  {item.seed.hasDevice ? (
+                    <>
+                      {row.设备SN || merchant?.deviceInfo || '-'}
+                      {st.unbindDone && <span className="ml-1 text-emerald-600">已解绑</span>}
+                    </>
+                  ) : (
+                    '-'
+                  )}
+                </td>
+                <td className={cell}>
+                  {item.seed.serviceFeeReturned ? (
+                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-300">是</span>
+                  ) : st.refundDone ? (
+                    <span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs text-sky-700 dark:bg-sky-900/20 dark:text-sky-300">已申请</span>
+                  ) : (
+                    <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs text-red-700 dark:bg-red-900/20 dark:text-red-300">否</span>
+                  )}
+                </td>
+                <td className={cell}>{row.法人姓名 || '-'}</td>
+                <td className={cell}>{row.所属业务员 || '-'}</td>
+                <td className={cell}>{merchant?.auditStatus || '-'}</td>
+                <td className={`${cell} font-mono`}>{merchant?.thirdPartyMerchantId || '-'}</td>
+                {showReasonColumn && (
+                  <td className="py-2.5 text-sm align-top min-w-[28rem]">
+                    {cleared ? (
+                      <>
+                        <ReasonEditor
+                          rowIdx={idx}
+                          rowState={st}
+                          reasonTags={reasonTags}
+                          onToggleReason={onToggleReason}
+                          onSetReasonText={onSetReasonText}
+                        />
+                        {st.reasons.length >= 1 && textValid && (
+                          <p className="mt-1 inline-flex items-center gap-1 text-[12px] text-emerald-600">
+                            <CheckCircle2 size={11} /> 清除原因已填写完整
+                          </p>
+                        )}
+                      </>
+                    ) : (
+                      <span className="text-slate-400">-</span>
+                    )}
+                  </td>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <div className="flex items-center justify-end gap-3 border-t border-slate-200 px-4 py-2.5 dark:border-zinc-700">
+        <span className="text-xs text-slate-500 dark:text-zinc-400">导出未能正常申请清除的商户</span>
+        <button
+          onClick={handleExport}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm transition-colors hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700 cursor-pointer"
+        >
+          <FileDown size={13} />
+          导出
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ClearTable({
+  items,
+  variant,
+  rowStates,
+  emptyState,
+  reasonTags,
+  onToggleReason,
+  onSetReasonText,
+  onUnbind,
+  onRefund,
+}: {
+  items: ClearTableItem[];
+  variant: 'clear' | 'unbind' | 'refund' | 'already';
+  rowStates: Record<number, RowState>;
+  emptyState: RowState;
+  reasonTags: string[];
+  onToggleReason: (idx: number, tag: string) => void;
+  onSetReasonText: (idx: number, text: string) => void;
+  onUnbind: (idx: number) => void;
+  onRefund: (idx: number) => void;
+}) {
+  const cell = 'px-3 py-2.5 text-sm align-top whitespace-nowrap';
+  const showReasonColumn =
+    variant === 'clear' || (variant === 'unbind' && items.every((item) => (rowStates[item.idx] || emptyState).unbindDone));
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-auto whitespace-nowrap text-left">
+        <thead>
+          <tr className="text-slate-500">
+            {variant === 'already' ? (
+              <>
+                <th className={`${cell} font-semibold`}>商户名称</th>
+                <th className={`${cell} font-semibold`}>聚合商户号</th>
+                <th className={`${cell} font-semibold`}>所属通道</th>
+                <th className={`${cell} font-semibold`}>法人</th>
+                <th className={`${cell} font-semibold`}>所属业务员</th>
+                <th className={`${cell} font-semibold`}>入网审核状态</th>
+                <th className={`${cell} font-semibold`}>三方商户号</th>
+                <th className={`${cell} font-semibold`}>申请清除时间</th>
+                <th className={`${cell} font-semibold`}>申请人</th>
+              </>
+            ) : (
+              <>
+                <th className={`${cell} font-semibold`}>商户名称</th>
+                <th className={`${cell} font-semibold`}>聚合商户号</th>
+                <th className={`${cell} font-semibold`}>所属通道</th>
+                <th className={`${cell} font-semibold`}>码牌ID</th>
+                <th className={`${cell} font-semibold`}>设备SN</th>
+                <th className={`${cell} font-semibold`}>法人姓名</th>
+                <th className={`${cell} font-semibold`}>所属业务员</th>
+                <th className={`${cell} font-semibold`}>入网审核状态</th>
+                <th className={`${cell} font-semibold`}>三方商户号</th>
+                {showReasonColumn && (
+                  <th className={`${cell} font-semibold min-w-[30rem]`}>选择清除原因</th>
+                )}
+              </>
+            )}
           </tr>
+        </thead>
+        <tbody>
+          {items.map((item) => {
+            const { row, merchant, idx, seed } = item;
+            const st = rowStates[idx] || emptyState;
+            const textValid = (st.reasonText || '').replace(/\s/g, '').length >= 5;
+            return (
+              <tr key={idx} className="border-t border-slate-200 text-slate-700 dark:border-zinc-700 dark:text-zinc-300">
+                {variant === 'already' ? (
+                  <>
+                    <td className={`${cell} font-medium`}>{row.商户名称 || '-'}</td>
+                    <td className={`${cell} font-mono`}>{row.聚合商户号 || '-'}</td>
+                    <td className={cell}>{merchant?.channel || '-'}</td>
+                    <td className={cell}>{row.法人姓名 || '-'}</td>
+                    <td className={cell}>{row.所属业务员 || '-'}</td>
+                    <td className={cell}>{merchant?.auditStatus || '-'}</td>
+                    <td className={`${cell} font-mono`}>{merchant?.thirdPartyMerchantId || '-'}</td>
+                    <td className={cell}>{seed?.appliedTime || '-'}</td>
+                    <td className={cell}>{seed?.appliedOperator || '-'}</td>
+                  </>
+                ) : (
+                  <>
+                    <td className={`${cell} font-medium`}>{row.商户名称 || '-'}</td>
+                    <td className={`${cell} font-mono`}>{row.聚合商户号 || '-'}</td>
+                    <td className={cell}>{merchant?.channel || '-'}</td>
+                    <td className={cell}>{(item.seed?.hasDevice ? row.码牌ID || merchant?.qrCodeId : '') || '-'}</td>
+                    <td className={cell}>{(item.seed?.hasDevice ? row.设备SN || merchant?.deviceInfo : '') || '-'}</td>
+                    <td className={cell}>{row.法人姓名 || '-'}</td>
+                    <td className={cell}>{row.所属业务员 || '-'}</td>
+                    <td className={cell}>{merchant?.auditStatus || '-'}</td>
+                    <td className={`${cell} font-mono`}>{merchant?.thirdPartyMerchantId || '-'}</td>
+                    {showReasonColumn && (
+                      <td className="py-2.5 text-sm align-top min-w-[30rem]">
+                        {(variant === 'clear' ||
+                          (variant === 'unbind' && st.unbindDone)) && (
+                          <ReasonEditor
+                            rowIdx={idx}
+                            rowState={st}
+                            reasonTags={reasonTags}
+                            onToggleReason={onToggleReason}
+                            onSetReasonText={onSetReasonText}
+                          />
+                        )}
+                        {st.reasons.length >= 1 && textValid && (
+                          <p className="mt-1 inline-flex items-center gap-1 text-[12px] text-emerald-600">
+                            <CheckCircle2 size={11} /> 清除原因已填写完整
+                          </p>
+                        )}
+                        {variant === 'unbind' && st.unbindDone && !item.seed.serviceFeeReturned && !st.refundDone && (
+                          <div className="inline-flex max-w-[16rem] items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[12px] text-amber-700 dark:border-amber-900/40 dark:bg-amber-900/20 dark:text-amber-300">
+                            <Coins size={12} />
+                            已解绑，但存在未退费，请前往下方「检测到未退费」模块申请退费
+                          </div>
+                        )}
+
+                    </td>
+                  )}
+                  </>
+                )}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
