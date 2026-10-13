@@ -108,6 +108,7 @@ export default function ServiceRefundAudit() {
   const [branchOfficeFilter, setBranchOfficeFilter] = useState('');
   const [opsCenterFilter, setOpsCenterFilter] = useState('');
   const [applyDateRange, setApplyDateRange] = useState<[string, string]>(['', '']);
+  const [auditDateRange, setAuditDateRange] = useState<[string, string]>(['', '']);
 
   // ─── 分页 ──────────────────────────────────────────────────────────────────
   const [currentPage, setCurrentPage] = useState(1);
@@ -209,6 +210,12 @@ export default function ServiceRefundAudit() {
       if (applyDateRange[1] && r.refundApplyTime && r.refundApplyTime > `${applyDateRange[1]} 23:59:59`) {
         return false;
       }
+      if (auditDateRange[0] && r.auditTime && r.auditTime < auditDateRange[0]) {
+        return false;
+      }
+      if (auditDateRange[1] && r.auditTime && r.auditTime > `${auditDateRange[1]} 23:59:59`) {
+        return false;
+      }
       return true;
     });
   }, [
@@ -227,6 +234,7 @@ export default function ServiceRefundAudit() {
     selectedAuditStatuses,
     selectedTeams,
     applyDateRange,
+    auditDateRange,
   ]);
 
   // 分页数据
@@ -283,6 +291,7 @@ export default function ServiceRefundAudit() {
     setSelectedAuditStatuses(['待审核']);
     setSelectedTeams([]);
     setApplyDateRange(['', '']);
+    setAuditDateRange(['', '']);
     setCurrentPage(1);
   };
 
@@ -723,6 +732,17 @@ export default function ServiceRefundAudit() {
               placeholder="选择退款申请时间范围"
             />
           </div>
+
+          {/* 13. 审核时间范围 */}
+          <div>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">审核时间</label>
+            <DateRangePicker
+              startDate={auditDateRange[0]}
+              endDate={auditDateRange[1]}
+              onChange={(start, end) => setAuditDateRange([start, end])}
+              placeholder="选择审核时间范围"
+            />
+          </div>
         </div>
 
         {/* 筛选操作栏 */}
@@ -820,7 +840,7 @@ export default function ServiceRefundAudit() {
       </div>
 
       {/* ────────────────────────────────────────────────────────────────────────── */}
-      {/* 4. 22 列审核单据表格 */}
+      {/* 4. 23 列审核单据表格 */}
       {/* ────────────────────────────────────────────────────────────────────────── */}
       <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
@@ -860,6 +880,7 @@ export default function ServiceRefundAudit() {
                 <th className="p-3 w-36 font-mono">申请时间</th>
                 <th className="p-3 text-center w-24">审核状态</th>
                 <th className="p-3 w-24">审核人</th>
+                <th className="p-3 w-36 font-mono">审核时间</th>
                 <th className="p-3 text-center sticky right-0 bg-slate-50 dark:bg-zinc-800 shadow-l w-36">操作</th>
               </tr>
             </thead>
@@ -1025,7 +1046,12 @@ export default function ServiceRefundAudit() {
                         {r.auditor || '—'}
                       </td>
 
-                      {/* 21. 操作列 */}
+                      {/* 21. 审核时间 */}
+                      <td className="p-3 font-mono text-slate-500 dark:text-zinc-400 text-[11px]">
+                        {r.auditTime || '—'}
+                      </td>
+
+                      {/* 22. 操作列 */}
                       <td className="p-3 text-center sticky right-0 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xs shadow-l">
                         <div className="flex items-center justify-center gap-2.5">
                           {canDetail && (
@@ -1064,7 +1090,7 @@ export default function ServiceRefundAudit() {
                 })
               ) : (
                 <tr>
-                  <td colSpan={22} className="py-12 text-center text-slate-400 dark:text-zinc-500">
+                  <td colSpan={23} className="py-12 text-center text-slate-400 dark:text-zinc-500">
                     <div className="flex flex-col items-center gap-2">
                       <Receipt size={28} className="text-slate-300 dark:text-zinc-700" />
                       <p>暂无符合条件的押金退款审核单据</p>

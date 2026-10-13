@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ArrowLeft,
   Download,
+  FileDown,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import type { Merchant } from '../../pages/Merchant/MerchantList';
@@ -110,6 +111,16 @@ const STEPS = [
   { key: 'cover', label: '覆盖与三方配置' },
   { key: 'done', label: '完成' },
 ] as const;
+
+/** 下载兴业自收单导入模板（商户名称、经营名称、三方商户号） */
+function downloadXingyeTemplate() {
+  const headers = ['商户名称', '经营名称', '三方商户号'];
+  const example = [['示例商户名称', '示例经营名称', '999800000001']];
+  const ws = XLSX.utils.aoa_to_sheet([headers, ...example]);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '兴业自收单导入模板');
+  XLSX.writeFile(wb, '兴业自收单三方商户号导入模板.xlsx');
+}
 
 /** 三方配置任务状态 */
 type TaskStatus = {
@@ -1118,6 +1129,20 @@ export default function CsvImportModal({
                 </p>
               </div>
             )}
+          </div>
+
+          {/* 下载导入模板 */}
+          <div className="mb-4 rounded-2xl border border-slate-200 bg-slate-50/80 p-5 dark:border-zinc-700 dark:bg-zinc-800/60">
+            <h4 className="text-sm font-semibold text-slate-800 dark:text-zinc-200">
+              1. 下载标准导入 Excel 模板
+            </h4>
+            <button
+              onClick={downloadXingyeTemplate}
+              className="mt-3 inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm ring-1 ring-slate-200 transition-all hover:bg-slate-100 hover:text-slate-900 dark:bg-zinc-800 dark:text-zinc-200 dark:ring-zinc-700 dark:hover:bg-zinc-700 cursor-pointer"
+            >
+              <FileDown size={16} className="text-slate-500" />
+              <span>下载《兴业自收单三方商户号导入模板.xlsx》</span>
+            </button>
           </div>
 
           {/* MD3 步骤指示器 */}

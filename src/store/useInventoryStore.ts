@@ -164,6 +164,7 @@ interface InventoryState {
   addBatchTransfer: (record: (Omit<TransferRecordItem, 'id' | 'transferTime'> & { id?: string; transferTime?: string }) | TransferRecordItem[]) => void;
   addSoftwareItems: (newItems: SoftwareListItem[]) => void;
   addHardwareItems: (newItems: HardwareListItem[]) => void;
+  addBindRecords: (items: Omit<BindRecordItem, 'id' | 'actionTime'>[]) => void;
 }
 
 // ─── Dynamic Mock Data Generators (35+ items per list to demonstrate pagination) ───
@@ -585,5 +586,16 @@ export const useInventoryStore = create<InventoryState>((set) => ({
     set((state) => ({
       hardwareInventoryList: [...newItems, ...state.hardwareInventoryList],
     }));
+  },
+
+  addBindRecords: (items) => {
+    if (!items.length) return;
+    const now = new Date().toLocaleString();
+    const records = items.map((it, i) => ({
+      ...it,
+      id: `BR-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Date.now().toString().slice(-4)}${i}`,
+      actionTime: now,
+    }));
+    set((state) => ({ bindRecords: [...records, ...state.bindRecords] }));
   },
 }));

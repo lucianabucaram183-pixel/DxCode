@@ -37,6 +37,9 @@ interface DeviceDepositState {
   batchApproveRefund: (ids: string[], auditor: string, opinion?: string) => { approvedCount: number };
   batchRejectRefund: (ids: string[], auditor: string, opinion: string) => { rejectedCount: number };
 
+  // 由「导入清除商户-一键申请退费」联动写入（每条设备一条，待财务审核）
+  addRefundRecords: (items: Omit<DeviceDepositRecordItem, 'id'>[]) => void;
+
   calculateStatistics: (recordsList: DeviceDepositRecordItem[]) => DeviceDepositStatistics;
 }
 
@@ -801,6 +804,16 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
 
         set({ records: updated });
         return { rejectedCount: count };
+      },
+
+      // 由「导入清除商户-一键申请退费」联动写入
+      addRefundRecords: (items) => {
+        if (!items.length) return;
+        const records = items.map((it, i) => ({
+          ...it,
+          id: `DDR-CLEAR-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Date.now().toString().slice(-4)}${i}`,
+        }));
+        set((state) => ({ records: [...records, ...state.records] }));
       },
 
       // 统计计算规则

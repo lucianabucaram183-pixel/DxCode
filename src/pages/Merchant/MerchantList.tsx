@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Search, Download, UploadCloud, RefreshCw, ChevronLeft, ChevronRight, ChevronDown, MoreHorizontal, AlertCircle, CheckCircle2, Info, ArrowRight, XCircle, X, Save, PencilLine } from 'lucide-react';
+import { Search, RefreshCw, ChevronLeft, ChevronRight, ChevronDown, MoreHorizontal, AlertCircle, CheckCircle2, Info, ArrowRight, XCircle, X, Save, PencilLine } from 'lucide-react';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import MultiSelect from '../../components/ui/MultiSelect';
 import M3Select from '../../components/ui/M3Select';
@@ -11,6 +11,7 @@ import CsvImportModal from '../../components/merchant/CsvImportModal';
 import ImportChannelSelectModal, { ImportChannelType } from '../../components/merchant/ImportChannelSelectModal';
 import HuaxiaGtCsvImportModal from '../../components/merchant/HuaxiaGtCsvImportModal';
 import ImportClearMerchantDataModal from '../../components/merchant/ImportClearMerchantDataModal';
+import ClearMerchantModal from '../../components/merchant/ClearMerchantModal';
 import { useAuthStore } from '../../store/useAuthStore';
 import { usePermission } from '../../hooks/usePermission';
 import { appendStatusUpdateRecord, applyMerchantOverrides, saveMerchantOverride, formatNow, readStatusUpdateRecords, hasPendingChange, hasPendingSettlementApplication } from '../../utils/merchantStorage';
@@ -20,6 +21,82 @@ import SettlementCycleChangeModal from '../../components/merchant/SettlementCycl
 import BatchSettlementCycleModal from '../../components/merchant/BatchSettlementCycleModal';
 import MerchantSettlerChangeModal from '../../components/merchant/MerchantSettlerChangeModal';
 import { type SettlementType } from '../../data/d0SettlementRules';
+
+/** 批量清除商户自定义图标（用户提供 SVG） */
+function BatchDeleteIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 1025 1024"
+      fill="currentColor"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path d="M970.415124 108.167609v325.899824c0 13.870201 11.275775 25.145975 25.245761 25.145976 13.870201 0 25.245761-11.275775 25.245761-25.145976v-341.266809c0-51.090236-41.710388-92.800624-92.800624-92.800624H361.52329c-13.870201 0-25.145975 11.275775-25.145976 25.145975 0 13.870201 11.275775 25.145975 25.145976 25.145976h551.016176c31.831612 0 57.875658 26.044046 57.875658 57.875658z" />
+      <path d="M311.231339 969.517053H105.573183c-31.831612 0-57.875658-26.044046-57.875658-57.875658V237.988696c0-31.831612 26.044046-57.875658 57.875658-57.875658h625.655817c31.831612 0 57.875658 26.044046 57.875658 57.875658v73.442214c0 13.870201 11.275775 25.145975 25.245761 25.145976 13.870201 0 25.245761-11.275775 25.245761-25.145976v-88.809199c0-50.99045-41.710388-92.800624-92.800624-92.800623h-652.597934c-51.090236 0-92.800624 41.810173-92.800623 92.800623v704.486455c0 51.090236 41.710388 92.800624 92.800623 92.800624H311.331125c13.870201 0 25.145975-11.275775 25.145975-25.145976-0.099786-13.969986-11.37556-25.245761-25.245761-25.245761z" />
+      <path d="M153.071136 842.090821c-16.065484 0-24.846619-8.88092-24.846618-24.946405s8.88092-24.946404 24.846618-24.946404h278.501657c16.065484 0 24.846619 8.88092 24.846618 24.946404s-8.88092 24.946404-24.846618 24.946405H153.071136zM153.071136 668.064705c-16.065484 0-24.846619-8.88092-24.846618-24.946404s8.88092-24.946404 24.846618-24.946405h278.501657c16.065484 0 24.846619 8.88092 24.846618 24.946405s-8.88092 24.946404-24.846618 24.946404H153.071136zM149.57864 494.038589c-13.770415 0-21.354122-8.88092-21.354122-24.946404s7.583707-24.946404 21.354122-24.946404h418.301305c13.770415 0 21.354122 8.88092 21.354122 24.946404s-7.583707 24.946404-21.354122 24.946404H149.57864zM153.170922 320.012473c-16.065484 0-24.846619-8.88092-24.846619-24.946404s8.88092-24.946404 24.846619-24.946404h487.153381c16.065484 0 24.846619 8.88092 24.846619 24.946404s-8.781134 24.946404-24.846619 24.946404H153.170922z" />
+      <path d="M616.176184 1021.704931c-33.627753 0-60.969012-27.341259-60.969012-60.969012V647.508868h400.140324v313.227051c0 33.627753-27.341259 60.969012-60.969012 60.969012H616.176184z m-16.664198-60.969012c0 9.180277 7.483921 16.664198 16.664198 16.664198h278.2023c9.180277 0 16.664198-7.483921 16.664198-16.664198V691.813682H599.511986v268.922237z" />
+      <path d="M820.038199 937.386085c-12.07406 0-21.952836-9.878776-21.952836-22.052622V753.880335c0-12.173845 9.878776-22.052621 21.952836-22.052621s21.952836 9.878776 21.952836 22.052621V915.233678c0 12.173845-9.77899 22.152407-21.952836 22.152407z m-129.52173 0c-12.07406 0-21.952836-9.878776-21.952836-22.052622V753.880335c0-12.173845 9.878776-22.052621 21.952836-22.052621s21.952836 9.878776 21.952835 22.052621V915.233678c0 12.173845-9.878776 22.152407-21.952835 22.152407zM547.922822 691.414539c-33.627753 0-61.068798-27.441045-61.068797-61.168583v-19.458195c0-33.727538 27.441045-61.068798 61.068797-61.068798h414.709024c33.627753 0 61.068798 27.441045 61.068797 61.068798v19.458195c0 33.727538-27.441045 61.168583-61.068797 61.168583H547.922822z m0-97.290976c-9.180277 0-16.664198 7.483921-16.664198 16.664198v19.458195c0 9.180277 7.483921 16.664198 16.664198 16.664198h414.709024c9.180277 0 16.664198-7.483921 16.664198-16.664198v-19.458195c0-9.180277-7.483921-16.664198-16.664198-16.664198H547.922822z" />
+      <path d="M669.561489 587.837069c-22.950692 0-41.510817-18.560125-41.510817-41.510817v-25.844475c0-22.850906 18.65991-41.510817 41.510817-41.510816h171.331904c22.950692 0 41.510817 18.560125 41.510817 41.510816v25.844475c0 22.850906-18.65991 41.510817-41.510817 41.510817H669.561489z m168.637692-44.205028v-20.356266H672.355486v20.356266H838.199181z" />
+    </svg>
+  );
+}
+
+/** XLS 导出图标（用户提供 SVG） */
+function ExportXlsIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 1024 1024"
+      fill="currentColor"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path d="M952.624616 834.325227l-101.038842-58.337538c-20.654518-11.928622-37.555523-2.172549-37.555523 21.679594v32.848333h-192.561306c-14.085871 0-25.499405 11.413534-25.499405 25.499405s11.413534 25.499405 25.499405 25.499405h192.561306v32.848333c0 23.852143 16.901006 33.608216 37.555523 21.679594l101.038842-58.337538c20.654518-11.928622 20.654518-31.450966 0-43.379588z" />
+      <path d="M720.850325 978.101071H267.695302c-77.604889 0-140.736315-63.131427-140.736315-140.736315V302.096549c0-1.076075 0.056099-2.12665 0.066298-3.197625H286.738258c47.637988 0 86.391984-38.759095 86.391983-86.407284V46.108024c3.330222-0.101998 6.660445-0.214195 10.041666-0.214195h337.683518c77.599789 0 140.731215 63.131427 140.731216 140.731215v549.522374h45.898928V186.630144c0-102.910498-83.724746-186.630144-186.630144-186.630144H383.171907c-89.069421 0-165.169845 29.732306-220.070064 85.963594C110.195678 140.154929 81.060058 216.913237 81.060058 302.101649v535.263107c0 102.910498 83.724746 186.635244 186.635244 186.635244h453.155023c46.827107 0 89.640608-17.370195 122.443043-45.960127h-120.086898c-0.785382 0.0153-1.565663 0.061199-2.356145 0.061198zM327.236412 50.810114v161.681526c0 22.342579-18.165776 40.508355-40.493055 40.508355H130.768598c16.926505-107.709486 90.135296-182.886831 196.467814-202.189881z" />
+      <path d="M269.230366 714.886015l73.943174-105.909228 73.535184 105.909228h57.955047l-101.51823-143.082261 97.519924-136.68701h-56.353685L344.366913 535.436503 274.824936 435.116744H216.874988l97.917715 137.487692-101.916022 142.281579zM518.634945 423.126924h48.357071v291.759091h-48.357071zM703.684126 680.512817c-21.582696 0-46.363018-8.792195-69.144186-25.978794l-21.582696 32.776935c26.381684 20.782015 59.55131 31.568263 89.52841 31.568263 43.966074 0 78.334172-21.980487 78.334172-66.344351v-0.800681c0-37.963514-34.770988-51.957587-65.54877-61.545364-24.775222-7.991513-47.55639-14.386764-47.55639-29.57421v-0.800681c0-12.392711 10.786248-21.179806 29.574209-21.179806 17.58439 0 39.167086 7.588623 59.55131 19.981334l19.185753-34.368098c-22.383378-14.784555-51.156906-23.97964-77.533491-23.97964-41.96692 0-75.136546 24.377431-75.136546 64.345198v0.795581c0 40.370658 34.770988 53.161159 65.946561 61.948255 24.775222 7.593723 47.158599 13.193392 47.158599 29.579309v0.795582c-0.0051 13.988973-11.99492 22.781168-32.776935 22.781168z" />
+    </svg>
+  );
+}
+
+/** 导入三方商户信息图标（用户提供 SVG） */
+function ImportThirdIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 48 48"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={4}
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path d="M19 20C22.866 20 26 16.866 26 13C26 9.13401 22.866 6 19 6C15.134 6 12 9.13401 12 13C12 16.866 15.134 20 19 20Z" fill="none" strokeLinejoin="round" />
+      <path d="M37 30V40" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M41 34L37 30L33 34" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M27 28H18.8C14.3196 28 12.0794 28 10.3681 28.8719C8.86278 29.6389 7.63893 30.8628 6.87195 32.3681C6 34.0794 6 36.3196 6 40.8V42H27" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** 批量变更结算周期图标（用户提供 SVG） */
+function BatchSettleIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 628 628"
+      fill="currentColor"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path d="m156.97 7.7-3.902 3.002v85.237l3.901 3.002c5.253 4.052 8.854 3.902 13.356-.6l3.752-3.602V11.903L170.325 8.3c-4.502-4.502-8.103-4.652-13.356-.6M417.484 7.55c-3.301 3.002-3.301 3.902-3.301 45.77v42.62l3.901 3c4.952 3.903 8.254 3.903 12.756.301l3.601-2.851.45-42.169.45-42.168-3.75-3.752c-4.503-4.502-9.755-4.802-14.107-.75" />
+      <path d="M0 299.429v260.365h352.505l-5.252-8.554c-2.851-4.652-5.102-9.004-5.102-9.755 0-.6-72.632-1.2-161.321-1.2H19.509V139.609h538.737v3.301c0 1.951.3 38.267.6 80.736.45 42.468.75 85.087.75 94.691l.15 17.258 9.005 6.303 9.003 6.453V39.064H442.695v19.509l58.226.3 58.075.45.45 34.065.3 34.215H500.17c-32.864 0-61.377.45-63.478.9-2.85.601-2.55 0 1.651-2.25 7.353-4.052 14.857-11.705 17.258-17.708 4.952-11.705 1.2-28.362-8.404-37.216l-4.952-4.502 1.05 16.957c.75 13.806.45 17.708-1.35 21.46-5.103 9.604-18.008 13.055-27.312 7.353-8.854-5.403-10.055-8.854-9.604-28.213l.3-17.407-3.302 2.851c-10.655 9.754-13.956 26.862-7.653 39.167 3.601 7.053 12.155 15.157 17.558 16.508 2.1.45 3.751 1.35 3.751 1.95 0 .45-54.324.9-120.803.9-66.48 0-120.803-.15-120.803-.3 0 0 2.851-1.8 6.453-3.901 18.608-10.955 21.76-37.367 6.152-52.223l-5.402-5.102.9 18.158c1.051 16.957.9 18.308-2.1 22.06-6.603 8.403-15.607 10.504-25.061 6.002-9.004-4.202-10.955-9.304-10.955-27.912 0-18.308-.75-19.209-8.254-8.704-6.003 8.404-7.203 23.56-2.551 32.564 3.752 7.203 9.904 13.206 16.807 16.207 4.802 2.101-.6 2.251-62.577 2.401h-67.98v-69.03h124.555V39.064H0z" />
+      <path d="M181.58 48.819v9.754H405.18V39.064H181.58zM52.523 206.388v54.774h108.048V151.614H52.523zm98.744.3.3 43.97H63.028v-88.54l43.97.3 43.819.45zM175.578 206.388v54.774h108.047V151.614H175.578zm98.743.3.3 43.97h-88.539v-88.54l43.97.3 43.819.45zM299.382 153.565c-.45.9-.6 25.511-.45 54.324l.45 52.523 53.724.45 53.573.3V151.614h-53.273c-41.418 0-53.574.45-54.024 1.95m97.543 52.823v43.52l-43.82.45-43.969.3v-88.54l43.97.3 43.819.45zM421.686 206.388v54.774h108.047V151.614H421.686zm97.543 0v44.27H432.49l-.6-43.22c-.3-23.71-.3-43.519 0-44.269.3-.6 19.958-1.05 43.969-1.05h43.369zM172.576 330.943v59.276h114.05V271.667h-114.05zm99.044-.45v43.219h-85.538v-42.469c0-23.41.3-42.919.75-43.219.3-.45 19.51-.75 42.77-.6h42.018zM49.522 329.442v56.275h114.05v-112.55H49.522zm100.544 0v42.769H63.028v-85.538h87.038zM298.632 330.193v54.023h56.725l3.151-4.952 3.001-4.802-26.111-.45-26.262-.3v-87.039h88.54v55.675l4.501-2.701 4.502-2.551v-60.927H298.632zM421.686 302.43c0 14.407.3 26.262.75 26.262.6 0 2.851-1.05 5.252-2.251l4.502-2.401v-37.367h87.039v16.508c0 16.357 0 16.657 3.901 18.008 2.101.9 4.502 1.5 5.253 1.5.75 0 1.35-9.904 1.35-23.26v-23.26H421.686zM451.699 330.193c-23.56 4.952-44.12 15.456-64.078 32.714-34.515 29.713-54.324 82.086-48.622 128.606 1.801 15.157 4.352 26.112 9.004 38.267 4.803 12.456 5.403 13.206 8.854 10.055 3.152-2.852 10.955-3.302 15.457-1.05 3.602 2.1 3.752 2.25-1.8-9.755-8.254-18.458-10.805-30.613-10.805-54.024 0-16.957.6-23.26 3.151-33.014 10.204-37.517 33.165-65.88 67.38-82.987 28.962-14.706 69.63-15.907 100.394-3.151 11.405 4.802 34.065 19.058 34.215 21.61.15.75-3.902 3.6-8.854 6.302-8.704 4.502-8.854 4.802-5.252 6.303 12.305 5.252 49.671 19.508 54.474 20.859 7.053 1.95 7.053 3.452.75-34.065l-4.802-28.963-8.404 9.304-8.404 9.304-8.103-7.053c-16.357-13.956-39.918-25.36-61.977-29.863-15.757-3.301-46.07-3.001-62.578.6M52.523 454.297v54.474h108.048V400.724l-54.024-.3-54.024-.45zm98.294-.3v43.52l-43.82.45-43.969.3v-87.039l25.211-.3c13.806-.3 33.465-.45 43.82-.45h18.758zM175.578 454.747v54.024h108.047l.3-54.024.45-54.023H175.578zm98.293-.75v43.52l-43.82.45-43.969.3v-86.889l6.453-.45c3.452-.3 23.26-.45 43.82-.45h37.516z" />
+      <path d="m298.932 454.297.45 53.724 14.106.45c17.408.45 18.308.3 16.808-5.252-1.05-4.052-1.501-4.202-11.105-4.652l-10.055-.45.3-43.82.45-43.82 15.307-.45c15.457-.45 15.457-.45 17.708-4.801l2.401-4.502h-46.67zM424.837 413.78c3.452 6.452 6.753 12.305 7.504 13.205.6.75 6.152 10.505 12.305 21.31l11.255 19.958h-31.214v22.51h45.02v13.506h-45.77l.15 10.205v10.054l22.81.45 22.81.45v34.366h27.012v-34.516h22.36c25.36 0 24.16.75 24.16-13.806v-7.053l-22.81-.45-22.96-.45v-12.006l22.51-.75 22.51-.75v-21.009l-15.307-.45c-8.554-.15-15.457-.751-15.457-1.051 0-.45 8.104-15.007 18.008-32.264 9.905-17.408 18.008-31.964 18.008-32.264 0-.45-6.603-.75-14.556-.75h-14.707l-14.856 28.212c-8.254 15.456-16.057 30.013-17.408 32.264l-2.55 4.202-16.208-30.464c-8.854-16.807-16.807-31.364-17.558-32.414-1.05-1.2-6.303-1.8-16.507-1.8h-14.857z" />
+      <path d="M595.762 419.332c0 .45 1.351 4.352 3.152 8.704 12.155 31.063 11.855 67.38-.9 98.743-15.607 37.817-52.824 68.43-91.69 75.183-5.854 1.05-17.559 1.5-28.213 1.05-15.157-.6-20.41-1.5-32.415-5.552-12.755-4.352-36.166-16.057-36.015-18.008.15-.6 4.351-3.601 9.454-6.753l9.304-5.852-30.764-10.355c-16.957-5.552-31.514-10.054-32.414-9.904-1.5.45 6.753 65.729 8.404 65.729.45 0 4.352-4.352 8.854-9.755 4.352-5.402 8.553-9.754 9.154-9.754s5.552 3.001 11.105 6.753c13.205 8.854 25.81 14.706 42.168 19.659 12.305 3.751 15.607 4.051 37.517 4.051 19.658 0 26.111-.6 35.565-3.151 53.274-14.556 90.94-52.073 106.547-106.247 3.001-10.204 3.452-15.456 3.452-37.366 0-21.76-.45-27.162-3.302-36.766-5.552-19.059-6.003-19.809-9.304-17.708-3.001 1.8-9.004.9-16.957-2.551-1.501-.6-2.702-.75-2.702-.15" />
+    </svg>
+  );
+}
 
 export interface Merchant {
   id: string;
@@ -68,6 +145,10 @@ export interface Merchant {
   deviceInfo?: string; // 设备信息
   qrCodeId?: string; // 二维码ID / 设备SN
   deviceTypes?: string[]; // 设备类型列表（支持多设备，用于商户列表筛选）
+  /** 服务费是否已退还（用于「清除商户」条件校验，默认视为已退还） */
+  serviceFeeReturned?: boolean;
+  /** 已缴纳服务费金额（用于「清除商户」条件展示，缺省 99） */
+  serviceFeeAmount?: number;
   /** 审核/覆盖操作审计记录（只写不展示，为将来审计留底） */
   auditRecords?: { time: string; content: string; operator: string }[];
   // ===== 商户基本信息变更弹窗扩展字段 =====
@@ -605,14 +686,8 @@ export default function MerchantList() {
   // 「变更基础信息」保存的覆盖数据（MERCHANT_EDIT_OVERRIDES）会在此处合并，保证修改后的数据在列表页可见。
   const buildMerchants = () =>
     applyMerchantOverrides(
-      MOCK_MERCHANTS.map((m, i) => ({
-        ...m,
-        ...buildMerchantDetailFields(m, i),
-        salesPerson: m.salesPerson || `业务员${(i % 10) + 1}`,
-        salesPersonAccount: m.salesPersonAccount || `13500000${String((i % 10) + 1).padStart(2, '0')}`,
-        teamName: m.teamName || `团队${Math.floor(i / 6) + 1}`,
-        settlementType: m.settlementType || defaultSettlementType(m.channel, i),
-        deviceTypes: m.deviceTypes || (() => {
+      MOCK_MERCHANTS.map((m, i) => {
+        const deviceTypes = m.deviceTypes || (() => {
           // 约每 11 个商户有 1 个无设备；其余随机绑定 1~3 种设备，用于演示"包含"筛选
           if (i % 11 === 10) return [];
           const count = (i % 3) + 1;
@@ -621,8 +696,23 @@ export default function MerchantList() {
             picked.add(DEVICE_TYPE_VALUES[(i * 3 + k) % DEVICE_TYPE_VALUES.length]);
           }
           return Array.from(picked);
-        })(),
-      }))
+        })();
+        return {
+          ...m,
+          ...buildMerchantDetailFields(m, i),
+          salesPerson: m.salesPerson || `业务员${(i % 10) + 1}`,
+          salesPersonAccount: m.salesPersonAccount || `13500000${String((i % 10) + 1).padStart(2, '0')}`,
+          teamName: m.teamName || `团队${Math.floor(i / 6) + 1}`,
+          settlementType: m.settlementType || defaultSettlementType(m.channel, i),
+          deviceTypes,
+          /** 绑定设备的商户生成六位数码牌ID（无设备时为空） */
+          qrCodeId: m.qrCodeId || (deviceTypes.length ? `${100000 + ((i * 7919) % 900000)}` : ''),
+          /** 服务费：约每 5 个商户有 1 个未退还，用于演示「申请退费」场景 */
+          serviceFeeReturned: m.serviceFeeReturned ?? i % 5 !== 4,
+          /** 已缴纳服务费金额 */
+          serviceFeeAmount: m.serviceFeeAmount ?? 99,
+        };
+      })
     ).map((m, i) => ({
       ...m,
       // 费率类型以 mock 数据源为准，避免本地编辑覆盖数据中的旧值把它覆盖成固定费率
@@ -718,6 +808,8 @@ export default function MerchantList() {
   const [channelSelectOpen, setChannelSelectOpen] = useState(false);
   const [huaxiaGtImportOpen, setHuaxiaGtImportOpen] = useState(false);
   const [clearImportOpen, setClearImportOpen] = useState(false);
+  /** 清除商户弹窗目标商户 */
+  const [clearTarget, setClearTarget] = useState<Merchant | null>(null);
 
   const handleSelectImportChannel = (channel: ImportChannelType) => {
     setChannelSelectOpen(false);
@@ -1464,60 +1556,92 @@ export default function MerchantList() {
             ]} iconOnly />
           </div>
           <div className="flex items-center space-x-3">
-            <button
-              onClick={() => {
-                // 勾选仅对当前页有效：只取当前页中已勾选的商户
-                const selected = paginatedData.filter((m) => selectedIds.has(m.id));
-                if (selected.length === 0) {
-                  showToast('请先勾选要批量变更的商户', 'error');
-                  return;
-                }
-                // 批量变更要求所选商户「所属通道」一致
-                const channelSet = new Set(selected.map((m) => m.channel));
-                if (channelSet.size > 1) {
-                  showToast('所选商户的所属通道不一致，请选择所属通道一致的商户', 'error');
-                  return;
-                }
-                // 国通通道需逐户进行人脸识别，不支持批量变更
-                if (channelSet.has('国通')) {
-                  showToast('国通通道需逐户进行人脸识别，不支持批量变更结算周期，请逐个变更', 'error');
-                  return;
-                }
-                // 批量变更要求所选商户「当前结算方式」一致
-                const typeSet = new Set(selected.map((m) => (m.settlementType as string) || 'T1'));
-                if (typeSet.size > 1) {
-                  showToast('所选商户的当前结算周期不一致，请选择当前结算周期一致的商户', 'error');
-                  return;
-                }
-                setBatchSettleModal(selected);
-              }}
-              disabled={selectedIds.size === 0}
-              className="border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-1.5 rounded text-sm transition-colors flex items-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <RefreshCw size={14} className="mr-1.5" />
-              批量变更结算周期{selectedIds.size > 0 ? ` (${selectedIds.size})` : ''}
-            </button>
-            <button
-              onClick={() => setChannelSelectOpen(true)}
-              className="border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-1.5 rounded text-sm transition-colors flex items-center cursor-pointer"
-            >
-              <UploadCloud size={14} className="mr-1.5" />
-              导入三方商户信息
-            </button>
-            <button
-              onClick={() => setClearImportOpen(true)}
-              className="border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-1.5 rounded text-sm transition-colors flex items-center cursor-pointer"
-            >
-              <UploadCloud size={14} className="mr-1.5" />
-              导入清除商户数据
-            </button>
-            <button
-              onClick={() => {}}
-              className="border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-1.5 rounded text-sm transition-colors flex items-center"
-            >
-              <Download size={14} className="mr-1.5" />
-              导出数据
-            </button>
+            {/* 批量变更结算周期：icon + tooltip */}
+            <div className="group relative inline-flex">
+              <button
+                onClick={() => {
+                  // 勾选仅对当前页有效：只取当前页中已勾选的商户
+                  const selected = paginatedData.filter((m) => selectedIds.has(m.id));
+                  if (selected.length === 0) {
+                    showToast('请先勾选要批量变更的商户', 'error');
+                    return;
+                  }
+                  // 批量变更要求所选商户「所属通道」一致
+                  const channelSet = new Set(selected.map((m) => m.channel));
+                  if (channelSet.size > 1) {
+                    showToast('所选商户的所属通道不一致，请选择所属通道一致的商户', 'error');
+                    return;
+                  }
+                  // 国通通道需逐户进行人脸识别，不支持批量变更
+                  if (channelSet.has('国通')) {
+                    showToast('国通通道需逐户进行人脸识别，不支持批量变更结算周期，请逐个变更', 'error');
+                    return;
+                  }
+                  // 批量变更要求所选商户「当前结算方式」一致
+                  const typeSet = new Set(selected.map((m) => (m.settlementType as string) || 'T1'));
+                  if (typeSet.size > 1) {
+                    showToast('所选商户的当前结算周期不一致，请选择当前结算周期一致的商户', 'error');
+                    return;
+                  }
+                  setBatchSettleModal(selected);
+                }}
+                disabled={selectedIds.size === 0}
+                className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white/0 text-slate-700 transition-all duration-150 hover:bg-slate-500/10 active:bg-slate-500/15 active:scale-[0.96] focus:outline-none focus:ring-2 focus:ring-slate-300 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                aria-label="批量变更结算周期"
+              >
+                <BatchSettleIcon size={18} />
+                {selectedIds.size > 0 && (
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-500 px-1 text-[10px] font-bold text-white shadow-sm">
+                    {selectedIds.size > 99 ? '99+' : selectedIds.size}
+                  </span>
+                )}
+              </button>
+              <span className="absolute top-full left-1/2 mt-2 -translate-x-1/2 px-2 py-1 rounded bg-gray-800 text-white text-xs whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
+                批量变更结算周期
+              </span>
+            </div>
+
+            {/* 导入三方商户信息：icon + tooltip */}
+            <div className="group relative inline-flex">
+              <button
+                onClick={() => setChannelSelectOpen(true)}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white/0 text-slate-700 transition-all duration-150 hover:bg-slate-500/10 active:bg-slate-500/15 active:scale-[0.96] focus:outline-none focus:ring-2 focus:ring-slate-300 cursor-pointer"
+                aria-label="导入三方商户信息"
+              >
+                <ImportThirdIcon size={18} />
+              </button>
+              <span className="absolute top-full left-1/2 mt-2 -translate-x-1/2 px-2 py-1 rounded bg-gray-800 text-white text-xs whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
+                导入三方商户信息
+              </span>
+            </div>
+
+            {/* 导入清除商户数据：icon + tooltip */}
+            <div className="group relative inline-flex">
+              <button
+                onClick={() => setClearImportOpen(true)}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white/0 text-slate-700 transition-all duration-150 hover:bg-slate-500/10 active:bg-slate-500/15 active:scale-[0.96] focus:outline-none focus:ring-2 focus:ring-slate-300 cursor-pointer"
+                aria-label="导入清除商户数据"
+              >
+                <BatchDeleteIcon size={18} />
+              </button>
+              <span className="absolute top-full left-1/2 mt-2 -translate-x-1/2 px-2 py-1 rounded bg-gray-800 text-white text-xs whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
+                导入清除商户数据
+              </span>
+            </div>
+
+            {/* 导出数据：icon + tooltip */}
+            <div className="group relative inline-flex">
+              <button
+                onClick={() => {}}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white/0 text-slate-700 transition-all duration-150 hover:bg-slate-500/10 active:bg-slate-500/15 active:scale-[0.96] focus:outline-none focus:ring-2 focus:ring-slate-300 cursor-pointer"
+                aria-label="导出数据"
+              >
+                <ExportXlsIcon size={18} />
+              </button>
+              <span className="absolute top-full left-1/2 mt-2 -translate-x-1/2 px-2 py-1 rounded bg-gray-800 text-white text-xs whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
+                导出数据
+              </span>
+            </div>
           </div>
         </div>
         <div className="overflow-x-auto min-h-[400px]">
@@ -1706,7 +1830,15 @@ export default function MerchantList() {
                                 
                                 {item.auditStatus.trim() === '未提交' && (
                                   <>
-                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left">清除商户</button>
+                                    <button
+                                      onClick={() => {
+                                        setClearTarget(item);
+                                        setOpenMenuId(null);
+                                      }}
+                                      className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left cursor-pointer"
+                                    >
+                                      清除商户
+                                    </button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">修改账号</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">登录密码重置</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
@@ -1714,7 +1846,15 @@ export default function MerchantList() {
                                 )}
                                 {item.auditStatus.trim() === '待预检' && (
                                   <>
-                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left">清除商户</button>
+                                    <button
+                                      onClick={() => {
+                                        setClearTarget(item);
+                                        setOpenMenuId(null);
+                                      }}
+                                      className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left cursor-pointer"
+                                    >
+                                      清除商户
+                                    </button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">修改账号</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">登录密码重置</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
@@ -1729,7 +1869,15 @@ export default function MerchantList() {
                                 )}
                                 {item.auditStatus.trim() === '预检驳回' && (
                                   <>
-                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left">清除商户</button>
+                                    <button
+                                      onClick={() => {
+                                        setClearTarget(item);
+                                        setOpenMenuId(null);
+                                      }}
+                                      className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left cursor-pointer"
+                                    >
+                                      清除商户
+                                    </button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">修改账号</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">登录密码重置</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
@@ -1759,7 +1907,15 @@ export default function MerchantList() {
                                   <>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">查看驳回原因</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">补充驳回原因</button>
-                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left">清除商户</button>
+                                    <button
+                                      onClick={() => {
+                                        setClearTarget(item);
+                                        setOpenMenuId(null);
+                                      }}
+                                      className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left cursor-pointer"
+                                    >
+                                      清除商户
+                                    </button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">修改账号</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">登录密码重置</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
@@ -1769,7 +1925,15 @@ export default function MerchantList() {
                                   <>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">查看拒绝原因</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">补充拒绝原因</button>
-                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left">清除商户</button>
+                                    <button
+                                      onClick={() => {
+                                        setClearTarget(item);
+                                        setOpenMenuId(null);
+                                      }}
+                                      className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left cursor-pointer"
+                                    >
+                                      清除商户
+                                    </button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">修改账号</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">登录密码重置</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
@@ -1781,7 +1945,15 @@ export default function MerchantList() {
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">签约状态查询</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left" onClick={() => { setModifyPhoneMerchant(item); setOpenMenuId(null); }}>修改签约手机号</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">查询修改状态</button>
-                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left">清除商户</button>
+                                    <button
+                                      onClick={() => {
+                                        setClearTarget(item);
+                                        setOpenMenuId(null);
+                                      }}
+                                      className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left cursor-pointer"
+                                    >
+                                      清除商户
+                                    </button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">修改账号</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">登录密码重置</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
@@ -1789,7 +1961,15 @@ export default function MerchantList() {
                                 )}
                                 {item.auditStatus.trim() === '审核通过' && (
                                   <>
-                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left border-b border-gray-100">清除商户</button>
+                                    <button
+                                      onClick={() => {
+                                        setClearTarget(item);
+                                        setOpenMenuId(null);
+                                      }}
+                                      className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left border-b border-gray-100 cursor-pointer"
+                                    >
+                                      清除商户
+                                    </button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left border-b border-gray-100">修改账号</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left border-b border-gray-100">登录密码重置</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left border-b border-gray-100">退款密码重置</button>
@@ -2066,6 +2246,16 @@ export default function MerchantList() {
           open={clearImportOpen}
           onClose={() => setClearImportOpen(false)}
           merchants={merchants}
+        />
+
+        {/* 清除商户弹窗（单个商户） */}
+        <ClearMerchantModal
+          open={!!clearTarget}
+          merchant={clearTarget}
+          onClose={() => setClearTarget(null)}
+          onSubmit={({ merchant, reasons, reasonText }) => {
+            alert(`已提交「${merchant.merchantName}」清除申请：${reasons.join('、')} | ${reasonText}`);
+          }}
         />
         {confirmModal && (
           <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[10002] p-4 backdrop-blur-sm animate-in fade-in duration-200">

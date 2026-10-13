@@ -168,7 +168,7 @@ export default function M3Select({
         <div
           ref={menuRef}
           style={{ position: 'fixed', top: coords.top, left: coords.left, width: coords.width }}
-          className="z-[1000] bg-white dark:bg-zinc-800 rounded-2xl border border-slate-200 dark:border-zinc-700 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-100 max-h-64 flex flex-col"
+          className="z-[1000] bg-white dark:bg-zinc-800 rounded-2xl border border-slate-200 dark:border-zinc-700 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-100 max-h-64 flex flex-col text-xs"
         >
           {showSearch && (
             <div className="p-2 border-b border-slate-100 dark:border-zinc-700/80 bg-slate-50/80 dark:bg-zinc-900/80 sticky top-0 z-10">
