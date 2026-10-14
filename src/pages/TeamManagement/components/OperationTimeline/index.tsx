@@ -15,6 +15,7 @@ const operationTypeOptions: { value: OperationType; label: string }[] = [
   { value: 'resign', label: '离职' },
   { value: 'freeze', label: '冻结' },
   { value: 'unfreeze', label: '解冻' },
+  { value: 'resetPwd', label: '重置密码' },
 ];
 
 export { TimelineLogEntry };
@@ -75,6 +76,7 @@ const OperationTimeline: React.FC<OperationTimelineProps> = ({
         resign: '离职',
         freeze: '冻结',
         unfreeze: '解冻',
+        resetPwd: '重置密码',
       };
       const headers = ['操作时间', '操作类型', '操作人', '操作摘要'];
       const rows = filteredLogs.map((l) => [

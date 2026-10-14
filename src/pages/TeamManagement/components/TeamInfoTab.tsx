@@ -5,6 +5,14 @@ import { Organization } from '../../../store/useOrgStore';
 
 const Card: any = AntdCard;
 
+/**
+ * 角色判断：登录时写入的是系统内置角色的**中文名称**（见 useLoginViewModel /
+ * useRoleUserStore），此处按真实角色名匹配，同时兼容历史英文写法。
+ */
+const isAdminRole = (role: string) => role === '超级管理员' || role === 'admin';
+const canManageRole = (role: string) =>
+  isAdminRole(role) || role === '运营中心' || role === '运营专员' || role === 'operations';
+
 interface TeamInfoTabProps {
   organization: Organization | null;
   userRole: string;
@@ -135,12 +143,12 @@ const TeamInfoTab: React.FC<TeamInfoTabProps> = ({
 
       <Card size="small" title="操作">
         <Space>
-          {(userRole === 'admin' || userRole === 'operations') && (
+          {canManageRole(userRole) && (
             <Button icon={<EditOutlined />} onClick={onEdit}>
               编辑
             </Button>
           )}
-          {userRole === 'admin' && (
+          {isAdminRole(userRole) && (
             <Button
               icon={
                 organization.accountStatus === '冻结' ? (
@@ -154,7 +162,7 @@ const TeamInfoTab: React.FC<TeamInfoTabProps> = ({
               {organization.accountStatus === '冻结' ? '恢复' : '关停'}
             </Button>
           )}
-          {userRole === 'admin' && (
+          {isAdminRole(userRole) && (
             <Button icon={<KeyOutlined />} onClick={onResetPassword}>
               重置密码
             </Button>

@@ -7,6 +7,7 @@ import {
   UserDeleteOutlined,
   LockOutlined,
   UnlockOutlined,
+  KeyOutlined,
   UpOutlined,
   DownOutlined,
 } from '@ant-design/icons';
@@ -59,6 +60,13 @@ const typeConfig: Record<
     bg: '#e6fffb',
     border: '#87e8de',
     Icon: UnlockOutlined,
+  },
+  resetPwd: {
+    label: '重置密码',
+    color: '#531dab',
+    bg: '#f9f0ff',
+    border: '#d3adf7',
+    Icon: KeyOutlined,
   },
 };
 

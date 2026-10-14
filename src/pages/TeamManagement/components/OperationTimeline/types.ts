@@ -4,7 +4,8 @@ export type OperationType =
   | 'transfer'
   | 'resign'
   | 'freeze'
-  | 'unfreeze';
+  | 'unfreeze'
+  | 'resetPwd';
 
 export interface TimelineLogEntry {
   id: string;

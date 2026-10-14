@@ -1,12 +1,17 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X, FileDown, UploadCloud, CheckCircle2, Check, Loader2, Unlink, Coins, XCircle, ChevronDown, ChevronUp, Download } from 'lucide-react';
+import { X, FileDown, UploadCloud, CheckCircle2, Check, Loader2, XCircle, ChevronDown, ChevronUp, Download } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import type { Merchant } from '../../pages/Merchant/MerchantList';
 import { useInventoryStore } from '../../store/useInventoryStore';
-import { useDeviceDepositStore } from '../../store/useDeviceDepositStore';
 import type { BindRecordItem } from '../../store/useInventoryStore';
-import type { DeviceDepositRecordItem, DeviceTypeOption } from '../../types/deviceDeposit';
+import {
+  getMerchantDevices,
+  splitDeviceSns,
+  buildUnbindRecords,
+  type MerchantDevice,
+} from '../../utils/merchantDevices';
+import { useClearRecordsStore, nextClearRecordId, nowText, type ClearRecord } from '../../utils/clearRecords';
 
 interface Props {
   open: boolean;
@@ -32,15 +37,6 @@ const IMPORT_PHASES = [
 /** 清除原因可选项标签 */
 const REASON_TAGS = ['商户觉得贵', '商户无法参加银行活动', '商户不接受收取服务费', '其他'];
 
-/** 退款申请自动填充原因 */
-const REFUND_REASON = '清除商户需要退费，请尽快处理';
-
-/** 将单条设备 SN 字段拆分为多个设备（支持逗号/分号/空格分隔，每个设备一条记录） */
-function splitDeviceSns(raw?: string): string[] {
-  const parts = (raw || '').split(/[，,;；、\s]+/).map((s) => s.trim()).filter(Boolean);
-  return parts;
-}
-
 
 
 /** 当前操作人（按项目约定署名） */
@@ -61,7 +57,7 @@ const IMPORT_COLUMNS: (keyof ImportRow)[] = ['商户名称', '码牌ID', '设备
 /** 下载标准导入模版 */
 function downloadTemplate() {
   const headers = ['商户名称', '码牌ID', '设备SN', '法人姓名', '所属业务员', '聚合商户号'];
-  const example = [['示例商户名称', 'MP000001', 'SN000001', '张三', '李四', '8392017564839201']];
+  const example = [['示例商户名称', 'MP000001', 'SN000001,SN000002,SN000003', '张三', '李四', '8392017564839201']];
   const ws = XLSX.utils.aoa_to_sheet([headers, ...example]);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, '清除商户数据模版');
@@ -169,9 +165,12 @@ function parseImportRows(rawData: any[][]): ImportRow[] {
   return rows;
 }
 
+/**
+ * 行种子：仅保留「已申请过清除」的演示种子。
+ * 设备与服务费状态一律读取商户真实数据（见 getMerchantDevices / merchant.serviceFeeReturned），
+ * 以保证导入清除弹窗与商户列表清除弹窗两个入口口径一致。
+ */
 type RowSeed = {
-  hasDevice: boolean;
-  serviceFeeReturned: boolean;
   alreadyApplied: boolean;
   appliedTime?: string;
   appliedOperator?: string;
@@ -201,16 +200,15 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants 
 
   const [rowStates, setRowStates] = useState<Record<number, RowState>>({});
   const [toast, setToast] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
-  const [unbinding, setUnbinding] = useState(false);
-  const [refunding, setRefunding] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [reasonRulesExpanded, setReasonRulesExpanded] = useState(true);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // 联动：一键解绑设备 → 设备绑定与解绑记录；一键申请退费 → 押金退费审核
+  // 联动：申请清除时自动解绑设备 → 设备绑定与解绑记录；清除申请 → 清除商户记录页
+  // 均为纯内存写入，不做持久化：刷新后回归初始状态
   const { addBindRecords } = useInventoryStore();
-  const { addRefundRecords } = useDeviceDepositStore();
+  const appendClearRecords = useClearRecordsStore((s) => s.appendClearRecords);
 
   /** 重置所有状态 */
   function resetState() {
@@ -222,7 +220,6 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants 
     setImportRows([]);
     setRowStates({});
     setDragActive(false);
-    setRefunding(false);
     setSubmitting(false);
   }
 
@@ -236,12 +233,26 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants 
     setTimeout(() => setToast(null), 3000);
   }
 
-  /** 发起清除：loading 3 秒后进入下一步并提示已提交 */
+  /** 发起清除：loading 3 秒后自动解绑设备、写入清除申请，并进入下一步 */
   function handleSubmitClear() {
+    if (submitting) return;
     setSubmitting(true);
     window.setTimeout(() => {
+      // 自动解绑：一个商户有多台设备就逐台解绑，每台写一条解绑记录
+      const unbindRecords = buildAutoUnbindRecords(submittedClearItems);
+      if (unbindRecords.length) addBindRecords(unbindRecords);
+
+      // 清除申请写入「清除商户记录」页（纯内存，刷新后回归初始）
+      const clearRecords = buildClearRecords(submittedClearItems);
+      if (clearRecords.length) appendClearRecords(clearRecords);
+
       setSubmitting(false);
-      showToast('已提交申请', 'success');
+      showToast(
+        unbindRecords.length
+          ? `已提交清除申请，并自动解绑 ${unbindRecords.length} 台设备`
+          : '已提交申请',
+        'success',
+      );
       setCurrentStep((s) => s + 1);
     }, 3000);
   }
@@ -252,7 +263,8 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants 
     const sample = merchants.slice(0, 24).map((m) => ({
       商户名称: m.merchantName || '',
       码牌ID: m.qrCodeId || `MP${m.id.padStart(6, '0')}`,
-      设备SN: m.deviceInfo || `SN${m.id.padStart(6, '0')}`,
+      // 设备SN 支持填写多个（逗号分隔），代表该商户绑定了多台设备
+      设备SN: getMerchantDevices(m).map((d) => d.sn).join(',') || `SN${m.id.padStart(6, '0')}`,
       法人姓名: m.legalPerson || '',
       所属业务员: m.salesPerson || '',
       聚合商户号: m.aggregatedMerchantId || '',
@@ -359,35 +371,25 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [importing]);
 
-  /** 为每条导入记录匹配商户并生成演示用种子状态 */
+  /** 为每条导入记录匹配商户，并读取商户真实数据（设备 / 服务费） */
   const matched = useMemo(() => {
     return importRows.map((row, idx) => {
       const merchant =
         merchants.find((m) => m.aggregatedMerchantId && m.aggregatedMerchantId === row.聚合商户号) ||
         merchants.find((m) => m.merchantName && m.merchantName === row.商户名称);
 
-      // 确定性演示种子：用索引均匀覆盖五类场景
-      const mod = idx % 6;
-      let seed: RowSeed;
-      if (mod === 5) {
-        seed = {
-          hasDevice: false,
-          serviceFeeReturned: true,
-          alreadyApplied: true,
-          appliedTime: '2026-09-01 10:23:45',
-          appliedOperator: OPERATOR,
-        };
-      } else if (mod === 1) {
-        seed = { hasDevice: true, serviceFeeReturned: false, alreadyApplied: false };
-      } else if (mod === 2) {
-        seed = { hasDevice: true, serviceFeeReturned: true, alreadyApplied: false };
-      } else if (mod === 3) {
-        seed = { hasDevice: false, serviceFeeReturned: false, alreadyApplied: false };
-      } else {
-        seed = { hasDevice: false, serviceFeeReturned: true, alreadyApplied: false };
-      }
+      // 设备与服务费一律取商户真实数据，避免两个清除入口结论不一致
+      const devices = getMerchantDevices(merchant);
+      const hasDevice = devices.length > 0;
+      const serviceFeeReturned = merchant ? merchant.serviceFeeReturned !== false : true;
 
-      return { idx, row, merchant, seed };
+      // 「已申请过清除」保留确定性演示种子：每 6 条取 1 条，用于演示已清除卡片
+      const alreadyApplied = idx % 6 === 5;
+      const seed: RowSeed = alreadyApplied
+        ? { alreadyApplied: true, appliedTime: '2026-09-01 10:23:45', appliedOperator: OPERATOR }
+        : { alreadyApplied: false };
+
+      return { idx, row, merchant, devices, hasDevice, serviceFeeReturned, seed };
     });
   }, [importRows, merchants]);
 
@@ -396,89 +398,46 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants 
    * - 未解绑/未退费则分别进入 unbind/refund
    * - 障碍全部清除后仍留在原组，直到用户发起清除
    */
-  function computeCategory(item: { idx: number; seed: RowSeed }, st?: RowState) {
-    const s = st || rowStates[item.idx] || EMPTY_ROW_STATE;
+  function computeCategory(item: { seed: RowSeed; serviceFeeReturned: boolean }) {
+    // 设备不再是障碍（申请清除时自动解绑），唯一剩余障碍是服务费未返还
     if (item.seed.alreadyApplied) return 'already' as const;
-    if (item.seed.hasDevice && !s.unbindDone) return 'unbind' as const;
-    if (item.seed.hasDevice && s.unbindDone && !item.seed.serviceFeeReturned && !s.refundDone) return 'refund' as const;
-    if (item.seed.hasDevice && s.unbindDone) return 'unbind' as const;
-    if (!item.seed.serviceFeeReturned && !s.refundDone) return 'refund' as const;
-    if (!item.seed.serviceFeeReturned && s.refundDone && !item.seed.hasDevice) return 'refund' as const;
+    if (!item.serviceFeeReturned) return 'refund' as const;
     return 'clearable' as const;
   }
 
   const grouped = useMemo(() => {
-    const g = { clearable: [] as typeof matched, unbind: [] as typeof matched, refund: [] as typeof matched, already: [] as typeof matched };
+    const g = { clearable: [] as typeof matched, refund: [] as typeof matched, already: [] as typeof matched };
     matched.forEach((item) => {
       // 未检测到的商户（系统中不存在）不参与清除分类，仅在「未检测到的商户」模块展示
       if (!item.merchant) return;
-      const cat = computeCategory(item);
-      g[cat].push(item);
+      g[computeCategory(item)].push(item);
     });
     return g;
-  }, [matched, rowStates]);
+  }, [matched]);
 
   /** 未检测到的商户：上传表格中未匹配到系统商户的记录（仅展示上传数据） */
   const unmatchedItems = useMemo(() => {
     return matched.filter((item) => !item.merchant);
   }, [matched]);
 
-  /** 第三步（处理不符合条件商户）需要展示的商户：未解绑设备或未退费
-   *  排序按初始状态确定：仅未解绑 → 设备未解绑且未退费 → 仅未退费，后续操作不改变顺序 */
+  /** 未退费商户：卡住清除的唯一障碍，需自行前往押金退款审核页面申请退费后重新导入 */
   const step3Items = useMemo(() => {
-    const items = matched.filter((item) => item.merchant && (item.seed.hasDevice || !item.seed.serviceFeeReturned));
-    return items.sort((a, b) => {
-      const aNeedsUnbind = a.seed.hasDevice;
-      const aNeedsRefund = !a.seed.serviceFeeReturned;
-      const bNeedsUnbind = b.seed.hasDevice;
-      const bNeedsRefund = !b.seed.serviceFeeReturned;
-      const order = (u: boolean, r: boolean) => {
-        if (u && !r) return 0;      // 仅未解绑
-        if (u && r) return 1;       // 设备未解绑且未退费
-        if (!u && r) return 2;      // 仅未退费
-        return 3;
-      };
-      return order(aNeedsUnbind, aNeedsRefund) - order(bNeedsUnbind, bNeedsRefund);
-    });
-  }, [matched]);
+    return grouped.refund;
+  }, [grouped.refund]);
 
-  /** 本次提交申请清除的商户：障碍已清除且清除原因填写完整 */
+  /** 本次提交申请清除的商户：服务费已返还且清除原因填写完整
+   *  注意：清除原因校验（≥1 个标签 + 说明 ≥5 字）保持原样不动 */
   const submittedClearItems = useMemo(() => {
-    const all = [...grouped.clearable, ...grouped.unbind, ...grouped.refund];
-    return all.filter((item) => {
+    return grouped.clearable.filter((item) => {
       const st = rowStates[item.idx] || EMPTY_ROW_STATE;
       const textValid = (st.reasonText || '').replace(/\s/g, '').length >= 5;
-      const obstacleCleared =
-        (!item.seed.hasDevice || st.unbindDone) && (item.seed.serviceFeeReturned || st.refundDone);
+      const obstacleCleared = item.serviceFeeReturned;
       return st.reasons.length >= 1 && textValid && obstacleCleared;
     });
-  }, [grouped, rowStates]);
+  }, [grouped.clearable, rowStates]);
 
   /** 所有障碍已清除且已填完整清除原因的商户数量 */
   const clearReadyCount = submittedClearItems.length;
-
-  /** 第二步：尚未解绑的商户数量 */
-  const unbindPendingCount = useMemo(() => {
-    return grouped.unbind.filter((item) => !(rowStates[item.idx]?.unbindDone)).length;
-  }, [grouped.unbind, rowStates]);
-
-  /** 第二步：尚未申请退费的商户数量 */
-  const refundPendingCount = useMemo(() => {
-    return grouped.refund.filter((item) => !(rowStates[item.idx]?.refundDone)).length;
-  }, [grouped.refund, rowStates]);
-
-  /** 第三步：尚未解绑 / 未退费的商户数量 */
-  const step3UnbindPendingCount = useMemo(() => {
-    return step3Items.filter((item) => item.seed.hasDevice && !rowStates[item.idx]?.unbindDone).length;
-  }, [step3Items, rowStates]);
-  const step3RefundPendingCount = useMemo(() => {
-    return step3Items.filter((item) => !item.seed.serviceFeeReturned && !rowStates[item.idx]?.refundDone).length;
-  }, [step3Items, rowStates]);
-
-  /** 第四步：完成页统计 */
-  const importedCount = matched.length;
-  const clearAppliedCount = grouped.clearable.length;
-  const refundAppliedCount = grouped.refund.filter((item) => rowStates[item.idx]?.refundDone).length;
 
   function toggleReason(idx: number, tag: string) {
     setRowStates((prev) => {
@@ -497,131 +456,57 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants 
     });
   }
 
-  function handleUnbindAll(items: ClearTableItem[]) {
-    if (unbinding) return;
-    setUnbinding(true);
-    setTimeout(() => {
-      // 仅对本次尚未解绑的商户写入解绑记录（每个设备一条）
-      const newBinds: Omit<BindRecordItem, 'id' | 'actionTime'>[] = [];
-      items.forEach((item) => {
-        if (rowStates[item.idx]?.unbindDone) return;
-        const sns = splitDeviceSns(item.row.设备SN || item.merchant?.deviceInfo);
-        const list = sns.length ? sns : ['—'];
-        list.forEach((sn) => {
-          newBinds.push({
-            category: '设备',
-            deviceSn: sn,
-            hardwareName: item.merchant?.deviceTypes?.[0] || '碰一下',
-            merchantName: item.row.商户名称 || '—',
-            merchantNo: item.row.聚合商户号 || '—',
-            actionType: '解绑',
-            operator: OPERATOR,
-            remark: '商户清除申请，设备解绑',
-          });
-        });
-      });
-      if (newBinds.length) addBindRecords(newBinds);
-
-      setRowStates((prev) => {
-        const next = { ...prev };
-        items.forEach((item) => {
-          const cur = next[item.idx] || { reasons: [], reasonText: '', unbindDone: false, refundDone: false };
-          if (!cur.unbindDone) {
-            next[item.idx] = { ...cur, unbindDone: true };
-          }
-        });
-        return next;
-      });
-      setUnbinding(false);
-      showToast('已解绑成功', 'success');
-    }, 3000);
-  }
-
-  function handleRefundAll(items: ClearTableItem[]) {
-    if (refunding) return;
-    setRefunding(true);
-    setTimeout(() => {
-      const now = new Date().toLocaleString();
-      // 仅对本次尚未申请退费的商户写入退费审核记录（每个设备一条，退费原因统一为需要清除商户）
-      const newRefunds: Omit<DeviceDepositRecordItem, 'id'>[] = [];
-      items.forEach((item) => {
-        if (rowStates[item.idx]?.refundDone) return;
-        const sns = splitDeviceSns(item.row.设备SN || item.merchant?.deviceInfo);
-        const list = sns.length ? sns : ['—'];
-        list.forEach((sn) => {
-          newRefunds.push({
-            duoxinbaoAccount: `DXB-${item.row.聚合商户号 || item.idx}`,
-            duoxinbaoNickname: item.row.商户名称 || '—',
-            deviceSn: sn,
-            deviceType: (item.merchant?.deviceTypes?.[0] as DeviceTypeOption) || '碰一下',
-            payChannel: '易生通道',
-            thirdPartyOrderNo: `YS-CLEAR-${Date.now()}-${item.idx}`,
-            merchantOrderNo: `MO-CLEAR-${item.idx}`,
-            merchantNo: item.row.聚合商户号 || '—',
-            merchantName: item.row.商户名称 || '—',
-            merchantPhone: '',
-            payMethod: '微信',
-            payTime: now,
-            payAmount: 199,
-            payStatus: '支付成功',
-            salesmanAccount: '—',
-            salesmanName: item.row.所属业务员 || '—',
-            teamName: '—',
-            branchOffice: '—',
-            opsCenter: '—',
-            policyName: '—',
-            auditStatus: '待审核',
-            refundStatus: '未退款',
-            refundReason: '需要清除商户',
-            refundMethod: '线上原路退款',
-            refundType: '平台退款',
-            isDeviceUnbound: true,
-            refundApplyTime: now,
-            refundApplicant: OPERATOR,
-            legalPersonName: item.row.法人姓名 || '—',
-          });
-        });
-      });
-      if (newRefunds.length) addRefundRecords(newRefunds);
-
-      setRowStates((prev) => {
-        const next = { ...prev };
-        items.forEach((item) => {
-          const cur = next[item.idx] || { reasons: [], reasonText: '', unbindDone: false, refundDone: false };
-          if (!cur.refundDone) {
-            next[item.idx] = { ...cur, refundDone: true, refundNote: REFUND_REASON };
-          }
-        });
-        return next;
-      });
-      setRefunding(false);
-      showToast('已申请，等待财务审核', 'success');
-    }, 3000);
-  }
-
-  /** 导出未能正常申请清除的商户（第 3 步）：未解绑/未退费/未填写清除原因 */
-  function handleExportFailed() {
-    const failed = step3Items.filter((item) => {
-      const st = rowStates[item.idx] || EMPTY_ROW_STATE;
-      const textValid = (st.reasonText || '').replace(/\s/g, '').length >= 5;
-      return !(item.seed.serviceFeeReturned && (!item.seed.hasDevice || st.unbindDone) && st.reasons.length >= 1 && textValid);
+  /** 提交清除时为每个商户的每台设备生成一条解绑记录 */
+function buildAutoUnbindRecords(items: typeof submittedClearItems) {
+    const records: Omit<BindRecordItem, 'id' | 'actionTime'>[] = [];
+    items.forEach((item) => {
+      // 优先用商户真实设备清单；未匹配到商户时回退上传表格的设备SN 字段
+      const devices = item.merchant
+        ? getMerchantDevices(item.merchant)
+        : splitDeviceSns(item.row.设备SN).map((sn) => ({ qrCodeId: '—', sn, type: '碰一下' }));
+      records.push(
+        ...buildUnbindRecords({
+          merchantName: item.row.商户名称 || '—',
+          merchantNo: item.row.聚合商户号 || item.merchant?.aggregatedMerchantId || '—',
+          devices,
+          operator: OPERATOR,
+          remark: '商户清除申请，设备解绑',
+        }),
+      );
     });
-    const rows = failed.map((item) => ({
-      商户名称: item.row.商户名称 || '',
-      聚合商户号: item.row.聚合商户号 || '',
-      所属通道: item.merchant?.channel || '',
-      码牌ID: item.seed.hasDevice ? item.row.码牌ID || item.merchant?.qrCodeId || '' : '',
-      设备SN: item.seed.hasDevice ? item.row.设备SN || item.merchant?.deviceInfo || '' : '',
-      退费情况: item.seed.serviceFeeReturned ? '是' : rowStates[item.idx]?.refundDone ? '已申请' : '否',
-      法人姓名: item.row.法人姓名 || '',
-      所属业务员: item.row.所属业务员 || '',
-      入网审核状态: item.merchant?.auditStatus || '',
-      三方商户号: item.merchant?.thirdPartyMerchantId || '',
+    return records;
+  }
+
+  /** 把本次提交的清除申请写入「清除商户记录」页（纯内存，刷新回归初始） */
+  function buildClearRecords(items: typeof submittedClearItems) {
+    const now = nowText();
+    return items.map<ClearRecord>((item) => ({
+      id: nextClearRecordId(),
+      merchantId: item.merchant?.id || `IMP-${item.idx}`,
+      createTime: now,
+      merchantName: item.row.商户名称 || item.merchant?.merchantName || '—',
+      operatingName: (item.merchant as (Merchant & { operatingName?: string }) | undefined)?.operatingName || '',
+      aggregatedMerchantId: item.row.聚合商户号 || item.merchant?.aggregatedMerchantId || '—',
+      auditStatus: '待审核',
+      merchantAuditStatus: item.merchant?.auditStatus || '—',
+      channel: item.merchant?.channel || '—',
+      merchantNature: item.merchant?.merchantNature || '—',
+      settlementType: item.merchant?.settlementType || '—',
+      thirdPartyMerchantId: item.merchant?.thirdPartyMerchantId || '—',
+      operator: OPERATOR,
+      operatorAccount: item.merchant?.salesPersonAccount || '—',
+      clearType: (rowStates[item.idx] || EMPTY_ROW_STATE).reasons.join('、') || '其他',
+      clearReason: (rowStates[item.idx] || EMPTY_ROW_STATE).reasonText.trim(),
+      source: '管理后台',
+      auditPerson: '',
+      auditTime: '',
+      clearTime: '—',
+      deviceBinding: item.hasDevice ? `已绑定（${item.devices.length} 台，申请清除时自动解绑）` : '未绑定',
+      serviceFeeRefund: '已退还',
+      serviceFeeRefundTime: '—',
+      orgStructure: item.merchant?.teamName || '—',
+      salesmanName: item.row.所属业务员 || item.merchant?.salesPerson || '—',
     }));
-    const ws = XLSX.utils.json_to_sheet(rows);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, '未能正常申请清除的商户');
-    XLSX.writeFile(wb, '未能正常申请清除的商户.xlsx');
   }
 
   /** 清除原因文本（标签 + 补充说明） */
@@ -631,23 +516,36 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants 
     return [tags, st.reasonText].filter(Boolean).join(' | ');
   }
 
+  /** 某条记录的全部设备（优先商户真实设备清单，其次上传表格的设备SN 字段） */
+  function devicesOf(item: { merchant?: Merchant; row: ImportRow }): MerchantDevice[] {
+    if (item.merchant) {
+      const list = getMerchantDevices(item.merchant);
+      if (list.length) return list;
+    }
+    return splitDeviceSns(item.row.设备SN).map((sn) => ({ qrCodeId: '—', sn, type: '碰一下' }));
+  }
+
   /** 导出未提交申请清除的商户（四个模块合并为多 Sheet） */
   function handleExportAll() {
     const submittedIdx = new Set(submittedClearItems.map((item) => item.idx));
     const clearableRows = grouped.clearable
       .filter((item) => !submittedIdx.has(item.idx))
-      .map((item) => ({
-        商户名称: item.row.商户名称 || '',
-        聚合商户号: item.row.聚合商户号 || '',
-        所属通道: item.merchant?.channel || '',
-        码牌ID: item.seed?.hasDevice ? item.row.码牌ID || item.merchant?.qrCodeId || '' : '',
-        设备SN: item.seed?.hasDevice ? item.row.设备SN || item.merchant?.deviceInfo || '' : '',
-        法人姓名: item.row.法人姓名 || '',
-        所属业务员: item.row.所属业务员 || '',
-        入网审核状态: item.merchant?.auditStatus || '',
-        三方商户号: item.merchant?.thirdPartyMerchantId || '',
-        选择清除原因: reasonTextOf(item),
-      }));
+      .map((item) => {
+        const devices = devicesOf(item);
+        return {
+          商户名称: item.row.商户名称 || '',
+          聚合商户号: item.row.聚合商户号 || '',
+          所属通道: item.merchant?.channel || '',
+          码牌ID: item.hasDevice ? item.row.码牌ID || item.merchant?.qrCodeId || '' : '',
+          设备SN: devices.map((d) => d.sn).join('、'),
+          设备数量: devices.length,
+          法人姓名: item.row.法人姓名 || '',
+          所属业务员: item.row.所属业务员 || '',
+          入网审核状态: item.merchant?.auditStatus || '',
+          三方商户号: item.merchant?.thirdPartyMerchantId || '',
+          选择清除原因: reasonTextOf(item),
+        };
+      });
 
     const alreadyRows = grouped.already.map((item) => ({
       商户名称: item.row.商户名称 || '',
@@ -661,25 +559,21 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants 
       申请人: item.seed?.appliedOperator || '',
     }));
 
-    // 与 Step3Table 一致：存在「障碍已清除」的行时才导出清除原因列
-    const showReasonColumn = step3Items.some((item) => {
-      const st = rowStates[item.idx] || EMPTY_ROW_STATE;
-      return item.seed.serviceFeeReturned && (!item.seed.hasDevice || st.unbindDone);
-    });
+    // 未退费商户：不给清除原因输入框，故不导出该列
     const step3Rows = step3Items.map((item) => {
-      const st = rowStates[item.idx];
+      const devices = devicesOf(item);
       return {
         商户名称: item.row.商户名称 || '',
         聚合商户号: item.row.聚合商户号 || '',
         所属通道: item.merchant?.channel || '',
-        码牌ID: item.seed.hasDevice ? item.row.码牌ID || item.merchant?.qrCodeId || '' : '',
-        设备SN: item.seed.hasDevice ? item.row.设备SN || item.merchant?.deviceInfo || '' : '',
-        退费情况: item.seed.serviceFeeReturned ? '是' : st?.refundDone ? '已申请' : '否',
+        码牌ID: item.hasDevice ? item.row.码牌ID || item.merchant?.qrCodeId || '' : '',
+        设备SN: devices.map((d) => d.sn).join('、'),
+        设备数量: devices.length,
+        退费情况: '待申请退费',
         法人姓名: item.row.法人姓名 || '',
         所属业务员: item.row.所属业务员 || '',
         入网审核状态: item.merchant?.auditStatus || '',
         三方商户号: item.merchant?.thirdPartyMerchantId || '',
-        ...(showReasonColumn ? { 选择清除原因: reasonTextOf(item) } : {}),
       };
     });
 
@@ -695,7 +589,7 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants 
     const sheets: { name: string; rows: Record<string, string>[] }[] = [
       { name: '符合清除条件', rows: clearableRows },
       { name: '已申请清除或已清除', rows: alreadyRows },
-      { name: '设备绑定中或未退费商户', rows: step3Rows },
+      { name: '未退费商户', rows: step3Rows },
       { name: '未检测到的商户', rows: unmatchedRows },
     ];
 
@@ -809,9 +703,9 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants 
                     {REASON_TAGS.join(' / ')}，如无匹配项请选择「其他」并在补充说明中详细描述。
                   </p>
                   <p>
-                    <span className="font-semibold text-slate-800 dark:text-zinc-200">前置条件：</span>
-                    设备需完成解绑、服务费需完成返还，两者均满足后才可填写清除原因并申请清除。
-                  </p>
+                                        <span className="font-semibold text-slate-800 dark:text-zinc-200">前置条件：</span>
+                                        设备无需手动解绑，申请清除时会自动解绑该商户名下全部设备；只需服务费已返还即可填写清除原因并申请清除。
+                                      </p>
                 </div>
               )}
             </div>
@@ -952,57 +846,18 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants 
                 )}
               </CategoryCard>
 
-              {/* 设备绑定中或未退费商户 */}
+              {/* 未退费商户 */}
               <CategoryCard
-                title="设备绑定中或未退费商户"
-                desc="需先完成设备解绑或退费申请，并填写清除原因后方可申请清除"
+                title="未退费商户"
+                desc="设备在申请清除时会自动解绑，无需手动操作；服务费未退还的商户，请自行前往「财务管理 → 押金退款审核」页面申请退费，完成后重新导入表格即可申请清除"
                 color="slate"
                 count={step3Items.length}
                 defaultExpanded={false}
-                action={
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => handleUnbindAll(step3Items)}
-                      disabled={step3UnbindPendingCount === 0 || unbinding}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 shadow-sm transition-colors hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-red-900/40 dark:bg-red-900/20 dark:text-red-300 dark:hover:bg-red-900/30"
-                    >
-                      {unbinding ? (
-                        <Loader2 size={13} className="animate-spin" />
-                      ) : (
-                        <Unlink size={13} />
-                      )}
-                      {unbinding
-                        ? '解绑中…'
-                        : `一键解绑设备 ${step3UnbindPendingCount > 0 ? `(${step3UnbindPendingCount} 户)` : ''}`}
-                    </button>
-                    <button
-                      onClick={() => handleRefundAll(step3Items)}
-                      disabled={step3RefundPendingCount === 0 || refunding}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-medium text-sky-700 shadow-sm transition-colors hover:bg-sky-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-sky-900/40 dark:bg-sky-900/20 dark:text-sky-300 dark:hover:bg-sky-900/30"
-                    >
-                      {refunding ? (
-                        <Loader2 size={13} className="animate-spin" />
-                      ) : (
-                        <Coins size={13} />
-                      )}
-                      {refunding
-                        ? '申请中…'
-                        : `一键申请退费 ${step3RefundPendingCount > 0 ? `(${step3RefundPendingCount} 户)` : ''}`}
-                    </button>
-                  </div>
-                }
               >
                 {step3Items.length === 0 ? (
                   <EmptyHint />
                 ) : (
-                  <Step3Table
-                    items={step3Items}
-                    rowStates={rowStates}
-                    emptyState={EMPTY_ROW_STATE}
-                    reasonTags={REASON_TAGS}
-                    onToggleReason={toggleReason}
-                    onSetReasonText={setReasonText}
-                  />
+                  <Step3Table items={step3Items} />
                 )}
               </CategoryCard>
 
@@ -1044,10 +899,6 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants 
               </div>
 
               <ResultSection title="已申请清除" items={submittedClearItems} />
-              <ResultSection
-                title="申请退费"
-                items={grouped.refund.filter((item) => rowStates[item.idx]?.refundDone)}
-              />
             </div>
           )}
         </div>
@@ -1121,7 +972,6 @@ function CategoryCard({
   color,
   count,
   children,
-  action,
   defaultExpanded = true,
 }: {
   title: string;
@@ -1129,7 +979,6 @@ function CategoryCard({
   color: 'emerald' | 'amber' | 'sky' | 'slate';
   count: number;
   children: React.ReactNode;
-  action?: React.ReactNode;
   defaultExpanded?: boolean;
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
@@ -1161,7 +1010,6 @@ function CategoryCard({
         </div>
         <div className="mt-0.5 flex items-center justify-between gap-2">
           <p className="text-sm text-slate-500">{desc}</p>
-          {expanded && action}
         </div>
       </div>
       {expanded && (
@@ -1177,8 +1025,33 @@ function EmptyHint() {
   return <div className="px-4 py-6 text-center text-xs text-slate-400">暂无可匹配的商户</div>;
 }
 
-/** 分类表格：同一情况下的商户共用一个表头；清除原因在「选择清除原因」列内填写 */
-type ClearTableItem = { idx: number; row: ImportRow; merchant?: Merchant; seed?: RowSeed };
+/** 分类表格行数据：devices / hasDevice / serviceFeeReturned 取自商户真实数据 */
+type ClearTableItem = {
+  idx: number;
+  row: ImportRow;
+  merchant?: Merchant;
+  seed?: RowSeed;
+  devices?: MerchantDevice[];
+  hasDevice?: boolean;
+  serviceFeeReturned?: boolean;
+};
+
+/** 设备列：多台设备竖向逐条列出，并标注台数 */
+function DeviceCell({ devices, emptyText }: { devices?: MerchantDevice[]; emptyText: string }) {
+  if (!devices || devices.length === 0) {
+    return <span className="text-slate-400">{emptyText}</span>;
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-[11px] font-medium text-slate-500">共 {devices.length} 台</span>
+      {devices.map((d, i) => (
+        <span key={`${d.sn}-${i}`} className="font-mono text-sm">
+          {d.sn}
+        </span>
+      ))}
+    </div>
+  );
+}
 
 /** 完成页结果区块：仅展示商户名称和聚合商户号 */
 function ResultSection({ title, items }: { title: string; items: ClearTableItem[] }) {
@@ -1258,31 +1131,9 @@ function ReasonEditor({
   );
 }
 
-/** 第三步统一表格：设备绑定中或未退费商户 */
-function Step3Table({
-  items,
-  rowStates,
-  emptyState,
-  reasonTags,
-  onToggleReason,
-  onSetReasonText,
-}: {
-  items: ClearTableItem[];
-  rowStates: Record<number, RowState>;
-  emptyState: RowState;
-  reasonTags: string[];
-  onToggleReason: (idx: number, tag: string) => void;
-  onSetReasonText: (idx: number, text: string) => void;
-}) {
+/** 未退费商户表格：纯状态清单，不提供清除原因填写（未退费本就不能提交清除申请） */
+function Step3Table({ items }: { items: ClearTableItem[] }) {
   const cell = 'px-3 py-2.5 text-sm align-top whitespace-nowrap';
-
-  function obstacleCleared(item: ClearTableItem) {
-    const st = rowStates[item.idx] || emptyState;
-    // 仅当服务费已返还（退费情况显示“是”）且设备已解绑时，才允许填写清除原因
-    return item.seed.serviceFeeReturned && (!item.seed.hasDevice || st.unbindDone);
-  }
-
-  const showReasonColumn = items.some(obstacleCleared);
 
   return (
     <div className="overflow-x-auto">
@@ -1299,74 +1150,38 @@ function Step3Table({
             <th className={`${cell} font-semibold`}>所属业务员</th>
             <th className={`${cell} font-semibold`}>入网审核状态</th>
             <th className={`${cell} font-semibold`}>三方商户号</th>
-            {showReasonColumn && (
-              <th className={`${cell} font-semibold min-w-[28rem]`}>选择清除原因</th>
-            )}
           </tr>
         </thead>
         <tbody>
           {items.map((item) => {
             const { row, merchant, idx } = item;
-            const st = rowStates[idx] || emptyState;
-            const cleared = obstacleCleared(item);
-            const textValid = (st.reasonText || '').replace(/\s/g, '').length >= 5;
             return (
               <tr key={idx} className="border-t border-slate-200 text-slate-700 dark:border-zinc-700 dark:text-zinc-300">
                 <td className={`${cell} font-medium`}>{row.商户名称 || '-'}</td>
                 <td className={`${cell} font-mono`}>{row.聚合商户号 || '-'}</td>
                 <td className={cell}>{merchant?.channel || '-'}</td>
-                <td className={cell}>{item.seed.hasDevice ? row.码牌ID || merchant?.qrCodeId || '-' : '-'}</td>
+                <td className={cell}>{item.hasDevice ? row.码牌ID || merchant?.qrCodeId || '-' : '-'}</td>
                 <td className={cell}>
-                  {item.seed.hasDevice ? (
-                    <div className="flex flex-col gap-0.5">
-                      <span>{row.设备SN || merchant?.deviceInfo || '-'}</span>
-                      {st.unbindDone && <span className="text-emerald-600">已解绑</span>}
-                    </div>
+                  {item.hasDevice ? (
+                    <DeviceCell devices={item.devices} emptyText="无设备" />
                   ) : (
-                    '-'
+                    <span className="text-slate-400">无设备</span>
                   )}
                 </td>
                 <td className={cell}>
-                  {item.seed.serviceFeeReturned ? (
-                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-300">是</span>
-                  ) : st.refundDone ? (
-                    <span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs text-sky-700 dark:bg-sky-900/20 dark:text-sky-300">已申请</span>
-                  ) : (
-                    <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs text-red-700 dark:bg-red-900/20 dark:text-red-300">否</span>
-                  )}
+                  <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs text-red-700 dark:bg-red-900/20 dark:text-red-300">
+                    待申请退费
+                  </span>
                 </td>
                 <td className={cell}>{row.法人姓名 || '-'}</td>
                 <td className={cell}>{row.所属业务员 || '-'}</td>
                 <td className={cell}>{merchant?.auditStatus || '-'}</td>
                 <td className={`${cell} font-mono`}>{merchant?.thirdPartyMerchantId || '-'}</td>
-                {showReasonColumn && (
-                  <td className="py-2.5 text-sm align-top min-w-[28rem]">
-                    {cleared ? (
-                      <>
-                        <ReasonEditor
-                          rowIdx={idx}
-                          rowState={st}
-                          reasonTags={reasonTags}
-                          onToggleReason={onToggleReason}
-                          onSetReasonText={onSetReasonText}
-                        />
-                        {st.reasons.length >= 1 && textValid && (
-                          <p className="mt-1 inline-flex items-center gap-1 text-[12px] text-emerald-600">
-                            <CheckCircle2 size={11} /> 清除原因已填写完整
-                          </p>
-                        )}
-                      </>
-                    ) : (
-                      <span className="text-slate-400">-</span>
-                    )}
-                  </td>
-                )}
               </tr>
             );
           })}
         </tbody>
       </table>
-
     </div>
   );
 }
@@ -1417,7 +1232,7 @@ function ClearTable({
   onSetReasonText,
 }: {
   items: ClearTableItem[];
-  variant: 'clear' | 'unbind' | 'refund' | 'already';
+  variant: 'clear' | 'already';
   rowStates: Record<number, RowState>;
   emptyState: RowState;
   reasonTags: string[];
@@ -1425,8 +1240,7 @@ function ClearTable({
   onSetReasonText: (idx: number, text: string) => void;
 }) {
   const cell = 'px-3 py-2.5 text-sm align-top whitespace-nowrap';
-  const showReasonColumn =
-    variant === 'clear' || (variant === 'unbind' && items.every((item) => (rowStates[item.idx] || emptyState).unbindDone));
+  const showReasonColumn = variant === 'clear';
 
   return (
     <div className="overflow-x-auto">
@@ -1487,16 +1301,17 @@ function ClearTable({
                     <td className={`${cell} font-medium`}>{row.商户名称 || '-'}</td>
                     <td className={`${cell} font-mono`}>{row.聚合商户号 || '-'}</td>
                     <td className={cell}>{merchant?.channel || '-'}</td>
-                    <td className={cell}>{(item.seed?.hasDevice ? row.码牌ID || merchant?.qrCodeId : '') || '-'}</td>
-                    <td className={cell}>{(item.seed?.hasDevice ? row.设备SN || merchant?.deviceInfo : '') || '-'}</td>
+                    <td className={cell}>{(item.hasDevice ? row.码牌ID || merchant?.qrCodeId : '') || '-'}</td>
+                    <td className={cell}>
+                      <DeviceCell devices={item.devices} emptyText="无设备" />
+                    </td>
                     <td className={cell}>{row.法人姓名 || '-'}</td>
                     <td className={cell}>{row.所属业务员 || '-'}</td>
                     <td className={cell}>{merchant?.auditStatus || '-'}</td>
                     <td className={`${cell} font-mono`}>{merchant?.thirdPartyMerchantId || '-'}</td>
                     {showReasonColumn && (
                       <td className="py-2.5 text-sm align-top min-w-[30rem]">
-                        {(variant === 'clear' ||
-                          (variant === 'unbind' && st.unbindDone)) && (
+                        {variant === 'clear' && (
                           <ReasonEditor
                             rowIdx={idx}
                             rowState={st}
@@ -1510,13 +1325,6 @@ function ClearTable({
                             <CheckCircle2 size={11} /> 清除原因已填写完整
                           </p>
                         )}
-                        {variant === 'unbind' && st.unbindDone && !item.seed.serviceFeeReturned && !st.refundDone && (
-                          <div className="inline-flex max-w-[16rem] items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[12px] text-amber-700 dark:border-amber-900/40 dark:bg-amber-900/20 dark:text-amber-300">
-                            <Coins size={12} />
-                            已解绑，但存在未退费，请前往下方「检测到未退费」模块申请退费
-                          </div>
-                        )}
-
                     </td>
                   )}
                   </>

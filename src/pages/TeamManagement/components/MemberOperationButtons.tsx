@@ -7,6 +7,7 @@ import {
   SwapOutlined,
   ProfileOutlined,
   UserDeleteOutlined,
+  KeyOutlined,
 } from '@ant-design/icons';
 import { TeamMember } from '../../../store/useOrgStore';
 
@@ -18,6 +19,8 @@ interface MemberOperationButtonsProps {
   onToggleFreeze: (member: TeamMember) => void;
   onTransfer: (member: TeamMember) => void;
   onResign: (member: TeamMember) => void;
+  /** 重置密码：点击后弹出二次确认弹窗（可自定义 / 随机生成） */
+  onResetPassword: (member: TeamMember) => void;
 }
 
 const MemberOperationButtons: React.FC<MemberOperationButtonsProps> = ({
@@ -28,9 +31,17 @@ const MemberOperationButtons: React.FC<MemberOperationButtonsProps> = ({
   onToggleFreeze,
   onTransfer,
   onResign,
+  onResetPassword,
 }) => {
-  const isAdmin = userRole === 'admin';
-  const canManage = isAdmin || userRole === 'operations';
+  /**
+   * 角色判断：登录时写入的是系统内置角色的**中文名称**（见 useLoginViewModel /
+   * useRoleUserStore），此处按真实角色名匹配，同时兼容历史英文写法。
+   * - 超级管理员：全部管理操作
+   * - 运营中心 / 运营专员：可管理成员
+   */
+  const isAdmin = userRole === '超级管理员' || userRole === 'admin';
+  const canManage =
+    isAdmin || userRole === '运营中心' || userRole === '运营专员' || userRole === 'operations';
 
   if (member.status === '离职') {
     return (
@@ -45,6 +56,17 @@ const MemberOperationButtons: React.FC<MemberOperationButtonsProps> = ({
       <Button type="link" size="small" icon={<ProfileOutlined />} onClick={() => onDetail(member)}>
         详情
       </Button>
+
+      {isAdmin && (
+        <Button
+          type="link"
+          size="small"
+          icon={<KeyOutlined />}
+          onClick={() => onResetPassword(member)}
+        >
+          重置密码
+        </Button>
+      )}
 
       {member.accountStatus === '冻结' ? (
         <>

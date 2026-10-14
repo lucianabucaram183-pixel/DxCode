@@ -55,7 +55,6 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
   const [forceApplyActive, setForceApplyActive] = useState<Record<string, boolean>>({});
 
   const channels = useMemo(() => [...new Set(merchants.map((m) => m.channel))], [merchants]);
-  const batchTargetOptions = useMemo(() => getBatchTargetOptions(channels), [channels]);
 
   // 所选商户的「当前结算方式」（应保持一致，由调用方保证）
   const currentTypes = useMemo(
@@ -63,6 +62,15 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
     [merchants],
   );
   const currentTypeDisplay = currentTypes.length === 1 ? currentTypes[0] : currentTypes.join(' / ');
+
+  // 可选目标周期：剔除「当前结算周期」（当前周期无需再变更），从选项中直接不展示
+  const batchTargetOptions = useMemo(
+    () => getBatchTargetOptions(channels, currentTypes.length === 1 ? currentTypes[0] : undefined),
+    [channels, currentTypes],
+  );
+
+  // 国通通道开通 D0 需逐户人脸识别，不支持批量申请
+  const isGuotongD0 = channels.includes('国通') && target === 'D0';
 
   // 不满足清单分页
   const [blockedPage, setBlockedPage] = useState(1);
@@ -141,6 +149,8 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
   const submitCount = eligible.length + forceApplyReady.length;
 
   const handleSubmitEligible = () => {
+    // 国通开通 D0 需逐户人脸识别，禁止批量提交
+    if (isGuotongD0) return;
     setSubmitting(true);
     const updated: Merchant[] = [];
     for (const m of eligible) {
@@ -221,6 +231,12 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
                     searchable={false}
                   />
                 </div>
+                {isGuotongD0 && (
+                  <p className="inline-flex items-start gap-1.5 text-xs leading-relaxed text-amber-600">
+                    <AlertCircle className="w-4 h-4 mt-px shrink-0" />
+                    国通通道的商户开通D0时需要进行人脸识别，无法批量申请，请使用单户变更结算周期功能
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -359,7 +375,7 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
           </p>
           <button
             onClick={handleSubmitEligible}
-            disabled={submitting || submitCount === 0}
+            disabled={submitting || submitCount === 0 || isGuotongD0}
             className="px-6 py-2 rounded-full bg-blue-500 hover:bg-blue-600 text-white text-sm font-semibold shadow-md shadow-blue-600/25 transition-all active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
           >
             {submitting ? '发送中…' : `确定 (${submitCount})`}

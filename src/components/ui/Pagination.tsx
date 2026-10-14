@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import M3Select from './M3Select';
 
 interface PaginationProps {
   totalItems: number;
@@ -7,6 +8,8 @@ interface PaginationProps {
   currentPage: number;
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
+  /** 每页条数可选项，默认 10/20/50/100 */
+  pageSizeOptions?: number[];
 }
 
 const Pagination: React.FC<PaginationProps> = ({
@@ -15,9 +18,15 @@ const Pagination: React.FC<PaginationProps> = ({
   currentPage,
   onPageChange,
   onPageSizeChange,
+  pageSizeOptions = [10, 20, 50, 100],
 }) => {
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   const [jumpPageInput, setJumpPageInput] = useState('');
+
+  const sizeOptions = useMemo(
+    () => (pageSizeOptions.includes(pageSize) ? pageSizeOptions : [pageSize, ...pageSizeOptions]),
+    [pageSizeOptions, pageSize]
+  );
 
   const getPageNumbers = (): (number | string)[] => {
     const pages: (number | string)[] = [];
@@ -56,9 +65,13 @@ const Pagination: React.FC<PaginationProps> = ({
     if (e.key === 'Enter') handleJumpPage();
   };
 
+  const arrowCls =
+    'w-8 h-8 flex items-center justify-center rounded-xl border transition-all duration-200 cursor-pointer ' +
+    'disabled:opacity-40 disabled:cursor-not-allowed';
+
   return (
-    <div className="px-5 py-3.5 flex flex-col sm:flex-row items-center justify-between border-t border-slate-100 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-800/30 gap-3 text-xs text-slate-600 dark:text-zinc-300">
-      <div className="flex items-center space-x-1.5 font-medium">
+    <div className="px-5 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600 dark:text-zinc-300">
+      <div className="flex items-center gap-1.5 font-semibold text-slate-500 dark:text-zinc-400">
         <span>
           {totalItems === 0
             ? '显示 0 条记录'
@@ -68,12 +81,12 @@ const Pagination: React.FC<PaginationProps> = ({
 
       <div className="flex items-center flex-wrap gap-3">
         {/* 页码选择器 */}
-        <div className="flex items-center space-x-1">
+        <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => onPageChange(currentPage - 1)}
             disabled={currentPage === 1}
-            className="w-7 h-7 border border-slate-200 dark:border-zinc-700 flex items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-700 text-slate-500 dark:text-zinc-400 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+            className={`${arrowCls} border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:border-primary-400 hover:text-primary-600 dark:hover:text-primary-400 shadow-2xs text-slate-500 dark:text-zinc-400`}
           >
             <ChevronLeft size={14} />
           </button>
@@ -88,10 +101,10 @@ const Pagination: React.FC<PaginationProps> = ({
                 key={page}
                 type="button"
                 onClick={() => onPageChange(page)}
-                className={`w-7 h-7 border flex items-center justify-center rounded-lg text-xs font-semibold cursor-pointer transition-all ${
+                className={`w-8 h-8 flex items-center justify-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer ${
                   page === currentPage
-                    ? 'border-primary-500 bg-primary-500 text-white shadow-xs'
-                    : 'border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                    ? 'bg-primary-600 text-white shadow-sm shadow-primary-600/25 ring-2 ring-primary-500/20'
+                    : 'bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 shadow-2xs hover:border-primary-400 hover:text-primary-600 dark:hover:text-primary-400'
                 }`}
               >
                 {page}
@@ -103,34 +116,30 @@ const Pagination: React.FC<PaginationProps> = ({
             type="button"
             onClick={() => onPageChange(currentPage + 1)}
             disabled={currentPage === totalPages}
-            className="w-7 h-7 border border-slate-200 dark:border-zinc-700 flex items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-700 text-slate-500 dark:text-zinc-400 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+            className={`${arrowCls} border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:border-primary-400 hover:text-primary-600 dark:hover:text-primary-400 shadow-2xs text-slate-500 dark:text-zinc-400`}
           >
             <ChevronRight size={14} />
           </button>
         </div>
 
-        {/* 每页条数选择框 */}
-        <div className="flex items-center">
-          <select
-            value={pageSize}
-            onChange={(e) => {
-              onPageSizeChange(Number(e.target.value));
+        {/* 每页条数选择（MD3 下拉） */}
+        <div className="w-[104px]">
+          <M3Select
+            value={String(pageSize)}
+            onChange={(v) => {
+              onPageSizeChange(Number(v));
               setJumpPageInput('');
             }}
-            className="border border-slate-200 dark:border-zinc-700 rounded-lg px-2.5 py-1 text-xs outline-none bg-white dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 font-semibold cursor-pointer focus:ring-2 focus:ring-primary-500"
-          >
-            <option value={10}>10 条/页</option>
-            <option value={20}>20 条/页</option>
-            <option value={50}>50 条/页</option>
-            <option value={100}>100 条/页</option>
-          </select>
+            options={sizeOptions.map((n) => ({ value: String(n), label: `${n} 条/页` }))}
+            searchable={false}
+          />
         </div>
 
         {/* 页码跳转 */}
-        <div className="flex items-center space-x-1.5 text-slate-500 dark:text-zinc-400">
+        <div className="flex items-center gap-1.5 text-slate-500 dark:text-zinc-400 font-medium">
           <span>跳至</span>
           <input
-            className="w-10 h-7 border border-slate-200 dark:border-zinc-700 rounded-lg text-center outline-none focus:ring-2 focus:ring-primary-500 bg-white dark:bg-zinc-800 text-slate-900 dark:text-white font-mono font-bold"
+            className="w-11 h-8 px-2 border border-slate-300 dark:border-zinc-700 rounded-xl text-center outline-none transition-all bg-white dark:bg-zinc-800 text-slate-900 dark:text-white font-mono font-bold shadow-2xs hover:border-primary-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
             value={jumpPageInput}
             placeholder={String(currentPage)}
             onChange={(e) => setJumpPageInput(e.target.value.replace(/\D/g, ''))}

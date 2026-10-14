@@ -79,6 +79,8 @@ export interface SalesmanReward {
   merchantName: string; // 商户名称
   merchantBizName: string; // 商户经营名称
   merchantNo: string; // 聚合商户号
+  merchantContact?: string; // 商户联系方式
+  merchantAddress?: string; // 商户地址
   salesmanName: string; // 业务员姓名
   salesmanAccount: string; // 业务员账号 (手机号)
   branchName: string; // 所属分公司
@@ -208,6 +210,8 @@ const initialRewards: SalesmanReward[] = [
     merchantName: '快乐柠檬加盟店',
     merchantBizName: '快乐柠檬（深圳南山店）',
     merchantNo: '3732832837238328',
+    merchantContact: '0755-88665512',
+    merchantAddress: '广东省深圳市南山区科技园南路 18 号 1 层 102 铺',
     salesmanName: '张伟',
     salesmanAccount: '13812345678',
     branchName: '华东分公司',
@@ -226,6 +230,8 @@ const initialRewards: SalesmanReward[] = [
     merchantName: '老北京炸酱面馆',
     merchantBizName: '老北京炸酱面（三里屯店）',
     merchantNo: '8092468135790246',
+    merchantContact: '010-64158899',
+    merchantAddress: '北京市朝阳区三里屯路 19 号院 1 号楼 1 层 101',
     salesmanName: '李娜',
     salesmanAccount: '13987654321',
     branchName: '华北分公司',
@@ -244,6 +250,8 @@ const initialRewards: SalesmanReward[] = [
     merchantName: '华联超市便利店',
     merchantBizName: '华联超市（中关村店）',
     merchantNo: '8093692581470369',
+    merchantContact: '010-88881234',
+    merchantAddress: '北京市海淀区中关村大街 27 号 1 层 B 座',
     salesmanName: '王强',
     salesmanAccount: '13711112222',
     branchName: '华北分公司',
@@ -262,6 +270,8 @@ const initialRewards: SalesmanReward[] = [
     merchantName: '红旗连锁便利店',
     merchantBizName: '红旗连锁（广州天河店）',
     merchantNo: '8091472583690147',
+    merchantContact: '020-38771234',
+    merchantAddress: '广东省广州市天河区天河路 208 号 1 层 105 铺',
     salesmanName: '李娜',
     salesmanAccount: '13987654321',
     branchName: '华南分公司',

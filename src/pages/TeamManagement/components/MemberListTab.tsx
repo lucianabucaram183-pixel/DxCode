@@ -3,8 +3,12 @@ import { Table, Tag, Input, Select, Space, Typography, Empty, Button } from 'ant
 import { SearchOutlined, ReloadOutlined } from '@ant-design/icons';
 import { TeamMember } from '../../../store/useOrgStore';
 import MemberOperationButtons from './MemberOperationButtons';
+import Pagination from '../../../components/ui/Pagination';
 
 const { Text } = Typography;
+
+/** 每页条数可选项 */
+const PAGE_SIZE_OPTIONS = [5, 10, 20, 50];
 
 interface MemberListTabProps {
   members: TeamMember[];
@@ -17,6 +21,7 @@ interface MemberListTabProps {
   onToggleFreeze: (member: TeamMember) => void;
   onTransfer: (member: TeamMember) => void;
   onResign: (member: TeamMember) => void;
+  onResetPassword: (member: TeamMember) => void;
 }
 
 const statusColorMap: Record<string, string> = { 在职: 'success', 离职: 'default' };
@@ -33,6 +38,7 @@ const MemberListTab: React.FC<MemberListTabProps> = ({
   onToggleFreeze,
   onTransfer,
   onResign,
+  onResetPassword,
 }) => {
   const [filters, setFilters] = useState({
     name: '',
@@ -41,6 +47,8 @@ const MemberListTab: React.FC<MemberListTabProps> = ({
     status: '',
     accountStatus: '',
   });
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(5);
 
   const scopedMembers = useMemo(() => {
     if (!selectedOrgName || !selectedOrgLevel) return [];
@@ -71,6 +79,19 @@ const MemberListTab: React.FC<MemberListTabProps> = ({
     });
   }, [scopedMembers, filters]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredMembers.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+
+  const pagedMembers = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filteredMembers.slice(start, start + pageSize);
+  }, [filteredMembers, safePage, pageSize]);
+
+  const updateFilter = (patch: Partial<typeof filters>) => {
+    setFilters((prev) => ({ ...prev, ...patch }));
+    setCurrentPage(1);
+  };
+
   const handleReset = () => {
     setFilters({
       name: '',
@@ -79,6 +100,7 @@ const MemberListTab: React.FC<MemberListTabProps> = ({
       status: '',
       accountStatus: '',
     });
+    setCurrentPage(1);
   };
 
   if (!selectedOrgName || !selectedOrgLevel) {
@@ -161,6 +183,7 @@ const MemberListTab: React.FC<MemberListTabProps> = ({
           onToggleFreeze={onToggleFreeze}
           onTransfer={onTransfer}
           onResign={onResign}
+          onResetPassword={onResetPassword}
         />
       ),
     },
@@ -178,7 +201,7 @@ const MemberListTab: React.FC<MemberListTabProps> = ({
               size="small"
               style={{ width: 120 }}
               value={filters.name}
-              onChange={(e) => setFilters((prev) => ({ ...prev, name: e.target.value }))}
+              onChange={(e) => updateFilter({ name: e.target.value })}
             />
           </Space>
           <Space>
@@ -189,7 +212,7 @@ const MemberListTab: React.FC<MemberListTabProps> = ({
               size="small"
               style={{ width: 130 }}
               value={filters.account}
-              onChange={(e) => setFilters((prev) => ({ ...prev, account: e.target.value }))}
+              onChange={(e) => updateFilter({ account: e.target.value })}
             />
           </Space>
           <Space>
@@ -200,7 +223,7 @@ const MemberListTab: React.FC<MemberListTabProps> = ({
               size="small"
               style={{ width: 120 }}
               value={filters.role}
-              onChange={(e) => setFilters((prev) => ({ ...prev, role: e.target.value }))}
+              onChange={(e) => updateFilter({ role: e.target.value })}
             />
           </Space>
           <Space>
@@ -212,7 +235,7 @@ const MemberListTab: React.FC<MemberListTabProps> = ({
               style={{ width: 100 }}
               value={filters.status || undefined}
               options={statusOptions}
-              onChange={(value) => setFilters((prev) => ({ ...prev, status: value || '' }))}
+              onChange={(value) => updateFilter({ status: value || '' })}
             />
           </Space>
           <Space>
@@ -224,7 +247,7 @@ const MemberListTab: React.FC<MemberListTabProps> = ({
               style={{ width: 100 }}
               value={filters.accountStatus || undefined}
               options={accountStatusOptions}
-              onChange={(value) => setFilters((prev) => ({ ...prev, accountStatus: value || '' }))}
+              onChange={(value) => updateFilter({ accountStatus: value || '' })}
             />
           </Space>
           <Button size="small" type="primary" icon={<SearchOutlined />}>
@@ -241,19 +264,28 @@ const MemberListTab: React.FC<MemberListTabProps> = ({
       </Text>
 
       <Table
-        dataSource={filteredMembers}
+        dataSource={pagedMembers}
         columns={columns}
         rowKey="id"
         size="small"
         scroll={{ x: 'max-content' }}
-        pagination={{
-          pageSize: 5,
-          showSizeChanger: true,
-          showTotal: (total) => `共 ${total} 条`,
-          size: 'small',
-        }}
+        pagination={false}
         locale={{ emptyText: '暂无团队成员数据' }}
       />
+
+      <div className="mt-3 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-800/30 shadow-2xs overflow-hidden">
+        <Pagination
+          totalItems={filteredMembers.length}
+          pageSize={pageSize}
+          currentPage={safePage}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setCurrentPage(1);
+          }}
+          pageSizeOptions={PAGE_SIZE_OPTIONS}
+        />
+      </div>
     </div>
   );
 };

@@ -67,7 +67,7 @@ export interface Merchant {
 
 export interface OperationLogEntry {
   id: string;
-  type: 'suspend' | 'restore' | 'transfer' | 'resign' | 'freeze' | 'unfreeze';
+  type: 'suspend' | 'restore' | 'transfer' | 'resign' | 'freeze' | 'unfreeze' | 'resetPwd';
   time: string;
   operator: string;
   summary: string;
@@ -111,28 +111,28 @@ const initialOrganizations: Organization[] = [
 ];
 
 const initialTeamMembers: TeamMember[] = [
-  { id: 'M001', name: '张总', account: 'zhangzong', phone: '138****0001', role: '集团总裁', orgId: 'ORG001', orgName: '多鑫集团', parentCompany: '—', parentCenter: '—', parentGroup: '多鑫集团', status: '在职', accountStatus: '正常', businessStatus: '活跃', joinTime: '2020-01-01' },
-  { id: 'M002', name: '王总监', account: 'wangzongjian', phone: '138****0002', role: '运营总监', orgId: 'ORG002', orgName: '华东运营中心', parentCompany: '—', parentCenter: '华东运营中心', parentGroup: '多鑫集团', status: '在职', accountStatus: '正常', businessStatus: '活跃', joinTime: '2020-03-15' },
-  { id: 'M003', name: '李总监', account: 'lizongjian', phone: '138****0003', role: '运营总监', orgId: 'ORG003', orgName: '华南运营中心', parentCompany: '—', parentCenter: '华南运营中心', parentGroup: '多鑫集团', status: '在职', accountStatus: '正常', businessStatus: '关停', joinTime: '2020-06-01', suspendReason: '风险管控', suspendTime: '2025-07-15 10:30:00', suspendRemark: '该运营中心存在交易异常，暂时关停业务进行排查' },
-  { id: 'M004', name: '赵经理', account: 'zhaojingli', phone: '138****0004', role: '分公司经理', orgId: 'ORG004', orgName: '上海分公司', parentCompany: '上海分公司', parentCenter: '华东运营中心', parentGroup: '多鑫集团', status: '在职', accountStatus: '正常', businessStatus: '活跃', joinTime: '2020-05-10' },
-  { id: 'M005', name: '刘经理', account: 'liujingli', phone: '138****0005', role: '分公司经理', orgId: 'ORG005', orgName: '北京分公司', parentCompany: '北京分公司', parentCenter: '华东运营中心', parentGroup: '多鑫集团', status: '在职', accountStatus: '冻结', businessStatus: '关停', joinTime: '2020-07-20' },
-  { id: 'M006', name: '陈经理', account: 'chenjingli', phone: '138****0006', role: '分公司经理', orgId: 'ORG006', orgName: '深圳分公司', parentCompany: '深圳分公司', parentCenter: '华南运营中心', parentGroup: '多鑫集团', status: '在职', accountStatus: '正常', businessStatus: '活跃', joinTime: '2020-08-15' },
-  { id: 'M007', name: '周经理', account: 'zhoujingli', phone: '138****0007', role: '分公司经理', orgId: 'ORG007', orgName: '杭州分公司', parentCompany: '杭州分公司', parentCenter: '华东运营中心', parentGroup: '多鑫集团', status: '离职', accountStatus: '冻结', businessStatus: '关停', joinTime: '2021-01-10' },
-  { id: 'M008', name: '陈刚', account: 'chengang', phone: '138****0008', role: '业务员', orgId: 'ORG008', orgName: '上海徐汇团队', parentCompany: '上海分公司', parentCenter: '华东运营中心', parentGroup: '多鑫集团', status: '在职', accountStatus: '正常', businessStatus: '活跃', joinTime: '2021-03-01' },
-  { id: 'M009', name: '李娜', account: 'lina', phone: '138****0009', role: '业务员', orgId: 'ORG009', orgName: '北京朝阳团队', parentCompany: '北京分公司', parentCenter: '华东运营中心', parentGroup: '多鑫集团', status: '在职', accountStatus: '正常', businessStatus: '活跃', joinTime: '2021-04-15' },
-  { id: 'M010', name: '王强', account: 'wangqiang', phone: '138****0010', role: '业务员', orgId: 'ORG010', orgName: '深圳南山团队', parentCompany: '深圳分公司', parentCenter: '华南运营中心', parentGroup: '多鑫集团', status: '在职', accountStatus: '正常', businessStatus: '关停', joinTime: '2021-05-20', suspendReason: '违规操作', suspendTime: '2025-06-20 14:00:00', suspendRemark: '多次违规操作商户进件流程' },
-  { id: 'M011', name: '赵敏', account: 'zhaomin', phone: '138****0011', role: '业务员', orgId: 'ORG011', orgName: '杭州西湖团队', parentCompany: '杭州分公司', parentCenter: '华东运营中心', parentGroup: '多鑫集团', status: '在职', accountStatus: '正常', businessStatus: '活跃', joinTime: '2021-06-10' },
-  { id: 'M012', name: '孙业务员', account: 'sunywy', phone: '138****0012', role: '业务员', orgId: 'ORG012', orgName: '上海浦东团队', parentCompany: '上海分公司', parentCenter: '华东运营中心', parentGroup: '多鑫集团', status: '离职', accountStatus: '冻结', businessStatus: '关停', joinTime: '2022-01-05' },
-  { id: 'M013', name: '陈总', account: 'chenzong', phone: '138****0013', role: '集团总裁', orgId: 'ORG013', orgName: '鼎盛集团', parentCompany: '—', parentCenter: '—', parentGroup: '鼎盛集团', status: '在职', accountStatus: '正常', businessStatus: '活跃', joinTime: '2020-02-15' },
-  { id: 'M014', name: '杨总监', account: 'yangzongjian', phone: '138****0014', role: '运营总监', orgId: 'ORG014', orgName: '华北运营中心', parentCompany: '—', parentCenter: '华北运营中心', parentGroup: '鼎盛集团', status: '在职', accountStatus: '正常', businessStatus: '活跃', joinTime: '2020-04-10' },
-  { id: 'M015', name: '何总监', account: 'hezongjian', phone: '138****0015', role: '运营总监', orgId: 'ORG015', orgName: '西南运营中心', parentCompany: '—', parentCenter: '西南运营中心', parentGroup: '鼎盛集团', status: '在职', accountStatus: '冻结', businessStatus: '关停', joinTime: '2020-05-20' },
-  { id: 'M016', name: '马经理', account: 'majingli', phone: '138****0016', role: '分公司经理', orgId: 'ORG016', orgName: '天津分公司', parentCompany: '天津分公司', parentCenter: '华北运营中心', parentGroup: '鼎盛集团', status: '在职', accountStatus: '正常', businessStatus: '活跃', joinTime: '2020-06-15' },
-  { id: 'M017', name: '黄经理', account: 'huangjingli', phone: '138****0017', role: '分公司经理', orgId: 'ORG017', orgName: '石家庄分公司', parentCompany: '石家庄分公司', parentCenter: '华北运营中心', parentGroup: '鼎盛集团', status: '在职', accountStatus: '正常', businessStatus: '关停', joinTime: '2020-07-01' },
-  { id: 'M018', name: '赵经理', account: 'zhaojingli2', phone: '138****0018', role: '分公司经理', orgId: 'ORG018', orgName: '成都分公司', parentCompany: '成都分公司', parentCenter: '西南运营中心', parentGroup: '鼎盛集团', status: '在职', accountStatus: '正常', businessStatus: '活跃', joinTime: '2020-08-20' },
-  { id: 'M019', name: '林总', account: 'linzong', phone: '138****0019', role: '集团总裁', orgId: 'ORG019', orgName: '汇通集团', parentCompany: '—', parentCenter: '—', parentGroup: '汇通集团', status: '在职', accountStatus: '正常', businessStatus: '活跃', joinTime: '2020-03-01' },
-  { id: 'M020', name: '刘总监', account: 'liuzongjian', phone: '138****0020', role: '运营总监', orgId: 'ORG020', orgName: '华中运营中心', parentCompany: '—', parentCenter: '华中运营中心', parentGroup: '汇通集团', status: '在职', accountStatus: '正常', businessStatus: '活跃', joinTime: '2020-05-10' },
-  { id: 'M021', name: '吴经理', account: 'wujingli', phone: '138****0021', role: '分公司经理', orgId: 'ORG021', orgName: '武汉分公司', parentCompany: '武汉分公司', parentCenter: '华中运营中心', parentGroup: '汇通集团', status: '在职', accountStatus: '正常', businessStatus: '活跃', joinTime: '2020-07-15' },
-  { id: 'M022', name: '邓经理', account: 'dengjingli', phone: '138****0022', role: '分公司经理', orgId: 'ORG022', orgName: '长沙分公司', parentCompany: '长沙分公司', parentCenter: '华中运营中心', parentGroup: '汇通集团', status: '离职', accountStatus: '冻结', businessStatus: '关停', joinTime: '2020-09-01' },
+  { id: 'M001', name: '张总', account: 'A13800138001', phone: '138****0001', role: '集团总裁', orgId: 'ORG001', orgName: '多鑫集团', parentCompany: '—', parentCenter: '—', parentGroup: '多鑫集团', status: '在职', accountStatus: '正常', businessStatus: '活跃', joinTime: '2020-01-01' },
+  { id: 'M002', name: '王总监', account: '13800138002', phone: '138****0002', role: '运营总监', orgId: 'ORG002', orgName: '华东运营中心', parentCompany: '—', parentCenter: '华东运营中心', parentGroup: '多鑫集团', status: '在职', accountStatus: '正常', businessStatus: '活跃', joinTime: '2020-03-15' },
+  { id: 'M003', name: '李总监', account: 'B13800138003', phone: '138****0003', role: '运营总监', orgId: 'ORG003', orgName: '华南运营中心', parentCompany: '—', parentCenter: '华南运营中心', parentGroup: '多鑫集团', status: '在职', accountStatus: '正常', businessStatus: '关停', joinTime: '2020-06-01', suspendReason: '风险管控', suspendTime: '2025-07-15 10:30:00', suspendRemark: '该运营中心存在交易异常，暂时关停业务进行排查' },
+  { id: 'M004', name: '赵经理', account: '13800138004', phone: '138****0004', role: '分公司经理', orgId: 'ORG004', orgName: '上海分公司', parentCompany: '上海分公司', parentCenter: '华东运营中心', parentGroup: '多鑫集团', status: '在职', accountStatus: '正常', businessStatus: '活跃', joinTime: '2020-05-10' },
+  { id: 'M005', name: '刘经理', account: 'C13800138005', phone: '138****0005', role: '分公司经理', orgId: 'ORG005', orgName: '北京分公司', parentCompany: '北京分公司', parentCenter: '华东运营中心', parentGroup: '多鑫集团', status: '在职', accountStatus: '冻结', businessStatus: '关停', joinTime: '2020-07-20' },
+  { id: 'M006', name: '陈经理', account: '13800138006', phone: '138****0006', role: '分公司经理', orgId: 'ORG006', orgName: '深圳分公司', parentCompany: '深圳分公司', parentCenter: '华南运营中心', parentGroup: '多鑫集团', status: '在职', accountStatus: '正常', businessStatus: '活跃', joinTime: '2020-08-15' },
+  { id: 'M007', name: '周经理', account: 'D13800138007', phone: '138****0007', role: '分公司经理', orgId: 'ORG007', orgName: '杭州分公司', parentCompany: '杭州分公司', parentCenter: '华东运营中心', parentGroup: '多鑫集团', status: '离职', accountStatus: '冻结', businessStatus: '关停', joinTime: '2021-01-10' },
+  { id: 'M008', name: '陈刚', account: '13800138008', phone: '138****0008', role: '业务员', orgId: 'ORG008', orgName: '上海徐汇团队', parentCompany: '上海分公司', parentCenter: '华东运营中心', parentGroup: '多鑫集团', status: '在职', accountStatus: '正常', businessStatus: '活跃', joinTime: '2021-03-01' },
+  { id: 'M009', name: '李娜', account: '13800138009', phone: '138****0009', role: '业务员', orgId: 'ORG009', orgName: '北京朝阳团队', parentCompany: '北京分公司', parentCenter: '华东运营中心', parentGroup: '多鑫集团', status: '在职', accountStatus: '正常', businessStatus: '活跃', joinTime: '2021-04-15' },
+  { id: 'M010', name: '王强', account: '13800138010', phone: '138****0010', role: '业务员', orgId: 'ORG010', orgName: '深圳南山团队', parentCompany: '深圳分公司', parentCenter: '华南运营中心', parentGroup: '多鑫集团', status: '在职', accountStatus: '正常', businessStatus: '关停', joinTime: '2021-05-20', suspendReason: '违规操作', suspendTime: '2025-06-20 14:00:00', suspendRemark: '多次违规操作商户进件流程' },
+  { id: 'M011', name: '赵敏', account: '13800138011', phone: '138****0011', role: '业务员', orgId: 'ORG011', orgName: '杭州西湖团队', parentCompany: '杭州分公司', parentCenter: '华东运营中心', parentGroup: '多鑫集团', status: '在职', accountStatus: '正常', businessStatus: '活跃', joinTime: '2021-06-10' },
+  { id: 'M012', name: '孙业务员', account: '13800138012', phone: '138****0012', role: '业务员', orgId: 'ORG012', orgName: '上海浦东团队', parentCompany: '上海分公司', parentCenter: '华东运营中心', parentGroup: '多鑫集团', status: '离职', accountStatus: '冻结', businessStatus: '关停', joinTime: '2022-01-05' },
+  { id: 'M013', name: '陈总', account: 'G13800138013', phone: '138****0013', role: '集团总裁', orgId: 'ORG013', orgName: '鼎盛集团', parentCompany: '—', parentCenter: '—', parentGroup: '鼎盛集团', status: '在职', accountStatus: '正常', businessStatus: '活跃', joinTime: '2020-02-15' },
+  { id: 'M014', name: '杨总监', account: '13800138014', phone: '138****0014', role: '运营总监', orgId: 'ORG014', orgName: '华北运营中心', parentCompany: '—', parentCenter: '华北运营中心', parentGroup: '鼎盛集团', status: '在职', accountStatus: '正常', businessStatus: '活跃', joinTime: '2020-04-10' },
+  { id: 'M015', name: '何总监', account: 'H13800138015', phone: '138****0015', role: '运营总监', orgId: 'ORG015', orgName: '西南运营中心', parentCompany: '—', parentCenter: '西南运营中心', parentGroup: '鼎盛集团', status: '在职', accountStatus: '冻结', businessStatus: '关停', joinTime: '2020-05-20' },
+  { id: 'M016', name: '马经理', account: '13800138016', phone: '138****0016', role: '分公司经理', orgId: 'ORG016', orgName: '天津分公司', parentCompany: '天津分公司', parentCenter: '华北运营中心', parentGroup: '鼎盛集团', status: '在职', accountStatus: '正常', businessStatus: '活跃', joinTime: '2020-06-15' },
+  { id: 'M017', name: '黄经理', account: 'I13800138017', phone: '138****0017', role: '分公司经理', orgId: 'ORG017', orgName: '石家庄分公司', parentCompany: '石家庄分公司', parentCenter: '华北运营中心', parentGroup: '鼎盛集团', status: '在职', accountStatus: '正常', businessStatus: '关停', joinTime: '2020-07-01' },
+  { id: 'M018', name: '赵经理', account: '13800138018', phone: '138****0018', role: '分公司经理', orgId: 'ORG018', orgName: '成都分公司', parentCompany: '成都分公司', parentCenter: '西南运营中心', parentGroup: '鼎盛集团', status: '在职', accountStatus: '正常', businessStatus: '活跃', joinTime: '2020-08-20' },
+  { id: 'M019', name: '林总', account: 'J13800138019', phone: '138****0019', role: '集团总裁', orgId: 'ORG019', orgName: '汇通集团', parentCompany: '—', parentCenter: '—', parentGroup: '汇通集团', status: '在职', accountStatus: '正常', businessStatus: '活跃', joinTime: '2020-03-01' },
+  { id: 'M020', name: '刘总监', account: '13800138020', phone: '138****0020', role: '运营总监', orgId: 'ORG020', orgName: '华中运营中心', parentCompany: '—', parentCenter: '华中运营中心', parentGroup: '汇通集团', status: '在职', accountStatus: '正常', businessStatus: '活跃', joinTime: '2020-05-10' },
+  { id: 'M021', name: '吴经理', account: 'K13800138021', phone: '138****0021', role: '分公司经理', orgId: 'ORG021', orgName: '武汉分公司', parentCompany: '武汉分公司', parentCenter: '华中运营中心', parentGroup: '汇通集团', status: '在职', accountStatus: '正常', businessStatus: '活跃', joinTime: '2020-07-15' },
+  { id: 'M022', name: '邓经理', account: '13800138022', phone: '138****0022', role: '分公司经理', orgId: 'ORG022', orgName: '长沙分公司', parentCompany: '长沙分公司', parentCenter: '华中运营中心', parentGroup: '汇通集团', status: '离职', accountStatus: '冻结', businessStatus: '关停', joinTime: '2020-09-01' },
 ];
 
 const initialMerchants: Merchant[] = [
@@ -283,7 +283,7 @@ const initialOperationLogs: OperationLogEntry[] = [
       { label: '业务状态联动', value: '业务状态同步变更为 关停' },
       { label: '离职日期', value: '2025-03-10' },
       { label: '离职原因', value: '个人原因' },
-      { label: '商户转移', value: '名下 5 家商户全部移交至 陈刚（chengang）' },
+      { label: '商户转移', value: '名下 5 家商户全部移交至 陈刚（13800138008）' },
     ],
   },
   {
@@ -392,8 +392,8 @@ const initialOperationLogs: OperationLogEntry[] = [
     scene: 'merchant',
     merchantId: 'M-001',
     detail: [
-      { label: '原业务员', value: '周经理（zhoujingli）' },
-      { label: '接管业务员', value: '陈刚（chengang）' },
+      { label: '原业务员', value: '周经理（D13800138007）' },
+      { label: '接管业务员', value: '陈刚（13800138008）' },
       { label: '移交原因', value: '周经理办理离职（个人原因主动辞职）' },
       { label: '商户团队归属', value: '杭州分公司 → 上海徐汇团队' },
       { label: '业绩切割', value: '按 2025-03-10 自动切割业绩归属' },
@@ -408,8 +408,8 @@ const initialOperationLogs: OperationLogEntry[] = [
     scene: 'merchant',
     merchantId: 'M-002',
     detail: [
-      { label: '原业务员', value: '周经理（zhoujingli）' },
-      { label: '接管业务员', value: '陈刚（chengang）' },
+      { label: '原业务员', value: '周经理（D13800138007）' },
+      { label: '接管业务员', value: '陈刚（13800138008）' },
       { label: '移交原因', value: '周经理从上海徐汇团队调岗至杭州分公司（留存商户模式）' },
       { label: '商户团队归属', value: '上海徐汇团队（不变）' },
       { label: '业绩切割', value: '按 2024-09-01 自动切割业绩归属' },
@@ -424,7 +424,7 @@ const initialOperationLogs: OperationLogEntry[] = [
     scene: 'merchant',
     merchantId: 'M-004',
     detail: [
-      { label: '商户原业务员', value: '李总监（lizongjian）' },
+      { label: '商户原业务员', value: '李总监（B13800138003）' },
       { label: '关停原因', value: '所属业务员业务被关停（风险管控）' },
       { label: '商户状态', value: '正常（未冻结）' },
       { label: '商户展业', value: '暂停展业，待业务员分配' },
@@ -440,7 +440,7 @@ const initialOperationLogs: OperationLogEntry[] = [
     scene: 'merchant',
     merchantId: 'M-004',
     detail: [
-      { label: '商户原业务员', value: '王强（wangqiang）' },
+      { label: '商户原业务员', value: '王强（13800138010）' },
       { label: '恢复原因', value: '所属业务员业务已恢复（问题已整改）' },
       { label: '商户状态', value: '正常（未变动）' },
       { label: '商户展业', value: '已恢复正常展业' },
@@ -455,7 +455,7 @@ const initialOperationLogs: OperationLogEntry[] = [
     scene: 'merchant',
     merchantId: 'M-005',
     detail: [
-      { label: '原业务员', value: '孙业务员（sunywy）' },
+      { label: '原业务员', value: '孙业务员（13800138012）' },
       { label: '接管业务员', value: '暂未分配（待上级指定）' },
       { label: '移交原因', value: '孙业务员合同到期办理离职（放弃商户模式）' },
       { label: '商户团队归属', value: '上海浦东团队（不变）' },
@@ -471,7 +471,7 @@ const initialOperationLogs: OperationLogEntry[] = [
     scene: 'merchant',
     merchantId: 'M-006',
     detail: [
-      { label: '商户原业务员', value: '刘经理（liujingli）' },
+      { label: '商户原业务员', value: '刘经理（C13800138005）' },
       { label: '冻结原因', value: '所属业务员账户被冻结（违规操作）' },
       { label: '商户状态', value: '正常（商户未冻结）' },
       { label: '商户后续', value: '等待业务员解冻或分配新业务员' },
@@ -486,8 +486,8 @@ const initialOperationLogs: OperationLogEntry[] = [
     scene: 'merchant',
     merchantId: 'M-007',
     detail: [
-      { label: '原业务员', value: '张总（zhangzong）' },
-      { label: '新业务员（跟随）', value: '张总（zhangzong）' },
+      { label: '原业务员', value: '张总（A13800138001）' },
+      { label: '新业务员（跟随）', value: '张总（A13800138001）' },
       { label: '移交原因', value: '张总调岗（跟随调岗模式）' },
       { label: '商户团队归属', value: '鼎盛集团 → 多鑫集团' },
       { label: '业绩切割', value: '按 2025-08-01 自动切割业绩归属' },

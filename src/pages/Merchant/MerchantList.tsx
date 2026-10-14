@@ -12,9 +12,11 @@ import ImportChannelSelectModal, { ImportChannelType } from '../../components/me
 import HuaxiaGtCsvImportModal from '../../components/merchant/HuaxiaGtCsvImportModal';
 import ImportClearMerchantDataModal from '../../components/merchant/ImportClearMerchantDataModal';
 import ClearMerchantModal from '../../components/merchant/ClearMerchantModal';
+import MerchantResetPasswordModal from '../../components/merchant/MerchantResetPasswordModal';
 import { useAuthStore } from '../../store/useAuthStore';
 import { usePermission } from '../../hooks/usePermission';
 import { appendStatusUpdateRecord, applyMerchantOverrides, saveMerchantOverride, formatNow, readStatusUpdateRecords, hasPendingChange, hasPendingSettlementApplication } from '../../utils/merchantStorage';
+import type { MerchantDevice } from '../../utils/merchantDevices';
 import { getMerchantSignupActivity } from '../../utils/merchantActivity';
 import RuleInfoModal from '../../components/ui/RuleInfoModal';
 import SettlementCycleChangeModal from '../../components/merchant/SettlementCycleChangeModal';
@@ -149,6 +151,11 @@ export interface Merchant {
   serviceFeeReturned?: boolean;
   /** 已缴纳服务费金额（用于「清除商户」条件展示，缺省 99） */
   serviceFeeAmount?: number;
+  /**
+   * 该商户绑定的全部设备（支持一台商户多台设备）。
+   * 增量字段：为空时读取方回退到 deviceInfo / qrCodeId / deviceTypes 三个旧字段，语义不变。
+   */
+  devices?: MerchantDevice[];
   /** 审核/覆盖操作审计记录（只写不展示，为将来审计留底） */
   auditRecords?: { time: string; content: string; operator: string }[];
   // ===== 商户基本信息变更弹窗扩展字段 =====
@@ -697,6 +704,12 @@ export default function MerchantList() {
           }
           return Array.from(picked);
         })();
+        /** 设备台数：与 deviceTypes 保持一致（每种设备类型对应一台设备），用于演示一台商户多台设备 */
+        const devices: MerchantDevice[] = deviceTypes.map((type, k) => ({
+          qrCodeId: `${100000 + ((i * 7919 + k * 104729) % 900000)}`,
+          sn: m.deviceInfo ? (k === 0 ? m.deviceInfo : `${m.deviceInfo}-${k + 1}`) : `SN${m.id.padStart(6, '0')}${k > 0 ? `-${k + 1}` : ''}`,
+          type,
+        }));
         return {
           ...m,
           ...buildMerchantDetailFields(m, i),
@@ -706,9 +719,13 @@ export default function MerchantList() {
           settlementType: m.settlementType || defaultSettlementType(m.channel, i),
           deviceTypes,
           /** 绑定设备的商户生成六位数码牌ID（无设备时为空） */
-          qrCodeId: m.qrCodeId || (deviceTypes.length ? `${100000 + ((i * 7919) % 900000)}` : ''),
-          /** 服务费：约每 5 个商户有 1 个未退还，用于演示「申请退费」场景 */
-          serviceFeeReturned: m.serviceFeeReturned ?? i % 5 !== 4,
+          qrCodeId: m.qrCodeId || (devices.length ? devices[0].qrCodeId : ''),
+          /** 设备信息仍代表主设备，语义不变 */
+          deviceInfo: m.deviceInfo || (devices.length ? devices[0].sn : undefined),
+          /** 该商户绑定的全部设备（1~3 台） */
+          devices,
+          /** 服务费：约每 10 个商户有 1 个未退还，用于演示「未退费商户」场景 */
+          serviceFeeReturned: m.serviceFeeReturned ?? i % 10 !== 9,
           /** 已缴纳服务费金额 */
           serviceFeeAmount: m.serviceFeeAmount ?? 99,
         };
@@ -810,6 +827,8 @@ export default function MerchantList() {
   const [clearImportOpen, setClearImportOpen] = useState(false);
   /** 清除商户弹窗目标商户 */
   const [clearTarget, setClearTarget] = useState<Merchant | null>(null);
+  /** 登录密码重置弹窗目标商户 */
+  const [resetPwdTarget, setResetPwdTarget] = useState<Merchant | null>(null);
 
   const handleSelectImportChannel = (channel: ImportChannelType) => {
     setChannelSelectOpen(false);
@@ -910,6 +929,39 @@ export default function MerchantList() {
     }
     setMerchants(prev => prev.map(m => m.id === id ? { ...m, merchantStatus: newMerchantStatus, transactionStatus: newTransactionStatus } : m));
     setOpenMenuId(null);
+  };
+
+  /** 登录密码重置：二次确认弹窗提交后写入「商户资料变更记录」 */
+  const handleResetLoginPassword = (password: string, mode: 'default' | 'custom' | 'random') => {
+    const target = resetPwdTarget;
+    if (!target) return;
+
+    const modeText = mode === 'random' ? '随机生成' : mode === 'custom' ? '自定义' : '默认密码';
+    appendStatusUpdateRecord({
+      id: `${Date.now()}-${target.id}`,
+      merchantId: target.id,
+      merchantName: target.merchantName,
+      operatingName: target.operatingName,
+      merchantNature: target.merchantNature,
+      contactPerson: target.contactPerson,
+      contactPhone: target.contactPhone,
+      aggregatedMerchantId: target.aggregatedMerchantId,
+      thirdPartyMerchantId: target.thirdPartyMerchantId,
+      channel: target.channel,
+      merchantStatus: target.merchantStatus,
+      source: '商户列表',
+      operationType: '登录密码重置',
+      operator,
+      operationTime: nowStr(),
+      auditStatus: '已执行',
+      changes: [
+        { field: '登录账号', oldValue: target.duoxinbaoAccount || '—', newValue: target.duoxinbaoAccount || '—' },
+        { field: '登录密码', oldValue: '—', newValue: `已重置（${modeText}）` },
+      ],
+    });
+
+    setResetPwdTarget(null);
+    showToast(`商户「${target.merchantName}」登录密码重置成功！`, 'success');
   };
 
   const getMenuPortalStyle = (el: HTMLElement) => {
@@ -1572,11 +1624,6 @@ export default function MerchantList() {
                     showToast('所选商户的所属通道不一致，请选择所属通道一致的商户', 'error');
                     return;
                   }
-                  // 国通通道需逐户进行人脸识别，不支持批量变更
-                  if (channelSet.has('国通')) {
-                    showToast('国通通道需逐户进行人脸识别，不支持批量变更结算周期，请逐个变更', 'error');
-                    return;
-                  }
                   // 批量变更要求所选商户「当前结算方式」一致
                   const typeSet = new Set(selected.map((m) => (m.settlementType as string) || 'T1'));
                   if (typeSet.size > 1) {
@@ -1840,7 +1887,13 @@ export default function MerchantList() {
                                       清除商户
                                     </button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">修改账号</button>
-                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">登录密码重置</button>
+                                    <button
+                                      onClick={() => {
+                                        setResetPwdTarget(item);
+                                        setOpenMenuId(null);
+                                      }}
+                                      className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left cursor-pointer"
+                                    >登录密码重置</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
                                   </>
                                 )}
@@ -1856,14 +1909,26 @@ export default function MerchantList() {
                                       清除商户
                                     </button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">修改账号</button>
-                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">登录密码重置</button>
+                                    <button
+                                      onClick={() => {
+                                        setResetPwdTarget(item);
+                                        setOpenMenuId(null);
+                                      }}
+                                      className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left cursor-pointer"
+                                    >登录密码重置</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
                                   </>
                                 )}
                                 {item.auditStatus.trim() === '预检中' && (
                                   <>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">修改账号</button>
-                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">登录密码重置</button>
+                                    <button
+                                      onClick={() => {
+                                        setResetPwdTarget(item);
+                                        setOpenMenuId(null);
+                                      }}
+                                      className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left cursor-pointer"
+                                    >登录密码重置</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
                                   </>
                                 )}
@@ -1879,7 +1944,13 @@ export default function MerchantList() {
                                       清除商户
                                     </button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">修改账号</button>
-                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">登录密码重置</button>
+                                    <button
+                                      onClick={() => {
+                                        setResetPwdTarget(item);
+                                        setOpenMenuId(null);
+                                      }}
+                                      className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left cursor-pointer"
+                                    >登录密码重置</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">查看驳回原因</button>
                                   </>
@@ -1898,7 +1969,13 @@ export default function MerchantList() {
                                       </button>
                                     )}
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">修改账号</button>
-                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">登录密码重置</button>
+                                    <button
+                                      onClick={() => {
+                                        setResetPwdTarget(item);
+                                        setOpenMenuId(null);
+                                      }}
+                                      className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left cursor-pointer"
+                                    >登录密码重置</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">审核状态更新</button>
                                   </>
@@ -1917,7 +1994,13 @@ export default function MerchantList() {
                                       清除商户
                                     </button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">修改账号</button>
-                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">登录密码重置</button>
+                                    <button
+                                      onClick={() => {
+                                        setResetPwdTarget(item);
+                                        setOpenMenuId(null);
+                                      }}
+                                      className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left cursor-pointer"
+                                    >登录密码重置</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
                                   </>
                                 )}
@@ -1935,7 +2018,13 @@ export default function MerchantList() {
                                       清除商户
                                     </button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">修改账号</button>
-                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">登录密码重置</button>
+                                    <button
+                                      onClick={() => {
+                                        setResetPwdTarget(item);
+                                        setOpenMenuId(null);
+                                      }}
+                                      className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left cursor-pointer"
+                                    >登录密码重置</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
                                   </>
                                 )}
@@ -1955,7 +2044,13 @@ export default function MerchantList() {
                                       清除商户
                                     </button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">修改账号</button>
-                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">登录密码重置</button>
+                                    <button
+                                      onClick={() => {
+                                        setResetPwdTarget(item);
+                                        setOpenMenuId(null);
+                                      }}
+                                      className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left cursor-pointer"
+                                    >登录密码重置</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
                                   </>
                                 )}
@@ -1971,7 +2066,13 @@ export default function MerchantList() {
                                       清除商户
                                     </button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left border-b border-gray-100">修改账号</button>
-                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left border-b border-gray-100">登录密码重置</button>
+                                    <button
+                                      onClick={() => {
+                                        setResetPwdTarget(item);
+                                        setOpenMenuId(null);
+                                      }}
+                                      className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left border-b border-gray-100 cursor-pointer"
+                                    >登录密码重置</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left border-b border-gray-100">退款密码重置</button>
                                     <button 
                                       onClick={() => {
@@ -2253,9 +2354,20 @@ export default function MerchantList() {
           open={!!clearTarget}
           merchant={clearTarget}
           onClose={() => setClearTarget(null)}
-          onSubmit={({ merchant, reasons, reasonText }) => {
-            alert(`已提交「${merchant.merchantName}」清除申请：${reasons.join('、')} | ${reasonText}`);
+          onSubmit={({ merchant, reasons, reasonText, unboundCount }) => {
+            alert(
+              `已提交「${merchant.merchantName}」清除申请：${reasons.join('、')} | ${reasonText}` +
+                (unboundCount > 0 ? `\n已自动解绑 ${unboundCount} 台设备` : ''),
+            );
           }}
+        />
+
+        {/* 登录密码重置弹窗（自定义 / 随机生成，可复制） */}
+        <MerchantResetPasswordModal
+          open={!!resetPwdTarget}
+          merchant={resetPwdTarget}
+          onCancel={() => setResetPwdTarget(null)}
+          onConfirm={handleResetLoginPassword}
         />
         {confirmModal && (
           <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[10002] p-4 backdrop-blur-sm animate-in fade-in duration-200">

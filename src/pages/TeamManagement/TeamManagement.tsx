@@ -33,6 +33,7 @@ import MemberListTab from './components/MemberListTab';
 import SuspendDialog from './components/dialogs/SuspendDialog';
 import RestoreDialog from './components/dialogs/RestoreDialog';
 import ResignDialog from './components/dialogs/ResignDialog';
+import ResetPasswordDialog, { DEFAULT_PASSWORD } from './components/dialogs/ResetPasswordDialog';
 import TransferDialog, { TransferResult } from './components/dialogs/TransferDialog';
 import OperationTimeline, { TimelineLogEntry } from './components/OperationTimeline';
 import { TreeNodeData } from './components/OrgTreeNode';
@@ -78,6 +79,9 @@ const TeamManagement: React.FC = () => {
 
   const [transferDialogOpen, setTransferDialogOpen] = useState(false);
   const [transferMember, setTransferMember] = useState<TeamMember | null>(null);
+
+  const [resetPwdOpen, setResetPwdOpen] = useState(false);
+  const [resetPwdMember, setResetPwdMember] = useState<TeamMember | null>(null);
 
   const [merchantDetailVisible, setMerchantDetailVisible] = useState(false);
   const [selectedMerchant, setSelectedMerchant] = useState<Merchant | null>(null);
@@ -153,6 +157,47 @@ const TeamManagement: React.FC = () => {
         message.success('密码已重置，新密码已发送至联系人');
       },
     });
+  };
+
+  /** 打开重置密码二次确认弹窗 */
+  const handleOpenResetPassword = (member: TeamMember) => {
+    setResetPwdMember(member);
+    setResetPwdOpen(true);
+  };
+
+  /** 确认重置密码：写入成员操作日志并提示成功（演示环境不落真实密码） */
+  const handleResetPasswordSuccess = (
+    member: TeamMember,
+    password: string,
+    mode: 'default' | 'custom' | 'random',
+  ) => {
+    const modeText =
+      mode === 'default'
+        ? `重置为默认密码（${DEFAULT_PASSWORD}）`
+        : mode === 'random'
+          ? '随机生成新密码'
+          : '自定义新密码';
+
+    addOperationLog({
+      type: 'resetPwd',
+      summary: `重置成员「${member.name}」（${member.account}）的登录密码`,
+      scene: 'member',
+      memberId: member.id,
+      detail: [
+        { label: '成员姓名', value: member.name },
+        { label: '账号', value: member.account },
+        { label: '所属组织', value: member.orgName },
+        { label: '重置方式', value: modeText },
+      ],
+    });
+
+    message.success(
+      mode === 'default'
+        ? `密码重置成功，新密码为默认密码 ${DEFAULT_PASSWORD}`
+        : '密码重置成功，请及时通知成员使用新密码登录',
+    );
+    setResetPwdOpen(false);
+    setResetPwdMember(null);
   };
 
   const handleMemberDetail = (member: TeamMember) => {
@@ -407,6 +452,7 @@ const TeamManagement: React.FC = () => {
                   onToggleFreeze={handleToggleFreeze}
                   onTransfer={handleTransfer}
                   onResign={handleResign}
+                  onResetPassword={handleOpenResetPassword}
                 />
               )}
               {rightTab === 'info' && (
@@ -720,6 +766,17 @@ const TeamManagement: React.FC = () => {
           setResignMember(null);
         }}
         onSuccess={handleResignSuccess}
+      />
+
+      {/* 重置密码（二次确认：支持自定义 / 随机生成） */}
+      <ResetPasswordDialog
+        open={resetPwdOpen}
+        member={resetPwdMember}
+        onConfirm={handleResetPasswordSuccess}
+        onCancel={() => {
+          setResetPwdOpen(false);
+          setResetPwdMember(null);
+        }}
       />
 
       <TransferDialog

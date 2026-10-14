@@ -3,60 +3,9 @@ import { Search, RotateCcw, Inbox, Download, FileCheck, X, Building2, Trash2, Me
 import * as XLSX from 'xlsx';
 import M3Select from '../../components/ui/M3Select';
 import Pagination from '../../components/ui/Pagination';
+import { useClearRecordsStore, type ClearRecord } from '../../utils/clearRecords';
 
-/** 清除商户记录 */
-export interface ClearRecord {
-  id: string;
-  merchantId: string;
-  createTime: string;
-  merchantName: string;
-  operatingName: string;
-  aggregatedMerchantId: string;
-  auditStatus: string;
-  /** 商户入网审核状态（入网过程，与清除申请的审核结果区分） */
-  merchantAuditStatus: string;
-  channel: string;
-  merchantNature: string;
-  settlementType: string;
-  thirdPartyMerchantId: string;
-  operator: string;
-  operatorAccount: string;
-  clearType: string;
-  clearReason: string;
-  source: string;
-  auditPerson: string;
-  auditTime: string;
-  clearTime: string;
-  deviceBinding: string;
-  serviceFeeRefund: string;
-  serviceFeeRefundTime: string;
-  orgStructure: string;
-  salesmanName: string;
-  rejectReason?: string;
-  /** 是否为批量申请：一行代表多个商户 */
-  isBatch?: boolean;
-  /** 批量申请包含的子商户明细（仅 isBatch 行有值） */
-  batchItems?: BatchSubItem[];
-}
-
-/** 批量申请中的单商户明细 */
-export interface BatchSubItem {
-  merchantId: string;
-  merchantName: string;
-  operatingName: string;
-  aggregatedMerchantId: string;
-  merchantAuditStatus: string;
-  channel: string;
-  thirdPartyMerchantId: string;
-  legalPersonName: string;
-  salesmanName: string;
-  clearType: string;
-  clearReason: string;
-  orgStructure: string;
-  deviceBinding: string;
-  serviceFeeRefund: string;
-  serviceFeeRefundTime: string;
-}
+export type { ClearRecord } from '../../utils/clearRecords';
 
 const MOCK_RECORDS: ClearRecord[] = [
   {
@@ -516,7 +465,7 @@ function StatusTag({ value }: { value: string }) {
   );
 }
 
-/** 清除原因标签 */
+/** 清除原因标签：支持多个标签（以「、」分隔）分别着色展示 */
 function ClearReasonTag({ type }: { type: string }) {
   const map: Record<string, string> = {
     '商户觉得贵': 'border-amber-200 bg-amber-50 text-amber-700',
@@ -528,9 +477,20 @@ function ClearReasonTag({ type }: { type: string }) {
     '综合费率太高': 'border-orange-200 bg-orange-50 text-orange-700',
     '批量清除': 'border-purple-200 bg-purple-50 text-purple-700',
   };
+  if (!type || type === '—') return <span className="text-slate-400">—</span>;
+  const tags = type.split(/[、,，]/).map((t) => t.trim()).filter(Boolean);
   return (
-    <span className={`shrink-0 inline-flex items-center rounded-lg border px-2 py-0.5 text-xs font-semibold ${map[type] || map['其他']}`}>
-      {type}
+    <span className="inline-flex shrink-0 flex-wrap items-center gap-1">
+      {tags.map((t, i) => (
+        <span
+          key={`${t}-${i}`}
+          className={`inline-flex items-center rounded-lg border px-2 py-0.5 text-xs font-semibold ${
+            map[t] || map['其他']
+          }`}
+        >
+          {t}
+        </span>
+      ))}
     </span>
   );
 }
@@ -1031,7 +991,7 @@ function BatchAuditModal({
                     <ReadOnlyField label="组织架构信息" value={activeItem.orgStructure} />
                     <ReadOnlyField label="录入源" value={activeItem.source} />
                     <div className="col-span-2">
-                      <ReadOnlyField label="申请清除原因" value={`「${activeItem.clearType}」${activeItem.clearReason}`} />
+                      <ReadOnlyField label="申请清除原因" value={`${activeItem.clearType}　${activeItem.clearReason}`} />
                     </div>
                   </div>
                 </section>
@@ -1125,7 +1085,18 @@ function BatchAuditModal({
 }
 
 export default function MerchantClearRecords() {
-  const [records, setRecords] = useState<ClearRecord[]>(MOCK_RECORDS);
+  // 数据源 = 本次会话新增的清除申请（来自导入清除弹窗 / 单商户清除弹窗）+ 初始假数据
+  // 均为纯内存，不做持久化：刷新后自动回归初始假数据
+  const addedRecords = useClearRecordsStore((s) => s.addedRecords);
+  /** 审核覆盖：初始假数据不在 store 中，审核结果仅存内存，刷新后回归待审核 */
+  const [auditOverrides, setAuditOverrides] = useState<Record<string, Partial<ClearRecord>>>({});
+  const records = useMemo(
+    () =>
+      [...addedRecords, ...MOCK_RECORDS].map((r) =>
+        auditOverrides[r.id] ? { ...r, ...auditOverrides[r.id] } : r,
+      ),
+    [addedRecords, auditOverrides],
+  );
   const [auditTarget, setAuditTarget] = useState<ClearRecord | null>(null);
   const [detailTarget, setDetailTarget] = useState<ClearRecord | null>(null);
 
@@ -1211,11 +1182,8 @@ export default function MerchantClearRecords() {
     const person = '审核员-本人';
     const time = new Date().toISOString().slice(0, 19).replace('T', ' ');
     const clearTime = status === '审核通过' ? time : '—';
-    setRecords((prev) =>
-      prev.map((r) =>
-        r.id === id ? { ...r, auditStatus: status, auditPerson: person, auditTime: time, clearTime, rejectReason } : r,
-      ),
-    );
+    const patch = { auditStatus: status, auditPerson: person, auditTime: time, clearTime, rejectReason };
+    setAuditOverrides((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
     setFilteredData((prev) =>
       prev.map((r) =>
         r.id === id ? { ...r, auditStatus: status, auditPerson: person, auditTime: time, clearTime, rejectReason } : r,
@@ -1260,11 +1228,13 @@ export default function MerchantClearRecords() {
 
   const handleBatchPass = () => {
     const now = nowStr();
-    setRecords((prev) =>
-      prev.map((r) =>
-        selectedIds.includes(r.id) ? { ...r, auditStatus: '审核通过', auditPerson: '当前审核员', auditTime: now } : r,
-      ),
-    );
+    setAuditOverrides((prev) => {
+      const next = { ...prev };
+      selectedIds.forEach((sid) => {
+        next[sid] = { ...next[sid], auditStatus: '审核通过', auditPerson: '当前审核员', auditTime: now };
+      });
+      return next;
+    });
     setFilteredData((prev) =>
       prev.map((r) =>
         selectedIds.includes(r.id) ? { ...r, auditStatus: '审核通过', auditPerson: '当前审核员', auditTime: now } : r,
@@ -1277,13 +1247,19 @@ export default function MerchantClearRecords() {
 
   const handleBatchReject = (reason: string) => {
     const now = nowStr();
-    setRecords((prev) =>
-      prev.map((r) =>
-        selectedIds.includes(r.id)
-          ? { ...r, auditStatus: '审核驳回', rejectReason: reason, auditPerson: '当前审核员', auditTime: now }
-          : r,
-      ),
-    );
+    setAuditOverrides((prev) => {
+      const next = { ...prev };
+      selectedIds.forEach((sid) => {
+        next[sid] = {
+          ...next[sid],
+          auditStatus: '审核驳回',
+          rejectReason: reason,
+          auditPerson: '当前审核员',
+          auditTime: now,
+        };
+      });
+      return next;
+    });
     setFilteredData((prev) =>
       prev.map((r) =>
         selectedIds.includes(r.id)
