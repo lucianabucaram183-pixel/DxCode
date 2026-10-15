@@ -83,6 +83,34 @@ interface OrgState {
   merchants: Merchant[];
   operationLogs: OperationLogEntry[];
   addOperationLog: (log: Omit<OperationLogEntry, 'id' | 'time' | 'operator'>) => void;
+  /** 批量写入操作日志（单次 setState，避免 N 次渲染） */
+  addOperationLogs: (logs: Omit<OperationLogEntry, 'id' | 'time' | 'operator'>[]) => void;
+  /** 批量转移成员：单次 setState 内完成成员/商户/组织统计更新 */
+  batchTransferMembers: (params: BatchTransferParams) => void;
+}
+
+/** 批量转移参数（字段口径与单人 handleTransferSuccess 保持一致） */
+export interface BatchTransferParams {
+  memberIds: string[];
+  targetOrgId: string;
+  targetOrgName: string;
+  parentCompany: string;
+  parentCenter: string;
+  parentGroup: string;
+  merchantMode: 'follow' | 'retain';
+  followMerchantIds: string[];
+  retainMerchantIds: string[];
+  transfereeName?: string;
+  effectiveDate: string;
+  operator: string;
+}
+
+/** 单次转移的日志条目（供批量提交时组装） */
+export interface BatchTransferLogItem {
+  memberId: string;
+  memberName: string;
+  summary: string;
+  detail: { label: string; value: string }[];
 }
 
 const initialOrganizations: Organization[] = [
@@ -509,5 +537,138 @@ export const useOrgStore = create<OrgState>((set, get) => ({
       operator: '系统管理员',
     };
     set((state) => ({ operationLogs: [newLog, ...state.operationLogs] }));
+  },
+
+  addOperationLogs: (logs) => {
+    if (logs.length === 0) return;
+    const stamp = Date.now().toString().slice(-8);
+    const time = new Date().toISOString().replace('T', ' ').slice(0, 19);
+    const newLogs: OperationLogEntry[] = logs.map((log, index) => ({
+      ...log,
+      id: `LOG${stamp}${index}`,
+      time,
+      operator: '系统管理员',
+    }));
+    set((state) => ({ operationLogs: [...newLogs, ...state.operationLogs] }));
+  },
+
+  batchTransferMembers: (params) => {
+    const {
+      memberIds,
+      targetOrgId,
+      targetOrgName,
+      parentCompany,
+      parentCenter,
+      parentGroup,
+      merchantMode,
+      followMerchantIds,
+      retainMerchantIds,
+      transfereeName,
+      effectiveDate,
+      operator,
+    } = params;
+
+    set((state) => {
+      const memberIdSet = new Set(memberIds);
+      const transferring = state.teamMembers.filter((m) => memberIdSet.has(m.id));
+      if (transferring.length === 0) return state;
+
+      // 1) 更新成员归属
+      const updatedTeamMembers = state.teamMembers.map((m) =>
+        memberIdSet.has(m.id)
+          ? {
+              ...m,
+              orgId: targetOrgId,
+              orgName: targetOrgName,
+              parentCompany,
+              parentCenter,
+              parentGroup,
+            }
+          : m
+      );
+
+      // 2) 更新商户归属（口径与单人调岗一致）
+      const transferringNames = new Set(transferring.map((m) => m.name));
+      let updatedMerchants = state.merchants;
+      if (merchantMode === 'follow') {
+        updatedMerchants = state.merchants.map((m) =>
+          transferringNames.has(m.salesmanName || '')
+            ? { ...m, teamName: targetOrgName }
+            : m
+        );
+      } else {
+        const retainSet = new Set(retainMerchantIds);
+        updatedMerchants = state.merchants.map((m) => {
+          if (retainSet.has(m.id)) {
+            return { ...m, salesmanName: transfereeName || m.salesmanName };
+          }
+          if (transferringNames.has(m.salesmanName || '')) {
+            return { ...m, teamName: targetOrgName };
+          }
+          return m;
+        });
+      }
+
+      // 3) 聚合各组织的统计增减（先算 delta 再映射，避免逐成员遍历组织）
+      const followSet = new Set(followMerchantIds);
+      const followCountBySalesman = new Map<string, number>();
+      if (merchantMode === 'follow') {
+        state.merchants.forEach((mc) => {
+          if (followSet.has(mc.id) && mc.salesmanName) {
+            followCountBySalesman.set(mc.salesmanName, (followCountBySalesman.get(mc.salesmanName) || 0) + 1);
+          }
+        });
+      }
+
+      const branchIdByName = new Map<string, string>();
+      const centerIdByName = new Map<string, string>();
+      const groupIdByName = new Map<string, string>();
+      state.organizations.forEach((o) => {
+        if (o.orgLevel === '分公司') branchIdByName.set(o.orgName, o.id);
+        if (o.orgLevel === '运营中心') centerIdByName.set(o.orgName, o.id);
+        if (o.orgLevel === '集团') groupIdByName.set(o.orgName, o.id);
+      });
+
+      const deltaByOrg = new Map<string, number>();
+      const collectOrgChain = (orgId: string, parentCp: string, parentOc: string, parentGr: string): string[] =>
+        [
+          orgId,
+          branchIdByName.get(parentCp),
+          centerIdByName.get(parentOc),
+          groupIdByName.get(parentGr),
+        ].filter((id): id is string => Boolean(id));
+
+      const followMerchantCount = followSet.size;
+      const retainMerchantCount = new Set(retainMerchantIds).size;
+      transferring.forEach((m) => {
+        if (m.orgId === targetOrgId) return;
+        // 跟随模式下商户随成员一起转移；留存模式下商户留在原上级，仅成员数变化
+        const movingCount = 1 + (merchantMode === 'follow' ? followCountBySalesman.get(m.name) || 0 : 0);
+        collectOrgChain(m.orgId, m.parentCompany, m.parentCenter, m.parentGroup).forEach((id) =>
+          deltaByOrg.set(id, (deltaByOrg.get(id) || 0) - movingCount)
+        );
+        collectOrgChain(targetOrgId, parentCompany, parentCenter, parentGroup).forEach((id) =>
+          deltaByOrg.set(id, (deltaByOrg.get(id) || 0) + movingCount)
+        );
+      });
+
+      const updatedOrganizations = state.organizations.map((o) => {
+        const delta = deltaByOrg.get(o.id);
+        if (!delta) return o;
+        return { ...o, merchantCount: Math.max(0, (o.merchantCount || 0) + delta) };
+      });
+
+      console.log(
+        `[批量转移] ${transferring.length} 名成员从 ${transferring[0].orgName}转移至 ${targetOrgName}，` +
+          `商户处理：${merchantMode === 'follow' ? `跟随 ${followMerchantCount} 家` : `留存 ${retainMerchantCount} 家给 ${transfereeName || '—'}`}，` +
+          `生效日期 ${effectiveDate}，操作人 ${operator}`
+      );
+
+      return {
+        teamMembers: updatedTeamMembers,
+        merchants: updatedMerchants,
+        organizations: updatedOrganizations,
+      };
+    });
   },
 }));

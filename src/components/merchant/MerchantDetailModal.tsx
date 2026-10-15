@@ -88,6 +88,7 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
   const isGuotong = merchant.channel === '国通';
   const isYisheng = merchant.channel === '易生' || merchant.channel === '易生特殊费率';
   const isHuaxiaGT = merchant.channel === '华夏自收单-GT';
+  const isPingAn = merchant.channel === '平安自收单';
   const nature = merchant.merchantNature || merchant.merchantType || (isHuaxiaGT ? '个人' : '个体户');
   const isPersonal = nature === '个人';
 
@@ -119,7 +120,9 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
                { label: '入网时间', value: merchant.onboardingTime || '-' },
                { label: '所属通道', value: merchant.channel || '-' },
                { label: '报名银行活动', value: getMerchantSignupActivity(merchant) },
-             ].map((item, idx) => (
+                             // 平安自收单无「附加信息」模块，银行合作分行上移至顶部信息区展示
+                             ...(isPingAn ? [{ label: '银行合作分行', value: merchant.branchName || '-' }] : []),
+                           ].map((item, idx) => (
                 <div key={idx}>
                     <div className="text-xs text-gray-500 mb-1">{item.label}</div>
                     <div className={`text-sm font-medium ${item.highlight ? 'text-blue-600' : 'text-gray-900'}`}>{item.value}</div>
@@ -287,19 +290,21 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
                          </div>
                        </div>
                     </div>
-                    {/* 附加信息 */}
-                    <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-                       <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2"><span className="w-1 h-5 bg-primary-600 rounded-full"></span>附加信息（非必填）</h3>
-                       {isGuotong || isYisheng ? (
-                         <div className="grid grid-cols-3 gap-6 text-sm">
-                           <div><span className="text-gray-500">合作银行支行: </span><span className="text-gray-900">工商银行某支行</span></div>
-                           <div><span className="text-gray-500">银行客户经理姓名: </span><span className="text-gray-900">张三</span></div>
-                           <div><span className="text-gray-500">银行客户经理工号: </span><span className="text-gray-900">GH20260001</span></div>
-                         </div>
-                       ) : (
-                         <div className="text-sm text-gray-500">银行合作分行: -</div>
-                       )}
-                    </div>
+                    {/* 附加信息（平安自收单无此模块，银行合作分行已上移至顶部信息区） */}
+                    {!isPingAn && (
+                      <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
+                         <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2"><span className="w-1 h-5 bg-primary-600 rounded-full"></span>附加信息（非必填）</h3>
+                         {isGuotong || isYisheng ? (
+                           <div className="grid grid-cols-3 gap-6 text-sm">
+                             <div><span className="text-gray-500">合作银行支行: </span><span className="text-gray-900">工商银行某支行</span></div>
+                             <div><span className="text-gray-500">银行客户经理姓名: </span><span className="text-gray-900">张三</span></div>
+                             <div><span className="text-gray-500">银行客户经理工号: </span><span className="text-gray-900">GH20260001</span></div>
+                           </div>
+                         ) : (
+                           <div className="text-sm text-gray-500">银行合作分行: -</div>
+                         )}
+                      </div>
+                    )}
                   </>
                 )}
              </div>
