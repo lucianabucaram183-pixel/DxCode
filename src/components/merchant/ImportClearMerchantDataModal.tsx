@@ -37,6 +37,24 @@ const IMPORT_PHASES = [
 /** 清除原因可选项标签 */
 const REASON_TAGS = ['商户觉得贵', '商户无法参加银行活动', '商户不接受收取服务费', '其他'];
 
+/** 入网审核状态为「预检中」时不可清除 */
+const BLOCKED_AUDIT_STATUS = '预检中';
+
+/** 不可清除商户表格列定义 */
+const BLOCKED_COLUMNS = [
+  '商户名称',
+  '聚合商户号',
+  '所属通道',
+  '码牌ID',
+  '设备SN',
+  '退费情况',
+  '法人姓名',
+  '所属业务员',
+  '入网审核状态',
+  '三方商户号',
+  '不可清除原因',
+] as const;
+
 
 
 /** 当前操作人（按项目约定署名） */
@@ -394,19 +412,36 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants 
   }, [importRows, merchants]);
 
   /** 计算单条记录的最终分类
+   * - 入网审核状态为「预检中」的商户一律不可清除，进入 blocked
    * - 已解绑的商户仍保留在对应分组，便于就地填写清除原因
-   * - 未解绑/未退费则分别进入 unbind/refund
+   * - 未退费则进入refund
    * - 障碍全部清除后仍留在原组，直到用户发起清除
    */
-  function computeCategory(item: { seed: RowSeed; serviceFeeReturned: boolean }) {
+  function computeCategory(item: { seed: RowSeed; serviceFeeReturned: boolean; merchant?: Merchant }) {
+    // 入网预检中的商户不可清除（校验放在第二步核实信息环节）
+    if ((item.merchant?.auditStatus || '').trim() === BLOCKED_AUDIT_STATUS) return 'blocked' as const;
     // 设备不再是障碍（申请清除时自动解绑），唯一剩余障碍是服务费未返还
     if (item.seed.alreadyApplied) return 'already' as const;
     if (!item.serviceFeeReturned) return 'refund' as const;
     return 'clearable' as const;
   }
 
+  /** 不可清除原因文案 */
+  function blockedReasonOf(item: { merchant?: Merchant }) {
+    const status = (item.merchant?.auditStatus || '').trim();
+    if (status === BLOCKED_AUDIT_STATUS) {
+      return `入网审核状态为「${BLOCKED_AUDIT_STATUS}」，需等待预检完成后再申请清除`;
+    }
+    return '当前状态不可清除';
+  }
+
   const grouped = useMemo(() => {
-    const g = { clearable: [] as typeof matched, refund: [] as typeof matched, already: [] as typeof matched };
+    const g = {
+      clearable: [] as typeof matched,
+      refund: [] as typeof matched,
+      already: [] as typeof matched,
+      blocked: [] as typeof matched,
+    };
     matched.forEach((item) => {
       // 未检测到的商户（系统中不存在）不参与清除分类，仅在「未检测到的商户」模块展示
       if (!item.merchant) return;
@@ -414,6 +449,9 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants 
     });
     return g;
   }, [matched]);
+
+  /** 不可清除商户：入网审核状态为「预检中」，暂不支持清除 */
+  const blockedItems = useMemo(() => grouped.blocked, [grouped.blocked]);
 
   /** 未检测到的商户：上传表格中未匹配到系统商户的记录（仅展示上传数据） */
   const unmatchedItems = useMemo(() => {
@@ -577,6 +615,23 @@ function buildAutoUnbindRecords(items: typeof submittedClearItems) {
       };
     });
 
+    const blockedRows = blockedItems.map((item) => {
+      const devices = devicesOf(item);
+      return {
+        商户名称: item.row.商户名称 || '',
+        聚合商户号: item.row.聚合商户号 || '',
+        所属通道: item.merchant?.channel || '',
+        码牌ID: item.hasDevice ? item.row.码牌ID || item.merchant?.qrCodeId || '' : '',
+        设备SN: devices.map((d) => d.sn).join('、'),
+        退费情况: item.serviceFeeReturned ? '已退还' : '待申请退费',
+        法人姓名: item.row.法人姓名 || '',
+        所属业务员: item.row.所属业务员 || '',
+        入网审核状态: item.merchant?.auditStatus || '',
+        三方商户号: item.merchant?.thirdPartyMerchantId || '',
+        不可清除原因: blockedReasonOf(item),
+      };
+    });
+
     const unmatchedRows = unmatchedItems.map((item) => ({
       商户名称: item.row.商户名称 || '',
       聚合商户号: item.row.聚合商户号 || '',
@@ -590,6 +645,7 @@ function buildAutoUnbindRecords(items: typeof submittedClearItems) {
       { name: '符合清除条件', rows: clearableRows },
       { name: '已申请清除或已清除', rows: alreadyRows },
       { name: '未退费商户', rows: step3Rows },
+      { name: '不可清除商户', rows: blockedRows },
       { name: '未检测到的商户', rows: unmatchedRows },
     ];
 
@@ -858,6 +914,21 @@ function buildAutoUnbindRecords(items: typeof submittedClearItems) {
                   <EmptyHint />
                 ) : (
                   <Step3Table items={step3Items} />
+                )}
+              </CategoryCard>
+
+              {/* 不可清除商户（入网预检中） */}
+              <CategoryCard
+                title="不可清除商户"
+                desc="入网审核状态为「预检中」的商户暂不支持清除，请等待预检完成后再重新导入表格申请"
+                color="amber"
+                count={blockedItems.length}
+                defaultExpanded={false}
+              >
+                {blockedItems.length === 0 ? (
+                  <EmptyHint />
+                ) : (
+                  <BlockedTable items={blockedItems} reasonOf={blockedReasonOf} />
                 )}
               </CategoryCard>
 
@@ -1177,6 +1248,75 @@ function Step3Table({ items }: { items: ClearTableItem[] }) {
                 <td className={cell}>{row.所属业务员 || '-'}</td>
                 <td className={cell}>{merchant?.auditStatus || '-'}</td>
                 <td className={`${cell} font-mono`}>{merchant?.thirdPartyMerchantId || '-'}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** 不可清除商户表格：入网审核状态为「预检中」的商户，仅展示状态与不可清除原因 */
+function BlockedTable({
+  items,
+  reasonOf,
+}: {
+  items: ClearTableItem[];
+  reasonOf: (item: ClearTableItem) => string;
+}) {
+  const cell = 'px-3 py-2.5 text-sm align-top whitespace-nowrap';
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-auto whitespace-nowrap text-left">
+        <thead>
+          <tr className="text-slate-500">
+            {BLOCKED_COLUMNS.map((col) => (
+              <th key={col} className={`${cell} font-semibold`}>
+                {col}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((item) => {
+            const { row, merchant, idx, hasDevice, devices, serviceFeeReturned } = item;
+            return (
+              <tr key={idx} className="border-t border-slate-200 text-slate-700 dark:border-zinc-700 dark:text-zinc-300">
+                <td className={`${cell} font-medium`}>{row.商户名称 || '-'}</td>
+                <td className={`${cell} font-mono`}>{row.聚合商户号 || '-'}</td>
+                <td className={cell}>{merchant?.channel || '-'}</td>
+                <td className={cell}>{(hasDevice ? row.码牌ID || merchant?.qrCodeId : '') || '-'}</td>
+                <td className={cell}>
+                  {hasDevice ? (
+                    <DeviceCell devices={devices} emptyText="无设备" />
+                  ) : (
+                    <span className="text-slate-400">无设备</span>
+                  )}
+                </td>
+                <td className={cell}>
+                  {serviceFeeReturned ? (
+                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-300">
+                      已退还
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs text-red-700 dark:bg-red-900/20 dark:text-red-300">
+                      待申请退费
+                    </span>
+                  )}
+                </td>
+                <td className={cell}>{row.法人姓名 || '-'}</td>
+                <td className={cell}>{row.所属业务员 || '-'}</td>
+                <td className={cell}>
+                  <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300">
+                    {merchant?.auditStatus || '-'}
+                  </span>
+                </td>
+                <td className={`${cell} font-mono`}>{merchant?.thirdPartyMerchantId || '-'}</td>
+                <td className={`${cell} min-w-[22rem] whitespace-normal text-amber-700 dark:text-amber-300`}>
+                  {reasonOf(item)}
+                </td>
               </tr>
             );
           })}

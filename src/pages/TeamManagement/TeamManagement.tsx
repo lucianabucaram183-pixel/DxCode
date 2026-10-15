@@ -25,7 +25,13 @@ import {
   HistoryOutlined,
   UserOutlined,
 } from '@ant-design/icons';
-import { useOrgStore, Organization, TeamMember, Merchant } from '../../store/useOrgStore';
+import {
+  useOrgStore,
+  Organization,
+  TeamMember,
+  Merchant,
+  OperationLogEntry,
+} from '../../store/useOrgStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import OrgTree from './components/OrgTree';
 import TeamInfoTab from './components/TeamInfoTab';
@@ -35,6 +41,9 @@ import RestoreDialog from './components/dialogs/RestoreDialog';
 import ResignDialog from './components/dialogs/ResignDialog';
 import ResetPasswordDialog, { DEFAULT_PASSWORD } from './components/dialogs/ResetPasswordDialog';
 import TransferDialog, { TransferResult } from './components/dialogs/TransferDialog';
+import BatchTransferDialog from './components/dialogs/BatchTransferDialog';
+import { ensureDemoTransferMembers } from '../../utils/teamTransferImport';
+import type { SubmitParams } from '../../viewmodels/useBatchTransferViewModel';
 import OperationTimeline, { TimelineLogEntry } from './components/OperationTimeline';
 import { TreeNodeData } from './components/OrgTreeNode';
 
@@ -48,7 +57,10 @@ const TeamManagement: React.FC = () => {
   const merchants = useOrgStore((state) => state.merchants);
   const operationLogs = useOrgStore((state) => state.operationLogs);
   const addOperationLog = useOrgStore((state) => state.addOperationLog);
+  const addOperationLogs = useOrgStore((state) => state.addOperationLogs);
+  const batchTransferMembers = useOrgStore((state) => state.batchTransferMembers);
   const currentUserRole = useAuthStore((state) => state.user?.role) || '';
+  const currentUserName = useAuthStore((state) => state.user?.username) || '系统管理员';
 
   const [selectedNode, setSelectedNode] = useState<TreeNodeData | null>(null);
   const [selectedPath, setSelectedPath] = useState<TreeNodeData[]>([]);
@@ -82,6 +94,8 @@ const TeamManagement: React.FC = () => {
 
   const [resetPwdOpen, setResetPwdOpen] = useState(false);
   const [resetPwdMember, setResetPwdMember] = useState<TeamMember | null>(null);
+
+  const [batchTransferOpen, setBatchTransferOpen] = useState(false);
 
   const [merchantDetailVisible, setMerchantDetailVisible] = useState(false);
   const [selectedMerchant, setSelectedMerchant] = useState<Merchant | null>(null);
@@ -198,6 +212,55 @@ const TeamManagement: React.FC = () => {
     );
     setResetPwdOpen(false);
     setResetPwdMember(null);
+  };
+
+  /** 打开批量转移弹窗 */
+  const handleOpenBatchTransfer = () => {
+    setBatchTransferOpen(true);
+  };
+
+  /**
+   * 批量转移落库：一次 setState 更新成员/商户/组织统计，
+   * 并为每名被转移成员写入一条调岗操作日志（单次 setState，避免 N 次渲染）
+   */
+  const handleBatchTransferApply = (params: SubmitParams) => {
+    batchTransferMembers(params);
+
+    const memberIdSet = new Set(params.memberIds);
+    const logs: Omit<OperationLogEntry, 'id' | 'time' | 'operator'>[] = teamMembers
+      .filter((m) => memberIdSet.has(m.id))
+      .map((m) => ({
+        type: 'transfer' as const,
+        summary: `批量转移：从${m.orgName} 至 ${params.targetOrgName}`,
+        scene: 'member' as const,
+        memberId: m.id,
+        detail: [
+          { label: '原属团队', value: m.orgName },
+          { label: '目标团队', value: params.targetOrgName },
+          { label: '批量转移方式', value: '表格导入批量转移' },
+          { label: '生效日期', value: params.effectiveDate },
+          {
+            label: '商户处理',
+            value:
+              params.merchantMode === 'follow'
+                ? `${params.followMerchantIds.length} 家商户跟随转移至目标团队`
+                : `${params.retainMerchantIds.length} 家商户留在原团队，由 ${params.transfereeName || '—'} 接管`,
+          },
+          { label: '业绩切割', value: `按 ${params.effectiveDate} 自动切割业绩数据` },
+        ],
+      }));
+
+    addOperationLogs(logs);
+    message.success(`批量转移成功：${params.memberIds.length} 名成员已从原团队转移至 ${params.targetOrgName}`);
+  };
+
+  /** 演示用：向成员列表注入 2 名演示业务员，使批量转移可一次演示多人 */
+  const handleEnsureDemoMembers = (current: TeamMember[], merchantList: Merchant[]): TeamMember[] => {
+    const next = ensureDemoTransferMembers(current, merchantList);
+    if (next !== current) {
+      useOrgStore.setState({ teamMembers: next });
+    }
+    return next;
   };
 
   const handleMemberDetail = (member: TeamMember) => {
@@ -453,6 +516,7 @@ const TeamManagement: React.FC = () => {
                   onTransfer={handleTransfer}
                   onResign={handleResign}
                   onResetPassword={handleOpenResetPassword}
+                  onBatchTransfer={handleOpenBatchTransfer}
                 />
               )}
               {rightTab === 'info' && (
@@ -777,6 +841,19 @@ const TeamManagement: React.FC = () => {
           setResetPwdOpen(false);
           setResetPwdMember(null);
         }}
+      />
+
+      {/* 批量转移（导入表格：单来源上级 → 单目标上级） */}
+      <BatchTransferDialog
+        open={batchTransferOpen}
+        members={teamMembers}
+        merchants={merchants}
+        organizations={organizations}
+        currentUserName={currentUserName}
+        currentOrgName={selectedOrg?.orgName}
+        onApply={handleBatchTransferApply}
+        ensureDemoMembers={handleEnsureDemoMembers}
+        onClose={() => setBatchTransferOpen(false)}
       />
 
       <TransferDialog

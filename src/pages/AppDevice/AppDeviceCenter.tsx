@@ -789,6 +789,8 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
   const [recordPayMethod, setRecordPayMethod] = useState('');
   const [recordPayStatus, setRecordPayStatus] = useState('');
   const [recordInvoiceStatus, setRecordInvoiceStatus] = useState('');
+  /** 是否已退款：''全部 | '已退款' | '未退款' */
+  const [recordRefundStatus, setRecordRefundStatus] = useState('');
 
   // Temp Filter States
   const [tempRecordAppName, setTempRecordAppName] = useState('');
@@ -806,6 +808,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
   const [tempRecordPayMethod, setTempRecordPayMethod] = useState('');
   const [tempRecordPayStatus, setTempRecordPayStatus] = useState('');
   const [tempRecordInvoiceStatus, setTempRecordInvoiceStatus] = useState('');
+  const [tempRecordRefundStatus, setTempRecordRefundStatus] = useState('');
 
   const [recordCurrentPage, setRecordCurrentPage] = useState(1);
   const [recordPageSize, setRecordPageSize] = useState(10);
@@ -845,6 +848,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
     setRecordPayMethod(tempRecordPayMethod);
     setRecordPayStatus(tempRecordPayStatus);
     setRecordInvoiceStatus(tempRecordInvoiceStatus);
+    setRecordRefundStatus(tempRecordRefundStatus);
     setRecordCurrentPage(1);
   };
 
@@ -864,6 +868,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
     setTempRecordPayMethod('');
     setTempRecordPayStatus('');
     setTempRecordInvoiceStatus('');
+    setTempRecordRefundStatus('');
 
     setRecordAppName('');
     setRecordMerchantName('');
@@ -880,6 +885,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
     setRecordPayMethod('');
     setRecordPayStatus('');
     setRecordInvoiceStatus('');
+    setRecordRefundStatus('');
     setRecordCurrentPage(1);
   };
 
@@ -903,6 +909,8 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
       if (recordPayMethod && r.payMethod !== recordPayMethod) return false;
       if (recordPayStatus && r.payStatus !== recordPayStatus) return false;
       if (recordInvoiceStatus && r.invoiceStatus !== recordInvoiceStatus) return false;
+      if (recordRefundStatus === '已退款' && !(r.refundedAmount && r.refundedAmount > 0)) return false;
+      if (recordRefundStatus === '未退款' && (r.refundedAmount || 0) > 0) return false;
 
       return true;
     });
@@ -923,6 +931,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
     recordPayMethod,
     recordPayStatus,
     recordInvoiceStatus,
+    recordRefundStatus,
   ]);
 
   const paginatedRecords = useMemo(() => {
@@ -1822,6 +1831,20 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
                     { value: '已开票', label: '已开票' },
                     { value: '未开票', label: '未开票' },
                     { value: '已红冲', label: '已红冲' },
+                  ]}
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">是否已退款</label>
+                <M3Select
+                  value={tempRecordRefundStatus}
+                  onChange={setTempRecordRefundStatus}
+                  placeholder="全部"
+                  options={[
+                    { value: '', label: '全部' },
+                    { value: '已退款', label: '已退款' },
+                    { value: '未退款', label: '未退款' },
                   ]}
                 />
               </div>

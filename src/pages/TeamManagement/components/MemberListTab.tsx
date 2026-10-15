@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Table, Tag, Input, Select, Space, Typography, Empty, Button } from 'antd';
 import { SearchOutlined, ReloadOutlined } from '@ant-design/icons';
+import { Users } from 'lucide-react';
 import { TeamMember } from '../../../store/useOrgStore';
 import MemberOperationButtons from './MemberOperationButtons';
 import Pagination from '../../../components/ui/Pagination';
@@ -22,6 +23,8 @@ interface MemberListTabProps {
   onTransfer: (member: TeamMember) => void;
   onResign: (member: TeamMember) => void;
   onResetPassword: (member: TeamMember) => void;
+  /** 打开批量转移弹窗 */
+  onBatchTransfer: () => void;
 }
 
 const statusColorMap: Record<string, string> = { 在职: 'success', 离职: 'default' };
@@ -39,6 +42,7 @@ const MemberListTab: React.FC<MemberListTabProps> = ({
   onTransfer,
   onResign,
   onResetPassword,
+  onBatchTransfer,
 }) => {
   const [filters, setFilters] = useState({
     name: '',
@@ -259,9 +263,19 @@ const MemberListTab: React.FC<MemberListTabProps> = ({
         </Space>
       </div>
 
-      <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
-        共 {filteredMembers.length} 名成员
-      </Text>
+      <div className="mb-3 flex items-center justify-between gap-3 flex-wrap">
+        <Text type="secondary">共 {filteredMembers.length} 名成员</Text>
+        <button
+          type="button"
+          onClick={onBatchTransfer}
+          disabled={!selectedOrgName}
+          title={selectedOrgName ? '导入表格批量转移成员归属' : '请先在左侧选择组织节点'}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-primary-500 bg-primary-50 dark:bg-primary-950/40 text-primary-700 dark:text-primary-300 text-xs font-bold ring-2 ring-primary-500/20 hover:bg-primary-100 dark:hover:bg-primary-950/60 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-primary-50 dark:disabled:hover:bg-primary-950/40"
+        >
+          <Users size={14} />
+          批量转移
+        </button>
+      </div>
 
       <Table
         dataSource={pagedMembers}
