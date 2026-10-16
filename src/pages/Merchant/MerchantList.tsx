@@ -81,6 +81,23 @@ function ImportThirdIcon({ size = 18 }: { size?: number }) {
   );
 }
 
+/** 批量关停交易图标（用户提供 SVG） */
+function BatchCloseTransactionIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 1024 1024"
+      fill="currentColor"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path d="M519.466534 1024c-211.807055 0-384.111679-172.304624-384.111679-384.175495L135.354855 447.545307l768.287174 0 0 192.343014C903.642029 851.695376 731.337405 1024 519.466534 1024zM200.447713 512.638165l0 127.250156c0 175.87835 143.140471 319.082637 319.082637 319.082637 176.005983 0 319.082637-143.204288 319.082637-319.082637L838.612988 512.638165 200.447713 512.638165z" />
+      <path d="M519.466534 864.267232c-52.840085 0-95.980057-42.82089-96.426773-95.597158l0-64.709959c0-53.159167 43.203789-96.49059 96.426773-96.49059 53.159167 0 96.49059 43.331422 96.49059 96.49059l0 64.709959C615.446591 821.446342 572.306618 864.267232 519.466534 864.267232zM519.466534 672.562383c-17.294279 0-31.397732 14.103453-31.397732 31.397732l0 63.816527c0 17.294279 14.103453 31.397732 31.397732 31.397732 17.294279 0 31.397732-14.103453 31.397732-31.397732l0-63.816527C550.864265 686.602019 536.760813 672.562383 519.466534 672.562383z" />
+      <path d="M775.753708 384.175495l-65.092858 0L710.66085 246.26798c0-99.872866-85.833229-181.238938-191.194316-181.238938-105.424903 0-191.258133 81.302256-191.258133 181.238938l0 137.907516-65.092858 0L263.115543 246.26798c0-135.80157 114.997383-246.26798 256.287174-246.26798 141.289792 0 256.287174 110.466409 256.287174 246.26798L775.689892 384.175495z" />
+    </svg>
+  );
+}
+
 /** 批量变更结算周期图标（用户提供 SVG） */
 function BatchSettleIcon({ size = 18 }: { size?: number }) {
   return (
@@ -829,6 +846,16 @@ export default function MerchantList() {
   const [clearTarget, setClearTarget] = useState<Merchant | null>(null);
   /** 登录密码重置弹窗目标商户 */
   const [resetPwdTarget, setResetPwdTarget] = useState<Merchant | null>(null);
+  /** 批量关停交易二次确认弹窗数据 */
+  const [batchCloseModal, setBatchCloseModal] = useState<{
+    merchants: Merchant[];
+    channel: string;
+    /** 需要从「开启」变更为「关闭」的商户 */
+    toChange: Merchant[];
+    /** 原本就已关闭的商户（仅在混合场景展示） */
+    alreadyClosed: Merchant[];
+    operationTime: string;
+  } | null>(null);
 
   const handleSelectImportChannel = (channel: ImportChannelType) => {
     setChannelSelectOpen(false);
@@ -1608,6 +1635,53 @@ export default function MerchantList() {
             ]} iconOnly />
           </div>
           <div className="flex items-center space-x-3">
+            {/* 批量关停交易：icon + tooltip */}
+            {hasButton('btn:merchant:batch-close-transaction') && (
+            <div className="group relative inline-flex">
+              <button
+                onClick={() => {
+                  const selected = paginatedData.filter((m) => selectedIds.has(m.id));
+                  if (selected.length === 0) {
+                    showToast('请先勾选要批量关停交易的商户', 'error');
+                    return;
+                  }
+                  // 所选商户必须都是同一个通道
+                  const channelSet = new Set(selected.map((m) => m.channel));
+                  if (channelSet.size > 1) {
+                    showToast('所选商户的所属通道不一致，请选择所属通道一致的商户', 'error');
+                    return;
+                  }
+                  const toChange = selected.filter((m) => m.transactionStatus === '开启');
+                  const alreadyClosed = selected.filter((m) => m.transactionStatus !== '开启');
+                  if (toChange.length === 0) {
+                    showToast('所选商户交易状态均为已关闭，无需操作', 'error');
+                    return;
+                  }
+                  setBatchCloseModal({
+                    merchants: selected,
+                    channel: selected[0].channel,
+                    toChange,
+                    alreadyClosed,
+                    operationTime: nowStr(),
+                  });
+                }}
+                disabled={selectedIds.size === 0}
+                className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white/0 text-slate-700 transition-all duration-150 hover:bg-slate-500/10 active:bg-slate-500/15 active:scale-[0.96] focus:outline-none focus:ring-2 focus:ring-slate-300 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                aria-label="批量关停交易"
+              >
+                <BatchCloseTransactionIcon size={18} />
+                {selectedIds.size > 0 && (
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-500 px-1 text-[10px] font-bold text-white shadow-sm">
+                    {selectedIds.size > 99 ? '99+' : selectedIds.size}
+                  </span>
+                )}
+              </button>
+              <span className="absolute top-full left-1/2 mt-2 -translate-x-1/2 px-2 py-1 rounded bg-gray-800 text-white text-xs whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
+                批量关停交易
+              </span>
+            </div>
+            )}
+
             {/* 批量变更结算周期：icon + tooltip */}
             <div className="group relative inline-flex">
               <button
@@ -2427,6 +2501,120 @@ export default function MerchantList() {
                       ? 'bg-rose-500 hover:bg-rose-600 shadow-rose-200' 
                       : 'bg-emerald-500 hover:bg-emerald-600 shadow-emerald-200'
                   }`}
+                >
+                  确认
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 批量关停交易：二次确认弹窗 */}
+        {batchCloseModal && (
+          <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[10003] p-4 backdrop-blur-sm animate-in fade-in duration-200">
+            <div className="bg-white rounded-[28px] shadow-2xl p-6 w-[480px] max-w-full border border-gray-100 animate-in zoom-in-95 duration-200">
+              <h3 className="text-xl font-bold text-gray-900 mb-4 flex items-center gap-3">
+                <span className="w-11 h-11 rounded-full bg-rose-50 flex items-center justify-center text-rose-600 shadow-sm">
+                  <AlertCircle size={22} />
+                </span>
+                确认批量关停交易？
+              </h3>
+
+              <div className="bg-slate-50 rounded-2xl p-4 mb-4 border border-slate-100 space-y-2.5 text-sm">
+                <div className="flex items-center gap-2">
+                  <span className="text-gray-400 font-medium">所选渠道:</span>
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold">
+                    {batchCloseModal.channel}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-gray-400 font-medium">本次选择了:</span>
+                  <span className="text-gray-800 font-semibold">{batchCloseModal.merchants.length} 个商户</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-gray-400 font-medium">操作人:</span>
+                  <span className="text-gray-800 font-semibold">{operator}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-gray-400 font-medium">操作时间:</span>
+                  <span className="text-gray-800 font-semibold">{batchCloseModal.operationTime}</span>
+                </div>
+                <div className="flex items-start gap-2">
+                  <span className="text-gray-400 font-medium whitespace-nowrap">操作内容:</span>
+                  <span className="text-gray-800 font-semibold">将交易状态从「开启」变更为「关闭」</span>
+                </div>
+
+                {batchCloseModal.alreadyClosed.length > 0 && (
+                  <div className="pt-1">
+                    <div className="text-rose-600 text-sm font-semibold mb-2">
+                      其中有 {batchCloseModal.alreadyClosed.length} 户已经是关闭状态，本次不记录变更：
+                    </div>
+                    <div className="max-h-44 overflow-y-auto rounded-xl border border-slate-200">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-slate-100 text-gray-500 sticky top-0">
+                          <tr>
+                            <th className="px-3 py-2 font-semibold">商户名称</th>
+                            <th className="px-3 py-2 font-semibold">聚合商户号</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {batchCloseModal.alreadyClosed.map((m) => (
+                            <tr key={m.id} className="border-t border-slate-200 text-gray-700">
+                              <td className="px-3 py-2">{m.merchantName}</td>
+                              <td className="px-3 py-2 font-mono">{m.aggregatedMerchantId}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex justify-end gap-3 font-medium">
+                <button
+                  onClick={() => setBatchCloseModal(null)}
+                  className="px-5 py-2.5 rounded-full border border-gray-300 hover:bg-slate-50 text-gray-700 text-sm font-semibold transition-all shadow-sm"
+                >
+                  取消
+                </button>
+                <button
+                  onClick={() => {
+                    const { toChange, operationTime } = batchCloseModal;
+                    const changeIds = new Set(toChange.map((m) => m.id));
+                    // 仅将「开启」的商户同步变更为「关闭」
+                    setMerchants((prev) =>
+                      prev.map((m) =>
+                        changeIds.has(m.id) ? { ...m, transactionStatus: '关闭' } : m,
+                      ),
+                    );
+                    // 每个发生变更的商户各记录一条「交易状态变更」到商户资料变更记录表
+                    toChange.forEach((m) => {
+                      appendStatusUpdateRecord({
+                        id: `${Date.now()}-${m.id}`,
+                        merchantId: m.id,
+                        merchantName: m.merchantName,
+                        operatingName: m.operatingName,
+                        merchantNature: m.merchantNature,
+                        contactPerson: m.contactPerson,
+                        contactPhone: m.contactPhone,
+                        aggregatedMerchantId: m.aggregatedMerchantId,
+                        thirdPartyMerchantId: m.thirdPartyMerchantId,
+                        channel: m.channel,
+                        merchantStatus: m.merchantStatus,
+                        operationType: '交易状态变更',
+                        operator,
+                        operationTime,
+                        changes: [
+                          { field: '交易状态', oldValue: m.transactionStatus, newValue: '关闭' },
+                        ],
+                      });
+                    });
+                    showToast(`已成功关停 ${toChange.length} 个商户的交易`, 'success');
+                    setBatchCloseModal(null);
+                    setSelectedIds(new Set());
+                  }}
+                  className="px-5 py-2.5 rounded-full text-white text-sm font-semibold shadow-sm transition-all bg-rose-500 hover:bg-rose-600 shadow-rose-200"
                 >
                   确认
                 </button>

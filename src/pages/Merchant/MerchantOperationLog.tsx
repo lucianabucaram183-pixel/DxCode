@@ -114,10 +114,10 @@ function buildSeedRecords(): StatusUpdateRecord[] {
       { field: '商户名称', oldValue: '广州市天河区星月便利店（个体工商户）', newValue: '广州市天河区星月便利店（个体工商户）' },
       { field: '统一社会信用代码', oldValue: '91440101MA5DEMPL01', newValue: '91440101MA5DEMPL01' },
       { field: '审核状态', oldValue: '终审中', newValue: '审核通过' },
+      { field: '三方商户号', oldValue: '—', newValue: 'GT8800000001' },
+      { field: '微信子商户号', oldValue: '—', newValue: 'wx_sub_gt301' },
+      { field: '支付宝子商户号', oldValue: '—', newValue: 'alipay_sub_gt301' },
       { field: '银联商户号', oldValue: '—', newValue: '802000000301' },
-      { field: '终端号', oldValue: '—', newValue: 'T0000301' },
-      { field: '微信商户识别码', oldValue: '—', newValue: 'wx_gt_301' },
-      { field: '支付宝商户号', oldValue: '—', newValue: '208800000301' },
     ]),
     // 华夏自收单-GT：审核状态变更记录
     mk('seed-14', { name: '成都市锦江区悦来茶楼', abbr: 'S302', channel: '华夏自收单-GT', aggId: '8029384756192838', thirdPartyId: 'GT8800000002', codeId: 'HX88000002', source: '多鑫创联小程序' }, '审核状态变更记录', '李审核', '2026-08-29 11:20:00', '终审驳回', '正常', [

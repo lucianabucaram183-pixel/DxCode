@@ -134,6 +134,7 @@ export interface ActivationRecord {
   activationTime: string; // 开通时间 / 购买时间
   expiryTime?: string;
   status: 'normal' | 'expired' | 'cancelled';
+  formalServiceOpened?: boolean; // 是否已开通正式服务（true=已开通，false=未开通）
   auditStatus?: '待审核' | '审核通过' | '审核拒绝'; // 订单退款审核状态
   refundStatus?: '待退款' | '退款中' | '退款成功' | '退款失败'; // 订单退款状态
   refundFailReason?: string; // 退款失败原因
@@ -310,6 +311,7 @@ const initialRecords: ActivationRecord[] = [
     activationTime: '2026-06-25 14:20:00',
     expiryTime: '2027-06-25 14:20:00',
     status: 'normal',
+    formalServiceOpened: true,
   },
   {
     id: 'ORD-20260629-002',
@@ -336,6 +338,7 @@ const initialRecords: ActivationRecord[] = [
     activationTime: '2026-06-29 09:15:00',
     expiryTime: '2027-06-29 09:15:00',
     status: 'normal',
+    formalServiceOpened: false,
     refundRecords: [
       {
         id: 'REF-20260629-001',
@@ -385,6 +388,7 @@ const initialRecords: ActivationRecord[] = [
     activationTime: '2026-01-15 10:00:00',
     expiryTime: '2026-04-15 10:00:00',
     status: 'cancelled',
+    formalServiceOpened: false,
     auditStatus: '审核通过',
     refundStatus: '退款成功',
     refundRecords: [
@@ -425,6 +429,7 @@ const initialRecords: ActivationRecord[] = [
     activationTime: '2025-06-01 09:00:00',
     expiryTime: '2026-06-01 09:00:00',
     status: 'expired',
+    formalServiceOpened: false,
   },
   {
     id: 'ORD-20260709-005',
@@ -451,6 +456,7 @@ const initialRecords: ActivationRecord[] = [
     activationTime: '2026-07-08 16:32:00',
     expiryTime: '2027-07-08 16:32:00',
     status: 'normal',
+    formalServiceOpened: true,
     auditStatus: '审核通过',
     refundStatus: '退款失败',
     refundFailReason: '商户原付款银行卡状态异常（挂失/冻结），微信原路退款被发卡行拒绝',

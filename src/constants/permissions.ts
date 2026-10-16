@@ -293,6 +293,7 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
       { key: 'btn:merchant:re-apply', name: '重新进件' },
       { key: 'btn:merchant:bind-wechat', name: '微信推送绑定' },
       { key: 'btn:merchant:toggle-transaction', name: '关停/开启交易' },
+      { key: 'btn:merchant:batch-close-transaction', name: '批量关停交易' },
       { key: 'btn:merchant:edit-audit-status', name: '修改审核状态' },
       { key: 'btn:merchant:clear', name: '清除商户' },
       { key: 'btn:merchant:edit-account', name: '修改账号' },

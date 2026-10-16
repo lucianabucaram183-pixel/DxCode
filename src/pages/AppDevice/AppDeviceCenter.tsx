@@ -791,6 +791,8 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
   const [recordInvoiceStatus, setRecordInvoiceStatus] = useState('');
   /** 是否已退款：''全部 | '已退款' | '未退款' */
   const [recordRefundStatus, setRecordRefundStatus] = useState('');
+  /** 是否开通正式服务：''全部 | '已开通' | '未开通' */
+  const [recordFormalService, setRecordFormalService] = useState('');
 
   // Temp Filter States
   const [tempRecordAppName, setTempRecordAppName] = useState('');
@@ -809,6 +811,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
   const [tempRecordPayStatus, setTempRecordPayStatus] = useState('');
   const [tempRecordInvoiceStatus, setTempRecordInvoiceStatus] = useState('');
   const [tempRecordRefundStatus, setTempRecordRefundStatus] = useState('');
+  const [tempRecordFormalService, setTempRecordFormalService] = useState('');
 
   const [recordCurrentPage, setRecordCurrentPage] = useState(1);
   const [recordPageSize, setRecordPageSize] = useState(10);
@@ -849,6 +852,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
     setRecordPayStatus(tempRecordPayStatus);
     setRecordInvoiceStatus(tempRecordInvoiceStatus);
     setRecordRefundStatus(tempRecordRefundStatus);
+    setRecordFormalService(tempRecordFormalService);
     setRecordCurrentPage(1);
   };
 
@@ -869,6 +873,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
     setTempRecordPayStatus('');
     setTempRecordInvoiceStatus('');
     setTempRecordRefundStatus('');
+    setTempRecordFormalService('');
 
     setRecordAppName('');
     setRecordMerchantName('');
@@ -886,6 +891,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
     setRecordPayStatus('');
     setRecordInvoiceStatus('');
     setRecordRefundStatus('');
+    setRecordFormalService('');
     setRecordCurrentPage(1);
   };
 
@@ -911,6 +917,8 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
       if (recordInvoiceStatus && r.invoiceStatus !== recordInvoiceStatus) return false;
       if (recordRefundStatus === '已退款' && !(r.refundedAmount && r.refundedAmount > 0)) return false;
       if (recordRefundStatus === '未退款' && (r.refundedAmount || 0) > 0) return false;
+      if (recordFormalService === '已开通' && r.formalServiceOpened !== true) return false;
+      if (recordFormalService === '未开通' && r.formalServiceOpened === true) return false;
 
       return true;
     });
@@ -932,6 +940,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
     recordPayStatus,
     recordInvoiceStatus,
     recordRefundStatus,
+    recordFormalService,
   ]);
 
   const paginatedRecords = useMemo(() => {
@@ -1651,7 +1660,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
             </div>
           </div>
 
-          {/* 需求 3.3: 12个筛选项 + 下载 Excel 按钮 */}
+          {/* 需求 3.3: 13个筛选项 + 下载 Excel 按钮 */}
           <div className="bg-white dark:bg-zinc-900 p-5 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-xs space-y-4 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
               <div>
@@ -1845,6 +1854,20 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
                     { value: '', label: '全部' },
                     { value: '已退款', label: '已退款' },
                     { value: '未退款', label: '未退款' },
+                  ]}
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">是否开通正式服务</label>
+                <M3Select
+                  value={tempRecordFormalService}
+                  onChange={setTempRecordFormalService}
+                  placeholder="全部"
+                  options={[
+                    { value: '', label: '全部' },
+                    { value: '已开通', label: '已开通' },
+                    { value: '未开通', label: '未开通' },
                   ]}
                 />
               </div>
@@ -2070,8 +2093,6 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
               <div><span className="text-slate-500">购买日期：</span>{rewardDetailModalItem.purchaseDate || '—'}</div>
               <div><span className="text-slate-500">商户名称：</span>{rewardDetailModalItem.merchantName}</div>
               <div><span className="text-slate-500">经营名称：</span>{rewardDetailModalItem.merchantBizName || '—'}</div>
-              <div><span className="text-slate-500">商户联系方式：</span>{rewardDetailModalItem.merchantContact || '—'}</div>
-              <div><span className="text-slate-500">商户地址：</span>{rewardDetailModalItem.merchantAddress || '—'}</div>
               <div><span className="text-slate-500">聚合商户号：</span>{rewardDetailModalItem.merchantNo || '—'}</div>
               <div><span className="text-slate-500">业务员姓名：</span>{rewardDetailModalItem.salesmanName}</div>
               <div><span className="text-slate-500">业务员账号：</span>{rewardDetailModalItem.salesmanAccount || '—'}</div>
