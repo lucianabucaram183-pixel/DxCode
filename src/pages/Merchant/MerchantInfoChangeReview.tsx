@@ -57,6 +57,24 @@ export interface InfoChangeReviewRecord {
   faceVerified?: boolean;
 }
 
+/** 自动审核类型：提交后由系统自动通过平台审核，直接进入三方终审阶段 */
+const AUTO_AUDIT_TYPES = ['变更结算卡'];
+
+/** 将自动审核类型的记录状态归一化 */
+function normalizeAutoAuditRecord(record: InfoChangeReviewRecord): InfoChangeReviewRecord {
+  if (!AUTO_AUDIT_TYPES.includes(record.changeType)) return record;
+  const patched: InfoChangeReviewRecord = { ...record };
+  if (patched.auditStatus === '待审核') {
+    patched.auditStatus = '审核通过';
+    patched.auditor = '系统自动审核';
+    patched.auditTime = patched.submitTime;
+  }
+  if (!patched.finalStatus || patched.finalStatus === '—') {
+    patched.finalStatus = '审核中';
+  }
+  return patched;
+}
+
 /** 演示数据 */
 const MOCK_RECORDS: InfoChangeReviewRecord[] = [
   {
@@ -322,6 +340,32 @@ const MOCK_RECORDS: InfoChangeReviewRecord[] = [
     platformBlocks: ['未达到入网时间大于 90 天', '未连续交易超过 30 天'],
     applyReason: '国通渠道商户，申请豁免限制开通 D0。',
   },
+  // 变更结算卡：平台自动审核通过，直接进入三方终审
+  {
+    id: 'card-01',
+    merchantId: '330',
+    merchantName: '测试结算卡变更商户',
+    operatingName: '结算卡测试',
+    aggregatedMerchantId: '9182736452918330',
+    merchantNature: '企业',
+    channel: '拉卡拉',
+    thirdPartyMerchantId: '800000330',
+    submitTime: '2026-09-21 17:00:00',
+    submitter: '系统管理员',
+    changeType: '变更结算卡',
+    activityBefore: '—',
+    activityAfter: '—',
+    source: '管理后台',
+    auditStatus: '待审核',
+    auditTime: '—',
+    finalStatus: '—',
+    thirdPartyUpdateTime: '—',
+    changes: [
+      { field: '结算卡号', before: '6222 **** **** 1234', after: '6222 **** **** 5678' },
+      { field: '开户行', before: '中国工商银行北京分行', after: '中国建设银行上海分行' },
+    ],
+    applyKind: 'force',
+  },
 ];
 
 const auditStatusOptions = [
@@ -357,6 +401,7 @@ const changeTypeOptions = [
   { value: '全部', label: '全部' },
   { value: '变更结算周期', label: '变更结算周期' },
   { value: '变更报名活动', label: '变更报名活动' },
+  { value: '变更结算卡', label: '变更结算卡' },
 ];
 
 const activityOptions = [
@@ -365,6 +410,12 @@ const activityOptions = [
   { value: '—', label: '无' },
 ];
 
+const changeTypeColorMap: Record<string, { bg: string; text: string; border: string }> = {
+  变更结算周期: { bg: 'bg-orange-50', text: 'text-orange-700', border: 'border-orange-200' },
+  变更报名活动: { bg: 'bg-blue-50', text: 'text-blue-700', border: 'border-blue-200' },
+  变更结算卡: { bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200' },
+};
+
 /** MD3 风格输入框 */
 const inputCls =
   'w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-800 outline-none shadow-2xs transition-all placeholder:text-slate-400 hover:border-primary-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20';
@@ -372,7 +423,7 @@ const inputCls =
 /** MD3 风格字段容器 */
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-2 min-w-0">
+    <div className="flex items-center gap-1.5 min-w-0">
       <label className="text-xs font-semibold text-slate-700 w-20 shrink-0 text-right">{label}：</label>
       <div className="flex-1 min-w-0">{children}</div>
     </div>
@@ -450,8 +501,8 @@ export default function MerchantInfoChangeReview() {
 
   // 本表仅展示「不满足 90/30 条件但仍在平台内申请开通」的强制申请记录
   const [records, setRecords] = useState<InfoChangeReviewRecord[]>(() => [
-    ...readSettlementApplications().map(applicationToRecord).filter((r) => r.applyKind === 'force'),
-    ...MOCK_RECORDS.filter((r) => r.applyKind === 'force'),
+    ...readSettlementApplications().map(applicationToRecord).filter((r) => r.applyKind === 'force').map(normalizeAutoAuditRecord),
+    ...MOCK_RECORDS.filter((r) => r.applyKind === 'force').map(normalizeAutoAuditRecord),
   ]);
 
   // 筛选条件
@@ -481,7 +532,8 @@ export default function MerchantInfoChangeReview() {
     const sync = () => {
       const appRecords = readSettlementApplications()
         .map(applicationToRecord)
-        .filter((r) => r.applyKind === 'force');
+        .filter((r) => r.applyKind === 'force')
+        .map(normalizeAutoAuditRecord);
       if (appRecords.length === 0) return;
       const appMap = new Map(appRecords.map((r) => [r.id, r]));
       // 无新增申请时跳过，避免干扰用户当前筛选
@@ -867,7 +919,7 @@ export default function MerchantInfoChangeReview() {
     <div className="space-y-4">
       {/* 筛选区 */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-x-5 gap-y-3">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-4 gap-y-2.5">
           <Field label="商户名称">
             <input className={inputCls} placeholder="请输入" value={merchantName} onChange={(e) => setMerchantName(e.target.value)} />
           </Field>
@@ -908,7 +960,7 @@ export default function MerchantInfoChangeReview() {
               placeholder="请选择开始日期 - 请选择结束日期"
             />
           </Field>
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0">
             <label className="text-xs font-semibold text-slate-700 w-20 shrink-0 text-right">提交时间：</label>
             <div className="flex-1 min-w-0">
               <DateRangePicker
@@ -1025,9 +1077,18 @@ export default function MerchantInfoChangeReview() {
                     <td className="px-3 py-3 text-slate-600 font-mono whitespace-nowrap tabular-nums">{r.thirdPartyMerchantId}</td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap tabular-nums">{r.submitTime}</td>
                     <td className="px-3 py-3 whitespace-nowrap">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-orange-50 text-orange-700 border border-orange-200 text-xs font-semibold">
-                        {r.changeType}
-                      </span>
+                      {(() => {
+                        const style = changeTypeColorMap[r.changeType] || {
+                          bg: 'bg-slate-50',
+                          text: 'text-slate-700',
+                          border: 'border-slate-200',
+                        };
+                        return (
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-md ${style.bg} ${style.text} border ${style.border} text-xs font-semibold`}>
+                            {r.changeType}
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.activityBefore}</td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.activityAfter}</td>

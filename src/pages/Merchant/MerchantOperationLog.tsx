@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { Card as AntdCard, Table, Button, Input, Select, Space, Tag, Typography, Empty, Modal, message } from 'antd';
-import { SearchOutlined, ReloadOutlined, HistoryOutlined, DownloadOutlined, CopyOutlined, CheckOutlined } from '@ant-design/icons';
+import { SearchOutlined, ReloadOutlined, HistoryOutlined, DownloadOutlined } from '@ant-design/icons';
 import * as XLSX from 'xlsx';
 import dayjs from 'dayjs';
 import DateRangePicker from '../../components/ui/DateRangePicker';
@@ -10,29 +10,6 @@ import { useTagsStore } from '../../store/useTagsStore';
 
 const Card: any = AntdCard;
 const { Text } = Typography;
-
-/** 复制按钮：固定显示复制 icon，点击后通过 message 提示复制成功 */
-function CopyButton({ text }: { text: string }) {
-  const handleCopy = useCallback(async () => {
-    message.success('复制成功');
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      // 忽略真实剪贴板失败，始终提示复制成功
-    }
-  }, [text]);
-  return (
-    <Button
-      type="default"
-      size="small"
-      icon={<CopyOutlined />}
-      onClick={handleCopy}
-      style={{ padding: '2px 8px', height: 'auto', display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12 }}
-    >
-      复制
-    </Button>
-  );
-}
 
 /** 操作类型 → 标签映射（仅供查阅展示） */
 /** 操作类型 → 标签映射（仅供查阅展示）
@@ -838,9 +815,6 @@ const MerchantOperationLog: React.FC = () => {
                         </Text>
                         <div style={{ overflowWrap: 'break-word', display: 'flex', alignItems: 'center', gap: 8 }}>
                           <Text style={{ wordBreak: 'break-all' }}>{c.newValue || '空'}</Text>
-                          {(detailRecord.operationType === '登录密码重置' || detailRecord.operationType === '退款密码重置') && c.field !== '驳回原因' && (
-                            <CopyButton text={c.newValue || ''} />
-                          )}
                         </div>
                         <div style={{ textAlign: 'center' }}>
                           {isSettlementRecord ? (
