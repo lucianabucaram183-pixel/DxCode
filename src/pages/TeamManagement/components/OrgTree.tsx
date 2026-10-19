@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { Search } from 'lucide-react';
-import { Organization } from '../../../store/useOrgStore';
+import { Organization, TeamMember } from '../../../store/useOrgStore';
 import OrgTreeNode, {
   TreeNodeData,
   OrgTreeContext,
@@ -13,15 +12,93 @@ interface OrgTreeProps {
   controlledKey?: string | null;
   controlledExpandedKeys?: Set<string>;
   onExpandedChange?: (keys: Set<string>) => void;
+  /** 当前登录用户的组织归属；存在时组织树仅展示该用户所属集团及其下级 */
+  currentUserOrg?: { orgId?: string; orgName?: string; orgLevel?: string } | null;
+  /** 成员数据：用于在集团/运营中心下生成「业务员」虚拟分支并统计直属人数 */
+  members?: TeamMember[];
 }
 
-function buildFullTree(orgs: Organization[]) {
+type OrgScope =
+  | { mode: 'all' }
+  /** 集团：根节点为所属集团，展示整个集团并默认展开集团 */
+  | { mode: 'group'; group: string }
+  /** 运营中心：根=上级集团，仅展示该运营中心及其下级，默认展开集团（运营中心本身折叠） */
+  | { mode: 'operationCenter'; group: string; ocId: string; ocName: string }
+  /** 分公司：根=上级集团，展示上级集团/运营中心/该分公司，默认展开至分公司（业务员在右侧成员列表） */
+  | { mode: 'branch'; branchId: string };
+
+/** 根据当前用户组织归属，计算组织树展示范围 */
+function getUserScope(
+  currentUserOrg: OrgTreeProps['currentUserOrg'],
+  organizations: Organization[]
+): OrgScope {
+  if (!currentUserOrg?.orgId) return { mode: 'all' };
+
+  // 分公司：仅展示该分公司及其吸收的团队
+  if (currentUserOrg.orgLevel === '分公司') {
+    const branch = organizations.find((o) => o.id === currentUserOrg.orgId);
+    if (branch) return { mode: 'branch', branchId: branch.id };
+    return { mode: 'all' };
+  }
+
+  // 运营中心：归属到上级集团，仅展示该运营中心及其下级
+  if (currentUserOrg.orgLevel === '运营中心') {
+    const oc = organizations.find((o) => o.id === currentUserOrg.orgId);
+    if (oc) return { mode: 'operationCenter', group: oc.parentGroup, ocId: oc.id, ocName: oc.orgName };
+    return { mode: 'all' };
+  }
+
+  // 集团：归属到其所在的集团
+  let groupName: string | null = null;
+  if (currentUserOrg.orgLevel === '集团' && currentUserOrg.orgName) {
+    groupName = currentUserOrg.orgName;
+  } else {
+    const userOrg = organizations.find((o) => o.id === currentUserOrg.orgId);
+    groupName = userOrg?.parentGroup || currentUserOrg.orgName || null;
+  }
+  return groupName ? { mode: 'group', group: groupName } : { mode: 'all' };
+}
+
+function buildScopedTree(
+  orgs: Organization[],
+  scope: OrgScope,
+  members: TeamMember[] = []
+) {
   const roots: TreeNodeData[] = [];
   const childrenMap = new Map<string, TreeNodeData[]>();
   const nodeMap = new Map<string, TreeNodeData>();
   const parentMap = new Map<string, string>();
 
-  const allNodes: TreeNodeData[] = orgs
+  // 确定可见组织集合
+  let visible: Organization[];
+  if (scope.mode === 'all') {
+    visible = orgs;
+  } else if (scope.mode === 'group') {
+    visible = orgs.filter((o) => o.parentGroup === scope.group || o.orgName === scope.group);
+  } else if (scope.mode === 'operationCenter') {
+    visible = orgs.filter(
+      (o) =>
+        o.orgName === scope.group || // 上级集团
+        o.id === scope.ocId || // 该运营中心
+        (o.orgLevel === '分公司' && o.parentCenter === scope.ocName) // 该运营中心下的分公司
+    );
+  } else {
+    const branch = orgs.find((o) => o.id === scope.branchId);
+    if (!branch) {
+      visible = orgs;
+    } else {
+      const oc = orgs.find((o) => o.orgLevel === '运营中心' && o.orgName === branch.parentCenter);
+      const groupName = oc?.parentGroup || branch.parentGroup;
+      visible = orgs.filter(
+        (o) =>
+          o.orgName === groupName || // 上级集团
+          o.id === oc?.id || // 上级运营中心
+          o.id === branch.id // 该分公司（业务员为个人，在右侧成员列表展示）
+      );
+    }
+  }
+
+  const allNodes: TreeNodeData[] = visible
     .filter((o) => o.orgLevel === '集团' || o.orgLevel === '运营中心' || o.orgLevel === '分公司')
     .map((o) => ({
       id: o.id,
@@ -34,35 +111,54 @@ function buildFullTree(orgs: Organization[]) {
 
   allNodes.forEach((n) => nodeMap.set(n.id, n));
 
+  // 根节点统一为集团（各归属模式下可见集合中仅含对应集团）
   allNodes.filter((n) => n.orgLevel === '集团').forEach((n) => roots.push(n));
 
-  orgs
-    .filter((o) => o.orgLevel === '运营中心')
-    .forEach((o) => {
-      const parent = allNodes.find((n) => n.orgLevel === '集团' && n.orgName === o.parentGroup);
-      if (parent) {
-        const child = nodeMap.get(o.id)!;
-        if (!childrenMap.has(parent.id)) childrenMap.set(parent.id, []);
-        childrenMap.get(parent.id)!.push(child);
-        parentMap.set(child.id, parent.id);
-      }
-    });
-
-  orgs
-    .filter((o) => o.orgLevel === '分公司')
-    .forEach((o) => {
-      const parent = allNodes.find((n) => n.orgLevel === '运营中心' && n.orgName === o.parentCenter);
-      if (parent) {
-        const child = nodeMap.get(o.id)!;
-        if (!childrenMap.has(parent.id)) childrenMap.set(parent.id, []);
-        childrenMap.get(parent.id)!.push(child);
-        parentMap.set(child.id, parent.id);
-      }
-    });
+  // 建立层级关系（集团 → 运营中心 → 分公司；业务员为个人，不作为树节点）
+  visible.forEach((o) => {
+    const node = nodeMap.get(o.id);
+    if (!node) return;
+    let parentName: string | undefined;
+    let parentLevel: TreeNodeData['orgLevel'] | undefined;
+    if (o.orgLevel === '运营中心') {
+      parentName = o.parentGroup;
+      parentLevel = '集团';
+    } else if (o.orgLevel === '分公司') {
+      parentName = o.parentCenter;
+      parentLevel = '运营中心';
+    }
+    if (!parentName || !parentLevel) return;
+    const parent = allNodes.find((n) => n.orgLevel === parentLevel && n.orgName === parentName);
+    if (parent) {
+      if (!childrenMap.has(parent.id)) childrenMap.set(parent.id, []);
+      childrenMap.get(parent.id)!.push(node);
+      parentMap.set(node.id, parent.id);
+    }
+  });
 
   allNodes.forEach((n) => {
     n.hasChildren = (childrenMap.get(n.id)?.length || 0) > 0;
   });
+
+  // 业务员虚拟分支：集团 / 运营中心下直属的业务员（个人）以「业务员」分支挂载
+  allNodes
+    .filter((n) => n.orgLevel === '集团' || n.orgLevel === '运营中心')
+    .forEach((n) => {
+      const directSalespeople = members.filter((m) => m.orgId === n.id && m.role === '业务员');
+      const salesNode: TreeNodeData = {
+        id: `sales-${n.id}`,
+        orgName: '业务员',
+        orgCode: `${n.orgCode}-S`,
+        orgLevel: '业务员',
+        memberCount: directSalespeople.length,
+        hasChildren: false,
+      };
+      nodeMap.set(salesNode.id, salesNode);
+      if (!childrenMap.has(n.id)) childrenMap.set(n.id, []);
+      childrenMap.get(n.id)!.push(salesNode);
+      parentMap.set(salesNode.id, n.id);
+      n.hasChildren = true;
+    });
 
   return { roots, childrenMap, nodeMap, parentMap };
 }
@@ -88,6 +184,8 @@ const OrgTree: React.FC<OrgTreeProps> = ({
   controlledKey,
   controlledExpandedKeys,
   onExpandedChange,
+  currentUserOrg,
+  members = [],
 }) => {
   const [treeRoots, setTreeRoots] = useState<TreeNodeData[]>([]);
   const [childrenMap, setChildrenMap] = useState<Map<string, TreeNodeData[]>>(new Map());
@@ -95,8 +193,6 @@ const OrgTree: React.FC<OrgTreeProps> = ({
   const [loadedKeys, setLoadedKeys] = useState<Set<string>>(new Set());
   const [loadingKeys, setLoadingKeys] = useState<Set<string>>(new Set());
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const [searchValue, setSearchValue] = useState('');
-  const [matchedKeys, setMatchedKeys] = useState<Set<string> | null>(null);
   const [initialLoading, setInitialLoading] = useState(true);
 
   const fullTreeRef = useRef<{
@@ -106,30 +202,76 @@ const OrgTree: React.FC<OrgTreeProps> = ({
     parentMap: Map<string, string>;
   } | null>(null);
 
-  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
   const onExpandedChangeRef = useRef(onExpandedChange);
   onExpandedChangeRef.current = onExpandedChange;
 
   useEffect(() => {
-    const fullTree = buildFullTree(organizations);
-    fullTreeRef.current = fullTree;
+    const scope = getUserScope(currentUserOrg, organizations);
+    const scopedTree = buildScopedTree(organizations, scope, members);
+    fullTreeRef.current = scopedTree;
 
     setInitialLoading(true);
     const timer = setTimeout(() => {
-      setTreeRoots(fullTree.roots);
+      setTreeRoots(scopedTree.roots);
       setInitialLoading(false);
 
-      if (fullTree.roots.length > 0) {
-        const first = fullTree.roots[0];
-        setSelectedKey(first.id);
-        onSelectRef.current?.(first, [first]);
+      if (scopedTree.roots.length > 0) {
+        const first = scopedTree.roots[0];
+        let selectedNode = first;
+        let selectedPath: TreeNodeData[] = [first];
+
+        // 归属过滤时：默认展开根节点及其归属链上的自身节点（展示下一级），更深层级保持折叠但数据可用
+        if (scope.mode !== 'all') {
+          const expandIds = scopedTree.roots.map((r) => r.id);
+          if (scope.mode === 'operationCenter') {
+            expandIds.push(scope.ocId);
+            const ocNode = scopedTree.nodeMap.get(scope.ocId);
+            if (ocNode) {
+              selectedNode = ocNode;
+              selectedPath = [first, ocNode];
+            }
+          } else if (scope.mode === 'branch') {
+            const branchOrg = organizations.find((o) => o.id === scope.branchId);
+            const ocOrg = organizations.find(
+              (o) => o.orgLevel === '运营中心' && o.orgName === branchOrg?.parentCenter
+            );
+            if (ocOrg) expandIds.push(ocOrg.id);
+            expandIds.push(scope.branchId);
+            const ocNode = ocOrg ? scopedTree.nodeMap.get(ocOrg.id) : undefined;
+            const branchNode = scopedTree.nodeMap.get(scope.branchId);
+            const chain: TreeNodeData[] = [];
+            if (ocNode) chain.push(ocNode);
+            if (branchNode) {
+              chain.push(branchNode);
+              selectedNode = branchNode;
+              selectedPath = [first, ...chain];
+            }
+          }
+          const initialExpanded = new Set<string>(expandIds);
+          setExpandedKeys(initialExpanded);
+          onExpandedChangeRef.current?.(initialExpanded);
+
+          const nextChildrenMap = new Map<string, TreeNodeData[]>();
+          expandIds.forEach((id) => {
+            nextChildrenMap.set(id, scopedTree.childrenMap.get(id) || []);
+          });
+          setChildrenMap(nextChildrenMap);
+          setLoadedKeys((prev) => {
+            const next = new Set(prev);
+            expandIds.forEach((id) => next.add(id));
+            return next;
+          });
+        }
+
+        setSelectedKey(selectedNode.id);
+        onSelectRef.current?.(selectedNode, selectedPath);
       }
     }, 300);
 
     return () => clearTimeout(timer);
-  }, [organizations]);
+  }, [organizations, currentUserOrg, members]);
 
   useEffect(() => {
     if (controlledKey !== undefined) {
@@ -221,126 +363,21 @@ const OrgTree: React.FC<OrgTreeProps> = ({
     []
   );
 
-  const handleSearchChange = useCallback(
-    (value: string) => {
-      setSearchValue(value);
-
-      if (searchTimerRef.current) {
-        clearTimeout(searchTimerRef.current);
-      }
-
-      searchTimerRef.current = setTimeout(() => {
-        const trimmed = value.trim();
-
-        if (!trimmed) {
-          setMatchedKeys(null);
-          return;
-        }
-
-        const keyword = trimmed.toLowerCase();
-        const fullTree = fullTreeRef.current;
-        if (!fullTree) return;
-
-        const matched = new Set<string>();
-        const expandIds = new Set<string>();
-
-        const searchInNodes = (nodes: TreeNodeData[], ancestors: string[]) => {
-          nodes.forEach((node) => {
-            const isMatch =
-              node.orgName.toLowerCase().includes(keyword) ||
-              node.orgCode.toLowerCase().includes(keyword);
-            const children = fullTree.childrenMap.get(node.id) || [];
-
-            if (isMatch) {
-              matched.add(node.id);
-              ancestors.forEach((id) => {
-                matched.add(id);
-                expandIds.add(id);
-              });
-            }
-
-            if (children.length > 0) {
-              searchInNodes(children, [...ancestors, node.id]);
-            }
-          });
-        };
-
-        searchInNodes(fullTree.roots, []);
-
-        setMatchedKeys(matched);
-        setExpandedKeys(expandIds);
-        onExpandedChangeRef.current?.(expandIds);
-
-        expandIds.forEach((id) => {
-          if (!loadedKeys.has(id)) {
-            loadChildren(id);
-          }
-        });
-      }, 300);
-    },
-    [loadedKeys, loadChildren]
-  );
-
-  useEffect(() => {
-    return () => {
-      if (searchTimerRef.current) {
-        clearTimeout(searchTimerRef.current);
-      }
-    };
-  }, []);
-
   const contextValue = useMemo<OrgTreeContextValue>(
     () => ({
       expandedKeys,
       loadedKeys,
       loadingKeys,
       selectedKey,
-      searchValue,
-      matchedKeys,
       childrenMap,
       onToggle: handleToggle,
       onSelect: handleSelect,
     }),
-    [
-      expandedKeys,
-      loadedKeys,
-      loadingKeys,
-      selectedKey,
-      searchValue,
-      matchedKeys,
-      childrenMap,
-      handleToggle,
-      handleSelect,
-    ]
+    [expandedKeys, loadedKeys, loadingKeys, selectedKey, childrenMap, handleToggle, handleSelect]
   );
 
   return (
     <div className="flex flex-col h-full">
-      <div className="px-3 pt-3 pb-2 font-semibold text-sm text-gray-800 shrink-0">
-        组织架构
-      </div>
-
-      <div className="px-3 pb-2 shrink-0">
-        <div className="relative">
-          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input
-            type="text"
-            placeholder="搜索团队/账号"
-            value={searchValue}
-            onChange={(e) => handleSearchChange(e.target.value)}
-            className="w-full h-8 pl-8 pr-7 text-sm border border-gray-200 rounded-md outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 bg-white"
-          />
-          {searchValue && (
-            <button
-              onClick={() => handleSearchChange('')}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs cursor-pointer"
-            >
-              ✕
-            </button>
-          )}
-        </div>
-      </div>
-
       <div className="flex-1 overflow-y-auto overflow-x-hidden">
         {initialLoading ? (
           <div className="text-center py-6">

@@ -62,6 +62,13 @@ export function useLoginViewModel() {
       return;
     }
 
+    // 演示账号组织归属映射（用于组织架构按集团过滤）
+    const demoOrgMap: Record<string, { orgId: string; orgName: string; orgLevel: '集团' | '运营中心' | '分公司' }> = {
+      group_admin: { orgId: 'ORG001', orgName: '多鑫集团', orgLevel: '集团' },
+      op_center_admin: { orgId: 'ORG002', orgName: '华东运营中心', orgLevel: '运营中心' },
+      branch_admin: { orgId: 'ORG004', orgName: '上海分公司', orgLevel: '分公司' },
+    };
+
     if (matchedUser) {
       if (matchedUser.status === '禁用') {
         setError('该员工账号已被禁用，无法登录系统，请联系管理员！');
@@ -72,7 +79,12 @@ export function useLoginViewModel() {
 
       const expectedPassword = matchedUser.password || '123456';
       if (password === expectedPassword || password === '123456' || password === 'admin123') {
-        login({ username: matchedUser.account, role: matchedUser.roles[0] || '员工' });
+        const demoOrg = demoOrgMap[matchedUser.account.toLowerCase()];
+        login({
+          username: matchedUser.account,
+          role: matchedUser.roles[0] || '员工',
+          ...(demoOrg ? demoOrg : {}),
+        });
         localStorage.setItem('user_name', matchedUser.account);
         navigate('/');
         return;

@@ -20,7 +20,7 @@ export interface TeamCascaderProps {
     parentCenter: string,
     parentGroup: string
   ) => void;
-  /** 是否允许选中集团 / 运营中心 / 分公司层级（默认 false，仅允许选中团队） */
+  /** 是否允许选中集团 / 运营中心层级（默认 false，仅允许选中分公司） */
   allowNonTeamLevel?: boolean;
   /** 选中任意层级组织时的回调（批量转移等需要完整 Organization 的场景使用） */
   onSelectOrg?: (org: Organization | null, path: string[]) => void;
@@ -49,7 +49,6 @@ const TeamCascader: React.FC<TeamCascaderProps> = ({
     const groups = organizations.filter((o) => o.orgLevel === '集团');
     const centers = organizations.filter((o) => o.orgLevel === '运营中心');
     const branches = organizations.filter((o) => o.orgLevel === '分公司');
-    const teams = organizations.filter((o) => o.orgLevel === '团队');
 
     return groups.map((g) => ({
       value: g.id,
@@ -67,13 +66,6 @@ const TeamCascader: React.FC<TeamCascaderProps> = ({
               value: b.id,
               label: b.orgName,
               disabled: disabledSet.has(b.id),
-              children: teams
-                .filter((t) => t.parentCompany === b.orgName)
-                .map((t) => ({
-                  value: t.id,
-                  label: t.orgName,
-                  disabled: disabledSet.has(t.id),
-                })),
             })),
         })),
     }));
@@ -89,8 +81,8 @@ const TeamCascader: React.FC<TeamCascaderProps> = ({
     // 无论是否开启多层级选择，都回调完整 Organization，便于上层统一处理
     onSelectOrg?.(org, path);
 
-    // 仅选中到团队层级（4 级）时才触发现有单人调岗回调，保持原行为不变
-    if (path.length < 4) return;
+    // 选中到分公司层级（3 级，业务员直接隶属分公司）时触发调岗回调
+    if (path.length < 3) return;
     onChange(org.id, org.orgName, org.parentCompany, org.parentCenter, org.parentGroup);
   };
 
@@ -99,7 +91,7 @@ const TeamCascader: React.FC<TeamCascaderProps> = ({
       options={options}
       value={value}
       onChange={handleChange}
-      placeholder={placeholder || '请选择目标团队（集团 / 运营中心 / 分公司 / 团队）'}
+      placeholder={placeholder || '请选择目标组织（集团 / 运营中心 / 分公司）'}
       changeOnSelect={allowNonTeamLevel}
       style={{ width: '100%' }}
     />

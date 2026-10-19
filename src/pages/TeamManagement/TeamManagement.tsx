@@ -4,13 +4,9 @@ import {
   Card as AntdCard,
   Table,
   Tag,
-  Form,
-  Input,
-  Select,
   Button,
   Space,
   Typography,
-  Tabs,
   Modal,
   Avatar,
   Descriptions,
@@ -24,6 +20,8 @@ import {
   FileTextOutlined,
   HistoryOutlined,
   UserOutlined,
+  LeftOutlined,
+  RightOutlined,
 } from '@ant-design/icons';
 import {
   useOrgStore,
@@ -34,8 +32,8 @@ import {
 } from '../../store/useOrgStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import OrgTree from './components/OrgTree';
-import TeamInfoTab from './components/TeamInfoTab';
 import MemberListTab from './components/MemberListTab';
+import MemberFilterBar, { EMPTY_MEMBER_FILTERS, MemberFilters } from './components/MemberFilterBar';
 import SuspendDialog from './components/dialogs/SuspendDialog';
 import RestoreDialog from './components/dialogs/RestoreDialog';
 import ResignDialog from './components/dialogs/ResignDialog';
@@ -48,7 +46,7 @@ import OperationTimeline, { TimelineLogEntry } from './components/OperationTimel
 import { TreeNodeData } from './components/OrgTreeNode';
 
 const Card: any = AntdCard;
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 const TeamManagement: React.FC = () => {
   const navigate = useNavigate();
@@ -61,22 +59,37 @@ const TeamManagement: React.FC = () => {
   const batchTransferMembers = useOrgStore((state) => state.batchTransferMembers);
   const currentUserRole = useAuthStore((state) => state.user?.role) || '';
   const currentUserName = useAuthStore((state) => state.user?.username) || '系统管理员';
+  const currentUser = useAuthStore((state) => state.user);
+  const currentUserOrg = useMemo(
+    () =>
+      currentUser
+        ? { orgId: currentUser.orgId, orgName: currentUser.orgName, orgLevel: currentUser.orgLevel }
+        : null,
+    [currentUser]
+  );
 
   const [selectedNode, setSelectedNode] = useState<TreeNodeData | null>(null);
   const [selectedPath, setSelectedPath] = useState<TreeNodeData[]>([]);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set());
 
+  /** 是否选中「业务员」虚拟分支（直属业务员集合，非组织机构） */
+  const isSalesNode = selectedNode?.orgLevel === '业务员';
+
   const selectedOrg = useMemo(() => {
     if (!selectedNode) return null;
-    return organizations.find((o) => o.id === selectedNode.id) || null;
-  }, [selectedNode, organizations]);
+    // 业务员虚拟分支：关联其所属的真实组织（集团/运营中心）
+    const realId = isSalesNode ? selectedNode.id.replace(/^sales-/, '') : selectedNode.id;
+    return organizations.find((o) => o.id === realId) || null;
+  }, [selectedNode, organizations, isSalesNode]);
 
   const [rightTab, setRightTab] = useState('members');
 
-  const [selectedRecord, setSelectedRecord] = useState<Organization | null>(null);
-  const [editVisible, setEditVisible] = useState(false);
-  const [editForm] = Form.useForm();
+  /** 左侧组织树面板收起/展开 */
+  const [treeVisible, setTreeVisible] = useState(true);
+
+  /** 成员筛选条件（筛选栏位于组织架构卡片之外） */
+  const [memberFilters, setMemberFilters] = useState<MemberFilters>({ ...EMPTY_MEMBER_FILTERS });
 
   const [memberDetailVisible, setMemberDetailVisible] = useState(false);
   const [selectedMember, setSelectedMember] = useState<TeamMember | null>(null);
@@ -99,79 +112,6 @@ const TeamManagement: React.FC = () => {
 
   const [merchantDetailVisible, setMerchantDetailVisible] = useState(false);
   const [selectedMerchant, setSelectedMerchant] = useState<Merchant | null>(null);
-
-  const tabItems = [
-    { key: 'members', label: '团队成员' },
-    { key: 'info', label: '组织信息' },
-  ];
-
-  const handleEditSubmit = () => {
-    editForm.validateFields().then(() => {
-      message.success('保存成功');
-      setEditVisible(false);
-      setSelectedRecord(null);
-    });
-  };
-
-  const orgLevelOptions = [
-    { value: '集团', label: '集团' },
-    { value: '运营中心', label: '运营中心' },
-    { value: '分公司', label: '分公司' },
-    { value: '团队', label: '团队' },
-  ];
-  const statusOptions = [
-    { value: '在职', label: '在职' },
-    { value: '离职', label: '离职' },
-  ];
-  const accountStatusOptions = [
-    { value: '正常', label: '正常' },
-    { value: '关停', label: '关停' },
-  ];
-
-  const handleEditFromInfo = () => {
-    if (!selectedOrg) return;
-    setSelectedRecord(selectedOrg);
-    editForm.setFieldsValue(selectedOrg);
-    setEditVisible(true);
-  };
-
-  const handleFreezeToggle = () => {
-    if (!selectedOrg) return;
-    const isFrozen = selectedOrg.accountStatus === '正常';
-    const newStatus = isFrozen ? '冻结' : '正常';
-    useOrgStore.setState((state) => ({
-      organizations: state.organizations.map((o) =>
-        o.id === selectedOrg.id ? { ...o, accountStatus: newStatus } : o
-      ),
-    }));
-    message.success(`账户已${isFrozen ? '关停' : '恢复'}`);
-
-    addOperationLog({
-      type: isFrozen ? 'freeze' : 'unfreeze',
-      summary: `${isFrozen ? '关停' : '恢复'}机构「${selectedOrg.orgName}」（${selectedOrg.orgCode}）`,
-      scene: 'member',
-      memberId: selectedOrg.id,
-      detail: [
-        { label: '机构名称', value: selectedOrg.orgName },
-        { label: '机构级别', value: selectedOrg.orgLevel },
-        { label: '操作', value: isFrozen ? '关停账户' : '恢复账户' },
-      ],
-    });
-  };
-
-  const handleResetPassword = () => {
-    if (!selectedOrg) return;
-    Modal.confirm({
-      title: '确认重置密码',
-      content: `确定要重置「${selectedOrg.orgName}」的登录密码吗？`,
-      okText: '确认重置',
-      okType: 'danger',
-      cancelText: '取消',
-      onOk() {
-        message.success('密码已重置，新密码已发送至联系人');
-      },
-    });
-  };
 
   /** 打开重置密码二次确认弹窗 */
   const handleOpenResetPassword = (member: TeamMember) => {
@@ -451,16 +391,95 @@ const TeamManagement: React.FC = () => {
     }));
   };
 
+  /** 组织统计：集团/运营中心/分公司数量 + 业务员（鑫战友）数量 */
+  const orgStats = useMemo(() => {
+    const count = (level: string) => organizations.filter((o) => o.orgLevel === level).length;
+    return {
+      groupCount: count('集团'),
+      centerCount: count('运营中心'),
+      branchCount: count('分公司'),
+      salesCount: teamMembers.filter((m) => m.role === '业务员').length,
+    };
+  }, [organizations, teamMembers]);
+
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-        <Title level={4} style={{ margin: 0 }}>组织架构管理</Title>
-        <Button
-          icon={<HistoryOutlined />}
-          onClick={() => navigate('/team/member-log')}
+      <MemberFilterBar
+        filters={memberFilters}
+        onChange={(patch) => {
+          setMemberFilters((prev) => ({ ...prev, ...patch }));
+        }}
+        onReset={() => setMemberFilters({ ...EMPTY_MEMBER_FILTERS })}
+        onSearch={() => message.info('查询条件已应用')}
+        organizations={organizations}
+        onBatchTransfer={handleOpenBatchTransfer}
+      />
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, padding: '0 4px 12px' }}>
+        <div
+          style={{
+            flex: '1 1 0',
+            minWidth: 160,
+            background: '#fff',
+            border: '1px solid #e8eaf0',
+            borderRadius: 6,
+            padding: '12px 16px',
+          }}
         >
-          成员操作日志
-        </Button>
+          <div style={{ color: '#8c8c8c', fontSize: 13 }}>集团数量</div>
+          <div style={{ color: '#1890ff', fontSize: 22, fontWeight: 600, marginTop: 4 }}>
+            {orgStats.groupCount}
+            <span style={{ fontSize: 13, fontWeight: 400, color: '#8c8c8c' }}> 个</span>
+          </div>
+        </div>
+        <div
+          style={{
+            flex: '1 1 0',
+            minWidth: 160,
+            background: '#fff',
+            border: '1px solid #e8eaf0',
+            borderRadius: 6,
+            padding: '12px 16px',
+          }}
+        >
+          <div style={{ color: '#8c8c8c', fontSize: 13 }}>运营中心数量</div>
+          <div style={{ color: '#1890ff', fontSize: 22, fontWeight: 600, marginTop: 4 }}>
+            {orgStats.centerCount}
+            <span style={{ fontSize: 13, fontWeight: 400, color: '#8c8c8c' }}> 个</span>
+          </div>
+        </div>
+        <div
+          style={{
+            flex: '1 1 0',
+            minWidth: 160,
+            background: '#fff',
+            border: '1px solid #e8eaf0',
+            borderRadius: 6,
+            padding: '12px 16px',
+          }}
+        >
+          <div style={{ color: '#8c8c8c', fontSize: 13 }}>分公司数量</div>
+          <div style={{ color: '#1890ff', fontSize: 22, fontWeight: 600, marginTop: 4 }}>
+            {orgStats.branchCount}
+            <span style={{ fontSize: 13, fontWeight: 400, color: '#8c8c8c' }}> 个</span>
+          </div>
+        </div>
+        <div
+          style={{
+            flex: '1 1 0',
+            minWidth: 160,
+            background: '#fff',
+            border: '1px solid #e8eaf0',
+            borderRadius: 6,
+            padding: '12px 16px',
+          }}
+        >
+          <div style={{ color: '#8c8c8c', fontSize: 13 }}>业务员数量</div>
+          <div style={{ color: '#1890ff', fontSize: 22, fontWeight: 600, marginTop: 4 }}>
+            {orgStats.salesCount}
+            <span style={{ fontSize: 13, fontWeight: 400, color: '#8c8c8c' }}> 个</span>
+          </div>
+        </div>
       </div>
 
       <Card
@@ -468,18 +487,21 @@ const TeamManagement: React.FC = () => {
         style={{ marginBottom: 16, overflow: 'hidden' }}
         styles={{ body: { padding: 0 } }}
       >
-        <div style={{ display: 'flex', minHeight: 480 }}>
+        <div style={{ display: 'flex', minHeight: 480, position: 'relative' }}>
           <div
             style={{
-              width: 220,
+              width: treeVisible ? 220 : 0,
               flexShrink: 0,
-              borderRight: '1px solid #f0f0f0',
+              borderRight: treeVisible ? '1px solid #f0f0f0' : 'none',
               height: 480,
               overflow: 'hidden',
+              transition: 'width 0.2s ease',
             }}
           >
             <OrgTree
               organizations={organizations}
+              currentUserOrg={currentUserOrg}
+              members={teamMembers}
               controlledKey={selectedKey}
               controlledExpandedKeys={expandedKeys}
               onExpandedChange={setExpandedKeys}
@@ -487,173 +509,54 @@ const TeamManagement: React.FC = () => {
                 setSelectedNode(node);
                 setSelectedPath(path);
                 setSelectedKey(node.id);
-                setRightTab('members');
               }}
             />
           </div>
 
-          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-            <div style={{ padding: '0 16px' }}>
-              <Tabs
-                activeKey={rightTab}
-                onChange={setRightTab}
-                size="small"
-                items={tabItems}
-              />
-            </div>
+          <Button
+            type="text"
+            size="small"
+            icon={treeVisible ? <LeftOutlined /> : <RightOutlined />}
+            onClick={() => setTreeVisible((v) => !v)}
+            title={treeVisible ? '收起组织树' : '展开组织树'}
+            style={{
+              position: 'absolute',
+              top: '50%',
+              transform: 'translateY(-50%)',
+              left: treeVisible ? 212 : 0,
+              zIndex: 10,
+              width: 16,
+              height: 56,
+              padding: 0,
+              background: '#fff',
+              border: '1px solid #e8eaf0',
+              borderRadius: 4,
+              boxShadow: '0 1px 4px rgba(0,0,0,0.08)',
+              color: '#8c8c8c',
+            }}
+          />
 
-            <div style={{ flex: 1, overflowY: 'auto', padding: '0 16px' }}>
-              {rightTab === 'members' && (
-                <MemberListTab
-                  members={teamMembers}
-                  selectedOrgName={selectedOrg?.orgName || null}
-                  selectedOrgLevel={selectedOrg?.orgLevel || null}
-                  selectedOrgId={selectedOrg?.id || null}
-                  userRole={currentUserRole}
-                  onDetail={handleMemberDetail}
-                  onToggleBusiness={handleToggleBusiness}
-                  onToggleFreeze={handleToggleFreeze}
-                  onTransfer={handleTransfer}
-                  onResign={handleResign}
-                  onResetPassword={handleOpenResetPassword}
-                  onBatchTransfer={handleOpenBatchTransfer}
-                />
-              )}
-              {rightTab === 'info' && (
-                <TeamInfoTab
-                  organization={selectedOrg}
-                  userRole={currentUserRole}
-                  onEdit={handleEditFromInfo}
-                  onFreezeToggle={handleFreezeToggle}
-                  onResetPassword={handleResetPassword}
-                />
-              )}
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+            <div style={{ flex: 1, overflowY: 'auto', padding: '16px 16px 0' }}>
+              <MemberListTab
+                members={teamMembers}
+                selectedOrgName={selectedOrg?.orgName || null}
+                selectedOrgLevel={selectedOrg?.orgLevel || null}
+                selectedOrgId={selectedOrg?.id || null}
+                salesOnly={isSalesNode}
+                filters={memberFilters}
+                userRole={currentUserRole}
+                onDetail={handleMemberDetail}
+                onToggleBusiness={handleToggleBusiness}
+                onToggleFreeze={handleToggleFreeze}
+                onTransfer={handleTransfer}
+                onResign={handleResign}
+                onResetPassword={handleOpenResetPassword}
+              />
             </div>
           </div>
         </div>
       </Card>
-
-      <Modal
-        title="编辑机构"
-        open={editVisible}
-        onCancel={() => {
-          setEditVisible(false);
-          setSelectedRecord(null);
-          editForm.resetFields();
-        }}
-        footer={[
-          <Button
-            key="cancel"
-            onClick={() => {
-              setEditVisible(false);
-              setSelectedRecord(null);
-              editForm.resetFields();
-            }}
-          >
-            取消
-          </Button>,
-          <Button key="submit" type="primary" onClick={handleEditSubmit}>
-            保存
-          </Button>,
-        ]}
-        width={620}
-        destroyOnHidden
-      >
-        {selectedRecord && (
-          <Form form={editForm} layout="vertical" style={{ marginTop: 16 }}>
-            <Row gutter={16}>
-              <Col span={12}>
-                <Form.Item
-                  label="厅号"
-                  name="orgCode"
-                  rules={[{ required: true, message: '请输入厅号' }]}
-                >
-                  <Input />
-                </Form.Item>
-              </Col>
-              <Col span={12}>
-                <Form.Item
-                  label="机构名称"
-                  name="orgName"
-                  rules={[{ required: true, message: '请输入机构名称' }]}
-                >
-                  <Input />
-                </Form.Item>
-              </Col>
-            </Row>
-            <Row gutter={16}>
-              <Col span={12}>
-                <Form.Item
-                  label="联系人"
-                  name="contact"
-                  rules={[{ required: true, message: '请输入联系人' }]}
-                >
-                  <Input />
-                </Form.Item>
-              </Col>
-              <Col span={12}>
-                <Form.Item
-                  label="机构级别"
-                  name="orgLevel"
-                  rules={[{ required: true, message: '请选择机构级别' }]}
-                >
-                  <Select options={orgLevelOptions} />
-                </Form.Item>
-              </Col>
-            </Row>
-            <Row gutter={16}>
-              <Col span={12}>
-                <Form.Item label="所属集团" name="parentGroup">
-                  <Input />
-                </Form.Item>
-              </Col>
-              <Col span={12}>
-                <Form.Item label="所属运营中心" name="parentCenter">
-                  <Input />
-                </Form.Item>
-              </Col>
-            </Row>
-            <Row gutter={16}>
-              <Col span={12}>
-                <Form.Item label="所属分公司" name="parentCompany">
-                  <Input />
-                </Form.Item>
-              </Col>
-              <Col span={12}>
-                <Form.Item label="总监库" name="directorPool">
-                  <Select
-                    options={[
-                      { value: 'A类', label: 'A类' },
-                      { value: 'B类', label: 'B类' },
-                      { value: 'C类', label: 'C类' },
-                    ]}
-                  />
-                </Form.Item>
-              </Col>
-            </Row>
-            <Row gutter={16}>
-              <Col span={12}>
-                <Form.Item
-                  label="在职状态"
-                  name="status"
-                  rules={[{ required: true, message: '请选择在职状态' }]}
-                >
-                  <Select options={statusOptions} />
-                </Form.Item>
-              </Col>
-              <Col span={12}>
-                <Form.Item
-                  label="账户状态"
-                  name="accountStatus"
-                  rules={[{ required: true, message: '请选择账户状态' }]}
-                >
-                  <Select options={accountStatusOptions} />
-                </Form.Item>
-              </Col>
-            </Row>
-          </Form>
-        )}
-      </Modal>
 
       <Modal
         title={

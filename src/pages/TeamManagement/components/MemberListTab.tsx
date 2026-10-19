@@ -1,9 +1,8 @@
 import React, { useState, useMemo } from 'react';
-import { Table, Tag, Input, Select, Space, Typography, Empty, Button } from 'antd';
-import { SearchOutlined, ReloadOutlined } from '@ant-design/icons';
-import { Users } from 'lucide-react';
+import { Table, Tag, Typography, Empty, Button } from 'antd';
 import { TeamMember } from '../../../store/useOrgStore';
 import MemberOperationButtons from './MemberOperationButtons';
+import MemberFilterBar, { MemberFilters, EMPTY_MEMBER_FILTERS } from './MemberFilterBar';
 import Pagination from '../../../components/ui/Pagination';
 
 const { Text } = Typography;
@@ -16,6 +15,10 @@ interface MemberListTabProps {
   selectedOrgName: string | null;
   selectedOrgLevel: string | null;
   selectedOrgId: string | null;
+  /** 选中「业务员」虚拟分支时为 true：仅展示直属该组织的业务员 */
+  salesOnly?: boolean;
+  /** 成员筛选条件（由外部筛选栏维护，位于卡片之外） */
+  filters?: MemberFilters;
   userRole: string;
   onDetail: (member: TeamMember) => void;
   onToggleBusiness: (member: TeamMember) => void;
@@ -23,8 +26,6 @@ interface MemberListTabProps {
   onTransfer: (member: TeamMember) => void;
   onResign: (member: TeamMember) => void;
   onResetPassword: (member: TeamMember) => void;
-  /** 打开批量转移弹窗 */
-  onBatchTransfer: () => void;
 }
 
 const statusColorMap: Record<string, string> = { 在职: 'success', 离职: 'default' };
@@ -35,6 +36,8 @@ const MemberListTab: React.FC<MemberListTabProps> = ({
   selectedOrgName,
   selectedOrgLevel,
   selectedOrgId,
+  salesOnly = false,
+  filters = EMPTY_MEMBER_FILTERS,
   userRole,
   onDetail,
   onToggleBusiness,
@@ -42,20 +45,17 @@ const MemberListTab: React.FC<MemberListTabProps> = ({
   onTransfer,
   onResign,
   onResetPassword,
-  onBatchTransfer,
 }) => {
-  const [filters, setFilters] = useState({
-    name: '',
-    account: '',
-    role: '',
-    status: '',
-    accountStatus: '',
-  });
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
 
   const scopedMembers = useMemo(() => {
     if (!selectedOrgName || !selectedOrgLevel) return [];
+
+    // 业务员虚拟分支：仅直属该组织（orgId 精确匹配）的业务员，不含下级组织成员
+    if (salesOnly && selectedOrgId) {
+      return members.filter((m) => m.orgId === selectedOrgId && m.role === '业务员');
+    }
 
     if (selectedOrgLevel === '集团') {
       return members.filter((m) => m.parentGroup === selectedOrgName);
@@ -70,15 +70,22 @@ const MemberListTab: React.FC<MemberListTabProps> = ({
       return members.filter((m) => m.orgId === selectedOrgId);
     }
     return [];
-  }, [members, selectedOrgName, selectedOrgLevel, selectedOrgId]);
+  }, [members, selectedOrgName, selectedOrgLevel, selectedOrgId, salesOnly]);
 
   const filteredMembers = useMemo(() => {
     return scopedMembers.filter((m) => {
-      if (filters.name && !m.name.includes(filters.name)) return false;
       if (filters.account && !m.account.includes(filters.account)) return false;
-      if (filters.role && !m.role.includes(filters.role)) return false;
+      if (filters.orgName && !m.orgName.includes(filters.orgName)) return false;
+      if (filters.contact && !m.name.includes(filters.contact)) return false;
+      if (filters.org && m.orgName !== filters.org) return false;
       if (filters.status && m.status !== filters.status) return false;
       if (filters.accountStatus && m.accountStatus !== filters.accountStatus) return false;
+      if (filters.registerRange) {
+        const [start, end] = filters.registerRange;
+        const join = m.joinTime; // YYYY-MM-DD
+        if (start && join < start) return false;
+        if (end && join > end) return false;
+      }
       return true;
     });
   }, [scopedMembers, filters]);
@@ -90,22 +97,6 @@ const MemberListTab: React.FC<MemberListTabProps> = ({
     const start = (safePage - 1) * pageSize;
     return filteredMembers.slice(start, start + pageSize);
   }, [filteredMembers, safePage, pageSize]);
-
-  const updateFilter = (patch: Partial<typeof filters>) => {
-    setFilters((prev) => ({ ...prev, ...patch }));
-    setCurrentPage(1);
-  };
-
-  const handleReset = () => {
-    setFilters({
-      name: '',
-      account: '',
-      role: '',
-      status: '',
-      accountStatus: '',
-    });
-    setCurrentPage(1);
-  };
 
   if (!selectedOrgName || !selectedOrgLevel) {
     return (
@@ -121,15 +112,6 @@ const MemberListTab: React.FC<MemberListTabProps> = ({
       </div>
     );
   }
-
-  const statusOptions = [
-    { value: '在职', label: '在职' },
-    { value: '离职', label: '离职' },
-  ];
-  const accountStatusOptions = [
-    { value: '正常', label: '正常' },
-    { value: '关停', label: '关停' },
-  ];
 
   const columns = [
     {
@@ -177,7 +159,7 @@ const MemberListTab: React.FC<MemberListTabProps> = ({
       title: '操作',
       key: 'actions',
       fixed: 'right' as const,
-      width: 260,
+      width: 130,
       render: (_: any, record: TeamMember) => (
         <MemberOperationButtons
           member={record}
@@ -195,88 +177,6 @@ const MemberListTab: React.FC<MemberListTabProps> = ({
 
   return (
     <div style={{ padding: '4px 0 12px' }}>
-      <div style={{ marginBottom: 12 }}>
-        <Space wrap size={[8, 8]}>
-          <Space>
-            <Text>姓名：</Text>
-            <Input
-              placeholder="请输入"
-              allowClear
-              size="small"
-              style={{ width: 120 }}
-              value={filters.name}
-              onChange={(e) => updateFilter({ name: e.target.value })}
-            />
-          </Space>
-          <Space>
-            <Text>账号：</Text>
-            <Input
-              placeholder="请输入"
-              allowClear
-              size="small"
-              style={{ width: 130 }}
-              value={filters.account}
-              onChange={(e) => updateFilter({ account: e.target.value })}
-            />
-          </Space>
-          <Space>
-            <Text>岗位：</Text>
-            <Input
-              placeholder="请输入"
-              allowClear
-              size="small"
-              style={{ width: 120 }}
-              value={filters.role}
-              onChange={(e) => updateFilter({ role: e.target.value })}
-            />
-          </Space>
-          <Space>
-            <Text>在职状态：</Text>
-            <Select
-              placeholder="全部"
-              allowClear
-              size="small"
-              style={{ width: 100 }}
-              value={filters.status || undefined}
-              options={statusOptions}
-              onChange={(value) => updateFilter({ status: value || '' })}
-            />
-          </Space>
-          <Space>
-            <Text>账户状态：</Text>
-            <Select
-              placeholder="全部"
-              allowClear
-              size="small"
-              style={{ width: 100 }}
-              value={filters.accountStatus || undefined}
-              options={accountStatusOptions}
-              onChange={(value) => updateFilter({ accountStatus: value || '' })}
-            />
-          </Space>
-          <Button size="small" type="primary" icon={<SearchOutlined />}>
-            查询
-          </Button>
-          <Button size="small" icon={<ReloadOutlined />} onClick={handleReset}>
-            重置
-          </Button>
-        </Space>
-      </div>
-
-      <div className="mb-3 flex items-center justify-between gap-3 flex-wrap">
-        <Text type="secondary">共 {filteredMembers.length} 名成员</Text>
-        <button
-          type="button"
-          onClick={onBatchTransfer}
-          disabled={!selectedOrgName}
-          title={selectedOrgName ? '导入表格批量转移成员归属' : '请先在左侧选择组织节点'}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-primary-500 bg-primary-50 dark:bg-primary-950/40 text-primary-700 dark:text-primary-300 text-xs font-bold ring-2 ring-primary-500/20 hover:bg-primary-100 dark:hover:bg-primary-950/60 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-primary-50 dark:disabled:hover:bg-primary-950/40"
-        >
-          <Users size={14} />
-          批量转移
-        </button>
-      </div>
-
       <Table
         dataSource={pagedMembers}
         columns={columns}

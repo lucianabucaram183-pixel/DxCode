@@ -87,7 +87,7 @@ const BatchTransferSettingStep: React.FC<BatchTransferSettingStepProps> = (props
             onSelectOrg={onTargetChange}
             allowNonTeamLevel
             disabledOrgIds={sourceOrgId ? [sourceOrgId] : []}
-            placeholder="请选择目标上级（集团 / 运营中心 / 分公司 / 团队）"
+            placeholder="请选择目标上级（集团 / 运营中心 / 分公司）"
           />
         </div>
         {targetOrg && (

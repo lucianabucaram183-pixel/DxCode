@@ -108,9 +108,6 @@ const TeamInfoTab: React.FC<TeamInfoTabProps> = ({
 
       <Card size="small" title="业务数据">
         <Descriptions column={3} size="small">
-          <Descriptions.Item label="团队数量">
-            {organization.teamCount ?? '—'}
-          </Descriptions.Item>
           <Descriptions.Item label="商户数量">
             {organization.merchantCount ?? '—'}
           </Descriptions.Item>

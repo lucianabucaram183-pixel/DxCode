@@ -3,6 +3,10 @@ import { create } from 'zustand';
 interface User {
   username: string;
   role: string;
+  /** 当前用户所属组织（可选，用于组织树等场景按归属过滤） */
+  orgId?: string;
+  orgName?: string;
+  orgLevel?: '集团' | '运营中心' | '分公司' | '团队';
 }
 
 interface AuthState {

@@ -1,5 +1,6 @@
 import React from 'react';
-import { Button, Space, Tooltip } from 'antd';
+import { Button, Dropdown, Space, Tooltip } from 'antd';
+import type { MenuProps } from 'antd';
 import {
   StopOutlined,
   CheckCircleOutlined,
@@ -8,6 +9,7 @@ import {
   ProfileOutlined,
   UserDeleteOutlined,
   KeyOutlined,
+  MoreOutlined,
 } from '@ant-design/icons';
 import { TeamMember } from '../../../store/useOrgStore';
 
@@ -45,105 +47,97 @@ const MemberOperationButtons: React.FC<MemberOperationButtonsProps> = ({
 
   if (member.status === '离职') {
     return (
-      <Button type="link" size="small" icon={<ProfileOutlined />} onClick={() => onDetail(member)}>
+      <Button
+        type="link"
+        size="small"
+        icon={<ProfileOutlined />}
+        iconPosition="end"
+        onClick={() => onDetail(member)}
+      >
         详情
       </Button>
     );
   }
 
+  // 「更多」下拉菜单：按权限与账户状态动态生成操作项
+  const menuItems: MenuProps['items'] = [];
+
+  if (isAdmin) {
+    menuItems.push({
+      key: 'resetPwd',
+      icon: <KeyOutlined />,
+      label: '重置密码',
+      onClick: () => onResetPassword(member),
+    });
+  }
+
+  if (member.accountStatus === '冻结') {
+    if (isAdmin) {
+      menuItems.push({
+        key: 'unfreeze',
+        icon: <UnlockOutlined />,
+        label: '恢复',
+        onClick: () => onToggleFreeze(member),
+      });
+    }
+    menuItems.push({
+      key: 'transfer',
+      icon: <SwapOutlined />,
+      label: '调岗',
+      disabled: true,
+      title: '请先恢复账户后再办理调岗',
+    });
+  } else if (canManage) {
+    menuItems.push({
+      key: 'toggleBusiness',
+      icon: member.businessStatus === '活跃' ? <StopOutlined /> : <CheckCircleOutlined />,
+      label: member.businessStatus === '活跃' ? '关停' : '恢复',
+      danger: member.businessStatus === '活跃',
+      onClick: () => onToggleBusiness(member),
+    });
+    menuItems.push({
+      key: 'transfer',
+      icon: <SwapOutlined />,
+      label: '调岗',
+      onClick: () => onTransfer(member),
+    });
+  }
+
+  if (canManage) {
+    menuItems.push({
+      key: 'resign',
+      icon: <UserDeleteOutlined />,
+      label: '离职',
+      danger: true,
+      onClick: () => onResign(member),
+    });
+  }
+
+  const hasMore = menuItems.length > 0;
+
   return (
     <Space size="small">
-      <Button type="link" size="small" icon={<ProfileOutlined />} onClick={() => onDetail(member)}>
+      <Button
+        type="link"
+        size="small"
+        icon={<ProfileOutlined />}
+        iconPosition="end"
+        onClick={() => onDetail(member)}
+      >
         详情
       </Button>
 
-      {isAdmin && (
-        <Button
-          type="link"
-          size="small"
-          icon={<KeyOutlined />}
-          onClick={() => onResetPassword(member)}
+      {hasMore && (
+        <Dropdown
+          menu={{ items: menuItems }}
+          trigger={['click']}
+          placement="bottomRight"
+          disabled={!hasMore}
         >
-          重置密码
-        </Button>
-      )}
-
-      {member.accountStatus === '冻结' ? (
-        <>
-          {isAdmin && (
-            <Button
-              type="link"
-              size="small"
-              icon={<UnlockOutlined />}
-              onClick={() => onToggleFreeze(member)}
-            >
-              恢复
-            </Button>
-          )}
-          {canManage && (
-            <Button
-              type="link"
-              size="small"
-              danger
-              icon={<UserDeleteOutlined />}
-              onClick={() => onResign(member)}
-            >
-              离职
-            </Button>
-          )}
-          {canManage && (
-            <Tooltip title="请先恢复账户后再办理调岗">
-              <Button type="link" size="small" icon={<SwapOutlined />} disabled>
-                调岗
-              </Button>
-            </Tooltip>
-          )}
-        </>
-      ) : (
-        <>
-          {canManage &&
-            (member.businessStatus === '活跃' ? (
-              <Button
-                type="link"
-                size="small"
-                danger
-                icon={<StopOutlined />}
-                onClick={() => onToggleBusiness(member)}
-              >
-                关停
-              </Button>
-            ) : (
-              <Button
-                type="link"
-                size="small"
-                icon={<CheckCircleOutlined />}
-                onClick={() => onToggleBusiness(member)}
-              >
-                恢复
-              </Button>
-            ))}
-          {canManage && (
-            <Button
-              type="link"
-              size="small"
-              icon={<SwapOutlined />}
-              onClick={() => onTransfer(member)}
-            >
-              调岗
-            </Button>
-          )}
-          {canManage && (
-            <Button
-              type="link"
-              size="small"
-              danger
-              icon={<UserDeleteOutlined />}
-              onClick={() => onResign(member)}
-            >
-              离职
-            </Button>
-          )}
-        </>
+          <Button type="link" size="small" icon={<MoreOutlined />} iconPosition="end">
+            更多
+          </Button>
+        </Dropdown>
       )}
     </Space>
   );

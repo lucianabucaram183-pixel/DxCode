@@ -5,7 +5,7 @@ export interface TreeNodeData {
   id: string;
   orgName: string;
   orgCode: string;
-  orgLevel: '集团' | '运营中心' | '分公司';
+  orgLevel: '集团' | '运营中心' | '分公司' | '业务员';
   memberCount: number;
   hasChildren: boolean;
 }
@@ -15,8 +15,6 @@ export interface OrgTreeContextValue {
   loadedKeys: Set<string>;
   loadingKeys: Set<string>;
   selectedKey: string | null;
-  searchValue: string;
-  matchedKeys: Set<string> | null;
   childrenMap: Map<string, TreeNodeData[]>;
   onToggle: (node: TreeNodeData) => void;
   onSelect: (node: TreeNodeData) => void;
@@ -28,19 +26,7 @@ const levelColors: Record<string, string> = {
   集团: '#ef4444',
   运营中心: '#f97316',
   分公司: '#3b82f6',
-};
-
-const highlightText = (text: string, keyword: string) => {
-  if (!keyword) return text;
-  const idx = text.toLowerCase().indexOf(keyword.toLowerCase());
-  if (idx === -1) return text;
-  return (
-    <>
-      {text.slice(0, idx)}
-      <span className="text-blue-500 font-medium">{text.slice(idx, idx + keyword.length)}</span>
-      {text.slice(idx + keyword.length)}
-    </>
-  );
+  业务员: '#10b981',
 };
 
 interface OrgTreeNodeProps {
@@ -57,14 +43,10 @@ const OrgTreeNode: React.FC<OrgTreeNodeProps> = ({ node, level }) => {
     loadedKeys,
     loadingKeys,
     selectedKey,
-    searchValue,
-    matchedKeys,
     childrenMap,
     onToggle,
     onSelect,
   } = ctx;
-
-  if (matchedKeys && !matchedKeys.has(node.id)) return null;
 
   const isExpanded = expandedKeys.has(node.id);
   const isLoading = loadingKeys.has(node.id);
@@ -118,7 +100,7 @@ const OrgTreeNode: React.FC<OrgTreeNodeProps> = ({ node, level }) => {
         />
 
         <span className="text-[13px] overflow-hidden text-ellipsis whitespace-nowrap flex-1">
-          {highlightText(node.orgName, searchValue)}
+          {node.orgName}
         </span>
 
         <span className="text-xs text-gray-400 ml-1 shrink-0">
