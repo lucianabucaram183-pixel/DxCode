@@ -11,6 +11,7 @@ import CsvImportModal from '../../components/merchant/CsvImportModal';
 import ImportChannelSelectModal, { ImportChannelType } from '../../components/merchant/ImportChannelSelectModal';
 import HuaxiaGtCsvImportModal from '../../components/merchant/HuaxiaGtCsvImportModal';
 import ImportClearMerchantDataModal from '../../components/merchant/ImportClearMerchantDataModal';
+import UpdateThirdPartyMerchantModal from '../../components/merchant/UpdateThirdPartyMerchantModal';
 import ClearMerchantModal from '../../components/merchant/ClearMerchantModal';
 import MerchantResetPasswordModal from '../../components/merchant/MerchantResetPasswordModal';
 import { useAuthStore } from '../../store/useAuthStore';
@@ -869,6 +870,7 @@ export default function MerchantList() {
   const [changeModal, setChangeModal] = useState<Merchant | null>(null);
   const [editMerchant, setEditMerchant] = useState<Merchant | null>(null);
   const [updateSubMerchantModal, setUpdateSubMerchantModal] = useState<Merchant | null>(null);
+  const [updateThirdPartyModalItem, setUpdateThirdPartyModalItem] = useState<Merchant | null>(null);
   const [signupActivityModal, setSignupActivityModal] = useState<Merchant | null>(null);
   const [signupActivityForm, setSignupActivityForm] = useState<string>('');
   const [signupActivityError, setSignupActivityError] = useState<string>('');
@@ -930,6 +932,88 @@ export default function MerchantList() {
     setMerchants((prev) => prev.map((m) => (m.id === target.id ? updated : m)));
     setUpdateSubMerchantModal(null);
     showToast(`商户「${target.merchantName}」子商户号已更新成功！`, 'success');
+  };
+
+  /** 更新三方商户号核心保存处理（联动碰一下云音箱绑定/解绑/审计日志） */
+  const handleSaveThirdPartyIds = (
+    target: Merchant,
+    thirdPartyId: string,
+    wechatId: string,
+    alipayId: string,
+    unionpayId: string,
+    terminalNotice?: string
+  ) => {
+    const updated: Merchant = {
+      ...target,
+      thirdPartyMerchantId: thirdPartyId,
+      wechatMerchantId: wechatId,
+      alipayMerchantId: alipayId,
+      unionpayMerchantId: unionpayId,
+    };
+
+    saveMerchantOverride(updated as unknown as { id: string } & Record<string, unknown>);
+
+    const changes: { field: string; oldValue: string; newValue: string }[] = [];
+    if ((target.thirdPartyMerchantId || '') !== thirdPartyId) {
+      changes.push({
+        field: '三方商户号',
+        oldValue: target.thirdPartyMerchantId || '—',
+        newValue: thirdPartyId || '—',
+      });
+    }
+    if ((target.wechatMerchantId || '') !== wechatId) {
+      changes.push({
+        field: '微信子商户号',
+        oldValue: target.wechatMerchantId || '—',
+        newValue: wechatId || '—',
+      });
+    }
+    if ((target.alipayMerchantId || '') !== alipayId) {
+      changes.push({
+        field: '支付宝子商户号',
+        oldValue: target.alipayMerchantId || '—',
+        newValue: alipayId || '—',
+      });
+    }
+    if ((target.unionpayMerchantId || '') !== unionpayId) {
+      changes.push({
+        field: '银联子商户号',
+        oldValue: target.unionpayMerchantId || '—',
+        newValue: unionpayId || '—',
+      });
+    }
+
+    appendStatusUpdateRecord({
+      id: `${Date.now()}-${target.id}`,
+      merchantId: target.aggregatedMerchantId || target.id,
+      merchantName: target.merchantName,
+      operatingName: target.operatingName,
+      merchantNature: target.merchantNature,
+      contactPerson: target.contactPerson,
+      contactPhone: target.contactPhone,
+      aggregatedMerchantId: target.aggregatedMerchantId,
+      thirdPartyMerchantId: thirdPartyId,
+      channel: target.channel,
+      auditStatus: target.auditStatus,
+      merchantStatus: target.merchantStatus,
+      operationType: '商户号变更',
+      operator,
+      operationTime: nowStr(),
+      changes:
+        changes.length > 0
+          ? changes
+          : [
+              {
+                field: '三方商户号',
+                oldValue: target.thirdPartyMerchantId || '—',
+                newValue: thirdPartyId || '—',
+              },
+            ],
+      applyReason: terminalNotice || '更新三方商户号',
+    });
+
+    setMerchants((prev) => prev.map((m) => (m.id === target.id ? updated : m)));
+    setUpdateThirdPartyModalItem(null);
   };
 
   const handleStatusChange = (id: string, newMerchantStatus: string, newTransactionStatus: string) => {
@@ -2173,15 +2257,16 @@ export default function MerchantList() {
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">发起终端绑定</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">同步终端状态</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">发起终端解绑</button>
-                                    {item.channel === '兴业自收单' && getMerchantSignupActivity(item) === '兴业银行郑州分行' && (
-                                      <button
-                                        onClick={() => handleUpdateThirdPartyMerchantId(item)}
-                                        disabled={updatingThirdPartyId === item.id}
-                                        className="w-full px-4 py-2 hover:bg-gray-50 text-blue-600 text-sm text-left disabled:opacity-50 disabled:cursor-not-allowed"
-                                      >
-                                        {updatingThirdPartyId === item.id ? '更新中…' : '更新三方商户号'}
-                                      </button>
-                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setUpdateThirdPartyModalItem(item);
+                                        setOpenMenuId(null);
+                                      }}
+                                      className="w-full px-4 py-2 hover:bg-gray-50 text-blue-600 text-sm text-left font-medium cursor-pointer"
+                                    >
+                                      更新三方商户号
+                                    </button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">刷新经纬度</button>
                                   </>
                                 )}
@@ -2288,6 +2373,23 @@ export default function MerchantList() {
             onSave={(wechatId, alipayId, unionpayId) => {
               handleSaveSubMerchantIds(updateSubMerchantModal, wechatId, alipayId, unionpayId);
             }}
+          />
+        )}
+        {updateThirdPartyModalItem && (
+          <UpdateThirdPartyMerchantModal
+            merchant={updateThirdPartyModalItem}
+            onClose={() => setUpdateThirdPartyModalItem(null)}
+            onSave={(thirdPartyId, wechatId, alipayId, unionpayId, terminalNotice) => {
+              handleSaveThirdPartyIds(
+                updateThirdPartyModalItem,
+                thirdPartyId,
+                wechatId,
+                alipayId,
+                unionpayId,
+                terminalNotice
+              );
+            }}
+            showToast={showToast}
           />
         )}
         <CsvImportModal

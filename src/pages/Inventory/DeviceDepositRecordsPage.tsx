@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { useDeviceDepositStore } from '../../store/useDeviceDepositStore';
+import { useDeviceDepositStore, getDepositRecordRefundAmount } from '../../store/useDeviceDepositStore';
 import { usePermission } from '../../hooks/usePermission';
 import { useAuthStore } from '../../store/useAuthStore';
 import {
@@ -331,6 +331,10 @@ export default function DeviceDepositRecordsPage() {
         所属政策: r.policyName,
         审核状态: r.auditStatus,
         退款状态: r.refundStatus,
+        退款金额: (() => {
+          const amt = getDepositRecordRefundAmount(r);
+          return amt !== undefined ? amt.toFixed(2) : '—';
+        })(),
         退款类型: displayType,
         退款方式: displayMethod,
         退款原因: r.refundReason || '—',
@@ -370,6 +374,11 @@ export default function DeviceDepositRecordsPage() {
   const handleOpenRefundModal = (item: DeviceDepositRecordItem) => {
     if (item.refundStatus === '已退款') {
       showToast('该笔记录已完成退款，无需重复申请！', 'info');
+      return;
+    }
+
+    if (item.auditStatus === '待审核') {
+      showToast('该笔记录当前正处于退款审核中，不可重复申请！', 'info');
       return;
     }
 
@@ -1025,6 +1034,7 @@ export default function DeviceDepositRecordsPage() {
                 <th className="p-3 w-40">所属政策</th>
                 <th className="p-3 text-center w-24">审核状态</th>
                 <th className="p-3 text-center w-24">退款状态</th>
+                <th className="p-3 text-right w-28 font-mono">退款金额</th>
                 <th className="p-3 w-48 truncate max-w-xs">退款原因</th>
                 <th className="p-3 text-center w-28">退款方式</th>
                 <th className="p-3 text-center sticky right-0 bg-slate-50 dark:bg-zinc-800 shadow-l w-36">操作</th>
@@ -1035,6 +1045,7 @@ export default function DeviceDepositRecordsPage() {
                 paginatedRecords.map((r) => {
                   const isRefunded = r.refundStatus === '已退款';
                   const isUnderAudit = r.auditStatus === '待审核';
+                  const refundAmtVal = getDepositRecordRefundAmount(r);
                   const displayRefundMethod =
                     r.refundMethod === '线上退款' ? '线上原路退款' :
                     r.refundMethod === '线下退款' ? '线下对私转账' :
@@ -1173,39 +1184,43 @@ export default function DeviceDepositRecordsPage() {
                         </span>
                       </td>
 
-                      {/* 22. 退款状态 */}
+                      {/* 22. 退款状态 (只显示已退款、未退款、退款失败，不显示团队垫付) */}
                       <td className="p-3 text-center">
-                        <div className="flex flex-col items-center gap-1">
-                          <span
-                            className={`px-2 py-0.5 rounded-md text-[11px] font-bold border ${
-                              r.refundStatus === '已退款'
-                                ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300'
-                                : r.refundStatus === '退款失败'
-                                ? 'bg-red-100 text-red-800 border-red-300'
-                                : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-zinc-800 dark:text-zinc-400'
-                            }`}
-                          >
-                            {r.refundStatus}
-                          </span>
-                          {r.refundType === '团队垫付' && (
-                            <span className="px-1.5 py-0.2 rounded text-[10px] bg-purple-50 text-purple-600 dark:bg-purple-950 dark:text-purple-300 font-semibold border border-purple-200 dark:border-purple-800">
-                              团队垫付
-                            </span>
-                          )}
-                        </div>
+                        <span
+                          className={`px-2 py-0.5 rounded-md text-[11px] font-bold border ${
+                            r.refundStatus === '已退款'
+                              ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300'
+                              : r.refundStatus === '退款失败'
+                              ? 'bg-red-100 text-red-800 border-red-300'
+                              : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-zinc-800 dark:text-zinc-400'
+                          }`}
+                        >
+                          {r.refundStatus}
+                        </span>
                       </td>
 
-                      {/* 23. 退款原因 */}
+                      {/* 23. 退款金额 (如果是团队垫付，则退款金额=团队垫付金额) */}
+                      <td className="p-3 text-right font-mono font-bold text-slate-800 dark:text-zinc-200">
+                        {refundAmtVal !== undefined ? (
+                          <span className="text-rose-600 dark:text-rose-400">
+                            ¥ {refundAmtVal.toFixed(2)}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400 dark:text-zinc-500 font-normal">—</span>
+                        )}
+                      </td>
+
+                      {/* 24. 退款原因 */}
                       <td className="p-3 text-slate-600 dark:text-zinc-300 max-w-xs truncate" title={r.refundReason || '—'}>
                         {r.refundReason || '—'}
                       </td>
 
-                      {/* 24. 退款方式 */}
+                      {/* 25. 退款方式 */}
                       <td className="p-3 text-center text-slate-600 dark:text-zinc-300 font-medium">
                         {displayRefundMethod}
                       </td>
 
-                      {/* 25. 操作 (退款申请、详情) */}
+                      {/* 26. 操作 (退款申请、详情) */}
                       <td className="p-3 text-center sticky right-0 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xs shadow-l">
                         <div className="flex items-center justify-center gap-3">
                           <button
@@ -1221,6 +1236,13 @@ export default function DeviceDepositRecordsPage() {
                               type="button"
                               disabled={isRefunded || isUnderAudit}
                               onClick={() => handleOpenRefundModal(r)}
+                              title={
+                                isRefunded
+                                  ? '已退款成功，不支持再次退款'
+                                  : isUnderAudit
+                                  ? '当前处于退款审核中'
+                                  : '申请退款'
+                              }
                               className={`font-semibold text-xs transition-colors ${
                                 isRefunded
                                   ? 'text-slate-300 dark:text-zinc-600 cursor-not-allowed'
@@ -1229,7 +1251,11 @@ export default function DeviceDepositRecordsPage() {
                                   : 'text-rose-600 hover:text-rose-700 dark:text-rose-400 hover:underline cursor-pointer'
                               }`}
                             >
-                              {isRefunded ? '已退款' : isUnderAudit ? '审核中' : '退款申请'}
+                              {isRefunded
+                                ? '已退款'
+                                : isUnderAudit
+                                ? '审核中'
+                                : '退款申请'}
                             </button>
                           )}
                         </div>
@@ -1239,7 +1265,7 @@ export default function DeviceDepositRecordsPage() {
                 })
               ) : (
                 <tr>
-                  <td colSpan={25} className="py-12 text-center text-slate-400 dark:text-zinc-500">
+                  <td colSpan={26} className="py-12 text-center text-slate-400 dark:text-zinc-500">
                     <div className="flex flex-col items-center gap-2">
                       <CreditCard size={28} className="text-slate-300 dark:text-zinc-700" />
                       <p>暂无符合条件的支付设备押金记录</p>
@@ -1522,7 +1548,10 @@ export default function DeviceDepositRecordsPage() {
                   <div className="flex items-center justify-between">
                     <span className="text-slate-500 dark:text-zinc-400">退款金额</span>
                     <span className="font-mono font-bold text-slate-900 dark:text-white">
-                      {detailItem.refundAmount ? `¥ ${detailItem.refundAmount.toFixed(2)}` : '—'}
+                      {(() => {
+                        const amt = getDepositRecordRefundAmount(detailItem);
+                        return amt !== undefined ? `¥ ${amt.toFixed(2)}` : '—';
+                      })()}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">

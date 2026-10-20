@@ -22,6 +22,26 @@ export interface ApplyRefundPayload {
   advanceReason?: string;
 }
 
+/**
+ * 统一获取押金记录的退款金额：
+ * 1. 如果是团队垫付，退款金额 = 团队垫付金额 (advanceAmount ?? refundAmount)
+ * 2. 如果是已退款：取 refundAmount ?? payAmount
+ * 3. 如果在退款审核中且有退款申请记录：取 refundAmount ?? payAmount
+ * 4. 其余未退款/未申请状态返回 undefined (前端展示为 '—')
+ */
+export const getDepositRecordRefundAmount = (r: DeviceDepositRecordItem): number | undefined => {
+  if (r.refundType === '团队垫付') {
+    return r.advanceAmount ?? r.refundAmount;
+  }
+  if (r.refundStatus === '已退款') {
+    return r.refundAmount ?? r.payAmount;
+  }
+  if (r.auditStatus === '待审核' && r.refundApplyTime) {
+    return r.refundAmount ?? r.payAmount;
+  }
+  return undefined;
+};
+
 interface DeviceDepositState {
   records: DeviceDepositRecordItem[];
 
@@ -188,6 +208,7 @@ const initialRecords: DeviceDepositRecordItem[] = [
     refundType: '团队垫付',
     advanceTeamName: '北方战友团队',
     advanceAmount: 299.00,
+    refundAmount: 299.00,
     advanceVoucher: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=60',
     advanceReason: '商户合同到期退回机具，团队先行全额垫付服务费，申请财务核销',
     refundReason: '商户合同到期退回机具，团队已先行垫付',
@@ -575,6 +596,46 @@ const initialRecords: DeviceDepositRecordItem[] = [
     bankCardNo: '6225881234567890777',
     accountName: '杜毛肚',
     contactPhone: '13812340015',
+  },
+  {
+    id: 'DDR-20260808-016',
+    duoxinbaoAccount: 'DXB13800138016',
+    duoxinbaoNickname: '奈雪的茶国贸店',
+    deviceSn: 'SN-GT-88016',
+    deviceType: '碰一下',
+    payChannel: '国通通道',
+    thirdPartyOrderNo: 'GT-PAY-202608080016',
+    merchantOrderNo: 'MO-20260808-1016',
+    merchantNo: '8093692581470016',
+    merchantName: '奈雪的茶（国贸360广场店）',
+    merchantPhone: '13812340016',
+    payMethod: '微信',
+    payTime: '2026-08-08 15:20:00',
+    payAmount: 299.00,
+    payStatus: '支付成功',
+    salesmanAccount: '13612345678',
+    salesmanName: '周美玲',
+    branchOffice: '河南分公司',
+    opsCenter: '郑州运营中心',
+    teamName: '华中精英团队',
+    policyName: '2026新茶饮专属立减返佣方案',
+    auditStatus: '审核驳回',
+    refundStatus: '未退款',
+    refundType: '团队垫付',
+    advanceTeamName: '华中精英团队',
+    advanceAmount: 299.00,
+    refundAmount: 299.00,
+    advanceVoucher: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=60',
+    advanceReason: '团队先行垫付押金，申请财务核销',
+    refundReason: '团队垫付申请，凭证不全被财务驳回',
+    refundMethod: '线下对私转账',
+    refundApplyTime: '2026-08-12 10:00:00',
+    refundApplicant: '周美玲',
+    auditor: '赵审计',
+    auditTime: '2026-08-12 14:30:00',
+    auditOpinion: '垫付凭证模糊且未见退还机具登记，审核驳回',
+    isDeviceUnbound: true,
+    legalPersonName: '彭心',
   }
 ];
 
@@ -591,6 +652,9 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
         }
         if (target.refundStatus === '已退款') {
           return { success: false, message: '该记录已完成退款，不可重复申请！' };
+        }
+        if (target.auditStatus === '待审核') {
+          return { success: false, message: '该记录当前处于退款待审核状态，不可重复申请！' };
         }
 
         const reason = payload.refundReason.trim();
@@ -674,6 +738,8 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
               advanceAmount: isTeamAdvance ? payload.advanceAmount : undefined,
               advanceVoucher: isTeamAdvance ? payload.advanceVoucher : undefined,
               advanceReason: isTeamAdvance ? (payload.advanceReason || reason) : undefined,
+              // 关键需求：如果是团队垫付，则退款金额=团队垫付金额
+              refundAmount: isTeamAdvance ? payload.advanceAmount : target.payAmount,
             };
           }
           return r;
@@ -865,7 +931,7 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
       },
     }),
     {
-      name: 'dxcl_device_deposit_records_storage_v6',
+      name: 'dxcl_device_deposit_records_storage_v8',
     }
   )
 );
