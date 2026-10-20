@@ -175,7 +175,240 @@ const DEFAULT_IMAGE_MAP: Record<string, string> = {
   idCardFrontImg: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400',
   idCardBackImg: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400',
   settlementCardImg: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400',
+  // 易生渠道：法人/附件类资料占位图
+  handHeldIdCardImg: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400',
+  cashierImg: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400',
+  interiorImg: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400',
+  storefrontImg: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400',
+  doorPlateImg: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400',
+  surveyMaterial1Img: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400',
+  surveyMaterial2Img: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400',
+  clearingAuthImg: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400',
+  specialLicenseImg: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400',
+  // 银盛渠道：附件类资料占位图
+  rentalContractImg: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400',
+  policyNoticeImg: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400',
+  supplement1Img: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400',
+  supplement2Img: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400',
+  supplement3Img: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400',
+  // 国通渠道：附件类资料占位图
+  settlerCashierImg: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400',
+  settlerStorefrontImg: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400',
+  surveyMaterial3Img: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400',
+  surveyMaterial4Img: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400',
 };
+
+// ==================== 易生渠道 专属字段配置 ====================
+// 模块一：经营信息（仅非个人性质商户展示；营业执照照片单独展示）
+const YISHENG_BUSINESS_FIELDS: FieldDef[] = [
+  { key: 'legalPerson', label: '营业执照法人姓名', disabled: true },
+  { key: 'businessLicense', label: '统一社会信用代码', disabled: true },
+  { key: 'licenseExpiry', label: '营业执照有效期', type: 'dateRange' },
+  { key: 'registeredName', label: '注册名称', disabled: true },
+  { key: 'category2', label: '主营业务' },
+  { key: 'registeredCapital', label: '注册资本' },
+  { key: 'registeredRegion', label: '注册区域', type: 'regionCascader', disabled: true },
+  { key: 'registeredAddress', label: '注册地址', colSpan: 2, disabled: true },
+];
+
+// 模块二：商户基本信息
+const YISHENG_MERCHANT_BASIC_FIELDS: FieldDef[] = [
+  { key: 'merchantName', label: '商户名称', disabled: true },
+  { key: 'operatingName', label: '经营名称', disabled: true },
+  { key: 'category1', label: '所属行业', type: 'searchSelect', disabled: true },
+  { key: 'merchantRegion', label: '商户区域', type: 'regionCascader', disabled: true },
+  { key: 'actualAddress', label: '实际经营地址', colSpan: 2, disabled: true },
+  { key: 'companyScale', label: '公司规模', type: 'select', options: ['0-50人', '50-100人', '100以上'] },
+];
+
+// 模块五：附加信息（可编辑）
+const YISHENG_EXTRA_FIELDS: FieldDef[] = [
+  { key: 'cooperativeBankBranch', label: '合作银行支行', type: 'searchSelect', colSpan: 2 },
+  { key: 'bankManagerName', label: '银行客户经理姓名' },
+  { key: 'bankManagerNo', label: '银行客户经理工号' },
+];
+
+/** 易生-法人证件照片（可更换） */
+const YISHENG_LEGAL_PHOTOS = [
+  { key: 'idCardFrontImg', label: '身份证人像面' },
+  { key: 'idCardBackImg', label: '身份证国徽面' },
+  { key: 'handHeldIdCardImg', label: '手持身份证照片' },
+];
+
+/**
+ * 易生-附件信息（8 类，可更换）
+ * enterpriseRequired：企业性质商户必填
+ */
+const YISHENG_ATTACHMENTS = [
+  { key: 'cashierImg', label: '收银台' },
+  { key: 'interiorImg', label: '内部环境照' },
+  { key: 'storefrontImg', label: '营业场所门头照' },
+  { key: 'doorPlateImg', label: '请上传门牌号', enterpriseRequired: true },
+  { key: 'surveyMaterial1Img', label: '尽调材料一', optional: true },
+  { key: 'surveyMaterial2Img', label: '尽调材料二', optional: true },
+  { key: 'clearingAuthImg', label: '持清算授权书', optional: true },
+  { key: 'specialLicenseImg', label: '特殊行业许可证', optional: true },
+];
+
+/** 合作银行支行常用数据（支持搜索） */
+const COOPERATIVE_BANK_BRANCH_OPTIONS = [
+  '中国银行广州天河支行',
+  '中国农业银行郑州金水支行',
+  '中国工商银行洛阳洛龙支行',
+  '中国建设银行武汉江汉支行',
+  '交通银行深圳福田支行',
+  '招商银行杭州西湖支行',
+  '中信银行成都锦江支行',
+  '中国邮政储蓄银行西安雁塔支行',
+  '兴业银行长沙芙蓉支行',
+  '平安银行深圳南山支行',
+];
+
+// ==================== 银盛渠道 专属字段配置 ====================
+// 模块一：经营信息（仅非个人性质商户展示；营业执照照片可更换）
+const YINSHENG_BUSINESS_FIELDS: FieldDef[] = [
+  { key: 'legalPerson', label: '营业执照法人姓名' },
+  { key: 'businessLicense', label: '统一社会信用代码', disabled: true },
+  { key: 'licenseExpiry', label: '营业执照有效期', type: 'dateRange' },
+  { key: 'registeredName', label: '注册名称' },
+  { key: 'category2', label: '主营业务' },
+  { key: 'registeredCapital', label: '注册资本' },
+  { key: 'registeredAddress', label: '注册地址', colSpan: 2 },
+];
+
+// 模块二：商户基本信息
+const YINSHENG_MERCHANT_BASIC_FIELDS: FieldDef[] = [
+  { key: 'merchantName', label: '商户名称' },
+  { key: 'operatingName', label: '经营名称' },
+  { key: 'category1', label: '所属行业', type: 'searchSelect' },
+  { key: 'merchantRegion', label: '商户区域', type: 'regionCascader' },
+  { key: 'actualAddress', label: '实际经营地址', colSpan: 2 },
+  { key: 'contactEmail', label: '邮箱' },
+];
+
+// 模块五：附加信息（可编辑）
+const YINSHENG_EXTRA_FIELDS: FieldDef[] = [
+  { key: 'cooperativeBankBranch', label: '合作银行支行', type: 'searchSelect', colSpan: 2 },
+  { key: 'bankManagerName', label: '银行客户经理姓名' },
+  { key: 'bankManagerNo', label: '银行客户经理工号' },
+];
+
+/** 银盛-法人证件照片（可更换） */
+const YINSHENG_LEGAL_PHOTOS = [
+  { key: 'idCardFrontImg', label: '身份证人像面' },
+  { key: 'idCardBackImg', label: '身份证国徽面' },
+  { key: 'handHeldIdCardImg', label: '手持身份证照片' },
+];
+
+/** 银盛-附件信息（11 类，纯展示） */
+const YINSHENG_ATTACHMENTS = [
+  { key: 'cashierImg', label: '收银台' },
+  { key: 'interiorImg', label: '内部环境照' },
+  { key: 'storefrontImg', label: '门头照' },
+  { key: 'rentalContractImg', label: '租赁合同' },
+  { key: 'surveyMaterial1Img', label: '尽调材料一', optional: true },
+  { key: 'surveyMaterial2Img', label: '尽调材料二', optional: true },
+  { key: 'policyNoticeImg', label: '法人手持政策告知书' },
+  { key: 'specialLicenseImg', label: '特殊行业许可证', optional: true },
+  { key: 'supplement1Img', label: '补充材料一', optional: true },
+  { key: 'supplement2Img', label: '补充材料二', optional: true },
+  { key: 'supplement3Img', label: '补充材料三', optional: true },
+];
+
+// ==================== 国通渠道 专属字段配置 ====================
+// 模块一：经营信息（仅非个人性质商户展示；营业执照照片可更换）
+const GUOTONG_BUSINESS_FIELDS: FieldDef[] = [
+  { key: 'legalPerson', label: '营业执照法人姓名' },
+  { key: 'businessLicense', label: '统一社会信用代码', disabled: true },
+  { key: 'licenseExpiry', label: '营业执照有效期', type: 'dateRange' },
+  { key: 'registeredName', label: '注册名称', disabled: true },
+  { key: 'category2', label: '主营业务', disabled: true },
+  { key: 'registeredCapital', label: '注册资本', disabled: true },
+  { key: 'registeredAddress', label: '注册地址', colSpan: 2, disabled: true },
+];
+
+// 模块二：商户基本信息（公司规模仅非个人性质展示，由组件内动态追加）
+const GUOTONG_BASIC_FIELDS: FieldDef[] = [
+  { key: 'merchantName', label: '商户名称', required: true },
+  { key: 'operatingName', label: '经营名称', required: true },
+  { key: 'category1', label: '所属行业', type: 'searchSelect', disabled: true },
+  { key: 'merchantRegion', label: '商户区域', type: 'regionCascader' },
+  { key: 'actualAddress', label: '实际经营地址', colSpan: 2 },
+];
+
+// 模块五：附加信息（可编辑）
+const GUOTONG_EXTRA_FIELDS: FieldDef[] = [
+  { key: 'cooperativeBankBranch', label: '合作银行支行', type: 'searchSelect', colSpan: 2 },
+  { key: 'bankManagerName', label: '银行客户经理姓名' },
+  { key: 'bankManagerNo', label: '银行客户经理工号' },
+];
+
+/** 国通-法人证件照片（可更换） */
+const GUOTONG_LEGAL_PHOTOS = [
+  { key: 'idCardFrontImg', label: '身份证人像面' },
+  { key: 'idCardBackImg', label: '身份证国徽面' },
+  { key: 'handHeldIdCardImg', label: '手持身份证照片' },
+];
+
+/** 国通-附件信息（13 类，均可更换） */
+const GUOTONG_ATTACHMENTS = [
+  { key: 'cashierImg', label: '收银台' },
+  { key: 'interiorImg', label: '内部环境照' },
+  { key: 'storefrontImg', label: '门头照' },
+  { key: 'rentalContractImg', label: '租赁合同' },
+  { key: 'settlerCashierImg', label: '结算人站收银台照', optional: true },
+  { key: 'settlerStorefrontImg', label: '结算人站门头照' },
+  { key: 'surveyMaterial1Img', label: '尽调材料一', optional: true },
+  { key: 'surveyMaterial2Img', label: '尽调材料二', optional: true },
+  { key: 'surveyMaterial3Img', label: '尽调材料三', optional: true },
+  { key: 'surveyMaterial4Img', label: '尽调材料四', optional: true },
+  { key: 'doorPlateImg', label: '门牌号' },
+  { key: 'policyNoticeImg', label: '法人手持政策告知书' },
+  { key: 'specialLicenseImg', label: '特殊行业许可证', optional: true },
+];
+
+// ==================== 拉卡拉渠道 专属字段配置 ====================
+// 模块一：经营信息（仅非个人性质商户展示；营业执照照片可更换）
+const LAKALA_BUSINESS_FIELDS: FieldDef[] = [
+  { key: 'legalPerson', label: '营业执照法人姓名' },
+  { key: 'businessLicense', label: '统一社会信用代码', disabled: true },
+  { key: 'licenseExpiry', label: '营业执照有效期', type: 'dateRange' },
+  { key: 'registeredName', label: '注册名称' },
+  { key: 'category2', label: '主营业务', disabled: true },
+  { key: 'registeredCapital', label: '注册资本', disabled: true },
+  { key: 'registeredAddress', label: '注册地址', colSpan: 2, disabled: true },
+];
+
+// 模块二：商户基本信息
+const LAKALA_BASIC_FIELDS: FieldDef[] = [
+  { key: 'merchantName', label: '商户名称', required: true },
+  { key: 'operatingName', label: '经营名称', required: true },
+  { key: 'category1', label: '所属行业', type: 'searchSelect', disabled: true },
+  { key: 'merchantRegion', label: '商户区域', type: 'regionCascader' },
+  { key: 'actualAddress', label: '实际经营地址', colSpan: 2 },
+  { key: 'contactEmail', label: '邮箱' },
+];
+
+// 模块五：附加信息（同国通）
+const LAKALA_EXTRA_FIELDS: FieldDef[] = GUOTONG_EXTRA_FIELDS;
+
+/** 拉卡拉-法人证件照片（可更换，仅人像面/国徽面） */
+const LAKALA_LEGAL_PHOTOS = [
+  { key: 'idCardFrontImg', label: '身份证人像面' },
+  { key: 'idCardBackImg', label: '身份证国徽面' },
+];
+
+/** 拉卡拉-附件信息（8 类，均可更换） */
+const LAKALA_ATTACHMENTS = [
+  { key: 'cashierImg', label: '收银台' },
+  { key: 'interiorImg', label: '内部环境照' },
+  { key: 'storefrontImg', label: '门头照' },
+  { key: 'policyNoticeImg', label: '法人手持政策告知书' },
+  { key: 'surveyMaterial1Img', label: '尽调材料一', optional: true },
+  { key: 'surveyMaterial2Img', label: '尽调材料二', optional: true },
+  { key: 'surveyMaterial3Img', label: '尽调材料三', optional: true },
+  { key: 'surveyMaterial4Img', label: '尽调材料四', optional: true },
+];
 
 // ==================== 选项常量数据 ====================
 // MCC 行业数据（对应MCC，支持搜索）
@@ -879,6 +1112,13 @@ function SearchableSelect({ value, options, placeholder = '请选择', onChange 
 export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSaved }: Props) {
   const operator = useAuthStore((s) => s.user?.username) ?? '系统管理员';
   const isHuaxiaGT = merchant.channel === '华夏自收单-GT';
+  const isYisheng = merchant.channel === '易生';
+  const isYinsheng = merchant.channel === '银盛';
+  const isGuotong = merchant.channel === '国通';
+  const isLakala = merchant.channel === '拉卡拉';
+  // 国通/拉卡拉渠道：商户名称按商户性质区分（个人=小微商户信息变更 / 非个人=普通商户信息变更）
+  const channelMerchantName =
+    merchant.merchantNature === '个人' ? '小微商户信息变更' : '普通商户信息变更';
 
   const [activeTab, setActiveTab] = useState<TabKey>(isHuaxiaGT ? 'subject' : 'basic');
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
@@ -890,6 +1130,27 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
     idCardFrontImg: DEFAULT_IMAGE_MAP.idCardFrontImg,
     idCardBackImg: DEFAULT_IMAGE_MAP.idCardBackImg,
     settlementCardImg: merchant.settlementCardImg || DEFAULT_IMAGE_MAP.settlementCardImg,
+    // 易生渠道资料照片
+    handHeldIdCardImg: DEFAULT_IMAGE_MAP.handHeldIdCardImg,
+    cashierImg: DEFAULT_IMAGE_MAP.cashierImg,
+    interiorImg: DEFAULT_IMAGE_MAP.interiorImg,
+    storefrontImg: DEFAULT_IMAGE_MAP.storefrontImg,
+    doorPlateImg: DEFAULT_IMAGE_MAP.doorPlateImg,
+    surveyMaterial1Img: DEFAULT_IMAGE_MAP.surveyMaterial1Img,
+    surveyMaterial2Img: DEFAULT_IMAGE_MAP.surveyMaterial2Img,
+    clearingAuthImg: DEFAULT_IMAGE_MAP.clearingAuthImg,
+    specialLicenseImg: DEFAULT_IMAGE_MAP.specialLicenseImg,
+    // 银盛渠道资料照片
+    rentalContractImg: DEFAULT_IMAGE_MAP.rentalContractImg,
+    policyNoticeImg: DEFAULT_IMAGE_MAP.policyNoticeImg,
+    supplement1Img: DEFAULT_IMAGE_MAP.supplement1Img,
+    supplement2Img: DEFAULT_IMAGE_MAP.supplement2Img,
+    supplement3Img: DEFAULT_IMAGE_MAP.supplement3Img,
+    // 国通渠道资料照片
+    settlerCashierImg: DEFAULT_IMAGE_MAP.settlerCashierImg,
+    settlerStorefrontImg: DEFAULT_IMAGE_MAP.settlerStorefrontImg,
+    surveyMaterial3Img: DEFAULT_IMAGE_MAP.surveyMaterial3Img,
+    surveyMaterial4Img: DEFAULT_IMAGE_MAP.surveyMaterial4Img,
   };
   const [photos, setPhotos] = useState<Record<string, string>>(initialImages);
   const [changedPhotos, setChangedPhotos] = useState<Record<string, boolean>>({});
@@ -897,12 +1158,14 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
   const [form, setForm] = useState<Record<string, string>>(() => {
     const init: Record<string, string> = {};
     init.id = merchant.id || '';
-    init.merchantName = merchant.merchantName || '';
+    init.merchantName = isGuotong || isLakala
+      ? channelMerchantName
+      : merchant.merchantName || '';
     init.operatingName = merchant.operatingName || merchant.merchantName || '';
     init.merchantNature = isHuaxiaGT ? '个体户' : (merchant.merchantNature || '个体户');
     init.aggregatedMerchantId = merchant.aggregatedMerchantId || '';
     init.thirdPartyMerchantId = merchant.thirdPartyMerchantId || '';
-    init.salesPersonPhone = merchant.duoxinbaoAccount || merchant.salesPersonPhone || '13800000301';
+    init.salesPersonPhone = merchant.salesPersonPhone || merchant.duoxinbaoAccount || '13800000301';
     init.auditStatus = merchant.auditStatus || '审核通过';
     init.networkTime = merchant.onboardingTime || '2026-08-05 09:00:00';
     init.wechatMerchantId = merchant.wechatMerchantId || '';
@@ -925,10 +1188,11 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
     init.contactPhone = merchant.contactPhone || '13800000301';
     init.registeredCapital = '100万元';
     init.companyScale = merchant.companyScale || '0-50人';
-    init.contactEmail = 'merchant@dxcl.com';
+    init.contactEmail = (merchant as any).contactEmail || 'merchant@dxcl.com';
+    init.settlementType = merchant.settlementType || 'T1';
     init.idNumber = merchant.idNumber || '410101199001011234';
     init.bankRemark = '华夏自收单-GT商户进件专审备注信息';
-    init.accountType = '对私法人';
+    init.accountType = merchant.accountType || '对私法人';
     init.branchName = merchant.branchName || '华夏银行洛阳分行营业部';
     init.accountHolderName = merchant.accountHolderName || merchant.legalPerson || merchant.contactPerson || '';
     init.accountNumber = merchant.accountNumber || '6217003800001234567';
@@ -945,11 +1209,66 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
     init.branchRegion = merchant.branchRegion || '河南省-洛阳市-洛龙区';
     init.idType = merchant.idType || '身份证';
     init.idAddress = merchant.idAddress || merchant.actualAddress || '';
+    init.registeredRegion = (merchant as any).registeredRegion || merchant.merchantRegion || '广东省-广州市-天河区';
+    // 易生渠道：附加信息
+    init.cooperativeBankBranch = (merchant as any).cooperativeBankBranch || '中国银行广州天河支行';
+    init.bankManagerName = (merchant as any).bankManagerName || '李经理';
+    init.bankManagerNo = (merchant as any).bankManagerNo || 'BM2026001';
     return init;
   });
 
   const [error, setError] = useState('');
   const [confirming, setConfirming] = useState(false);
+
+  // 易生渠道：个人性质商户无营业执照类工商字段，不展示「经营信息」模块
+  // 优先取 form.merchantNature（可能已被用户修改），为空时回退到 merchant.merchantType / merchant.merchantNature
+  const isPersonalNature = ((form.merchantNature || merchant.merchantNature || merchant.merchantType || '') as string).trim() === '个人';
+  const showYishengBusiness = isYisheng && !isPersonalNature;
+  // 银盛渠道：同易生规则，个人性质不展示「经营信息」模块
+  const showYinshengBusiness = isYinsheng && !isPersonalNature;
+  // 银盛-法人信息（法人身份证号仅个人性质不可编辑）
+  const yinshengLegalFields: FieldDef[] = [
+    { key: 'legalPerson', label: '法人姓名' },
+    { key: 'idNumber', label: '法人身份证号', disabled: isPersonalNature },
+    { key: 'idCardExpiry', label: '证件有效期', type: 'dateRange' },
+    { key: 'contactPhone', label: '法人手机号' },
+  ];
+
+  // 易生-法人信息（统一最新规则：个人身份证号不可编辑，非个人可编辑）
+  const yishengLegalFields: FieldDef[] = [
+    { key: 'legalPerson', label: '法人姓名' },
+    { key: 'idNumber', label: '法人身份证号', disabled: isPersonalNature },
+    { key: 'idCardExpiry', label: '证件有效期', type: 'dateRange' },
+    { key: 'contactPhone', label: '法人手机号' },
+  ];
+
+  // 国通渠道：同易生规则，个人性质不展示「经营信息」模块
+  const showGuotongBusiness = isGuotong && !isPersonalNature;
+  // 国通-商户基本信息（公司规模仅非个人性质展示）
+  const guotongBasicFields: FieldDef[] = [
+    ...GUOTONG_BASIC_FIELDS,
+    ...(isPersonalNature
+      ? []
+      : [{ key: 'companyScale', label: '公司规模', type: 'select' as const, options: ['0-50人', '50-100人', '100以上'] }]),
+    { key: 'contactEmail', label: '邮箱' },
+  ];
+  // 国通-法人信息（法人身份证号仅个人性质不可编辑）
+  const guotongLegalFields: FieldDef[] = [
+    { key: 'legalPerson', label: '法人姓名' },
+    { key: 'idNumber', label: '法人身份证号', disabled: isPersonalNature },
+    { key: 'idCardExpiry', label: '证件有效期', type: 'dateRange' },
+    { key: 'contactPhone', label: '法人手机号' },
+  ];
+
+  // 拉卡拉渠道：同国通规则，个人性质不展示「经营信息」模块
+  const showLakalaBusiness = isLakala && !isPersonalNature;
+  // 拉卡拉-法人信息（法人身份证号仅个人性质不可编辑）
+  const lakalaLegalFields: FieldDef[] = [
+    { key: 'legalPerson', label: '法人姓名' },
+    { key: 'idNumber', label: '法人身份证号', disabled: isPersonalNature },
+    { key: 'idCardExpiry', label: '证件有效期', type: 'dateRange' },
+    { key: 'contactPhone', label: '法人手机号' },
+  ];
 
   const updateField = (key: string, value: string) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -971,7 +1290,45 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
     reader.readAsDataURL(file);
   };
 
+  /** 按 key 去重（例如「营业执照法人姓名」与「法人姓名」共用 legalPerson） */
+  const dedupeFields = (list: FieldDef[]): FieldDef[] => {
+    const seen = new Set<string>();
+    return list.filter((f) => (seen.has(f.key) ? false : (seen.add(f.key), true)));
+  };
+
   const getActiveFieldList = (): FieldDef[] => {
+    if (isLakala) {
+      return dedupeFields([
+        ...(showLakalaBusiness ? LAKALA_BUSINESS_FIELDS : []),
+        ...LAKALA_BASIC_FIELDS,
+        ...lakalaLegalFields,
+        ...LAKALA_EXTRA_FIELDS,
+      ]);
+    }
+    if (isGuotong) {
+      return dedupeFields([
+        ...(showGuotongBusiness ? GUOTONG_BUSINESS_FIELDS : []),
+        ...guotongBasicFields,
+        ...guotongLegalFields,
+        ...GUOTONG_EXTRA_FIELDS,
+      ]);
+    }
+    if (isYisheng) {
+      return dedupeFields([
+        ...(showYishengBusiness ? YISHENG_BUSINESS_FIELDS : []),
+        ...YISHENG_MERCHANT_BASIC_FIELDS,
+        ...yishengLegalFields,
+        ...YISHENG_EXTRA_FIELDS,
+      ]);
+    }
+    if (isYinsheng) {
+      return dedupeFields([
+        ...(showYinshengBusiness ? YINSHENG_BUSINESS_FIELDS : []),
+        ...YINSHENG_MERCHANT_BASIC_FIELDS,
+        ...yinshengLegalFields,
+        ...YINSHENG_EXTRA_FIELDS,
+      ]);
+    }
     if (isHuaxiaGT) {
       return [
         ...HUAXIA_BUSINESS_FIELDS,
@@ -1012,6 +1369,25 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
       idCardFrontImg: '法人身份证人像面照片',
       idCardBackImg: '法人身份证国徽面照片',
       settlementCardImg: '结算银行卡照片',
+      handHeldIdCardImg: '手持身份证照片',
+      cashierImg: '收银台照片',
+      interiorImg: '内部环境照',
+      storefrontImg: '营业场所门头照',
+      doorPlateImg: '门牌号照片',
+      surveyMaterial1Img: '尽调材料一',
+      surveyMaterial2Img: '尽调材料二',
+      clearingAuthImg: '持清算授权书',
+      specialLicenseImg: '特殊行业许可证',
+      // 银盛/国通渠道
+      rentalContractImg: '租赁合同',
+      policyNoticeImg: '法人手持政策告知书',
+      supplement1Img: '补充材料一',
+      supplement2Img: '补充材料二',
+      supplement3Img: '补充材料三',
+      settlerCashierImg: '结算人站收银台照',
+      settlerStorefrontImg: '结算人站门头照',
+      surveyMaterial3Img: '尽调材料三',
+      surveyMaterial4Img: '尽调材料四',
     };
     Object.keys(changedPhotos).forEach((k) => {
       if (changedPhotos[k]) {
@@ -1143,13 +1519,14 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
       );
     }
 
-    // 3. 开户支行名称（支持搜索）
-    if (f.key === 'branchName' || (f.type === 'searchSelect' && f.key === 'branchName')) {
+    // 3. 开户支行名称 / 合作银行支行（支持搜索）
+    if (f.key === 'branchName' || f.key === 'cooperativeBankBranch') {
+      const isCooperative = f.key === 'cooperativeBankBranch';
       return (
         <SearchableSelect
           value={val}
-          options={BRANCH_NAME_OPTIONS}
-          placeholder="请选择或搜索开户支行名称"
+          options={isCooperative ? COOPERATIVE_BANK_BRANCH_OPTIONS : BRANCH_NAME_OPTIONS}
+          placeholder={isCooperative ? '请选择或搜索合作银行支行' : '请选择或搜索开户支行名称'}
           onChange={(newVal) => updateField(f.key, newVal)}
         />
       );
@@ -1294,6 +1671,19 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
     />
   );
 
+  /** 渲染纯展示照片卡片（无放大/更换按钮，用于易生附件信息） */
+  const renderStaticImageCard = (title: string, src: string) => (
+    <div className="flex flex-col gap-1.5 w-[150px]">
+      <span className="text-xs font-semibold text-gray-700 truncate">{title}</span>
+      <div className="relative aspect-[4/3] w-full rounded-xl border border-gray-200 overflow-hidden bg-slate-100 shadow-sm">
+        <img src={src} alt={title} className="w-full h-full object-cover" />
+        <div className="absolute bottom-0 inset-x-0 bg-black/60 text-white text-[11px] px-2 py-0.5 text-center truncate">
+          {title}
+        </div>
+      </div>
+    </div>
+  );
+
   /** 渲染只读照片卡片（附件等） */
   const renderReadOnlyImageCard = (title: string, src: string) => (
     <div
@@ -1311,8 +1701,14 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
     </div>
   );
 
-  // 华夏自收单-GT tabs（已删除设备信息板块）
-  const tabs: { key: TabKey; label: string }[] = isHuaxiaGT
+  // 易生渠道：企业性质商户门牌号为必填附件
+  const isEnterpriseNature = (form.merchantNature || '') === '企业';
+
+  // 易生/银盛/国通/拉卡拉渠道：无页签；华夏自收单-GT tabs（已删除设备信息板块）；其余为基本/签约/结算
+  const tabs: { key: TabKey; label: string }[] =
+    isYisheng || isYinsheng || isGuotong || isLakala
+    ? []
+    : isHuaxiaGT
     ? [
         { key: 'subject', label: '主体信息' },
         { key: 'settlement', label: '结算信息' },
@@ -1362,18 +1758,55 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
               
               {/* 关键身份信息固定展示 */}
               <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-gray-500 mt-1.5">
-                <span>
-                  商户名称：<strong className="text-gray-900">{merchant.merchantName}</strong>
-                </span>
-                <span>
-                  聚合商户号：<span className="font-mono text-gray-700">{merchant.aggregatedMerchantId || '—'}</span>
-                </span>
-                <span>
-                  业务员账号：<span className="font-mono text-gray-700">{merchant.duoxinbaoAccount || merchant.salesPersonPhone || '—'}</span>
-                </span>
-                <span>
-                  操作人：<span className="text-gray-700">{operator}</span>
-                </span>
+                {isGuotong || isLakala ? (
+                  <>
+                    <span>
+                      业务员手机号：<span className="font-mono text-gray-700">{form.salesPersonPhone || '—'}</span>
+                    </span>
+                    <span>
+                      商户性质：<span className="text-gray-700">{form.merchantNature || '—'}</span>
+                    </span>
+                  </>
+                ) : isYisheng || isYinsheng ? (
+                  <>
+                    <span>
+                      业务员手机号：<span className="font-mono text-gray-700">{form.salesPersonPhone || '—'}</span>
+                    </span>
+                    <span>
+                      商户性质：<span className="text-gray-700">{form.merchantNature || '—'}</span>
+                    </span>
+                    {isYisheng && (
+                      <span>
+                        账户类型：<span className="text-gray-700">{form.accountType || '—'}</span>
+                      </span>
+                    )}
+                    {isYinsheng && (
+                      <>
+                        <span>
+                          结算类型：<span className="text-gray-700">{form.settlementType || '—'}</span>
+                        </span>
+                        <span>
+                          报名银行活动：<span className="text-gray-700">{form.signupActivity || '—'}</span>
+                        </span>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <span>
+                      商户名称：<strong className="text-gray-900">{merchant.merchantName}</strong>
+                    </span>
+                    <span>
+                      聚合商户号：<span className="font-mono text-gray-700">{merchant.aggregatedMerchantId || '—'}</span>
+                    </span>
+                    <span>
+                      业务员账号：<span className="font-mono text-gray-700">{merchant.duoxinbaoAccount || merchant.salesPersonPhone || '—'}</span>
+                    </span>
+                    <span>
+                      操作人：<span className="text-gray-700">{operator}</span>
+                    </span>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -1399,24 +1832,26 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
           </div>
         </div>
 
-        {/* Tab 导航 */}
-        <div className="px-7 pt-3 shrink-0">
-          <div className="flex border-b border-gray-200">
-            {tabs.map((t) => (
-              <button
-                key={t.key}
-                onClick={() => setActiveTab(t.key)}
-                className={`px-5 py-3 text-sm font-semibold transition border-b-2 -mb-px ${
-                  activeTab === t.key
-                    ? 'text-primary-600 border-primary-600'
-                    : 'text-gray-500 border-transparent hover:text-gray-700'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
+        {/* Tab 导航（易生渠道无页签） */}
+        {tabs.length > 0 && (
+          <div className="px-7 pt-3 shrink-0">
+            <div className="flex border-b border-gray-200">
+              {tabs.map((t) => (
+                <button
+                  key={t.key}
+                  onClick={() => setActiveTab(t.key)}
+                  className={`px-5 py-3 text-sm font-semibold transition border-b-2 -mb-px ${
+                    activeTab === t.key
+                      ? 'text-primary-600 border-primary-600'
+                      : 'text-gray-500 border-transparent hover:text-gray-700'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* 错误提示 */}
         {error && (
@@ -1428,8 +1863,279 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
 
         {/* 表单内容区 */}
         <div className="flex-1 overflow-y-auto px-7 py-5">
-          {/* ===================== 华夏自收单-GT 模式 ===================== */}
-          {isHuaxiaGT ? (
+          {/* ===================== 拉卡拉渠道 模式（无页签，五模块） ===================== */}
+          {isLakala ? (
+            <div className="space-y-6">
+              {/* 模块一：经营信息（仅非个人性质商户展示） */}
+              {showLakalaBusiness && (
+                <div>
+                  <h4 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                    <span className="w-1.5 h-4 bg-primary-600 rounded-full"></span>
+                    经营信息
+                  </h4>
+                  <div className="mb-4">
+                    <div className="flex gap-4">
+                      {renderEditableImageCard('businessLicenseImg', '营业执照')}
+                    </div>
+                  </div>
+                  {renderFieldRows(LAKALA_BUSINESS_FIELDS)}
+                </div>
+              )}
+
+              {/* 模块二：商户基本信息 */}
+              <div>
+                <h4 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                  <span className="w-1.5 h-4 bg-primary-600 rounded-full"></span>
+                  商户基本信息
+                </h4>
+                {renderFieldRows(LAKALA_BASIC_FIELDS)}
+              </div>
+
+              {/* 模块三：法人信息 */}
+              <div>
+                <h4 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                  <span className="w-1.5 h-4 bg-primary-600 rounded-full"></span>
+                  法人信息
+                </h4>
+                <div className="flex gap-5 mb-4">
+                  {LAKALA_LEGAL_PHOTOS.map((p) => renderEditableImageCard(p.key, p.label))}
+                </div>
+                {renderFieldRows(lakalaLegalFields)}
+              </div>
+
+              {/* 模块四：附件信息（可更换） */}
+              <div>
+                <h4 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                  <span className="w-1.5 h-4 bg-primary-600 rounded-full"></span>
+                  附件信息
+                </h4>
+                <div className="grid grid-cols-4 gap-5">
+                  {LAKALA_ATTACHMENTS.map((item) => (
+                    <div key={item.key} className="flex flex-col items-center">
+                      {renderEditableImageCard(item.key, item.label)}
+                      <span className="text-xs text-gray-500 mt-1.5 font-medium">
+                        {item.label}
+                        {item.optional && <span className="text-gray-400">（选填）</span>}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 模块五：附加信息 */}
+              <div>
+                <h4 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                  <span className="w-1.5 h-4 bg-primary-600 rounded-full"></span>
+                  附加信息
+                </h4>
+                {renderFieldRows(LAKALA_EXTRA_FIELDS)}
+              </div>
+            </div>
+          ) : /* ===================== 国通渠道 模式（无页签，五模块） ===================== */ isGuotong ? (
+            <div className="space-y-6">
+              {/* 模块一：经营信息（仅非个人性质商户展示） */}
+              {showGuotongBusiness && (
+                <div>
+                  <h4 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                    <span className="w-1.5 h-4 bg-primary-600 rounded-full"></span>
+                    经营信息
+                  </h4>
+                  <div className="mb-4">
+                    <div className="flex gap-4">
+                      {renderEditableImageCard('businessLicenseImg', '营业执照')}
+                    </div>
+                  </div>
+                  {renderFieldRows(GUOTONG_BUSINESS_FIELDS)}
+                </div>
+              )}
+
+              {/* 模块二：商户基本信息 */}
+              <div>
+                <h4 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                  <span className="w-1.5 h-4 bg-primary-600 rounded-full"></span>
+                  商户基本信息
+                </h4>
+                {renderFieldRows(guotongBasicFields)}
+              </div>
+
+              {/* 模块三：法人信息 */}
+              <div>
+                <h4 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                  <span className="w-1.5 h-4 bg-primary-600 rounded-full"></span>
+                  法人信息
+                </h4>
+                <div className="flex gap-5 mb-4">
+                  {GUOTONG_LEGAL_PHOTOS.map((p) => renderEditableImageCard(p.key, p.label))}
+                </div>
+                {renderFieldRows(guotongLegalFields)}
+              </div>
+
+              {/* 模块四：附件信息（可更换） */}
+              <div>
+                <h4 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                  <span className="w-1.5 h-4 bg-primary-600 rounded-full"></span>
+                  附件信息
+                </h4>
+                <div className="grid grid-cols-4 gap-5">
+                  {GUOTONG_ATTACHMENTS.map((item) => (
+                    <div key={item.key} className="flex flex-col items-center">
+                      {renderEditableImageCard(item.key, item.label)}
+                      <span className="text-xs text-gray-500 mt-1.5 font-medium">
+                        {item.label}
+                        {item.optional && <span className="text-gray-400">（选填）</span>}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 模块五：附加信息 */}
+              <div>
+                <h4 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                  <span className="w-1.5 h-4 bg-primary-600 rounded-full"></span>
+                  附加信息
+                </h4>
+                {renderFieldRows(GUOTONG_EXTRA_FIELDS)}
+              </div>
+            </div>
+          ) : /* ===================== 银盛渠道 模式（无页签，五模块） ===================== */ isYinsheng ? (
+            <div className="space-y-6">
+              {/* 模块一：经营信息（仅非个人性质商户展示） */}
+              {showYinshengBusiness && (
+                <div>
+                  <h4 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                    <span className="w-1.5 h-4 bg-primary-600 rounded-full"></span>
+                    经营信息
+                  </h4>
+                  <div className="mb-4">
+                    <div className="flex gap-4">
+                      {renderEditableImageCard('businessLicenseImg', '营业执照')}
+                    </div>
+                  </div>
+                  {renderFieldRows(YINSHENG_BUSINESS_FIELDS)}
+                </div>
+              )}
+
+              {/* 模块二：商户基本信息 */}
+              <div>
+                <h4 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                  <span className="w-1.5 h-4 bg-primary-600 rounded-full"></span>
+                  商户基本信息
+                </h4>
+                {renderFieldRows(YINSHENG_MERCHANT_BASIC_FIELDS)}
+              </div>
+
+              {/* 模块三：法人信息 */}
+              <div>
+                <h4 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                  <span className="w-1.5 h-4 bg-primary-600 rounded-full"></span>
+                  法人信息
+                </h4>
+                <div className="flex gap-5 mb-4">
+                  {YINSHENG_LEGAL_PHOTOS.map((p) => renderEditableImageCard(p.key, p.label))}
+                </div>
+                {renderFieldRows(yinshengLegalFields)}
+              </div>
+
+              {/* 模块四：附件信息（纯展示） */}
+              <div>
+                <h4 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                  <span className="w-1.5 h-4 bg-primary-600 rounded-full"></span>
+                  附件信息
+                </h4>
+                <div className="grid grid-cols-4 gap-5">
+                  {YINSHENG_ATTACHMENTS.map((item) => (
+                    <div key={item.key} className="flex flex-col items-center">
+                      {renderEditableImageCard(item.key, item.label)}
+                      <span className="text-xs text-gray-500 mt-1.5 font-medium">
+                        {item.label}
+                        {item.optional && <span className="text-gray-400">（选填）</span>}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 模块五：附加信息 */}
+              <div>
+                <h4 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                  <span className="w-1.5 h-4 bg-primary-600 rounded-full"></span>
+                  附加信息
+                </h4>
+                {renderFieldRows(YINSHENG_EXTRA_FIELDS)}
+              </div>
+            </div>
+          ) : /* ===================== 易生渠道 模式（无页签，四模块） ===================== */ isYisheng ? (
+            <div className="space-y-6">
+              {/* 模块一：经营信息（仅非个人性质商户展示） */}
+              {showYishengBusiness && (
+                <div>
+                  <h4 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                    <span className="w-1.5 h-4 bg-primary-600 rounded-full"></span>
+                    经营信息
+                  </h4>
+                  <div className="mb-4">
+                    <div className="flex gap-4">
+                      {renderEditableImageCard('businessLicenseImg', '营业执照')}
+                    </div>
+                  </div>
+                  {renderFieldRows(YISHENG_BUSINESS_FIELDS)}
+                </div>
+              )}
+
+              {/* 模块二：商户基本信息 */}
+              <div>
+                <h4 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                  <span className="w-1.5 h-4 bg-primary-600 rounded-full"></span>
+                  商户基本信息
+                </h4>
+                {renderFieldRows(YISHENG_MERCHANT_BASIC_FIELDS)}
+              </div>
+
+              {/* 模块三：法人信息 */}
+              <div>
+                <h4 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                  <span className="w-1.5 h-4 bg-primary-600 rounded-full"></span>
+                  法人信息
+                </h4>
+                <div className="flex gap-5 mb-4">
+                  {YISHENG_LEGAL_PHOTOS.map((p) => renderEditableImageCard(p.key, p.label))}
+                </div>
+                {renderFieldRows(yishengLegalFields)}
+              </div>
+
+              {/* 模块四：附件信息 */}
+              <div>
+                <h4 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                  <span className="w-1.5 h-4 bg-primary-600 rounded-full"></span>
+                  附件信息
+                </h4>
+                <div className="grid grid-cols-4 gap-5">
+                  {YISHENG_ATTACHMENTS.map((item) => (
+                    <div key={item.key} className="flex flex-col items-center">
+                      {renderEditableImageCard(item.key, item.label)}
+                      <span className="text-xs text-gray-500 mt-1.5 font-medium">
+                        {item.label}
+                        {item.optional && <span className="text-gray-400">（选填）</span>}
+                        {item.enterpriseRequired && isEnterpriseNature && (
+                          <span className="text-rose-500">（必填）</span>
+                        )}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 模块五：附加信息 */}
+              <div>
+                <h4 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                  <span className="w-1.5 h-4 bg-primary-600 rounded-full"></span>
+                  附加信息
+                </h4>
+                {renderFieldRows(YISHENG_EXTRA_FIELDS)}
+              </div>
+            </div>
+          ) : /* ===================== 华夏自收单-GT 模式 ===================== */ isHuaxiaGT ? (
             <div>
               {/* Tab 1: 主体信息（全部可编辑） */}
               {activeTab === 'subject' && (
