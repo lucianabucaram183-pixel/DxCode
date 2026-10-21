@@ -1,11 +1,8 @@
 import React from 'react';
-import { Button, DatePicker, Input, Select, Space, Typography } from 'antd';
-import { SearchOutlined } from '@ant-design/icons';
-import dayjs from 'dayjs';
+import { Search, RotateCcw, Plus, ArrowLeftRight, Download, UserPlus } from 'lucide-react';
+import M3Select from '../../../components/ui/M3Select';
+import DateRangePicker from '../../../components/ui/DateRangePicker';
 import { Organization } from '../../../store/useOrgStore';
-
-const { Text } = Typography;
-const { RangePicker } = DatePicker;
 
 export interface MemberFilters {
   account: string;
@@ -39,18 +36,14 @@ interface MemberFilterBarProps {
   onBatchTransfer: () => void;
 }
 
-/** 字段容器：标签 + 控件 */
-const FilterField: React.FC<{ label: string; children: React.ReactNode }> = ({
-  label,
-  children,
-}) => (
-  <Space size={8}>
-    <Text style={{ whiteSpace: 'nowrap' }}>{label}：</Text>
-    {children}
-  </Space>
-);
+/** 统一输入框样式（MD3） */
+const inputCls =
+  'w-full px-3 py-2 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all font-medium text-slate-700 dark:text-zinc-200 placeholder:text-slate-400 dark:placeholder:text-zinc-500';
 
-/** 成员筛选栏：位于组织架构卡片之外，样式对齐参考稿（灰底面板 + 两行字段 + 操作按钮行） */
+/** 统一字段标签样式 */
+const labelCls = 'block text-xs font-medium text-slate-500 dark:text-zinc-400 mb-1.5';
+
+/** 成员筛选栏：MD3 风格（统一 M3Select / DateRangePicker 组件） */
 const MemberFilterBar: React.FC<MemberFilterBarProps> = ({
   filters,
   onChange,
@@ -69,124 +62,135 @@ const MemberFilterBar: React.FC<MemberFilterBarProps> = ({
   ];
   const orgOptions = organizations.map((o) => ({ value: o.orgName, label: o.orgName }));
 
-  const fieldStyle = { width: 220 };
-  const selectStyle = { width: 160 };
-
   return (
-    <div
-      style={{
-        background: '#f5f7fa',
-        border: '1px solid #e8eaf0',
-        borderRadius: 4,
-        padding: '16px 16px 12px',
-        marginBottom: 12,
-      }}
-    >
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px 32px' }}>
-        <FilterField label="账号">
-          <Input
+    <div className="bg-white dark:bg-zinc-900 p-5 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-xs space-y-4 text-xs">
+      {/* 第一行：账号 / 机构名称 / 联系人 / 所属机构 */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div>
+          <label className={labelCls}>账号</label>
+          <input
+            type="text"
             placeholder="请输入"
-            allowClear
-            size="small"
-            style={fieldStyle}
+            className={inputCls}
             value={filters.account}
             onChange={(e) => onChange({ account: e.target.value })}
           />
-        </FilterField>
-        <FilterField label="机构名称">
-          <Input
+        </div>
+        <div>
+          <label className={labelCls}>机构名称</label>
+          <input
+            type="text"
             placeholder="请输入"
-            allowClear
-            size="small"
-            style={fieldStyle}
+            className={inputCls}
             value={filters.orgName}
             onChange={(e) => onChange({ orgName: e.target.value })}
           />
-        </FilterField>
-        <FilterField label="联系人">
-          <Input
+        </div>
+        <div>
+          <label className={labelCls}>联系人</label>
+          <input
+            type="text"
             placeholder="请输入"
-            allowClear
-            size="small"
-            style={fieldStyle}
+            className={inputCls}
             value={filters.contact}
             onChange={(e) => onChange({ contact: e.target.value })}
           />
-        </FilterField>
-        <FilterField label="所属机构">
-          <Select
+        </div>
+        <div>
+          <label className={labelCls}>所属机构</label>
+          <M3Select
+            value={filters.org}
             placeholder="请选择"
-            allowClear
-            showSearch
-            optionFilterProp="label"
-            size="small"
-            style={selectStyle}
-            value={filters.org || undefined}
+            searchable
             options={orgOptions}
-            onChange={(value) => onChange({ org: value || '' })}
+            onChange={(val) => onChange({ org: (val as string) || '' })}
           />
-        </FilterField>
-
-        <FilterField label="在职状态">
-          <Select
-            placeholder="全部"
-            allowClear
-            size="small"
-            style={selectStyle}
-            value={filters.status || undefined}
-            options={statusOptions}
-            onChange={(value) => onChange({ status: value || '' })}
-          />
-        </FilterField>
-        <FilterField label="账户状态">
-          <Select
-            placeholder="全部"
-            allowClear
-            size="small"
-            style={selectStyle}
-            value={filters.accountStatus || undefined}
-            options={accountStatusOptions}
-            onChange={(value) => onChange({ accountStatus: value || '' })}
-          />
-        </FilterField>
-        <FilterField label="注册时间">
-          <RangePicker
-            size="small"
-            style={{ width: 240 }}
-            value={
-              filters.registerRange
-                ? [dayjs(filters.registerRange[0]), dayjs(filters.registerRange[1])]
-                : null
-            }
-            onChange={(_, dateStrings) =>
-              onChange({
-                registerRange:
-                  dateStrings && dateStrings[0] ? (dateStrings as [string, string]) : null,
-              })
-            }
-          />
-        </FilterField>
-        <Space size={8}>
-          <Button size="small" type="primary" icon={<SearchOutlined />} onClick={onSearch}>
-            查询
-          </Button>
-          <Button size="small" onClick={onReset}>
-            重置
-          </Button>
-        </Space>
+        </div>
       </div>
 
-      <Space size={8} style={{ marginTop: 12 }}>
-        <Button size="small" type="primary">
+      {/* 第二行：在职状态 / 账户状态 / 注册时间 + 查询/重置 */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+        <div>
+          <label className={labelCls}>在职状态</label>
+          <M3Select
+            value={filters.status}
+            placeholder="全部"
+            options={statusOptions}
+            onChange={(val) => onChange({ status: (val as string) || '' })}
+          />
+        </div>
+        <div>
+          <label className={labelCls}>账户状态</label>
+          <M3Select
+            value={filters.accountStatus}
+            placeholder="全部"
+            options={accountStatusOptions}
+            onChange={(val) => onChange({ accountStatus: (val as string) || '' })}
+          />
+        </div>
+        <div>
+          <label className={labelCls}>注册时间</label>
+          <DateRangePicker
+            startDate={filters.registerRange?.[0] || ''}
+            endDate={filters.registerRange?.[1] || ''}
+            placeholder="开始日期 → 结束日期"
+            onChange={(start, end) =>
+              onChange({ registerRange: start && end ? [start, end] : null })
+            }
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onSearch}
+            className="inline-flex items-center gap-1.5 px-6 py-2 bg-primary-500 hover:bg-primary-600 active:scale-[0.98] text-white rounded-xl text-xs font-semibold shadow-xs transition-all cursor-pointer"
+          >
+            <Search size={14} />
+            查询
+          </button>
+          <button
+            type="button"
+            onClick={onReset}
+            className="inline-flex items-center gap-1.5 px-6 py-2 bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 active:scale-[0.98] text-slate-700 dark:text-zinc-300 rounded-xl text-xs font-semibold transition-all cursor-pointer"
+          >
+            <RotateCcw size={14} />
+            重置
+          </button>
+        </div>
+      </div>
+
+      {/* 操作按钮行 */}
+      <div className="flex items-center gap-2 pt-1">
+        <button
+          type="button"
+          className="inline-flex items-center gap-1.5 px-5 py-2 bg-primary-500 hover:bg-primary-600 active:scale-[0.98] text-white rounded-xl text-xs font-semibold shadow-xs transition-all cursor-pointer"
+        >
+          <Plus size={14} />
           新增机构
-        </Button>
-        <Button size="small" type="primary" onClick={onBatchTransfer}>
+        </button>
+        <button
+          type="button"
+          className="inline-flex items-center gap-1.5 px-5 py-2 bg-primary-50 dark:bg-primary-950/40 hover:bg-primary-100 dark:hover:bg-primary-900/50 active:scale-[0.98] text-primary-600 dark:text-primary-400 rounded-xl text-xs font-semibold transition-all cursor-pointer"
+        >
+          <UserPlus size={14} />
+          新增业务员
+        </button>
+        <button
+          type="button"
+          onClick={onBatchTransfer}
+          className="inline-flex items-center gap-1.5 px-5 py-2 bg-primary-50 dark:bg-primary-950/40 hover:bg-primary-100 dark:hover:bg-primary-900/50 active:scale-[0.98] text-primary-600 dark:text-primary-400 rounded-xl text-xs font-semibold transition-all cursor-pointer"
+        >
+          <ArrowLeftRight size={14} />
           批量转移
-        </Button>
-        <Button size="small" type="primary">
+        </button>
+        <button
+          type="button"
+          className="inline-flex items-center gap-1.5 px-5 py-2 bg-primary-50 dark:bg-primary-950/40 hover:bg-primary-100 dark:hover:bg-primary-900/50 active:scale-[0.98] text-primary-600 dark:text-primary-400 rounded-xl text-xs font-semibold transition-all cursor-pointer"
+        >
+          <Download size={14} />
           导出
-        </Button>
-      </Space>
+        </button>
+      </div>
     </div>
   );
 };

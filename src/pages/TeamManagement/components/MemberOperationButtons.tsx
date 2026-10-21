@@ -1,16 +1,16 @@
 import React from 'react';
-import { Button, Dropdown, Space, Tooltip } from 'antd';
+import { Dropdown } from 'antd';
 import type { MenuProps } from 'antd';
 import {
   StopOutlined,
   CheckCircleOutlined,
   UnlockOutlined,
   SwapOutlined,
-  ProfileOutlined,
+  FileTextOutlined,
   UserDeleteOutlined,
   KeyOutlined,
-  MoreOutlined,
 } from '@ant-design/icons';
+import { MoreVertical } from 'lucide-react';
 import { TeamMember } from '../../../store/useOrgStore';
 
 interface MemberOperationButtonsProps {
@@ -24,6 +24,10 @@ interface MemberOperationButtonsProps {
   /** 重置密码：点击后弹出二次确认弹窗（可自定义 / 随机生成） */
   onResetPassword: (member: TeamMember) => void;
 }
+
+/** MD3 文本按钮统一样式：文字在左、图标在右 */
+const textBtnCls =
+  'inline-flex items-center gap-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 active:scale-[0.96] transition-all cursor-pointer bg-transparent border-0 p-0';
 
 const MemberOperationButtons: React.FC<MemberOperationButtonsProps> = ({
   member,
@@ -47,15 +51,10 @@ const MemberOperationButtons: React.FC<MemberOperationButtonsProps> = ({
 
   if (member.status === '离职') {
     return (
-      <Button
-        type="link"
-        size="small"
-        icon={<ProfileOutlined />}
-        iconPosition="end"
-        onClick={() => onDetail(member)}
-      >
+      <button type="button" className={textBtnCls} onClick={() => onDetail(member)}>
         详情
-      </Button>
+        <FileTextOutlined style={{ fontSize: 12 }} />
+      </button>
     );
   }
 
@@ -116,30 +115,21 @@ const MemberOperationButtons: React.FC<MemberOperationButtonsProps> = ({
   const hasMore = menuItems.length > 0;
 
   return (
-    <Space size="small">
-      <Button
-        type="link"
-        size="small"
-        icon={<ProfileOutlined />}
-        iconPosition="end"
-        onClick={() => onDetail(member)}
-      >
+    <span className="inline-flex items-center gap-3">
+      <button type="button" className={textBtnCls} onClick={() => onDetail(member)}>
         详情
-      </Button>
+        <FileTextOutlined style={{ fontSize: 12 }} />
+      </button>
 
       {hasMore && (
-        <Dropdown
-          menu={{ items: menuItems }}
-          trigger={['click']}
-          placement="bottomRight"
-          disabled={!hasMore}
-        >
-          <Button type="link" size="small" icon={<MoreOutlined />} iconPosition="end">
+        <Dropdown menu={{ items: menuItems }} trigger={['click']} placement="bottomRight">
+          <button type="button" className={textBtnCls} title="更多操作">
             更多
-          </Button>
+            <MoreVertical size={14} />
+          </button>
         </Dropdown>
       )}
-    </Space>
+    </span>
   );
 };
 

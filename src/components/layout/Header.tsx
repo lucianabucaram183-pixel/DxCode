@@ -20,13 +20,13 @@ function getBreadcrumbPath(currentPath: string): { name: string; path?: string }
 
   function search(items: MenuItem[], targetPath: string, ancestors: MenuItem[]): MenuItem[] | null {
     for (const item of items) {
-      const nextAncestors = [...ancestors, item];
-      if (item.path === targetPath) {
-        return nextAncestors;
-      }
+      // 优先匹配子级（如 /team 同时挂在父级「组织架构管理」与子级「团队管理」上）
       if (item.children) {
-        const found = search(item.children, targetPath, nextAncestors);
+        const found = search(item.children, targetPath, [...ancestors, item]);
         if (found) return found;
+      }
+      if (item.path === targetPath) {
+        return [...ancestors, item];
       }
     }
     return null;
@@ -34,7 +34,9 @@ function getBreadcrumbPath(currentPath: string): { name: string; path?: string }
 
   const foundNodes = search(menuItems, currentPath, []);
   if (foundNodes && foundNodes.length > 0) {
-    return [{ name: '首页', path: '/' }, ...foundNodes.map((n) => ({ name: n.name, path: n.path }))];
+    // 去除与目标路径相同的祖先节点，避免面包屑重复展示
+    const crumbs = foundNodes.filter((n, idx) => idx === foundNodes.length - 1 || n.path !== currentPath);
+    return [{ name: '首页', path: '/' }, ...crumbs.map((n) => ({ name: n.name, path: n.path }))];
   }
 
   // Direct Fallbacks for App Device Center / Smart Operations
