@@ -33,6 +33,12 @@ export interface TeamMember {
   accountStatus: '正常' | '冻结';
   businessStatus: '活跃' | '关停';
   joinTime: string;
+  /** 推荐方名称 */
+  referrerName?: string;
+  /** 总入网数 */
+  networkCount?: number;
+  /** 总锁客数 */
+  lockCount?: number;
   suspendReason?: string;
   suspendTime?: string;
   suspendRemark?: string;
@@ -160,6 +166,15 @@ const initialTeamMembers: TeamMember[] = [
   { id: 'M025', name: '陈业务员', account: '13800138025', phone: '138****0025', role: '业务员', orgId: 'ORG003', orgName: '华南运营中心', parentCompany: '—', parentCenter: '华南运营中心', parentGroup: '多鑫集团', status: '在职', accountStatus: '正常', businessStatus: '关停', joinTime: '2023-05-20', suspendReason: '违规操作', suspendTime: '2025-08-01 10:00:00', suspendRemark: '虚假宣传' },
   { id: 'M026', name: '杨业务员', account: '13800138026', phone: '138****0026', role: '业务员', orgId: 'ORG014', orgName: '华北运营中心', parentCompany: '—', parentCenter: '华北运营中心', parentGroup: '鼎盛集团', status: '在职', accountStatus: '正常', businessStatus: '活跃', joinTime: '2023-06-01' },
 ];
+
+/** 演示数据补充：推荐方名称、总入网数、总锁客数（按成员索引确定性生成） */
+const REFERRER_NAMES = ['多鑫集团', '华东运营中心', '华南运营中心', '华北运营中心', '鼎盛集团', '汇通集团'];
+const decoratedTeamMembers: TeamMember[] = initialTeamMembers.map((m, idx) => ({
+  ...m,
+  referrerName: m.referrerName ?? REFERRER_NAMES[idx % REFERRER_NAMES.length],
+  networkCount: m.networkCount ?? 12 + ((idx * 7) % 88),
+  lockCount: m.lockCount ?? 3 + ((idx * 5) % 40),
+}));
 
 const initialMerchants: Merchant[] = [
   { id: 'M880192301', name: '上海多鑫材料商贸有限公司', shortName: '多鑫材料', belongingChannel: '国通', agent: '华东一级代理', type: 'enterprise', mcc: '5031-五金建材零售', contact: '赵立鑫', phone: '138****9900', status: 'normal', onboardTime: '2025-01-12 10:24:00', province: '兴业银行手续费补贴活动', uscc: '91310000MA1FL4M23Y', teamName: '上海徐汇团队', salesmanName: '陈刚', lastTransactionTime: '2026-07-15 14:32:00', settlementType: 'D0', d0Status: '已开通' },
@@ -523,7 +538,7 @@ const initialOperationLogs: OperationLogEntry[] = [
 
 export const useOrgStore = create<OrgState>((set, get) => ({
   organizations: initialOrganizations,
-  teamMembers: initialTeamMembers,
+  teamMembers: decoratedTeamMembers,
   merchants: initialMerchants,
   operationLogs: initialOperationLogs,
 

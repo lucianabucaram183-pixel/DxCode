@@ -30,7 +30,7 @@ const routeNames: Record<string, string> = {
   '/risk/interception': '交易拦截记录',
   '/risk/anomaly': '地址异常记录',
   '/risk/device': '设备拦截记录',
-  '/team': '组织架构管理',
+  '/team': '团队管理',
   '/finance': '财务管理',
   '/finance/aggregate-reward': '聚合业务奖励发放',
   '/school': '商学院',
@@ -87,11 +87,12 @@ const routeNames: Record<string, string> = {
 function resolveMenuName(path: string): string {
   function findName(items: MenuItem[]): string | null {
     for (const item of items) {
-      if (item.path === path) return item.name;
+      // 优先匹配子级（如 /team 同时挂在父级「组织架构管理」与子级「团队管理」上）
       if (item.children) {
         const found = findName(item.children);
         if (found) return found;
       }
+      if (item.path === path) return item.name;
     }
     return null;
   }

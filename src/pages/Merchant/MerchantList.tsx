@@ -2010,38 +2010,6 @@ export default function MerchantList() {
                               className="w-48 bg-white border border-gray-200 rounded-xl shadow-2xl z-[9999] py-1 text-center overflow-y-auto overscroll-contain divide-y divide-gray-100 animate-in fade-in zoom-in-95 duration-100"
                             >
                               <div className="flex flex-col">
-                                {item.merchantStatus !== '热区已关停' && item.merchantStatus !== '已迁移' && (
-                                  item.transactionStatus === '开启' ? (
-                                    <button 
-                                      onClick={() => {
-                                        setConfirmModal({
-                                          id: item.id,
-                                          merchantName: item.merchantName,
-                                          action: 'close'
-                                        });
-                                        setOpenMenuId(null);
-                                      }}
-                                      className="w-full px-4 py-2 hover:bg-gray-50 text-red-600 font-semibold text-sm text-left border-b border-gray-100"
-                                    >
-                                      关停交易
-                                    </button>
-                                  ) : (
-                                    <button 
-                                      onClick={() => {
-                                        setConfirmModal({
-                                          id: item.id,
-                                          merchantName: item.merchantName,
-                                          action: 'open'
-                                        });
-                                        setOpenMenuId(null);
-                                      }}
-                                      className="w-full px-4 py-2 hover:bg-gray-50 text-green-600 font-semibold text-sm text-left border-b border-gray-100"
-                                    >
-                                      开启交易
-                                    </button>
-                                  )
-                                )}
-                                
                                 {item.auditStatus.trim() === '未提交' && (
                                   <>
                                     <button
@@ -2280,6 +2248,37 @@ export default function MerchantList() {
                                     </button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">刷新经纬度</button>
                                   </>
+                                )}
+                                {item.merchantStatus !== '热区已关停' && item.merchantStatus !== '已迁移' && (
+                                  item.transactionStatus === '开启' ? (
+                                    <button
+                                      onClick={() => {
+                                        setConfirmModal({
+                                          id: item.id,
+                                          merchantName: item.merchantName,
+                                          action: 'close'
+                                        });
+                                        setOpenMenuId(null);
+                                      }}
+                                      className="w-full px-4 py-2 hover:bg-gray-50 text-red-600 font-semibold text-sm text-left"
+                                    >
+                                      关停交易
+                                    </button>
+                                  ) : (
+                                    <button
+                                      onClick={() => {
+                                        setConfirmModal({
+                                          id: item.id,
+                                          merchantName: item.merchantName,
+                                          action: 'open'
+                                        });
+                                        setOpenMenuId(null);
+                                      }}
+                                      className="w-full px-4 py-2 hover:bg-gray-50 text-green-600 font-semibold text-sm text-left"
+                                    >
+                                      开启交易
+                                    </button>
+                                  )
                                 )}
                               </div>
                             </div>,

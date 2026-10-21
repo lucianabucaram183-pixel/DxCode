@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X, FileDown, UploadCloud, CheckCircle2, Check, Loader2, XCircle, ChevronDown, ChevronUp, Download } from 'lucide-react';
+import { X, FileDown, UploadCloud, CheckCircle2, Check, Loader2, XCircle, Download } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import type { Merchant } from '../../pages/Merchant/MerchantList';
 import { useInventoryStore } from '../../store/useInventoryStore';
@@ -19,63 +19,33 @@ interface Props {
   merchants: Merchant[];
 }
 
-/** 步骤定义（共三步） */
+/** 步骤定义（共三步：导入表格 → 核实信息并填写清除原因 → 提交清除申请） */
 const STEPS = [
   { key: 'import', label: '导入表格' },
   { key: 'verify', label: '核实信息并填写清除原因' },
-  { key: 'done', label: '完成' },
+  { key: 'done', label: '提交清除申请' },
 ] as const;
-
-/** 确认导入后的动画文案（依次展示） */
-const IMPORT_PHASES = [
-  '正在导入…',
-  '正在核验商户入网状态…',
-  '正在核验商户设备绑定状态…',
-  '正在核验商户服务费返还情况…',
-];
-
-/** 清除原因可选项标签 */
-const REASON_TAGS = ['商户觉得贵', '商户无法参加银行活动', '商户不接受收取服务费', '其他'];
-
-/** 入网审核状态为「预检中」时不可清除 */
-const BLOCKED_AUDIT_STATUS = '预检中';
-
-/** 不可清除商户表格列定义 */
-const BLOCKED_COLUMNS = [
-  '商户名称',
-  '聚合商户号',
-  '所属通道',
-  '码牌ID',
-  '设备SN',
-  '退费情况',
-  '法人姓名',
-  '所属业务员',
-  '入网审核状态',
-  '三方商户号',
-  '不可清除原因',
-] as const;
-
-
 
 /** 当前操作人（按项目约定署名） */
 const OPERATOR = '康蕊怡';
 
-/** 导入记录字段键 */
+/** 导入记录字段（删除码牌ID / 设备SN，新增清除原因） */
 type ImportRow = {
   商户名称: string;
-  码牌ID: string;
-  设备SN: string;
+  聚合商户号: string;
   法人姓名: string;
   所属业务员: string;
-  聚合商户号: string;
+  清除原因: string;
 };
 
-const IMPORT_COLUMNS: (keyof ImportRow)[] = ['商户名称', '码牌ID', '设备SN', '法人姓名', '所属业务员', '聚合商户号'];
+const IMPORT_COLUMNS: (keyof ImportRow)[] = ['商户名称', '聚合商户号', '法人姓名', '所属业务员', '清除原因'];
 
 /** 下载标准导入模版 */
 function downloadTemplate() {
-  const headers = ['商户名称', '码牌ID', '设备SN', '法人姓名', '所属业务员', '聚合商户号'];
-  const example = [['示例商户名称', 'MP000001', 'SN000001,SN000002,SN000003', '张三', '李四', '8392017564839201']];
+  const headers = ['商户名称', '聚合商户号', '法人姓名', '所属业务员', '清除原因'];
+  const example = [
+    ['示例商户名称', '8392017564839201', '张三', '李四', '长期未交易自动清除'],
+  ];
   const ws = XLSX.utils.aoa_to_sheet([headers, ...example]);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, '清除商户数据模版');
@@ -88,14 +58,7 @@ function countDataRows(rawData: any[][]): number {
   let headerRowIdx = 0;
   for (let r = 0; r < Math.min(6, rawData.length); r++) {
     const rowStr = (rawData[r] || []).map((c) => String(c ?? '').trim()).join('');
-    if (
-      rowStr.includes('商户') ||
-      rowStr.includes('聚合') ||
-      rowStr.includes('码牌') ||
-      rowStr.includes('设备') ||
-      rowStr.includes('法人') ||
-      rowStr.includes('业务员')
-    ) {
+    if (rowStr.includes('商户') || rowStr.includes('聚合') || rowStr.includes('法人') || rowStr.includes('业务员')) {
       headerRowIdx = r;
       break;
     }
@@ -114,18 +77,10 @@ function countDataRows(rawData: any[][]): number {
 /** 将原始二维数组解析为导入记录对象数组 */
 function parseImportRows(rawData: any[][]): ImportRow[] {
   if (!rawData || rawData.length < 2) return [];
-  // 定位表头行
   let headerRowIdx = 0;
   for (let r = 0; r < Math.min(6, rawData.length); r++) {
     const rowStr = (rawData[r] || []).map((c) => String(c ?? '').trim()).join('');
-    if (
-      rowStr.includes('商户') ||
-      rowStr.includes('聚合') ||
-      rowStr.includes('码牌') ||
-      rowStr.includes('设备') ||
-      rowStr.includes('法人') ||
-      rowStr.includes('业务员')
-    ) {
+    if (rowStr.includes('商户') || rowStr.includes('聚合') || rowStr.includes('法人') || rowStr.includes('业务员')) {
       headerRowIdx = r;
       break;
     }
@@ -134,20 +89,18 @@ function parseImportRows(rawData: any[][]): ImportRow[] {
   const colIndex: Record<string, number> = {};
   const matchCol = (keys: string[]) => {
     for (let i = 0; i < headers.length; i++) {
-      const h = headers[i];
-      if (keys.some((k) => h.includes(k))) return i;
+      if (keys.some((k) => headers[i].includes(k))) return i;
     }
     return -1;
   };
+  const map: Record<string, string[]> = {
+    商户名称: ['商户名称', '名称'],
+    聚合商户号: ['聚合'],
+    法人姓名: ['法人'],
+    所属业务员: ['业务员'],
+    清除原因: ['清除原因', '原因'],
+  };
   IMPORT_COLUMNS.forEach((col) => {
-    const map: Record<string, string[]> = {
-      商户名称: ['商户名称', '名称'],
-      码牌ID: ['码牌'],
-      设备SN: ['设备', 'SN'],
-      法人姓名: ['法人'],
-      所属业务员: ['业务员'],
-      聚合商户号: ['聚合'],
-    };
     colIndex[col] = matchCol(map[col]);
   });
 
@@ -162,7 +115,6 @@ function parseImportRows(rawData: any[][]): ImportRow[] {
     if (!row || row.length === 0 || row.every((c: any) => c === undefined || c === null || c.toString().trim() === '')) {
       continue;
     }
-    // 若表头未匹配到任何列，则按位置顺序填充（前 6 列）
     if (IMPORT_COLUMNS.every((c) => colIndex[c] === -1)) {
       const rec = {} as ImportRow;
       IMPORT_COLUMNS.forEach((col, i) => {
@@ -173,70 +125,126 @@ function parseImportRows(rawData: any[][]): ImportRow[] {
     }
     rows.push({
       商户名称: getVal(row, '商户名称'),
-      码牌ID: getVal(row, '码牌ID'),
-      设备SN: getVal(row, '设备SN'),
+      聚合商户号: getVal(row, '聚合商户号'),
       法人姓名: getVal(row, '法人姓名'),
       所属业务员: getVal(row, '所属业务员'),
-      聚合商户号: getVal(row, '聚合商户号'),
+      清除原因: getVal(row, '清除原因'),
     });
   }
   return rows;
 }
 
-/**
- * 行种子：仅保留「已申请过清除」的演示种子。
- * 设备与服务费状态一律读取商户真实数据（见 getMerchantDevices / merchant.serviceFeeReturned），
- * 以保证导入清除弹窗与商户列表清除弹窗两个入口口径一致。
- */
-type RowSeed = {
-  alreadyApplied: boolean;
-  appliedTime?: string;
-  appliedOperator?: string;
+type CategoryKey = 'matched' | 'abnormal' | 'unmatched';
+
+/** 单条导入记录匹配结果 */
+type MatchItem = {
+  idx: number;
+  row: ImportRow;
+  /** 最佳匹配到的系统商户（匹配分最高） */
+  matchedMerchant?: Merchant;
+  /** 匹配分（0~4） */
+  score: number;
+  category: CategoryKey;
+  /** 异常商户：系统中匹配到（至少命中 1 个字段）的商户列表，供「系统中的匹配商户」下拉选择 */
+  candidateMatches: Merchant[];
 };
 
+/** 单条记录的用户态：清除原因文本 + 异常商户选中的系统商户 */
 type RowState = {
-  reasons: string[];
   reasonText: string;
-  unbindDone: boolean;
-  refundDone: boolean;
-  refundNote?: string;
+  selectedMatchId?: string;
 };
 
-/** 未填写时的空状态，避免访问 undefined.reasons.length */
-const EMPTY_ROW_STATE: RowState = { reasons: [], reasonText: '', unbindDone: false, refundDone: false };
+const EMPTY_ROW_STATE: RowState = { reasonText: '' };
+
+/** 字段级相等比较（去空格、大小写不敏感） */
+function eq(a?: string, b?: string) {
+  return (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
+}
+
+/** 计算一条导入记录与系统的匹配结果 */
+function computeMatch(row: ImportRow, allMerchants: Merchant[]): MatchItem {
+  let best: Merchant | undefined;
+  let bestScore = 0;
+  const candidateMatches: Merchant[] = [];
+  for (const m of allMerchants) {
+    const score =
+      (eq(m.merchantName, row.商户名称) ? 1 : 0) +
+      (eq(m.aggregatedMerchantId, row.聚合商户号) ? 1 : 0) +
+      (eq(m.legalPerson, row.法人姓名) ? 1 : 0) +
+      (eq(m.salesPerson, row.所属业务员) ? 1 : 0);
+    if (score > bestScore) {
+      bestScore = score;
+      best = m;
+    }
+    if (score >= 1) candidateMatches.push(m);
+  }
+  // 分类：命中 4 个字段=已匹配；命中 2~3 个字段=异常（命中1~2，即未命中2~3）；
+  // 命中 0~1 个字段=未匹配（未命中 3~4 个字段）
+  const category: CategoryKey = bestScore === 4 ? 'matched' : bestScore <= 1 ? 'unmatched' : 'abnormal';
+  return { idx: 0, row, matchedMerchant: best, score: bestScore, category, candidateMatches };
+}
+
+/** 根据选中的系统商户，生成异常原因（列出不符字段） */
+function buildAbnormalReason(row: ImportRow, merchant: Merchant): string {
+  const mismatches: string[] = [];
+  if (!eq(merchant.merchantName, row.商户名称)) {
+    mismatches.push(`商户名称不符（导入「${row.商户名称 || '空'}」，系统「${merchant.merchantName}」）`);
+  }
+  if (!eq(merchant.aggregatedMerchantId, row.聚合商户号)) {
+    mismatches.push(`聚合商户号不符（导入「${row.聚合商户号 || '空'}」，系统「${merchant.aggregatedMerchantId}」）`);
+  }
+  if (!eq(merchant.legalPerson, row.法人姓名)) {
+    mismatches.push(`法人姓名不符（导入「${row.法人姓名 || '空'}」，系统「${merchant.legalPerson || '空'}」）`);
+  }
+  if (!eq(merchant.salesPerson, row.所属业务员)) {
+    mismatches.push(`所属业务员不符（导入「${row.所属业务员 || '空'}」，系统「${merchant.salesPerson || '空'}」）`);
+  }
+  return mismatches.length ? `异常原因：${mismatches.join('；')}` : '异常原因：信息基本一致，请确认';
+}
+
+/** 入网审核状态标签配色：预检中/终审中=红，审核通过=蓝，其余=绿 */
+function AuditStatusTag({ status }: { status?: string }) {
+  const s = (status || '').trim();
+  const cls =
+    s === '预检中' || s === '终审中'
+      ? 'bg-rose-50 text-rose-600 dark:bg-rose-900/25 dark:text-rose-300'
+      : s === '审核通过'
+        ? 'bg-sky-50 text-sky-600 dark:bg-sky-900/25 dark:text-sky-300'
+        : 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/25 dark:text-emerald-300';
+  return (
+    <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${cls}`}>
+      {s || '—'}
+    </span>
+  );
+}
 
 export default function ImportClearMerchantDataModal({ open, onClose, merchants }: Props) {
   const navigate = useNavigate();
   const [currentStep, setCurrentStep] = useState(0);
-  const [importing, setImporting] = useState(false);
-  const [importPhaseIdx, setImportPhaseIdx] = useState(0);
-
   const [fileName, setFileName] = useState('');
   const [rowCount, setRowCount] = useState(0);
   const [importRows, setImportRows] = useState<ImportRow[]>([]);
   const [dragActive, setDragActive] = useState(false);
 
   const [rowStates, setRowStates] = useState<Record<number, RowState>>({});
+  const [selectedCategory, setSelectedCategory] = useState<CategoryKey>('matched');
   const [toast, setToast] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [reasonRulesExpanded, setReasonRulesExpanded] = useState(true);
+  const [infoExpanded, setInfoExpanded] = useState(true);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // 联动：申请清除时自动解绑设备 → 设备绑定与解绑记录；清除申请 → 清除商户记录页
-  // 均为纯内存写入，不做持久化：刷新后回归初始状态
   const { addBindRecords } = useInventoryStore();
   const appendClearRecords = useClearRecordsStore((s) => s.appendClearRecords);
 
-  /** 重置所有状态 */
   function resetState() {
     setCurrentStep(0);
-    setImporting(false);
-    setImportPhaseIdx(0);
     setFileName('');
     setRowCount(0);
     setImportRows([]);
     setRowStates({});
+    setSelectedCategory('matched');
     setDragActive(false);
     setSubmitting(false);
   }
@@ -251,58 +259,77 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants 
     setTimeout(() => setToast(null), 3000);
   }
 
-  /** 发起清除：loading 3 秒后自动解绑设备、写入清除申请，并进入下一步 */
+  /** 发起清除：loading 3 秒后自动解绑设备、写入清除申请，并进入完成态 */
   function handleSubmitClear() {
     if (submitting) return;
     setSubmitting(true);
     window.setTimeout(() => {
-      // 自动解绑：一个商户有多台设备就逐台解绑，每台写一条解绑记录
-      const unbindRecords = buildAutoUnbindRecords(submittedClearItems);
+      const items = readyClearItems;
+      const unbindRecords = buildAutoUnbindRecords(items);
       if (unbindRecords.length) addBindRecords(unbindRecords);
-
-      // 清除申请写入「清除商户记录」页（纯内存，刷新后回归初始）
-      const clearRecords = buildClearRecords(submittedClearItems);
+      const clearRecords = buildClearRecords(items);
       if (clearRecords.length) appendClearRecords(clearRecords);
-
       setSubmitting(false);
       showToast(
-        unbindRecords.length
-          ? `已提交清除申请，并自动解绑 ${unbindRecords.length} 台设备`
-          : '已提交申请',
+        unbindRecords.length ? `已提交清除申请，并自动解绑 ${unbindRecords.length} 台设备` : '已提交申请',
         'success',
       );
-      setCurrentStep((s) => s + 1);
+      setCurrentStep(2);
     }, 3000);
   }
 
-  /** 加载演示数据：点击“选择文件”时直接模拟已导入 25 条商户数据
-   *  其中前 24 条可在系统内匹配到商户，最后 1 条为系统未检测到的商户 */
-  function loadDemoData() {
-    const sample = merchants.slice(0, 24).map((m) => ({
-      商户名称: m.merchantName || '',
-      码牌ID: m.qrCodeId || `MP${m.id.padStart(6, '0')}`,
-      // 设备SN 支持填写多个（逗号分隔），代表该商户绑定了多台设备
-      设备SN: getMerchantDevices(m).map((d) => d.sn).join(',') || `SN${m.id.padStart(6, '0')}`,
-      法人姓名: m.legalPerson || '',
-      所属业务员: m.salesPerson || '',
-      聚合商户号: m.aggregatedMerchantId || '',
-    }));
-    // 未检测到的商户：系统内不存在该商户，仅作为上传表格原始数据展示
-    sample.push({
-      商户名称: '未匹配商户（演示数据）',
-      码牌ID: 'MP999999',
-      设备SN: 'SN999999',
-      法人姓名: '张三',
-      所属业务员: '李四',
-      聚合商户号: '8392017564839999',
+  /** 用导入行里的「清除原因」初始化用户态，保证导入即可见并可继续修改 */
+  function buildRowStates(rows: ImportRow[]): Record<number, RowState> {
+    const states: Record<number, RowState> = {};
+    rows.forEach((r, i) => {
+      states[i] = { ...EMPTY_ROW_STATE, reasonText: (r.清除原因 || '').trim() };
     });
-    setFileName('演示数据.xlsx');
-    setRowCount(sample.length);
-    setImportRows(sample);
-    showToast('已选择演示文件，共 ' + sample.length + ' 条数据', 'success');
+    return states;
   }
 
-  /** 解析上传的表格文件 */
+  /** 加载演示数据：覆盖已匹配 / 异常 / 未匹配三类，并预填部分清除原因 */
+  function loadDemoData() {
+    const rows: ImportRow[] = [];
+    // 已匹配：字段与系统商户完全一致（前 18 条）
+    const matchedSrc = merchants.slice(0, 18);
+    matchedSrc.forEach((m, i) => {
+      rows.push({
+        商户名称: m.merchantName || '',
+        聚合商户号: m.aggregatedMerchantId || '',
+        法人姓名: m.legalPerson || '',
+        所属业务员: m.salesPerson || '',
+        清除原因: i < 6 ? '系统长期无交易记录，按规则自动清除' : '',
+      });
+    });
+    // 异常：命中 2 个字段（仅商户名称、聚合商户号一致，法人与业务员不符），提供系统匹配候选
+    const abSrc = merchants.slice(18, 22);
+    abSrc.forEach((m, i) => {
+      rows.push({
+        商户名称: m.merchantName || '',
+        聚合商户号: m.aggregatedMerchantId || '',
+        法人姓名: '错填法人',
+        所属业务员: '错填业务员',
+        清除原因: i < 2 ? '该商户信息存在出入，核实后清除' : '',
+      });
+    });
+    // 未匹配：四个字段均与系统不符（命中 0 个字段）
+    ['未匹配商户一', '未匹配商户二', '未匹配商户三'].forEach((name, i) => {
+      rows.push({
+        商户名称: name,
+        聚合商户号: `999900000000${i}`,
+        法人姓名: '未知',
+        所属业务员: '未知',
+        清除原因: '',
+      });
+    });
+    setFileName('演示数据.xlsx');
+    setRowCount(rows.length);
+    setImportRows(rows);
+    setRowStates(buildRowStates(rows));
+    setSelectedCategory('matched');
+    showToast('已选择演示文件，共 ' + rows.length + ' 条数据', 'success');
+  }
+
   async function processFile(file: File | null) {
     if (!file) return;
     try {
@@ -314,8 +341,7 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants 
       } else {
         const arrayBuffer = await file.arrayBuffer();
         const workbook = XLSX.read(arrayBuffer, { type: 'array' });
-        const firstSheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[firstSheetName];
+        const worksheet = workbook.Sheets[workbook.SheetNames[0]];
         rawData = XLSX.utils.sheet_to_json<any[]>(worksheet, { header: 1, defval: '' });
       }
       const parsed = parseImportRows(rawData);
@@ -326,6 +352,8 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants 
       setFileName(file.name);
       setRowCount(parsed.length);
       setImportRows(parsed);
+      setRowStates(buildRowStates(parsed));
+      setSelectedCategory('matched');
     } catch (err) {
       console.error('清除商户数据表格解析失败:', err);
       alert('解析表格文件失败，请确保上传了标准的 .xlsx、.xls 或 .csv 文件！');
@@ -337,175 +365,84 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     processFile(e.target.files?.[0] ?? null);
   }
-
   function handleDragOver(e: React.DragEvent) {
     e.preventDefault();
     setDragActive(true);
   }
-
   function handleDragLeave() {
     setDragActive(false);
   }
-
   function handleDrop(e: React.DragEvent) {
     e.preventDefault();
     setDragActive(false);
     processFile(e.dataTransfer.files?.[0] ?? null);
   }
 
-  /** 确认导入：隐藏第二、三区域，展示导入动画，动画结束后进入第二步 */
+  /** 确认导入：直接进入核实信息步（无过场动画） */
   function handleConfirmImport() {
     if (!fileName) {
       alert('请先导入表格文件');
       return;
     }
-    setImporting(true);
+    setCurrentStep(1);
   }
 
-  /** 导入动画推进：依次点亮四个阶段，完成后进入核实信息步 */
-  useEffect(() => {
-    if (!importing) return;
-    let idx = 0;
-    setImportPhaseIdx(0);
-    const timers: number[] = [];
-    const tick = () => {
-      if (idx >= IMPORT_PHASES.length - 1) {
-        const t = window.setTimeout(() => {
-          setImporting(false);
-          setCurrentStep(1);
-        }, 450);
-        timers.push(t);
-        return;
-      }
-      const t = window.setTimeout(() => {
-        idx += 1;
-        setImportPhaseIdx(idx);
-        tick();
-      }, 450);
-      timers.push(t);
-    };
-    tick();
-    return () => timers.forEach((t) => clearTimeout(t));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [importing]);
-
-  /** 为每条导入记录匹配商户，并读取商户真实数据（设备 / 服务费） */
-  const matched = useMemo(() => {
+  /** 计算所有导入行的匹配结果，并按三类分组 */
+  const allMatches = useMemo<MatchItem[]>(() => {
     return importRows.map((row, idx) => {
-      const merchant =
-        merchants.find((m) => m.aggregatedMerchantId && m.aggregatedMerchantId === row.聚合商户号) ||
-        merchants.find((m) => m.merchantName && m.merchantName === row.商户名称);
-
-      // 设备与服务费一律取商户真实数据，避免两个清除入口结论不一致
-      const devices = getMerchantDevices(merchant);
-      const hasDevice = devices.length > 0;
-      const serviceFeeReturned = merchant ? merchant.serviceFeeReturned !== false : true;
-
-      // 「已申请过清除」保留确定性演示种子：每 6 条取 1 条，用于演示已清除卡片
-      const alreadyApplied = idx % 6 === 5;
-      const seed: RowSeed = alreadyApplied
-        ? { alreadyApplied: true, appliedTime: '2026-09-01 10:23:45', appliedOperator: OPERATOR }
-        : { alreadyApplied: false };
-
-      return { idx, row, merchant, devices, hasDevice, serviceFeeReturned, seed };
+      const m = computeMatch(row, merchants);
+      m.idx = idx;
+      return m;
     });
   }, [importRows, merchants]);
 
-  /** 计算单条记录的最终分类
-   * - 入网审核状态为「预检中」的商户一律不可清除，进入 blocked
-   * - 已解绑的商户仍保留在对应分组，便于就地填写清除原因
-   * - 未退费则进入refund
-   * - 障碍全部清除后仍留在原组，直到用户发起清除
-   */
-  function computeCategory(item: { seed: RowSeed; serviceFeeReturned: boolean; merchant?: Merchant }) {
-    // 入网预检中的商户不可清除（校验放在第二步核实信息环节）
-    if ((item.merchant?.auditStatus || '').trim() === BLOCKED_AUDIT_STATUS) return 'blocked' as const;
-    // 设备不再是障碍（申请清除时自动解绑），唯一剩余障碍是服务费未返还
-    if (item.seed.alreadyApplied) return 'already' as const;
-    if (!item.serviceFeeReturned) return 'refund' as const;
-    return 'clearable' as const;
-  }
-
-  /** 不可清除原因文案 */
-  function blockedReasonOf(item: { merchant?: Merchant }) {
-    const status = (item.merchant?.auditStatus || '').trim();
-    if (status === BLOCKED_AUDIT_STATUS) {
-      return `入网审核状态为「${BLOCKED_AUDIT_STATUS}」，需等待预检完成后再申请清除`;
-    }
-    return '当前状态不可清除';
-  }
-
   const grouped = useMemo(() => {
-    const g = {
-      clearable: [] as typeof matched,
-      refund: [] as typeof matched,
-      already: [] as typeof matched,
-      blocked: [] as typeof matched,
-    };
-    matched.forEach((item) => {
-      // 未检测到的商户（系统中不存在）不参与清除分类，仅在「未检测到的商户」模块展示
-      if (!item.merchant) return;
-      g[computeCategory(item)].push(item);
-    });
+    const g: Record<CategoryKey, MatchItem[]> = { matched: [], abnormal: [], unmatched: [] };
+    allMatches.forEach((m) => g[m.category].push(m));
     return g;
-  }, [matched]);
+  }, [allMatches]);
 
-  /** 不可清除商户：入网审核状态为「预检中」，暂不支持清除 */
-  const blockedItems = useMemo(() => grouped.blocked, [grouped.blocked]);
-
-  /** 未检测到的商户：上传表格中未匹配到系统商户的记录（仅展示上传数据） */
-  const unmatchedItems = useMemo(() => {
-    return matched.filter((item) => !item.merchant);
-  }, [matched]);
-
-  /** 未退费商户：卡住清除的唯一障碍，需自行前往押金退款审核页面申请退费后重新导入 */
-  const step3Items = useMemo(() => {
-    return grouped.refund;
-  }, [grouped.refund]);
-
-  /** 本次提交申请清除的商户：服务费已返还且清除原因填写完整
-   *  注意：清除原因校验（≥1 个标签 + 说明 ≥5 字）保持原样不动 */
-  const submittedClearItems = useMemo(() => {
-    return grouped.clearable.filter((item) => {
-      const st = rowStates[item.idx] || EMPTY_ROW_STATE;
-      const textValid = (st.reasonText || '').replace(/\s/g, '').length >= 5;
-      const obstacleCleared = item.serviceFeeReturned;
-      return st.reasons.length >= 1 && textValid && obstacleCleared;
-    });
-  }, [grouped.clearable, rowStates]);
-
-  /** 所有障碍已清除且已填完整清除原因的商户数量 */
-  const clearReadyCount = submittedClearItems.length;
-
-  function toggleReason(idx: number, tag: string) {
-    setRowStates((prev) => {
-      const cur = prev[idx] || { reasons: [], reasonText: '', unbindDone: false, refundDone: false };
-      const reasons = cur.reasons.includes(tag)
-        ? cur.reasons.filter((t) => t !== tag)
-        : [...cur.reasons, tag];
-      return { ...prev, [idx]: { ...cur, reasons } };
-    });
+  function getRowState(idx: number): RowState {
+    return rowStates[idx] || EMPTY_ROW_STATE;
   }
+
+  /** 清除原因是否填写完整（≥5 字） */
+  function reasonValid(idx: number) {
+    return (getRowState(idx).reasonText || '').replace(/\s/g, '').length >= 5;
+  }
+
+  /** 可提交清除的商户：已匹配（原因完整） + 异常（已选系统匹配商户且原因完整） */
+  const readyClearItems = useMemo(() => {
+    const list: MatchItem[] = [];
+    grouped.matched.forEach((m) => {
+      if (reasonValid(m.idx)) list.push(m);
+    });
+    grouped.abnormal.forEach((m) => {
+      const st = getRowState(m.idx);
+      if (st.selectedMatchId && reasonValid(m.idx)) list.push(m);
+    });
+    return list;
+  }, [grouped, rowStates]);
+
+  const clearReadyCount = readyClearItems.length;
 
   function setReasonText(idx: number, text: string) {
-    setRowStates((prev) => {
-      const cur = prev[idx] || { reasons: [], reasonText: '', unbindDone: false, refundDone: false };
-      return { ...prev, [idx]: { ...cur, reasonText: text } };
-    });
+    setRowStates((prev) => ({ ...prev, [idx]: { ...(prev[idx] || EMPTY_ROW_STATE), reasonText: text } }));
+  }
+  function setSelectedMatch(idx: number, merchantId: string) {
+    setRowStates((prev) => ({ ...prev, [idx]: { ...(prev[idx] || EMPTY_ROW_STATE), selectedMatchId: merchantId } }));
   }
 
-  /** 提交清除时为每个商户的每台设备生成一条解绑记录 */
-function buildAutoUnbindRecords(items: typeof submittedClearItems) {
+  /** 提交时为每个商户的每台设备生成一条解绑记录 */
+  function buildAutoUnbindRecords(items: MatchItem[]) {
     const records: Omit<BindRecordItem, 'id' | 'actionTime'>[] = [];
     items.forEach((item) => {
-      // 优先用商户真实设备清单；未匹配到商户时回退上传表格的设备SN 字段
-      const devices = item.merchant
-        ? getMerchantDevices(item.merchant)
-        : splitDeviceSns(item.row.设备SN).map((sn) => ({ qrCodeId: '—', sn, type: '碰一下' }));
+      const merchant = item.matchedMerchant ?? merchants.find((m) => m.id === getRowState(item.idx).selectedMatchId);
+      const devices = merchant ? getMerchantDevices(merchant) : [];
       records.push(
         ...buildUnbindRecords({
           merchantName: item.row.商户名称 || '—',
-          merchantNo: item.row.聚合商户号 || item.merchant?.aggregatedMerchantId || '—',
+          merchantNo: item.row.聚合商户号 || merchant?.aggregatedMerchantId || '—',
           devices,
           operator: OPERATOR,
           remark: '商户清除申请，设备解绑',
@@ -515,162 +452,102 @@ function buildAutoUnbindRecords(items: typeof submittedClearItems) {
     return records;
   }
 
-  /** 把本次提交的清除申请写入「清除商户记录」页（纯内存，刷新回归初始） */
-  function buildClearRecords(items: typeof submittedClearItems) {
+  function buildClearRecords(items: MatchItem[]) {
     const now = nowText();
-    return items.map<ClearRecord>((item) => ({
-      id: nextClearRecordId(),
-      merchantId: item.merchant?.id || `IMP-${item.idx}`,
-      createTime: now,
-      merchantName: item.row.商户名称 || item.merchant?.merchantName || '—',
-      operatingName: (item.merchant as (Merchant & { operatingName?: string }) | undefined)?.operatingName || '',
-      aggregatedMerchantId: item.row.聚合商户号 || item.merchant?.aggregatedMerchantId || '—',
-      auditStatus: '待审核',
-      merchantAuditStatus: item.merchant?.auditStatus || '—',
-      channel: item.merchant?.channel || '—',
-      merchantNature: item.merchant?.merchantNature || '—',
-      settlementType: item.merchant?.settlementType || '—',
-      thirdPartyMerchantId: item.merchant?.thirdPartyMerchantId || '—',
-      operator: OPERATOR,
-      operatorAccount: item.merchant?.salesPersonAccount || '—',
-      clearType: (rowStates[item.idx] || EMPTY_ROW_STATE).reasons.join('、') || '其他',
-      clearReason: (rowStates[item.idx] || EMPTY_ROW_STATE).reasonText.trim(),
-      source: '管理后台',
-      auditPerson: '',
-      auditTime: '',
-      clearTime: '—',
-      deviceBinding: item.hasDevice ? `已绑定（${item.devices.length} 台，申请清除时自动解绑）` : '未绑定',
-      serviceFeeRefund: '已退还',
-      serviceFeeRefundTime: '—',
-      orgStructure: item.merchant?.teamName || '—',
-      salesmanName: item.row.所属业务员 || item.merchant?.salesPerson || '—',
-    }));
+    return items.map<ClearRecord>((item) => {
+      const merchant = item.matchedMerchant ?? merchants.find((m) => m.id === getRowState(item.idx).selectedMatchId);
+      const st = getRowState(item.idx);
+      return {
+        id: nextClearRecordId(),
+        merchantId: merchant?.id || `IMP-${item.idx}`,
+        createTime: now,
+        merchantName: item.row.商户名称 || merchant?.merchantName || '—',
+        operatingName: (merchant as (Merchant & { operatingName?: string }) | undefined)?.operatingName || '',
+        aggregatedMerchantId: item.row.聚合商户号 || merchant?.aggregatedMerchantId || '—',
+        auditStatus: '待审核',
+        merchantAuditStatus: merchant?.auditStatus || '—',
+        channel: merchant?.channel || '—',
+        merchantNature: merchant?.merchantNature || '—',
+        settlementType: merchant?.settlementType || '—',
+        thirdPartyMerchantId: merchant?.thirdPartyMerchantId || '—',
+        operator: OPERATOR,
+        operatorAccount: merchant?.salesPersonAccount || '—',
+        clearType: item.category === 'abnormal' ? '异常匹配清除' : '正常清除',
+        clearReason: st.reasonText.trim(),
+        source: '管理后台',
+        auditPerson: '',
+        auditTime: '',
+        clearTime: '—',
+        deviceBinding: merchant && getMerchantDevices(merchant).length ? `已绑定（${getMerchantDevices(merchant).length} 台，申请清除时自动解绑）` : '未绑定',
+        serviceFeeRefund: '已退还',
+        serviceFeeRefundTime: '—',
+        orgStructure: merchant?.teamName || '—',
+        salesmanName: item.row.所属业务员 || merchant?.salesPerson || '—',
+      };
+    });
   }
 
-  /** 清除原因文本（标签 + 补充说明） */
-  function reasonTextOf(item: ClearTableItem) {
-    const st = rowStates[item.idx] || EMPTY_ROW_STATE;
-    const tags = st.reasons.join('、');
-    return [tags, st.reasonText].filter(Boolean).join(' | ');
-  }
-
-  /** 某条记录的全部设备（优先商户真实设备清单，其次上传表格的设备SN 字段） */
-  function devicesOf(item: { merchant?: Merchant; row: ImportRow }): MerchantDevice[] {
-    if (item.merchant) {
-      const list = getMerchantDevices(item.merchant);
-      if (list.length) return list;
-    }
-    return splitDeviceSns(item.row.设备SN).map((sn) => ({ qrCodeId: '—', sn, type: '碰一下' }));
-  }
-
-  /** 导出未提交申请清除的商户（四个模块合并为多 Sheet） */
-  function handleExportAll() {
-    const submittedIdx = new Set(submittedClearItems.map((item) => item.idx));
-    const clearableRows = grouped.clearable
-      .filter((item) => !submittedIdx.has(item.idx))
-      .map((item) => {
-        const devices = devicesOf(item);
-        return {
-          商户名称: item.row.商户名称 || '',
-          聚合商户号: item.row.聚合商户号 || '',
-          所属通道: item.merchant?.channel || '',
-          码牌ID: item.hasDevice ? item.row.码牌ID || item.merchant?.qrCodeId || '' : '',
-          设备SN: devices.map((d) => d.sn).join('、'),
-          设备数量: devices.length,
-          法人姓名: item.row.法人姓名 || '',
-          所属业务员: item.row.所属业务员 || '',
-          入网审核状态: item.merchant?.auditStatus || '',
-          三方商户号: item.merchant?.thirdPartyMerchantId || '',
-          选择清除原因: reasonTextOf(item),
-        };
+  /** 分类导出当前选中的分类 */
+  function handleExportCategory() {
+    const rows: Record<string, string>[] = [];
+    if (selectedCategory === 'matched') {
+      grouped.matched.forEach((m) => {
+        rows.push({
+          商户名称: m.row.商户名称 || '',
+          聚合商户号: m.row.聚合商户号 || '',
+          所属通道: m.matchedMerchant?.channel || '',
+          法人姓名: m.row.法人姓名 || '',
+          所属业务员: m.row.所属业务员 || '',
+          入网审核状态: m.matchedMerchant?.auditStatus || '',
+          三方商户号: m.matchedMerchant?.thirdPartyMerchantId || '',
+          清除原因: getRowState(m.idx).reasonText || '',
+        });
       });
-
-    const alreadyRows = grouped.already.map((item) => ({
-      商户名称: item.row.商户名称 || '',
-      聚合商户号: item.row.聚合商户号 || '',
-      所属通道: item.merchant?.channel || '',
-      法人姓名: item.row.法人姓名 || '',
-      所属业务员: item.row.所属业务员 || '',
-      入网审核状态: item.merchant?.auditStatus || '',
-      三方商户号: item.merchant?.thirdPartyMerchantId || '',
-      申请清除时间: item.seed?.appliedTime || '',
-      申请人: item.seed?.appliedOperator || '',
-    }));
-
-    // 未退费商户：不给清除原因输入框，故不导出该列
-    const step3Rows = step3Items.map((item) => {
-      const devices = devicesOf(item);
-      return {
-        商户名称: item.row.商户名称 || '',
-        聚合商户号: item.row.聚合商户号 || '',
-        所属通道: item.merchant?.channel || '',
-        码牌ID: item.hasDevice ? item.row.码牌ID || item.merchant?.qrCodeId || '' : '',
-        设备SN: devices.map((d) => d.sn).join('、'),
-        设备数量: devices.length,
-        退费情况: '待申请退费',
-        法人姓名: item.row.法人姓名 || '',
-        所属业务员: item.row.所属业务员 || '',
-        入网审核状态: item.merchant?.auditStatus || '',
-        三方商户号: item.merchant?.thirdPartyMerchantId || '',
-      };
-    });
-
-    const blockedRows = blockedItems.map((item) => {
-      const devices = devicesOf(item);
-      return {
-        商户名称: item.row.商户名称 || '',
-        聚合商户号: item.row.聚合商户号 || '',
-        所属通道: item.merchant?.channel || '',
-        码牌ID: item.hasDevice ? item.row.码牌ID || item.merchant?.qrCodeId || '' : '',
-        设备SN: devices.map((d) => d.sn).join('、'),
-        退费情况: item.serviceFeeReturned ? '已退还' : '待申请退费',
-        法人姓名: item.row.法人姓名 || '',
-        所属业务员: item.row.所属业务员 || '',
-        入网审核状态: item.merchant?.auditStatus || '',
-        三方商户号: item.merchant?.thirdPartyMerchantId || '',
-        不可清除原因: blockedReasonOf(item),
-      };
-    });
-
-    const unmatchedRows = unmatchedItems.map((item) => ({
-      商户名称: item.row.商户名称 || '',
-      聚合商户号: item.row.聚合商户号 || '',
-      码牌ID: item.row.码牌ID || '',
-      设备SN: item.row.设备SN || '',
-      法人姓名: item.row.法人姓名 || '',
-      所属业务员: item.row.所属业务员 || '',
-    }));
-
-    const sheets: { name: string; rows: Record<string, string>[] }[] = [
-      { name: '符合清除条件', rows: clearableRows },
-      { name: '已申请清除或已清除', rows: alreadyRows },
-      { name: '未退费商户', rows: step3Rows },
-      { name: '不可清除商户', rows: blockedRows },
-      { name: '未检测到的商户', rows: unmatchedRows },
-    ];
-
+    } else if (selectedCategory === 'abnormal') {
+      grouped.abnormal.forEach((m) => {
+        const st = getRowState(m.idx);
+        const sel = merchants.find((x) => x.id === st.selectedMatchId);
+        rows.push({
+          商户名称: m.row.商户名称 || '',
+          聚合商户号: m.row.聚合商户号 || '',
+          法人姓名: m.row.法人姓名 || '',
+          所属业务员: m.row.所属业务员 || '',
+          系统中的匹配商户: sel ? `${sel.merchantName}（${sel.aggregatedMerchantId}）` : '未选择',
+          异常原因: sel ? buildAbnormalReason(m.row, sel) : '',
+          清除原因: st.reasonText || '',
+        });
+      });
+    } else {
+      grouped.unmatched.forEach((m) => {
+        rows.push({
+          商户名称: m.row.商户名称 || '',
+          聚合商户号: m.row.聚合商户号 || '',
+          法人姓名: m.row.法人姓名 || '',
+          所属业务员: m.row.所属业务员 || '',
+        });
+      });
+    }
     const wb = XLSX.utils.book_new();
-    sheets.forEach(({ name, rows }) => {
-      const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{ 提示: '暂无可导出的数据' }]);
-      XLSX.utils.book_append_sheet(wb, ws, name);
-    });
-    XLSX.writeFile(wb, '未提交申请清除的商户.xlsx');
+    const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{ 提示: '暂无可导出的数据' }]);
+    XLSX.utils.book_append_sheet(wb, ws, '清除商户数据');
+    const name = selectedCategory === 'matched' ? '已匹配商户' : selectedCategory === 'abnormal' ? '异常商户' : '未匹配商户';
+    XLSX.writeFile(wb, `${name}.xlsx`);
     showToast('导出成功', 'success');
   }
+
+  const exportLabel =
+    selectedCategory === 'matched' ? '导出已匹配商户' : selectedCategory === 'abnormal' ? '导出异常商户' : '导出未匹配商户';
 
   if (!open) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
-      <div className="relative flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-[28px] bg-white shadow-2xl dark:bg-zinc-900">
-        {/* Toast 提示 */}
+      <div className="relative flex max-h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-[28px] bg-white shadow-2xl dark:bg-zinc-900">
         {toast && (
           <div className="absolute right-4 top-4 z-[200] animate-in fade-in slide-in-from-top-4 duration-200">
             <div
               className={`flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-xs font-semibold ${
-                toast.type === 'error'
-                  ? 'bg-rose-50 border-rose-200 text-rose-700'
-                  : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                toast.type === 'error' ? 'bg-rose-50 border-rose-200 text-rose-700' : 'bg-emerald-50 border-emerald-200 text-emerald-700'
               }`}
             >
               {toast.type === 'error' ? <XCircle size={16} /> : <CheckCircle2 size={16} />}
@@ -678,12 +555,11 @@ function buildAutoUnbindRecords(items: typeof submittedClearItems) {
             </div>
           </div>
         )}
-        {/* 头部：标题 + 关闭按钮 */}
+
+        {/* 头部 */}
         <div className="border-b border-slate-100 px-8 py-5 dark:border-zinc-800">
           <div className="flex items-center justify-between">
-            <h3 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-zinc-50">
-              导入清除商户数据
-            </h3>
+            <h3 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-zinc-50">导入清除商户数据</h3>
             <button
               onClick={handleClose}
               className="rounded-full p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-300 cursor-pointer"
@@ -691,8 +567,6 @@ function buildAutoUnbindRecords(items: typeof submittedClearItems) {
               <X size={20} />
             </button>
           </div>
-
-          {/* 第一模块：步骤区域（实时） */}
           <div className="mt-5 flex items-center gap-2">
             {STEPS.map((s, i) => (
               <React.Fragment key={s.key}>
@@ -710,58 +584,38 @@ function buildAutoUnbindRecords(items: typeof submittedClearItems) {
                       {i + 1}
                     </div>
                   )}
-                  <span
-                    className={`text-sm font-medium ${
-                      i <= currentStep
-                        ? 'text-primary-700 dark:text-primary-400 font-semibold'
-                        : 'text-slate-400 dark:text-zinc-500'
-                    }`}
-                  >
+                  <span className={`text-sm font-medium ${i <= currentStep ? 'text-primary-700 dark:text-primary-400 font-semibold' : 'text-slate-400 dark:text-zinc-500'}`}>
                     {s.label}
                   </span>
                 </div>
-                {i < STEPS.length - 1 && (
-                  <div
-                    className={`h-px flex-1 min-w-[24px] ${
-                      i < currentStep ? 'bg-emerald-400' : 'bg-slate-200 dark:bg-zinc-700'
-                    }`}
-                  />
-                )}
+                {i < STEPS.length - 1 && <div className={`h-px flex-1 min-w-[24px] ${i < currentStep ? 'bg-emerald-400' : 'bg-slate-200 dark:bg-zinc-700'}`} />}
               </React.Fragment>
             ))}
           </div>
 
-          {/* 第二步：清除原因填写说明 */}
+          {/* 匹配 / 清除逻辑说明（第二步显示） */}
           {currentStep === 1 && (
-            <div className="mt-4 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-100/80 dark:border-emerald-900/30">
+            <div className="mt-4 rounded-xl bg-sky-50/70 dark:bg-sky-950/20 border border-sky-100/80 dark:border-sky-900/30">
               <button
-                onClick={() => setReasonRulesExpanded((v) => !v)}
-                className="flex w-full items-center justify-between px-4 py-2.5 text-left transition-colors hover:bg-emerald-100/50 dark:hover:bg-emerald-900/25 cursor-pointer"
+                onClick={() => setInfoExpanded((v) => !v)}
+                className="flex w-full items-center justify-between px-4 py-2.5 text-left transition-colors hover:bg-sky-100/50 dark:hover:bg-sky-900/25 cursor-pointer"
               >
-                <span className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
-                  清除商户需要按要求填写清除原因
-                </span>
-                <ChevronDown
-                  size={16}
-                  className={`shrink-0 text-emerald-700 transition-transform dark:text-emerald-400 ${
-                    reasonRulesExpanded ? 'rotate-180' : ''
-                  }`}
-                />
+                <span className="text-xs font-semibold text-sky-800 dark:text-sky-300">匹配逻辑与清除说明</span>
+                <Download size={16} className={`shrink-0 text-sky-700 transition-transform dark:text-sky-400 ${infoExpanded ? 'rotate-180' : ''}`} />
               </button>
-              {reasonRulesExpanded && (
-                <div className="space-y-1.5 px-4 pb-3 text-xs leading-relaxed text-slate-700 dark:text-zinc-300 border-t border-emerald-100/60 dark:border-emerald-900/20 pt-2">
+              {infoExpanded && (
+                <div className="space-y-1.5 px-4 pb-3 text-xs leading-relaxed text-slate-700 dark:text-zinc-300 border-t border-sky-100/60 dark:border-sky-900/20 pt-2">
                   <p>
-                    <span className="font-semibold text-slate-800 dark:text-zinc-200">填写要求：</span>
-                    每一条商户均需从清除原因标签中选择至少 1 项，并补充填写不少于 5 个字的说明，方可提交清除申请。
+                    <span className="font-semibold text-slate-800 dark:text-zinc-200">匹配逻辑：</span>
+                    导入表格按「商户名称、聚合商户号、法人姓名、所属业务员」四个字段与系统商户逐一比对。四个字段全部命中为
+                    <span className="font-semibold">已匹配商户</span>；命中 1~2 个字段（即未命中 2~3 个字段）为<span className="font-semibold">异常商户</span>；未命中 3~4 个字段（即仅命中 0~1 个字段）为
+                    <span className="font-semibold">未匹配商户</span>。
                   </p>
                   <p>
-                    <span className="font-semibold text-slate-800 dark:text-zinc-200">原因标签：</span>
-                    {REASON_TAGS.join(' / ')}，如无匹配项请选择「其他」并在补充说明中详细描述。
+                    <span className="font-semibold text-slate-800 dark:text-zinc-200">清除说明：</span>
+                    异常商户需在「系统中的匹配商户」中选择唯一对应的系统商户，系统将据此自动核对差异并生成异常原因；每一条商户均需填写不少于
+                    <span className="font-semibold">5 个字</span>的清除原因后方可提交清除申请，设备将在提交时自动解绑。
                   </p>
-                  <p>
-                                        <span className="font-semibold text-slate-800 dark:text-zinc-200">前置条件：</span>
-                                        设备无需手动解绑，申请清除时会自动解绑该商户名下全部设备；只需服务费已返还即可填写清除原因并申请清除。
-                                      </p>
                 </div>
               )}
             </div>
@@ -770,35 +624,10 @@ function buildAutoUnbindRecords(items: typeof submittedClearItems) {
 
         {/* 内容区 */}
         <div className="flex-1 overflow-auto px-8 py-6">
-          {importing ? (
-            /* 导入过场：中间为 MD3 风格圆形进度动画，底部固定位置逐条播放文案 */
-            <div className="flex h-full min-h-[22rem] flex-col">
-              <style>{`@keyframes phase-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}`}</style>
-              <div className="flex flex-1 items-center justify-center">
-                {/* 跳动圆点 loading */}
-                <div className="flex items-center gap-2">
-                  <div className="h-3 w-3 animate-bounce rounded-full bg-primary-500 [animation-delay:-0.3s]" />
-                  <div className="h-3 w-3 animate-bounce rounded-full bg-primary-500 [animation-delay:-0.15s]" />
-                  <div className="h-3 w-3 animate-bounce rounded-full bg-primary-500" />
-                </div>
-              </div>
-              <div className="flex h-14 shrink-0 items-center justify-center">
-                <p
-                  key={importPhaseIdx}
-                  className="animate-[phase-in_0.35s_ease-out] text-base font-medium text-slate-600 dark:text-zinc-300"
-                >
-                  {IMPORT_PHASES[importPhaseIdx]}
-                </p>
-              </div>
-            </div>
-          ) : currentStep === 0 ? (
-            /* 第一步：第二区域（模版下载）+ 第三区域（导入表格） */
+          {currentStep === 0 ? (
             <div className="space-y-4">
-              {/* 第二区域：下载标准导入 Excel 模板 */}
               <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-5 dark:border-zinc-700 dark:bg-zinc-800/60">
-                <h4 className="text-sm font-semibold text-slate-800 dark:text-zinc-200">
-                  1. 下载标准导入 Excel 模板
-                </h4>
+                <h4 className="text-sm font-semibold text-slate-800 dark:text-zinc-200">1. 下载标准导入 Excel 模板</h4>
                 <button
                   onClick={() => {
                     downloadTemplate();
@@ -811,33 +640,17 @@ function buildAutoUnbindRecords(items: typeof submittedClearItems) {
                 </button>
               </div>
 
-              {/* 第三区域：导入表格（支持拖拽） */}
               <div
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
                 className={`flex flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-10 text-center transition-all ${
-                  dragActive
-                    ? 'border-emerald-400 bg-emerald-50/60 dark:bg-emerald-900/20'
-                    : 'border-slate-300 bg-white dark:border-zinc-600 dark:bg-zinc-900'
+                  dragActive ? 'border-emerald-400 bg-emerald-50/60 dark:bg-emerald-900/20' : 'border-slate-300 bg-white dark:border-zinc-600 dark:bg-zinc-900'
                 }`}
               >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".xlsx,.xls,.csv"
-                  className="hidden"
-                  onChange={handleFileChange}
-                />
-                <UploadCloud
-                  size={40}
-                  className={`mb-3 transition-colors ${
-                    dragActive ? 'text-emerald-500' : 'text-slate-300 dark:text-zinc-500'
-                  }`}
-                />
-                <p className="text-sm font-medium text-slate-600 dark:text-zinc-300">
-                  点击选择或直接拖拽 Excel 文件到此处
-                </p>
+                <input ref={fileInputRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleFileChange} />
+                <UploadCloud size={40} className={`mb-3 transition-colors ${dragActive ? 'text-emerald-500' : 'text-slate-300 dark:text-zinc-500'}`} />
+                <p className="text-sm font-medium text-slate-600 dark:text-zinc-300">点击选择或直接拖拽 Excel 文件到此处</p>
                 <button
                   onClick={loadDemoData}
                   className="mt-4 inline-flex items-center gap-2 rounded-full bg-emerald-500 px-6 py-2 text-sm font-semibold text-white shadow-md shadow-emerald-500/25 transition-all hover:bg-emerald-600 active:scale-[0.97] cursor-pointer"
@@ -854,98 +667,57 @@ function buildAutoUnbindRecords(items: typeof submittedClearItems) {
               </div>
             </div>
           ) : currentStep === 1 ? (
-            /* 第二步：核实信息并填写清除原因 */
-            <div className="space-y-6">
-              {/* 符合清除条件 */}
-              <CategoryCard
-                title="符合清除条件"
-                desc="未绑定设备且已返还服务费，可直接申请清除"
-                color="emerald"
-                count={grouped.clearable.length}
-                defaultExpanded={false}
-              >
-                {grouped.clearable.length === 0 ? (
-                  <EmptyHint />
-                ) : (
-                  <ClearTable
-                    items={grouped.clearable}
-                    variant="clear"
-                    rowStates={rowStates}
-                    emptyState={EMPTY_ROW_STATE}
-                    reasonTags={REASON_TAGS}
-                    onToggleReason={toggleReason}
-                    onSetReasonText={setReasonText}
-                  />
-                )}
-              </CategoryCard>
+            <div className="flex items-start gap-4">
+              {/* 左侧：三类分类 + 数量（sticky 固定，右侧滚动时保持不动） */}
+              <div className="w-24 shrink-0 space-y-2 sticky top-0">
+                {(
+                  [
+                    { key: 'matched', label: '已匹配商户', color: 'emerald' },
+                    { key: 'abnormal', label: '异常商户', color: 'amber' },
+                    { key: 'unmatched', label: '未匹配商户', color: 'slate' },
+                  ] as { key: CategoryKey; label: string; color: string }[]
+                ).map((cat) => {
+                  const active = selectedCategory === cat.key;
+                  const count = grouped[cat.key].length;
+                  return (
+                    <button
+                      key={cat.key}
+                      onClick={() => setSelectedCategory(cat.key)}
+                      className={`flex w-full flex-col items-center gap-1 rounded-xl border px-2 py-2.5 text-center transition-all cursor-pointer ${
+                        active
+                          ? 'border-primary-500 bg-primary-50 dark:border-primary-400 dark:bg-primary-950/40'
+                          : 'border-slate-200 bg-white hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-800/60 dark:hover:bg-zinc-800'
+                      }`}
+                    >
+                      <span className={`text-xs font-semibold leading-tight ${active ? 'text-primary-700 dark:text-primary-300' : 'text-slate-700 dark:text-zinc-300'}`}>
+                        {cat.label}
+                      </span>
+                      <span
+                        className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${
+                          cat.color === 'emerald'
+                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                            : cat.color === 'amber'
+                              ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
+                              : 'bg-slate-100 text-slate-600 dark:bg-zinc-700 dark:text-zinc-300'
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
 
-              {/* 已申请或已清除 */}
-              <CategoryCard
-                title="已申请清除 / 已清除"
-                desc="系统检测到该商户已申请过清除或已清除，无需重复处理"
-                color="slate"
-                count={grouped.already.length}
-                defaultExpanded={false}
-              >
-                {grouped.already.length === 0 ? (
-                  <EmptyHint />
-                ) : (
-                  <ClearTable
-                    items={grouped.already}
-                    variant="already"
-                    rowStates={rowStates}
-                    emptyState={EMPTY_ROW_STATE}
-                    reasonTags={REASON_TAGS}
-                    onToggleReason={toggleReason}
-                    onSetReasonText={setReasonText}
-                  />
+              {/* 右侧：选中分类的商户列表（随页面上下滚动） */}
+              <div className="flex-1 min-w-0">
+                {selectedCategory === 'matched' && (
+                  <MatchedTable items={grouped.matched} rowStates={rowStates} onReasonText={setReasonText} emptyState={EMPTY_ROW_STATE} />
                 )}
-              </CategoryCard>
-
-              {/* 未退费商户 */}
-              <CategoryCard
-                title="未退费商户"
-                desc="设备在申请清除时会自动解绑，无需手动操作；服务费未退还的商户，请自行前往「财务管理 → 押金退款审核」页面申请退费，完成后重新导入表格即可申请清除"
-                color="slate"
-                count={step3Items.length}
-                defaultExpanded={false}
-              >
-                {step3Items.length === 0 ? (
-                  <EmptyHint />
-                ) : (
-                  <Step3Table items={step3Items} />
+                {selectedCategory === 'abnormal' && (
+                  <AbnormalTable items={grouped.abnormal} merchants={merchants} rowStates={rowStates} onReasonText={setReasonText} onSelectMatch={setSelectedMatch} emptyState={EMPTY_ROW_STATE} />
                 )}
-              </CategoryCard>
-
-              {/* 不可清除商户（入网预检中） */}
-              <CategoryCard
-                title="不可清除商户"
-                desc="入网审核状态为「预检中」的商户暂不支持清除，请等待预检完成后再重新导入表格申请"
-                color="amber"
-                count={blockedItems.length}
-                defaultExpanded={false}
-              >
-                {blockedItems.length === 0 ? (
-                  <EmptyHint />
-                ) : (
-                  <BlockedTable items={blockedItems} reasonOf={blockedReasonOf} />
-                )}
-              </CategoryCard>
-
-              {/* 未检测到的商户 */}
-              <CategoryCard
-                title="未检测到的商户"
-                desc="系统未检测到该商户，请核对上传表格中的商户信息"
-                color="slate"
-                count={unmatchedItems.length}
-                defaultExpanded={false}
-              >
-                {unmatchedItems.length === 0 ? (
-                  <EmptyHint />
-                ) : (
-                  <UnmatchedTable items={unmatchedItems} />
-                )}
-              </CategoryCard>
+                {selectedCategory === 'unmatched' && <UnmatchedTable items={grouped.unmatched} emptyState={EMPTY_ROW_STATE} />}
+              </div>
             </div>
           ) : (
             <div className="space-y-6 py-4">
@@ -968,67 +740,61 @@ function buildAutoUnbindRecords(items: typeof submittedClearItems) {
                   页面查看审核进度
                 </p>
               </div>
-
-              <ResultSection title="已申请清除" items={submittedClearItems} />
             </div>
           )}
         </div>
 
         {/* 底部操作 */}
-        {!importing && (
+        {currentStep === 0 && (
           <div className="flex justify-end gap-3 border-t border-slate-100 px-8 py-4 dark:border-zinc-800">
-            {currentStep === 0 && (
-              <>
-                <button
-                  onClick={handleClose}
-                  className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700 cursor-pointer"
-                >
-                  取消
-                </button>
-                <button
-                  onClick={handleConfirmImport}
-                  disabled={!fileName}
-                  className="rounded-xl bg-primary-600 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-primary-600/25 transition-all hover:bg-primary-700 active:scale-[0.97] disabled:opacity-40 disabled:shadow-none disabled:cursor-not-allowed cursor-pointer"
-                >
-                  确认导入
-                </button>
-              </>
-            )}
-            {currentStep === 1 && (
-              <>
-                <span className="inline-flex items-center text-xs text-slate-500 dark:text-zinc-400">
-                  仅导出未提交申请清除的商户
+            <button
+              onClick={handleClose}
+              className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700 cursor-pointer"
+            >
+              取消
+            </button>
+            <button
+              onClick={handleConfirmImport}
+              disabled={!fileName}
+              className="rounded-xl bg-primary-600 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-primary-600/25 transition-all hover:bg-primary-700 active:scale-[0.97] disabled:opacity-40 disabled:shadow-none disabled:cursor-not-allowed cursor-pointer"
+            >
+              确认导入
+            </button>
+          </div>
+        )}
+        {currentStep === 1 && (
+          <div className="flex justify-end gap-3 border-t border-slate-100 px-8 py-4 dark:border-zinc-800">
+            <span className="inline-flex items-center text-xs text-slate-500 dark:text-zinc-400">导出当前分类</span>
+            <button
+              onClick={handleExportCategory}
+              className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700 cursor-pointer"
+            >
+              {exportLabel}
+            </button>
+            <button
+              onClick={handleSubmitClear}
+              disabled={submitting || clearReadyCount === 0}
+              className="rounded-xl bg-primary-600 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-primary-600/25 transition-all hover:bg-primary-700 active:scale-[0.97] disabled:opacity-40 disabled:shadow-none disabled:cursor-not-allowed cursor-pointer"
+            >
+              {submitting ? (
+                <span className="inline-flex items-center gap-2">
+                  <Loader2 className="animate-spin" size={16} />
+                  提交中…
                 </span>
-                <button
-                  onClick={handleExportAll}
-                  className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700 cursor-pointer"
-                >
-                  导出
-                </button>
-                <button
-                  onClick={handleSubmitClear}
-                  disabled={submitting}
-                  className="rounded-xl bg-primary-600 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-primary-600/25 transition-all hover:bg-primary-700 active:scale-[0.97] disabled:opacity-40 disabled:shadow-none disabled:cursor-not-allowed cursor-pointer"
-                >
-                  {submitting ? (
-                    <span className="inline-flex items-center gap-2">
-                      <Loader2 className="animate-spin" size={16} />
-                      提交中…
-                    </span>
-                  )                   : (
-                    `申请清除（${clearReadyCount}）`
-                  )}
-                </button>
-              </>
-            )}
-            {currentStep > 1 && (
-              <button
-                onClick={handleClose}
-                className="rounded-xl bg-primary-600 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-primary-600/25 transition-all hover:bg-primary-700 active:scale-[0.97] cursor-pointer"
-              >
-                完成
-              </button>
-            )}
+              ) : (
+                `申请清除（${clearReadyCount}）`
+              )}
+            </button>
+          </div>
+        )}
+        {currentStep === 2 && (
+          <div className="flex justify-end border-t border-slate-100 px-8 py-4 dark:border-zinc-800">
+            <button
+              onClick={handleClose}
+              className="rounded-xl bg-primary-600 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-primary-600/25 transition-all hover:bg-primary-700 active:scale-[0.97] cursor-pointer"
+            >
+              完成
+            </button>
           </div>
         )}
       </div>
@@ -1036,444 +802,217 @@ function buildAutoUnbindRecords(items: typeof submittedClearItems) {
   );
 }
 
-/** 分类卡片容器 */
-function CategoryCard({
-  title,
-  desc,
-  color,
-  count,
-  children,
-  defaultExpanded = true,
+const cell = 'px-3 py-2.5 text-sm align-top';
+
+function MatchedTable({
+  items,
+  rowStates,
+  onReasonText,
+  emptyState,
 }: {
-  title: string;
-  desc: string;
-  color: 'emerald' | 'amber' | 'sky' | 'slate';
-  count: number;
-  children: React.ReactNode;
-  defaultExpanded?: boolean;
+  items: MatchItem[];
+  rowStates: Record<number, RowState>;
+  onReasonText: (idx: number, text: string) => void;
+  emptyState: RowState;
 }) {
-  const [expanded, setExpanded] = useState(defaultExpanded);
-  const colorCls: Record<string, string> = {
-    emerald: 'border-slate-200 dark:border-zinc-700',
-    amber: 'border-slate-200 dark:border-zinc-700',
-    sky: 'border-slate-200 dark:border-zinc-700',
-    slate: 'border-slate-200 dark:border-zinc-700',
-  };
-  const titleColorCls: Record<string, string> = {
-    emerald: 'text-emerald-600 dark:text-emerald-400',
-    amber: 'text-amber-600 dark:text-amber-400',
-    sky: 'text-sky-600 dark:text-sky-400',
-    slate: 'text-slate-700 dark:text-zinc-300',
-  };
+  if (items.length === 0) return <EmptyHint />;
   return (
-    <div className="space-y-2">
-      <div className="px-1">
-        <div className="flex items-center gap-2">
-          <h4 className={`text-[15px] font-semibold ${titleColorCls[color]}`}>{title}</h4>
-          <button
-            onClick={() => setExpanded((v) => !v)}
-            className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-sm text-slate-500 shadow-sm transition-colors hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700"
-            aria-label={expanded ? '收起' : '展开'}
-          >
-            <span>（{count} 户）</span>
-            {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-          </button>
-        </div>
-        <div className="mt-0.5 flex items-center justify-between gap-2">
-          <p className="text-sm text-slate-500">{desc}</p>
-        </div>
-      </div>
-      {expanded && (
-        <div className={`overflow-hidden rounded-2xl border ${colorCls[color]}`}>
-          {children}
-        </div>
-      )}
+    <div className="rounded-2xl border border-slate-200 dark:border-zinc-700">
+      <table className="w-full table-fixed text-left">
+        <colgroup>
+          <col className="w-[13%]" />
+          <col className="w-[14%]" />
+          <col className="w-[10%]" />
+          <col className="w-[10%]" />
+          <col className="w-[10%]" />
+          <col className="w-[11%]" />
+          <col className="w-[14%]" />
+          <col className="w-[18%]" />
+        </colgroup>
+        <thead className="bg-[#f8faff] dark:bg-zinc-800/50 text-slate-500 dark:text-zinc-400">
+          <tr>
+            <Th>商户名称</Th>
+            <Th>聚合商户号</Th>
+            <Th>所属通道</Th>
+            <Th>法人姓名</Th>
+            <Th>所属业务员</Th>
+            <Th>入网审核状态</Th>
+            <Th>三方商户号</Th>
+            <Th>清除原因</Th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+          {items.map((m) => {
+            const st = rowStates[m.idx] || emptyState;
+            const valid = (st.reasonText || '').replace(/\s/g, '').length >= 5;
+            return (
+              <tr key={m.idx} className="text-slate-700 dark:text-zinc-300">
+                <Td className="font-medium break-words">{m.row.商户名称 || '—'}</Td>
+                <Td className="font-mono break-all">{m.row.聚合商户号 || '—'}</Td>
+                <Td className="break-words">{m.matchedMerchant?.channel || '—'}</Td>
+                <Td className="break-words">{m.row.法人姓名 || '—'}</Td>
+                <Td className="break-words">{m.row.所属业务员 || '—'}</Td>
+                <Td>
+                  <AuditStatusTag status={m.matchedMerchant?.auditStatus} />
+                </Td>
+                <Td className="font-mono break-all">{m.matchedMerchant?.thirdPartyMerchantId || '—'}</Td>
+                <Td>
+                  <textarea
+                    value={st.reasonText || ''}
+                    onChange={(e) => onReasonText(m.idx, e.target.value)}
+                    placeholder="请填写不少于5个字的清除原因"
+                    className={`h-16 w-full resize-none rounded-lg border px-2.5 py-2 text-sm outline-none transition-all ${
+                      valid
+                        ? 'border-emerald-300 bg-emerald-50/40 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:bg-emerald-900/15 dark:border-emerald-800'
+                        : 'border-slate-200 bg-white focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 dark:border-zinc-700 dark:bg-zinc-800'
+                    }`}
+                  />
+                  {valid && (
+                    <p className="mt-1 inline-flex items-center gap-1 text-[12px] text-emerald-600">
+                      <CheckCircle2 size={11} /> 已填写完整
+                    </p>
+                  )}
+                </Td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
+}
+
+function AbnormalTable({
+  items,
+  merchants,
+  rowStates,
+  onReasonText,
+  onSelectMatch,
+  emptyState,
+}: {
+  items: MatchItem[];
+  merchants: Merchant[];
+  rowStates: Record<number, RowState>;
+  onReasonText: (idx: number, text: string) => void;
+  onSelectMatch: (idx: number, merchantId: string) => void;
+  emptyState: RowState;
+}) {
+  if (items.length === 0) return <EmptyHint />;
+  return (
+    <div className="rounded-2xl border border-slate-200 dark:border-zinc-700">
+      <table className="w-full table-fixed text-left">
+        <colgroup>
+          <col className="w-[12%]" />
+          <col className="w-[13%]" />
+          <col className="w-[10%]" />
+          <col className="w-[10%]" />
+          <col className="w-[19%]" />
+          <col className="w-[18%]" />
+          <col className="w-[18%]" />
+        </colgroup>
+        <thead className="bg-[#f8faff] dark:bg-zinc-800/50 text-slate-500 dark:text-zinc-400">
+          <tr>
+            <Th>商户名称</Th>
+            <Th>聚合商户号</Th>
+            <Th>法人姓名</Th>
+            <Th>所属业务员</Th>
+            <Th>系统中的匹配商户</Th>
+            <Th>异常原因</Th>
+            <Th>清除原因</Th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+          {items.map((m) => {
+            const st = rowStates[m.idx] || emptyState;
+            const selected = merchants.find((x) => x.id === st.selectedMatchId);
+            const reason = selected ? buildAbnormalReason(m.row, selected) : '';
+            const valid = (st.reasonText || '').replace(/\s/g, '').length >= 5;
+            return (
+              <tr
+                key={m.idx}
+                className={`text-slate-700 dark:text-zinc-300 ${selected && valid ? 'bg-emerald-50/60 dark:bg-emerald-900/20' : ''}`}
+              >
+                <Td className="font-medium break-words">{m.row.商户名称 || '—'}</Td>
+                <Td className="font-mono break-all">{m.row.聚合商户号 || '—'}</Td>
+                <Td className="break-words">{m.row.法人姓名 || '—'}</Td>
+                <Td className="break-words">{m.row.所属业务员 || '—'}</Td>
+                <Td>
+                  <select
+                    value={st.selectedMatchId || ''}
+                    onChange={(e) => onSelectMatch(m.idx, e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+                  >
+                    <option value="">请选择匹配商户</option>
+                    {m.candidateMatches.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.merchantName}（{c.aggregatedMerchantId} / {c.legalPerson || '—'} / {c.salesPerson || '—'}）
+                      </option>
+                    ))}
+                  </select>
+                </Td>
+                <Td className="text-xs leading-relaxed text-amber-700 dark:text-amber-300 break-words">{reason || '请先选择系统中的匹配商户'}</Td>
+                <Td>
+                  <textarea
+                    value={st.reasonText || ''}
+                    onChange={(e) => onReasonText(m.idx, e.target.value)}
+                    placeholder="请填写不少于5个字的清除原因"
+                    className={`h-16 w-full resize-none rounded-lg border px-2.5 py-2 text-sm outline-none transition-all ${
+                      valid
+                        ? 'border-emerald-300 bg-emerald-50/40 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:bg-emerald-900/15 dark:border-emerald-800'
+                        : 'border-slate-200 bg-white focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 dark:border-zinc-700 dark:bg-zinc-800'
+                    }`}
+                  />
+                </Td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function UnmatchedTable({ items, emptyState: _ }: { items: MatchItem[]; emptyState: RowState }) {
+  if (items.length === 0) return <EmptyHint />;
+  return (
+    <div className="rounded-2xl border border-slate-200 dark:border-zinc-700">
+      <table className="w-full table-fixed text-left">
+        <colgroup>
+          <col className="w-[25%]" />
+          <col className="w-[25%]" />
+          <col className="w-[25%]" />
+          <col className="w-[25%]" />
+        </colgroup>
+        <thead className="bg-[#f8faff] dark:bg-zinc-800/50 text-slate-500 dark:text-zinc-400">
+          <tr>
+            <Th>商户名称</Th>
+            <Th>聚合商户号</Th>
+            <Th>法人姓名</Th>
+            <Th>所属业务员</Th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+          {items.map((m) => (
+            <tr key={m.idx} className="text-slate-700 dark:text-zinc-300">
+              <Td className="font-medium break-words">{m.row.商户名称 || '—'}</Td>
+              <Td className="font-mono break-all">{m.row.聚合商户号 || '—'}</Td>
+              <Td className="break-words">{m.row.法人姓名 || '—'}</Td>
+              <Td className="break-words">{m.row.所属业务员 || '—'}</Td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Th({ children }: { children: React.ReactNode }) {
+  return <th className={`${cell} font-semibold whitespace-nowrap`}>{children}</th>;
+}
+function Td({ children, className = '' }: { children: React.ReactNode; className?: string }) {
+  return <td className={`${cell} ${className}`}>{children}</td>;
 }
 
 function EmptyHint() {
-  return <div className="px-4 py-6 text-center text-xs text-slate-400">暂无可匹配的商户</div>;
-}
-
-/** 分类表格行数据：devices / hasDevice / serviceFeeReturned 取自商户真实数据 */
-type ClearTableItem = {
-  idx: number;
-  row: ImportRow;
-  merchant?: Merchant;
-  seed?: RowSeed;
-  devices?: MerchantDevice[];
-  hasDevice?: boolean;
-  serviceFeeReturned?: boolean;
-};
-
-/** 设备列：多台设备竖向逐条列出，并标注台数 */
-function DeviceCell({ devices, emptyText }: { devices?: MerchantDevice[]; emptyText: string }) {
-  if (!devices || devices.length === 0) {
-    return <span className="text-slate-400">{emptyText}</span>;
-  }
-  return (
-    <div className="flex flex-col gap-1">
-      <span className="text-[11px] font-medium text-slate-500">共 {devices.length} 台</span>
-      {devices.map((d, i) => (
-        <span key={`${d.sn}-${i}`} className="font-mono text-sm">
-          {d.sn}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-/** 完成页结果区块：仅展示商户名称和聚合商户号 */
-function ResultSection({ title, items }: { title: string; items: ClearTableItem[] }) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-800">
-      <h5 className="mb-3 text-sm font-semibold text-slate-800 dark:text-zinc-200">
-        {title}
-        <span className="ml-2 text-xs font-normal text-slate-500 dark:text-zinc-400">（{items.length} 户）</span>
-      </h5>
-      {items.length === 0 ? (
-        <p className="text-sm text-slate-400 dark:text-zinc-500">无</p>
-      ) : (
-        <div className="max-h-48 overflow-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs font-medium text-slate-500 dark:bg-zinc-800 dark:text-zinc-400">
-              <tr>
-                <th className="px-3 py-2">商户名称</th>
-                <th className="px-3 py-2">聚合商户号</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-zinc-700">
-              {items.map((item) => (
-                <tr key={item.idx}>
-                  <td className="px-3 py-2 text-slate-700 dark:text-zinc-300">{item.row.商户名称 || '—'}</td>
-                  <td className="px-3 py-2 font-mono text-slate-600 dark:text-zinc-400">{item.row.聚合商户号 || '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** 清除原因编辑器：提取为模块级组件，保持函数引用稳定，避免受控 textarea 在每次输入时被重建导致中文输入法（IME）中断 */
-function ReasonEditor({
-  rowIdx,
-  rowState,
-  reasonTags,
-  onToggleReason,
-  onSetReasonText,
-}: {
-  rowIdx: number;
-  rowState: RowState;
-  reasonTags: string[];
-  onToggleReason: (idx: number, tag: string) => void;
-  onSetReasonText: (idx: number, text: string) => void;
-}) {
-  return (
-    <div className="rounded-lg border border-slate-200 px-2.5 py-2 focus-within:border-primary-500 focus-within:ring-2 focus-within:ring-primary-500/20 dark:border-zinc-700 dark:bg-zinc-800">
-      <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
-        {reasonTags.map((tag) => {
-          const active = rowState.reasons.includes(tag);
-          return (
-            <button
-              key={tag}
-              onClick={() => onToggleReason(rowIdx, tag)}
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] font-medium transition-colors cursor-pointer ${
-                active
-                  ? 'border-primary-500 bg-primary-50 text-primary-700 dark:border-primary-400 dark:bg-primary-900/40 dark:text-primary-300'
-                  : 'border-slate-200 bg-white text-slate-600 hover:border-primary-300 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
-              }`}
-            >
-              {tag}
-            </button>
-          );
-        })}
-      </div>
-      <textarea
-        value={rowState.reasonText || ''}
-        onChange={(e) => onSetReasonText(rowIdx, e.target.value)}
-        placeholder="请选择至少一个合适的标签，并补充说明不少于5个字"
-        className="h-[2rem] w-full resize-none border-0 bg-transparent p-0 text-sm outline-none placeholder:text-slate-400"
-      />
-    </div>
-  );
-}
-
-/** 未退费商户表格：纯状态清单，不提供清除原因填写（未退费本就不能提交清除申请） */
-function Step3Table({ items }: { items: ClearTableItem[] }) {
-  const cell = 'px-3 py-2.5 text-sm align-top whitespace-nowrap';
-
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-auto whitespace-nowrap text-left">
-        <thead>
-          <tr className="text-slate-500">
-            <th className={`${cell} font-semibold`}>商户名称</th>
-            <th className={`${cell} font-semibold`}>聚合商户号</th>
-            <th className={`${cell} font-semibold`}>所属通道</th>
-            <th className={`${cell} font-semibold`}>码牌ID</th>
-            <th className={`${cell} font-semibold`}>设备SN</th>
-            <th className={`${cell} font-semibold`}>退费情况</th>
-            <th className={`${cell} font-semibold`}>法人姓名</th>
-            <th className={`${cell} font-semibold`}>所属业务员</th>
-            <th className={`${cell} font-semibold`}>入网审核状态</th>
-            <th className={`${cell} font-semibold`}>三方商户号</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((item) => {
-            const { row, merchant, idx } = item;
-            return (
-              <tr key={idx} className="border-t border-slate-200 text-slate-700 dark:border-zinc-700 dark:text-zinc-300">
-                <td className={`${cell} font-medium`}>{row.商户名称 || '-'}</td>
-                <td className={`${cell} font-mono`}>{row.聚合商户号 || '-'}</td>
-                <td className={cell}>{merchant?.channel || '-'}</td>
-                <td className={cell}>{item.hasDevice ? row.码牌ID || merchant?.qrCodeId || '-' : '-'}</td>
-                <td className={cell}>
-                  {item.hasDevice ? (
-                    <DeviceCell devices={item.devices} emptyText="无设备" />
-                  ) : (
-                    <span className="text-slate-400">无设备</span>
-                  )}
-                </td>
-                <td className={cell}>
-                  <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs text-red-700 dark:bg-red-900/20 dark:text-red-300">
-                    待申请退费
-                  </span>
-                </td>
-                <td className={cell}>{row.法人姓名 || '-'}</td>
-                <td className={cell}>{row.所属业务员 || '-'}</td>
-                <td className={cell}>{merchant?.auditStatus || '-'}</td>
-                <td className={`${cell} font-mono`}>{merchant?.thirdPartyMerchantId || '-'}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-/** 不可清除商户表格：入网审核状态为「预检中」的商户，仅展示状态与不可清除原因 */
-function BlockedTable({
-  items,
-  reasonOf,
-}: {
-  items: ClearTableItem[];
-  reasonOf: (item: ClearTableItem) => string;
-}) {
-  const cell = 'px-3 py-2.5 text-sm align-top whitespace-nowrap';
-
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-auto whitespace-nowrap text-left">
-        <thead>
-          <tr className="text-slate-500">
-            {BLOCKED_COLUMNS.map((col) => (
-              <th key={col} className={`${cell} font-semibold`}>
-                {col}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((item) => {
-            const { row, merchant, idx, hasDevice, devices, serviceFeeReturned } = item;
-            return (
-              <tr key={idx} className="border-t border-slate-200 text-slate-700 dark:border-zinc-700 dark:text-zinc-300">
-                <td className={`${cell} font-medium`}>{row.商户名称 || '-'}</td>
-                <td className={`${cell} font-mono`}>{row.聚合商户号 || '-'}</td>
-                <td className={cell}>{merchant?.channel || '-'}</td>
-                <td className={cell}>{(hasDevice ? row.码牌ID || merchant?.qrCodeId : '') || '-'}</td>
-                <td className={cell}>
-                  {hasDevice ? (
-                    <DeviceCell devices={devices} emptyText="无设备" />
-                  ) : (
-                    <span className="text-slate-400">无设备</span>
-                  )}
-                </td>
-                <td className={cell}>
-                  {serviceFeeReturned ? (
-                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-300">
-                      已退还
-                    </span>
-                  ) : (
-                    <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs text-red-700 dark:bg-red-900/20 dark:text-red-300">
-                      待申请退费
-                    </span>
-                  )}
-                </td>
-                <td className={cell}>{row.法人姓名 || '-'}</td>
-                <td className={cell}>{row.所属业务员 || '-'}</td>
-                <td className={cell}>
-                  <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300">
-                    {merchant?.auditStatus || '-'}
-                  </span>
-                </td>
-                <td className={`${cell} font-mono`}>{merchant?.thirdPartyMerchantId || '-'}</td>
-                <td className={`${cell} min-w-[22rem] whitespace-normal text-amber-700 dark:text-amber-300`}>
-                  {reasonOf(item)}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-/** 未检测到的商户表格：仅展示上传表格中的原始数据 */
-function UnmatchedTable({ items }: { items: { idx: number; row: ImportRow }[] }) {
-  const cell = 'px-3 py-2.5 text-sm align-top whitespace-nowrap';
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-auto whitespace-nowrap text-left">
-        <thead>
-          <tr className="text-slate-500">
-            <th className={`${cell} font-semibold`}>商户名称</th>
-            <th className={`${cell} font-semibold`}>聚合商户号</th>
-            <th className={`${cell} font-semibold`}>码牌ID</th>
-            <th className={`${cell} font-semibold`}>设备SN</th>
-            <th className={`${cell} font-semibold`}>法人姓名</th>
-            <th className={`${cell} font-semibold`}>所属业务员</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((item) => {
-            const { row, idx } = item;
-            return (
-              <tr key={idx} className="border-t border-slate-200 text-slate-700 dark:border-zinc-700 dark:text-zinc-300">
-                <td className={`${cell} font-medium`}>{row.商户名称 || '-'}</td>
-                <td className={`${cell} font-mono`}>{row.聚合商户号 || '-'}</td>
-                <td className={cell}>{row.码牌ID || '-'}</td>
-                <td className={`${cell} font-mono`}>{row.设备SN || '-'}</td>
-                <td className={cell}>{row.法人姓名 || '-'}</td>
-                <td className={cell}>{row.所属业务员 || '-'}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function ClearTable({
-  items,
-  variant,
-  rowStates,
-  emptyState,
-  reasonTags,
-  onToggleReason,
-  onSetReasonText,
-}: {
-  items: ClearTableItem[];
-  variant: 'clear' | 'already';
-  rowStates: Record<number, RowState>;
-  emptyState: RowState;
-  reasonTags: string[];
-  onToggleReason: (idx: number, tag: string) => void;
-  onSetReasonText: (idx: number, text: string) => void;
-}) {
-  const cell = 'px-3 py-2.5 text-sm align-top whitespace-nowrap';
-  const showReasonColumn = variant === 'clear';
-
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-auto whitespace-nowrap text-left">
-        <thead>
-          <tr className="text-slate-500">
-            {variant === 'already' ? (
-              <>
-                <th className={`${cell} font-semibold`}>商户名称</th>
-                <th className={`${cell} font-semibold`}>聚合商户号</th>
-                <th className={`${cell} font-semibold`}>所属通道</th>
-                <th className={`${cell} font-semibold`}>法人</th>
-                <th className={`${cell} font-semibold`}>所属业务员</th>
-                <th className={`${cell} font-semibold`}>入网审核状态</th>
-                <th className={`${cell} font-semibold`}>三方商户号</th>
-                <th className={`${cell} font-semibold`}>申请清除时间</th>
-                <th className={`${cell} font-semibold`}>申请人</th>
-              </>
-            ) : (
-              <>
-                <th className={`${cell} font-semibold`}>商户名称</th>
-                <th className={`${cell} font-semibold`}>聚合商户号</th>
-                <th className={`${cell} font-semibold`}>所属通道</th>
-                <th className={`${cell} font-semibold`}>码牌ID</th>
-                <th className={`${cell} font-semibold`}>设备SN</th>
-                <th className={`${cell} font-semibold`}>法人姓名</th>
-                <th className={`${cell} font-semibold`}>所属业务员</th>
-                <th className={`${cell} font-semibold`}>入网审核状态</th>
-                <th className={`${cell} font-semibold`}>三方商户号</th>
-                {showReasonColumn && (
-                  <th className={`${cell} font-semibold min-w-[30rem]`}>选择清除原因</th>
-                )}
-              </>
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((item) => {
-            const { row, merchant, idx, seed } = item;
-            const st = rowStates[idx] || emptyState;
-            const textValid = (st.reasonText || '').replace(/\s/g, '').length >= 5;
-            return (
-              <tr key={idx} className="border-t border-slate-200 text-slate-700 dark:border-zinc-700 dark:text-zinc-300">
-                {variant === 'already' ? (
-                  <>
-                    <td className={`${cell} font-medium`}>{row.商户名称 || '-'}</td>
-                    <td className={`${cell} font-mono`}>{row.聚合商户号 || '-'}</td>
-                    <td className={cell}>{merchant?.channel || '-'}</td>
-                    <td className={cell}>{row.法人姓名 || '-'}</td>
-                    <td className={cell}>{row.所属业务员 || '-'}</td>
-                    <td className={cell}>{merchant?.auditStatus || '-'}</td>
-                    <td className={`${cell} font-mono`}>{merchant?.thirdPartyMerchantId || '-'}</td>
-                    <td className={cell}>{seed?.appliedTime || '-'}</td>
-                    <td className={cell}>{seed?.appliedOperator || '-'}</td>
-                  </>
-                ) : (
-                  <>
-                    <td className={`${cell} font-medium`}>{row.商户名称 || '-'}</td>
-                    <td className={`${cell} font-mono`}>{row.聚合商户号 || '-'}</td>
-                    <td className={cell}>{merchant?.channel || '-'}</td>
-                    <td className={cell}>{(item.hasDevice ? row.码牌ID || merchant?.qrCodeId : '') || '-'}</td>
-                    <td className={cell}>
-                      <DeviceCell devices={item.devices} emptyText="无设备" />
-                    </td>
-                    <td className={cell}>{row.法人姓名 || '-'}</td>
-                    <td className={cell}>{row.所属业务员 || '-'}</td>
-                    <td className={cell}>{merchant?.auditStatus || '-'}</td>
-                    <td className={`${cell} font-mono`}>{merchant?.thirdPartyMerchantId || '-'}</td>
-                    {showReasonColumn && (
-                      <td className="py-2.5 text-sm align-top min-w-[30rem]">
-                        {variant === 'clear' && (
-                          <ReasonEditor
-                            rowIdx={idx}
-                            rowState={st}
-                            reasonTags={reasonTags}
-                            onToggleReason={onToggleReason}
-                            onSetReasonText={onSetReasonText}
-                          />
-                        )}
-                        {st.reasons.length >= 1 && textValid && (
-                          <p className="mt-1 inline-flex items-center gap-1 text-[12px] text-emerald-600">
-                            <CheckCircle2 size={11} /> 清除原因已填写完整
-                          </p>
-                        )}
-                    </td>
-                  )}
-                  </>
-                )}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
+  return <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-10 text-center text-xs text-slate-400 dark:border-zinc-700">暂无该分类的商户</div>;
 }

@@ -1,7 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Card as AntdCard,
   Table,
   Tag,
   Button,
@@ -45,7 +44,6 @@ import type { SubmitParams } from '../../viewmodels/useBatchTransferViewModel';
 import OperationTimeline, { TimelineLogEntry } from './components/OperationTimeline';
 import { TreeNodeData } from './components/OrgTreeNode';
 
-const Card: any = AntdCard;
 const { Text } = Typography;
 
 const TeamManagement: React.FC = () => {
@@ -415,87 +413,35 @@ const TeamManagement: React.FC = () => {
         onBatchTransfer={handleOpenBatchTransfer}
       />
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, padding: '0 4px 12px' }}>
-        <div
-          style={{
-            flex: '1 1 0',
-            minWidth: 160,
-            background: '#fff',
-            border: '1px solid #e8eaf0',
-            borderRadius: 6,
-            padding: '12px 16px',
-          }}
-        >
-          <div style={{ color: '#8c8c8c', fontSize: 13 }}>集团数量</div>
-          <div style={{ color: '#1890ff', fontSize: 22, fontWeight: 600, marginTop: 4 }}>
-            {orgStats.groupCount}
-            <span style={{ fontSize: 13, fontWeight: 400, color: '#8c8c8c' }}> 个</span>
+      <div className="flex flex-wrap gap-3 my-3">
+        {[
+          { label: '集团数量', value: orgStats.groupCount },
+          { label: '运营中心数量', value: orgStats.centerCount },
+          { label: '分公司数量', value: orgStats.branchCount },
+          { label: '业务员数量', value: orgStats.salesCount },
+        ].map((stat) => (
+          <div
+            key={stat.label}
+            className="flex-1 min-w-[160px] flex items-baseline gap-2 bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-lg shadow-xs px-4 py-2"
+          >
+            <span className="text-xs text-slate-400 dark:text-zinc-500">{stat.label}：</span>
+            <span className="text-lg font-bold text-primary-600 dark:text-primary-400 leading-none">
+              {stat.value}
+              <span className="ml-0.5 text-xs font-normal text-slate-400 dark:text-zinc-500">
+                个
+              </span>
+            </span>
           </div>
-        </div>
-        <div
-          style={{
-            flex: '1 1 0',
-            minWidth: 160,
-            background: '#fff',
-            border: '1px solid #e8eaf0',
-            borderRadius: 6,
-            padding: '12px 16px',
-          }}
-        >
-          <div style={{ color: '#8c8c8c', fontSize: 13 }}>运营中心数量</div>
-          <div style={{ color: '#1890ff', fontSize: 22, fontWeight: 600, marginTop: 4 }}>
-            {orgStats.centerCount}
-            <span style={{ fontSize: 13, fontWeight: 400, color: '#8c8c8c' }}> 个</span>
-          </div>
-        </div>
-        <div
-          style={{
-            flex: '1 1 0',
-            minWidth: 160,
-            background: '#fff',
-            border: '1px solid #e8eaf0',
-            borderRadius: 6,
-            padding: '12px 16px',
-          }}
-        >
-          <div style={{ color: '#8c8c8c', fontSize: 13 }}>分公司数量</div>
-          <div style={{ color: '#1890ff', fontSize: 22, fontWeight: 600, marginTop: 4 }}>
-            {orgStats.branchCount}
-            <span style={{ fontSize: 13, fontWeight: 400, color: '#8c8c8c' }}> 个</span>
-          </div>
-        </div>
-        <div
-          style={{
-            flex: '1 1 0',
-            minWidth: 160,
-            background: '#fff',
-            border: '1px solid #e8eaf0',
-            borderRadius: 6,
-            padding: '12px 16px',
-          }}
-        >
-          <div style={{ color: '#8c8c8c', fontSize: 13 }}>业务员数量</div>
-          <div style={{ color: '#1890ff', fontSize: 22, fontWeight: 600, marginTop: 4 }}>
-            {orgStats.salesCount}
-            <span style={{ fontSize: 13, fontWeight: 400, color: '#8c8c8c' }}> 个</span>
-          </div>
-        </div>
+        ))}
       </div>
 
-      <Card
-        size="small"
-        style={{ marginBottom: 16, overflow: 'hidden' }}
-        styles={{ body: { padding: 0 } }}
-      >
-        <div style={{ display: 'flex', minHeight: 480, position: 'relative' }}>
+      <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-xs overflow-hidden mb-4">
+        <div className="flex min-h-[480px] relative">
           <div
+            className="shrink-0 h-[480px] overflow-hidden transition-all duration-200"
             style={{
               width: treeVisible ? 220 : 0,
-              flexShrink: 0,
-              borderRight: treeVisible ? '1px solid #f0f0f0' : 'none',
-              height: 480,
-              overflow: 'hidden',
-              transition: 'width 0.2s ease',
+              borderRight: treeVisible ? '1px solid rgba(148,163,184,0.2)' : 'none',
             }}
           >
             <OrgTree
@@ -513,33 +459,25 @@ const TeamManagement: React.FC = () => {
             />
           </div>
 
-          <Button
-            type="text"
-            size="small"
-            icon={treeVisible ? <LeftOutlined /> : <RightOutlined />}
+          <button
+            type="button"
             onClick={() => setTreeVisible((v) => !v)}
             title={treeVisible ? '收起组织树' : '展开组织树'}
-            style={{
-              position: 'absolute',
-              top: '50%',
-              transform: 'translateY(-50%)',
-              left: treeVisible ? 212 : 0,
-              zIndex: 10,
-              width: 16,
-              height: 56,
-              padding: 0,
-              background: '#fff',
-              border: '1px solid #e8eaf0',
-              borderRadius: 4,
-              boxShadow: '0 1px 4px rgba(0,0,0,0.08)',
-              color: '#8c8c8c',
-            }}
-          />
+            className="absolute top-1/2 -translate-y-1/2 z-10 flex items-center justify-center w-4 h-14 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-md shadow-sm text-slate-400 dark:text-zinc-500 hover:text-primary-500 hover:border-primary-300 transition-all cursor-pointer"
+            style={{ left: treeVisible ? 212 : 0 }}
+          >
+            {treeVisible ? (
+              <LeftOutlined style={{ fontSize: 10 }} />
+            ) : (
+              <RightOutlined style={{ fontSize: 10 }} />
+            )}
+          </button>
 
-          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-            <div style={{ flex: 1, overflowY: 'auto', padding: '16px 16px 0' }}>
+          <div className="flex-1 min-w-0 flex flex-col">
+            <div className="flex-1 overflow-y-auto px-4 pt-4">
               <MemberListTab
                 members={teamMembers}
+                organizations={organizations}
                 selectedOrgName={selectedOrg?.orgName || null}
                 selectedOrgLevel={selectedOrg?.orgLevel || null}
                 selectedOrgId={selectedOrg?.id || null}
@@ -556,7 +494,7 @@ const TeamManagement: React.FC = () => {
             </div>
           </div>
         </div>
-      </Card>
+      </div>
 
       <Modal
         title={
