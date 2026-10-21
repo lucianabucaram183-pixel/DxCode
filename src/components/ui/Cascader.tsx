@@ -14,11 +14,15 @@ interface CascaderProps {
   onChange: (value: any) => void;
   placeholder?: string;
   multiple?: boolean;
+  /** 每一级面板顶部显示关键字联想输入框 */
+  searchable?: boolean;
 }
 
-export default function Cascader({ options, value, onChange, placeholder = '请选择', multiple = false }: CascaderProps) {
+export default function Cascader({ options, value, onChange, placeholder = '请选择', multiple = false, searchable = false }: CascaderProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [activePath, setActivePath] = useState<CascaderOption[]>([]);
+  /** 每一级的联想关键字 */
+  const [filters, setFilters] = useState<string[]>([]);
   const containerRef = useRef<HTMLDivElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const [popupPos, setPopupPos] = useState<{ top?: number; bottom?: number; left?: number }>({});
@@ -78,6 +82,8 @@ export default function Cascader({ options, value, onChange, placeholder = '请�
     const newPath = activePath.slice(0, level);
     newPath.push(option);
     setActivePath(newPath);
+    // 切换上级后清空下级的联想关键字
+    setFilters((prev) => prev.slice(0, level + 1));
 
     const selectedValue = newPath.map(p => p.label).join('-');
     
@@ -100,10 +106,32 @@ export default function Cascader({ options, value, onChange, placeholder = '请�
     if (!menuOptions || menuOptions.length === 0) return null;
     
     const activeOption = activePath[level];
+    const keyword = (filters[level] || '').trim().toLowerCase();
+    const visibleOptions = keyword
+      ? menuOptions.filter((o) => o.label.toLowerCase().includes(keyword))
+      : menuOptions;
 
     return (
       <div className="w-48 border-r border-gray-100 py-1 overflow-y-auto max-h-60 custom-scrollbar">
-        {menuOptions.map(option => {
+        {searchable && (
+          <div className="px-2 pb-1.5 mb-1 border-b border-gray-100">
+            <input
+              value={filters[level] || ''}
+              onChange={(e) => {
+                const next = [...filters];
+                next[level] = e.target.value;
+                setFilters(next);
+              }}
+              onClick={(e) => e.stopPropagation()}
+              placeholder={['输入省/直辖市联想', '输入城市联想', '输入区/县联想'][level] || '输入关键字联想'}
+              className="w-full text-xs border border-gray-200 rounded-md px-2 py-1 outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500/20"
+            />
+          </div>
+        )}
+        {visibleOptions.length === 0 && (
+          <div className="px-4 py-3 text-xs text-gray-400 text-center">无匹配项</div>
+        )}
+        {visibleOptions.map(option => {
           const isActive = activeOption?.value === option.value;
           const hasChildren = option.children && option.children.length > 0;
           
@@ -165,7 +193,11 @@ export default function Cascader({ options, value, onChange, placeholder = '请�
     <div className="relative" ref={containerRef}>
       <div 
         className="flex items-center justify-between border border-gray-300 rounded-md px-3 py-2 cursor-pointer hover:border-primary-500 bg-white min-h-[38px]"
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={() => {
+          const next = !isOpen;
+          setIsOpen(next);
+          if (next) setFilters([]);
+        }}
       >
         <div className="flex-1 truncate pr-2">
           {hasValue ? (

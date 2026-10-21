@@ -1,7 +1,6 @@
 import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import {
   X,
-  Save,
   PencilLine,
   AlertCircle,
   AlertTriangle,
@@ -11,7 +10,6 @@ import {
   Upload,
   Check,
   RefreshCw,
-  Calendar as CalendarIcon,
   Search,
   ChevronDown,
 } from 'lucide-react';
@@ -232,7 +230,7 @@ const YISHENG_EXTRA_FIELDS: FieldDef[] = [
 const YISHENG_LEGAL_PHOTOS = [
   { key: 'idCardFrontImg', label: '身份证人像面' },
   { key: 'idCardBackImg', label: '身份证国徽面' },
-  { key: 'handHeldIdCardImg', label: '手持身份证照片' },
+  { key: 'handHeldIdCardImg', label: '手持身份证照片（选填）' },
 ];
 
 /**
@@ -297,7 +295,7 @@ const YINSHENG_EXTRA_FIELDS: FieldDef[] = [
 const YINSHENG_LEGAL_PHOTOS = [
   { key: 'idCardFrontImg', label: '身份证人像面' },
   { key: 'idCardBackImg', label: '身份证国徽面' },
-  { key: 'handHeldIdCardImg', label: '手持身份证照片' },
+  { key: 'handHeldIdCardImg', label: '手持身份证照片（选填）' },
 ];
 
 /** 银盛-附件信息（11 类，纯展示） */
@@ -347,7 +345,7 @@ const GUOTONG_EXTRA_FIELDS: FieldDef[] = [
 const GUOTONG_LEGAL_PHOTOS = [
   { key: 'idCardFrontImg', label: '身份证人像面' },
   { key: 'idCardBackImg', label: '身份证国徽面' },
-  { key: 'handHeldIdCardImg', label: '手持身份证照片' },
+  { key: 'handHeldIdCardImg', label: '手持身份证照片（选填）' },
 ];
 
 /** 国通-附件信息（13 类，均可更换） */
@@ -408,6 +406,49 @@ const LAKALA_ATTACHMENTS = [
   { key: 'surveyMaterial2Img', label: '尽调材料二', optional: true },
   { key: 'surveyMaterial3Img', label: '尽调材料三', optional: true },
   { key: 'surveyMaterial4Img', label: '尽调材料四', optional: true },
+];
+
+// ==================== 兴业自收单渠道 专属字段配置 ====================
+// 模块一：经营信息（仅非个人性质商户展示；营业执照照片不可编辑，仅供放大查看）
+const XINGYE_BUSINESS_FIELDS: FieldDef[] = [
+  { key: 'businessLicense', label: '统一社会信用代码', disabled: true },
+  { key: 'licenseExpiry', label: '营业执照有效期', type: 'dateRange', disabled: true },
+  { key: 'registeredName', label: '注册名称', disabled: true },
+  { key: 'registeredAddress', label: '注册地址', colSpan: 2, disabled: true },
+];
+
+// 模块二：商户基本信息（仅「经营名称」可编辑，其余均不可编辑）
+const XINGYE_BASIC_FIELDS: FieldDef[] = [
+  { key: 'merchantName', label: '商户名称', disabled: true },
+  { key: 'operatingName', label: '经营名称', required: true },
+  { key: 'category1', label: '所属行业', disabled: true },
+  { key: 'businessType', label: '经营类型', disabled: true },
+  { key: 'merchantRegion', label: '商户区域', disabled: true },
+  { key: 'actualAddress', label: '实际经营地址', colSpan: 2, disabled: true },
+  { key: 'merchantPhone', label: '手机号', disabled: true },
+];
+
+// 模块三：法人信息（全部不可编辑）
+const XINGYE_LEGAL_FIELDS: FieldDef[] = [
+  { key: 'legalPerson', label: '法人姓名', disabled: true },
+  { key: 'idNumber', label: '法人身份证号', disabled: true },
+  { key: 'idCardExpiry', label: '证件有效期', type: 'dateRange', disabled: true },
+  { key: 'contactPhone', label: '法人手机号', disabled: true },
+];
+
+/** 兴业-法人证件照片（不可编辑，仅放大查看） */
+const XINGYE_LEGAL_PHOTOS = [
+  { key: 'idCardFrontImg', label: '身份证人像面' },
+  { key: 'idCardBackImg', label: '身份证国徽面' },
+];
+
+/** 兴业-附件信息（5 类，均可更换） */
+const XINGYE_ATTACHMENTS = [
+  { key: 'cashierImg', label: '收银台' },
+  { key: 'interiorImg', label: '内部环境照' },
+  { key: 'storefrontImg', label: '门头照' },
+  { key: 'policyNoticeImg', label: '手持政策告知书', optional: true },
+  { key: 'supplement1Img', label: '补充材料', optional: true },
 ];
 
 // ==================== 选项常量数据 ====================
@@ -731,6 +772,7 @@ interface EditableImageCardProps {
   isUpdated?: boolean;
   onPreview: (src: string) => void;
   onUpload: (key: string, e: React.ChangeEvent<HTMLInputElement>) => void;
+  onDelete: (key: string) => void;
 }
 
 /** 独立照片卡片组件（拥有独立 Hook 实例，防止 Tab 切换时 Hook 数量变动崩溃） */
@@ -741,8 +783,10 @@ function EditableImageCard({
   isUpdated,
   onPreview,
   onUpload,
+  onDelete,
 }: EditableImageCardProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const isEmpty = !src;
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     onUpload(photoKey, e);
@@ -760,18 +804,27 @@ function EditableImageCard({
       </div>
 
       <div className="group relative aspect-[4/3] w-full rounded-xl border border-gray-200 overflow-hidden bg-slate-100 shadow-sm transition hover:shadow-md">
-        <img src={src} alt={title} className="w-full h-full object-cover" />
+        {isEmpty ? (
+          <div className="w-full h-full flex flex-col items-center justify-center text-gray-400 gap-1">
+            <Upload size={18} />
+            <span className="text-[11px]">已删除，请重新上传</span>
+          </div>
+        ) : (
+          <img src={src} alt={title} className="w-full h-full object-cover" />
+        )}
 
         {/* Hover 浮层按钮 */}
         <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-all duration-200 flex items-center justify-center gap-2 p-2">
-          <button
-            type="button"
-            onClick={() => onPreview(src)}
-            title="放大查看"
-            className="w-8 h-8 rounded-full bg-white/90 hover:bg-white text-gray-800 flex items-center justify-center shadow transition active:scale-95"
-          >
-            <ZoomIn size={16} />
-          </button>
+          {!isEmpty && (
+            <button
+              type="button"
+              onClick={() => onPreview(src)}
+              title="放大查看"
+              className="w-8 h-8 rounded-full bg-white/90 hover:bg-white text-gray-800 flex items-center justify-center shadow transition active:scale-95"
+            >
+              <ZoomIn size={16} />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
@@ -782,6 +835,18 @@ function EditableImageCard({
           </button>
         </div>
 
+        {/* 右上角删除按钮（hover 显示） */}
+        {!isEmpty && (
+          <button
+            type="button"
+            onClick={() => onDelete(photoKey)}
+            title="删除图片"
+            className="absolute top-1.5 right-1.5 z-10 w-6 h-6 rounded-full bg-white/90 hover:bg-rose-600 text-gray-500 hover:text-white flex items-center justify-center shadow opacity-0 group-hover:opacity-100 transition active:scale-95"
+          >
+            <X size={13} />
+          </button>
+        )}
+
         <input
           type="file"
           ref={inputRef}
@@ -789,10 +854,6 @@ function EditableImageCard({
           className="hidden"
           onChange={handleFileChange}
         />
-
-        <div className="absolute bottom-0 inset-x-0 bg-black/60 text-white text-[11px] px-2 py-0.5 text-center truncate">
-          {title}
-        </div>
       </div>
 
       {/* 更换操作文字按钮 */}
@@ -805,168 +866,6 @@ function EditableImageCard({
           <Upload size={12} />
           更换图片
         </button>
-      </div>
-    </div>
-  );
-}
-
-/** 独立有效期日期范围选择弹窗（支持分别选择开始时间、结束时间，结束时间可选长期） */
-interface ValidityDatePickerModalProps {
-  title: string;
-  value: string;
-  onConfirm: (val: string) => void;
-  onClose: () => void;
-}
-
-function ValidityDatePickerModal({ title, value, onConfirm, onClose }: ValidityDatePickerModalProps) {
-  const parsed = parseValidityRange(value);
-  const [startDate, setStartDate] = useState(parsed.startDate);
-  const [endDate, setEndDate] = useState(parsed.endDate);
-  const [isLongTerm, setIsLongTerm] = useState(parsed.isLongTerm);
-
-  const handleApplyPresetYears = (years: number) => {
-    setIsLongTerm(false);
-    const base = startDate || '2026-09-01';
-    const s = new Date(base);
-    if (isNaN(s.getTime())) return;
-    s.setFullYear(s.getFullYear() + years);
-    const y = s.getFullYear();
-    const m = String(s.getMonth() + 1).padStart(2, '0');
-    const d = String(s.getDate()).padStart(2, '0');
-    setEndDate(`${y}-${m}-${d}`);
-  };
-
-  const handleConfirm = () => {
-    const start = normalizeDateStr(startDate, '2023-01-01');
-    const end = isLongTerm ? '长期' : normalizeDateStr(endDate, '长期');
-    onConfirm(`${start} ~ ${end}`);
-    onClose();
-  };
-
-  return (
-    <div className="fixed inset-0 bg-black/50 z-[130] flex items-center justify-center p-4 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 border border-gray-100 flex flex-col gap-5">
-        <div className="flex items-center justify-between pb-3 border-b border-gray-100">
-          <div className="flex items-center gap-2">
-            <CalendarIcon className="text-primary-600" size={18} />
-            <h3 className="font-bold text-gray-900 text-base">{title}</h3>
-          </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 p-1 rounded-lg">
-            <X size={18} />
-          </button>
-        </div>
-
-        <div className="space-y-4">
-          {/* 开始时间 */}
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1.5">开始时间 (yyyy-mm-dd)</label>
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-sm outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 bg-white"
-            />
-          </div>
-
-          {/* 结束时间 */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-semibold text-gray-700">结束时间</label>
-              <button
-                type="button"
-                onClick={() => {
-                  const nextLong = !isLongTerm;
-                  setIsLongTerm(nextLong);
-                  if (!nextLong && !endDate) {
-                    setEndDate('2046-09-01');
-                  }
-                }}
-                className={`text-xs px-2.5 py-1 rounded-lg font-medium transition flex items-center gap-1 ${
-                  isLongTerm
-                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200 border border-gray-200'
-                }`}
-              >
-                <Check size={12} className={isLongTerm ? 'opacity-100' : 'opacity-0'} />
-                长期有效
-              </button>
-            </div>
-
-            {isLongTerm ? (
-              <div className="w-full border border-emerald-200 bg-emerald-50/60 rounded-xl px-3.5 py-2 text-sm text-emerald-800 font-semibold flex items-center justify-between">
-                <span>长期</span>
-                <span className="text-xs font-normal text-emerald-600">已开启长期有效</span>
-              </div>
-            ) : (
-              <input
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-sm outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 bg-white"
-              />
-            )}
-          </div>
-
-          {/* 快捷年限选择 */}
-          <div>
-            <span className="text-xs text-gray-400 block mb-1.5">快捷年限设定：</span>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => handleApplyPresetYears(10)}
-                className="px-2.5 py-1 text-xs rounded-lg border border-gray-200 hover:border-primary-400 hover:text-primary-600 bg-gray-50 text-gray-600 transition"
-              >
-                +10年
-              </button>
-              <button
-                type="button"
-                onClick={() => handleApplyPresetYears(20)}
-                className="px-2.5 py-1 text-xs rounded-lg border border-gray-200 hover:border-primary-400 hover:text-primary-600 bg-gray-50 text-gray-600 transition"
-              >
-                +20年
-              </button>
-              <button
-                type="button"
-                onClick={() => handleApplyPresetYears(30)}
-                className="px-2.5 py-1 text-xs rounded-lg border border-gray-200 hover:border-primary-400 hover:text-primary-600 bg-gray-50 text-gray-600 transition"
-              >
-                +30年
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsLongTerm(true)}
-                className="px-2.5 py-1 text-xs rounded-lg border border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition"
-              >
-                设为长期
-              </button>
-            </div>
-          </div>
-
-          {/* 实时格式预览 */}
-          <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs flex items-center justify-between">
-            <span className="text-gray-500">显示格式：</span>
-            <span className="font-mono font-bold text-gray-900">
-              {normalizeDateStr(startDate, 'yyyy-mm-dd')} ~ {isLongTerm ? '长期' : normalizeDateStr(endDate, 'yyyy-mm-dd')}
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-end gap-3 pt-3 border-t border-gray-100">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-xl transition"
-          >
-            取消
-          </button>
-          <button
-            type="button"
-            onClick={handleConfirm}
-            className="px-5 py-2 text-sm text-white bg-primary-600 hover:bg-primary-700 rounded-xl font-medium shadow-sm transition"
-          >
-            确定
-          </button>
-        </div>
       </div>
     </div>
   );
@@ -1116,13 +1015,13 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
   const isYinsheng = merchant.channel === '银盛';
   const isGuotong = merchant.channel === '国通';
   const isLakala = merchant.channel === '拉卡拉';
+  const isXingye = merchant.channel === '兴业自收单';
   // 国通/拉卡拉渠道：商户名称按商户性质区分（个人=小微商户信息变更 / 非个人=普通商户信息变更）
   const channelMerchantName =
     merchant.merchantNature === '个人' ? '小微商户信息变更' : '普通商户信息变更';
 
   const [activeTab, setActiveTab] = useState<TabKey>(isHuaxiaGT ? 'subject' : 'basic');
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
-  const [validityModalField, setValidityModalField] = useState<{ key: string; label: string } | null>(null);
 
   // 可编辑照片状态维护
   const initialImages: Record<string, string> = {
@@ -1183,6 +1082,9 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
     init.registeredAddress = merchant.registeredAddress || merchant.actualAddress || '广东省广州市天河区天河路123号首层';
     init.merchantRegion = merchant.merchantRegion || '广东省-广州市-天河区';
     init.actualAddress = merchant.actualAddress || '广东省广州市天河区天河路123号';
+    // 兴业自收单：经营类型、商户基本信息「手机号」
+    init.businessType = merchant.businessType || merchant.merchantNature || '个体户';
+    init.merchantPhone = merchant.contactPhone || '';
     init.licenseExpiry = formatValidityDisplay(merchant.licenseExpiry, '2023-01-01 ~ 长期');
     init.idCardExpiry = formatValidityDisplay(merchant.idCardExpiry, '2023-01-01 ~ 2043-01-01');
     init.contactPhone = merchant.contactPhone || '13800000301';
@@ -1260,6 +1162,9 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
     { key: 'contactPhone', label: '法人手机号' },
   ];
 
+  // 兴业自收单渠道：同易生规则，个人性质不展示「经营信息」模块
+  const showXingyeBusiness = isXingye && !isPersonalNature;
+
   // 拉卡拉渠道：同国通规则，个人性质不展示「经营信息」模块
   const showLakalaBusiness = isLakala && !isPersonalNature;
   // 拉卡拉-法人信息（法人身份证号仅个人性质不可编辑）
@@ -1290,6 +1195,13 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
     reader.readAsDataURL(file);
   };
 
+  /** 删除（清空）某张资料照片，并计入变更记录 */
+  const handlePhotoDelete = (key: string) => {
+    setPhotos((prev) => ({ ...prev, [key]: '' }));
+    setChangedPhotos((prev) => ({ ...prev, [key]: true }));
+    if (error) setError('');
+  };
+
   /** 按 key 去重（例如「营业执照法人姓名」与「法人姓名」共用 legalPerson） */
   const dedupeFields = (list: FieldDef[]): FieldDef[] => {
     const seen = new Set<string>();
@@ -1297,6 +1209,13 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
   };
 
   const getActiveFieldList = (): FieldDef[] => {
+    if (isXingye) {
+      return dedupeFields([
+        ...(showXingyeBusiness ? XINGYE_BUSINESS_FIELDS : []),
+        ...XINGYE_BASIC_FIELDS,
+        ...XINGYE_LEGAL_FIELDS,
+      ]);
+    }
     if (isLakala) {
       return dedupeFields([
         ...(showLakalaBusiness ? LAKALA_BUSINESS_FIELDS : []),
@@ -1369,7 +1288,7 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
       idCardFrontImg: '法人身份证人像面照片',
       idCardBackImg: '法人身份证国徽面照片',
       settlementCardImg: '结算银行卡照片',
-      handHeldIdCardImg: '手持身份证照片',
+      handHeldIdCardImg: '手持身份证照片（选填）',
       cashierImg: '收银台照片',
       interiorImg: '内部环境照',
       storefrontImg: '营业场所门头照',
@@ -1394,7 +1313,7 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
         changes.push({
           field: photoLabelMap[k] || '资料照片',
           oldValue: '原图片',
-          newValue: '已更换新图片',
+          newValue: photos[k] ? '已更换新图片' : '已删除图片',
         });
       }
     });
@@ -1491,18 +1410,51 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
       );
     }
 
-    // 1. 日期区间选择（营业执照有效期、法人证件有效期）
+    // 1. 日期区间（营业执照有效期、法人证件有效期）：开始/结束两个原生日期框 + 长期复选框
     if (f.type === 'dateRange') {
-      const displayStr = formatValidityDisplay(val);
+      const parsed = parseValidityRange(val);
+      const isLongTerm = parsed.isLongTerm;
+      const startVal = parsed.startDate;
+      const endVal = isLongTerm ? '长期' : parsed.endDate;
+      const todayStr = new Date().toISOString().slice(0, 10);
+
+      const commit = (nextStart: string, nextEnd: string) => {
+        updateField(f.key, `${nextStart} ~ ${nextEnd}`);
+      };
+
       return (
-        <div
-          onClick={() => setValidityModalField({ key: f.key, label: f.label })}
-          className="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm bg-white flex items-center justify-between transition cursor-pointer hover:border-primary-500 hover:ring-2 hover:ring-primary-500/20 group"
-        >
-          <span className="font-mono text-gray-800 text-xs sm:text-sm truncate">
-            {displayStr || 'yyyy-mm-dd ~ yyyy-mm-dd'}
-          </span>
-          <CalendarIcon size={14} className="text-gray-400 group-hover:text-primary-600 transition shrink-0 ml-1.5" />
+        <div className="w-full flex items-center gap-1.5">
+          <input
+            type="date"
+            value={startVal}
+            onChange={(e) => commit(e.target.value, isLongTerm ? '长期' : endVal)}
+            className={`${inputCls} flex-1 min-w-0`}
+          />
+          <span className="text-gray-400 text-xs shrink-0">~</span>
+          {isLongTerm ? (
+            <input
+              type="text"
+              value="长期"
+              readOnly
+              className={`${inputCls} flex-1 min-w-0 text-gray-500 bg-gray-50 cursor-default`}
+            />
+          ) : (
+            <input
+              type="date"
+              value={endVal}
+              onChange={(e) => commit(startVal, e.target.value)}
+              className={`${inputCls} flex-1 min-w-0`}
+            />
+          )}
+          <label className="flex items-center gap-1 shrink-0 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={isLongTerm}
+              onChange={(e) => commit(startVal, e.target.checked ? '长期' : startVal || todayStr)}
+              className="w-3.5 h-3.5 accent-primary-600 cursor-pointer"
+            />
+            <span className="text-xs text-gray-600 whitespace-nowrap">长期</span>
+          </label>
         </div>
       );
     }
@@ -1540,6 +1492,7 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
             options={CHINA_REGION_OPTIONS}
             value={val}
             placeholder="请选择所属区域 (省市区)"
+            searchable
             onChange={(selectedRegion: string) => updateField(f.key, selectedRegion)}
           />
         </div>
@@ -1659,17 +1612,21 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
   };
 
   /** 渲染支持编辑/更换的照片卡片组件 */
-  const renderEditableImageCard = (photoKey: string, title: string) => (
-    <EditableImageCard
-      key={photoKey}
-      photoKey={photoKey}
-      title={title}
-      src={photos[photoKey] || DEFAULT_IMAGE_MAP[photoKey]}
-      isUpdated={changedPhotos[photoKey]}
-      onPreview={setPreviewSrc}
-      onUpload={handlePhotoUpload}
-    />
-  );
+  const renderEditableImageCard = (photoKey: string, title: string) => {
+    const rawSrc = photos[photoKey];
+    return (
+      <EditableImageCard
+        key={photoKey}
+        photoKey={photoKey}
+        title={title}
+        src={rawSrc === '' ? '' : rawSrc || DEFAULT_IMAGE_MAP[photoKey]}
+        isUpdated={changedPhotos[photoKey]}
+        onPreview={setPreviewSrc}
+        onUpload={handlePhotoUpload}
+        onDelete={handlePhotoDelete}
+      />
+    );
+  };
 
   /** 渲染纯展示照片卡片（无放大/更换按钮，用于易生附件信息） */
   const renderStaticImageCard = (title: string, src: string) => (
@@ -1704,9 +1661,9 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
   // 易生渠道：企业性质商户门牌号为必填附件
   const isEnterpriseNature = (form.merchantNature || '') === '企业';
 
-  // 易生/银盛/国通/拉卡拉渠道：无页签；华夏自收单-GT tabs（已删除设备信息板块）；其余为基本/签约/结算
+  // 易生/银盛/国通/拉卡拉/兴业自收单渠道：无页签；华夏自收单-GT tabs；其余为基本/签约/结算
   const tabs: { key: TabKey; label: string }[] =
-    isYisheng || isYinsheng || isGuotong || isLakala
+    isYisheng || isYinsheng || isGuotong || isLakala || isXingye
     ? []
     : isHuaxiaGT
     ? [
@@ -1758,7 +1715,19 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
               
               {/* 关键身份信息固定展示 */}
               <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-gray-500 mt-1.5">
-                {isGuotong || isLakala ? (
+                {isXingye ? (
+                  <>
+                    <span>
+                      业务员手机号：<span className="font-mono text-gray-700">{form.salesPersonPhone || '—'}</span>
+                    </span>
+                    <span>
+                      商户性质：<span className="text-gray-700">{form.merchantNature || '—'}</span>
+                    </span>
+                    <span>
+                      报名银行活动：<span className="text-gray-700">{form.signupActivity || '—'}</span>
+                    </span>
+                  </>
+                ) : isGuotong || isLakala ? (
                   <>
                     <span>
                       业务员手机号：<span className="font-mono text-gray-700">{form.salesPersonPhone || '—'}</span>
@@ -1863,8 +1832,67 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
 
         {/* 表单内容区 */}
         <div className="flex-1 overflow-y-auto px-7 py-5">
-          {/* ===================== 拉卡拉渠道 模式（无页签，五模块） ===================== */}
-          {isLakala ? (
+          {/* ===================== 兴业自收单渠道 模式（无页签，四模块） ===================== */}
+          {isXingye ? (
+            <div className="space-y-6">
+              {/* 模块一：经营信息（仅非个人性质商户展示；营业执照不可编辑） */}
+              {showXingyeBusiness && (
+                <div>
+                  <h4 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                    <span className="w-1.5 h-4 bg-primary-600 rounded-full"></span>
+                    经营信息
+                  </h4>
+                  <div className="mb-4">
+                    <div className="flex gap-4">
+                      {renderReadOnlyImageCard('营业执照', photos.businessLicenseImg || DEFAULT_IMAGE_MAP.businessLicenseImg)}
+                    </div>
+                  </div>
+                  {renderFieldRows(XINGYE_BUSINESS_FIELDS)}
+                </div>
+              )}
+
+              {/* 模块二：商户基本信息 */}
+              <div>
+                <h4 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                  <span className="w-1.5 h-4 bg-primary-600 rounded-full"></span>
+                  商户基本信息
+                </h4>
+                {renderFieldRows(XINGYE_BASIC_FIELDS)}
+              </div>
+
+              {/* 模块三：法人信息（照片与字段均不可编辑） */}
+              <div>
+                <h4 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                  <span className="w-1.5 h-4 bg-primary-600 rounded-full"></span>
+                  法人信息
+                </h4>
+                <div className="flex gap-5 mb-4">
+                  {XINGYE_LEGAL_PHOTOS.map((p) =>
+                    renderReadOnlyImageCard(p.label, photos[p.key] || DEFAULT_IMAGE_MAP[p.key])
+                  )}
+                </div>
+                {renderFieldRows(XINGYE_LEGAL_FIELDS)}
+              </div>
+
+              {/* 模块四：附件信息（4 列网格，均可更换） */}
+              <div>
+                <h4 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                  <span className="w-1.5 h-4 bg-primary-600 rounded-full"></span>
+                  附件信息
+                </h4>
+                <div className="grid grid-cols-4 gap-5">
+                  {XINGYE_ATTACHMENTS.map((item) => (
+                    <div key={item.key} className="flex flex-col items-center">
+                      {renderEditableImageCard(
+                        item.key,
+                        item.optional ? `${item.label}（选填）` : item.label
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : /* ===================== 拉卡拉渠道 模式（无页签，五模块） ===================== */ isLakala ? (
             <div className="space-y-6">
               {/* 模块一：经营信息（仅非个人性质商户展示） */}
               {showLakalaBusiness && (
@@ -1912,11 +1940,10 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
                 <div className="grid grid-cols-4 gap-5">
                   {LAKALA_ATTACHMENTS.map((item) => (
                     <div key={item.key} className="flex flex-col items-center">
-                      {renderEditableImageCard(item.key, item.label)}
-                      <span className="text-xs text-gray-500 mt-1.5 font-medium">
-                        {item.label}
-                        {item.optional && <span className="text-gray-400">（选填）</span>}
-                      </span>
+                      {renderEditableImageCard(
+                        item.key,
+                        item.optional ? `${item.label}（选填）` : item.label
+                      )}
                     </div>
                   ))}
                 </div>
@@ -1979,11 +2006,10 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
                 <div className="grid grid-cols-4 gap-5">
                   {GUOTONG_ATTACHMENTS.map((item) => (
                     <div key={item.key} className="flex flex-col items-center">
-                      {renderEditableImageCard(item.key, item.label)}
-                      <span className="text-xs text-gray-500 mt-1.5 font-medium">
-                        {item.label}
-                        {item.optional && <span className="text-gray-400">（选填）</span>}
-                      </span>
+                      {renderEditableImageCard(
+                        item.key,
+                        item.optional ? `${item.label}（选填）` : item.label
+                      )}
                     </div>
                   ))}
                 </div>
@@ -2046,11 +2072,10 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
                 <div className="grid grid-cols-4 gap-5">
                   {YINSHENG_ATTACHMENTS.map((item) => (
                     <div key={item.key} className="flex flex-col items-center">
-                      {renderEditableImageCard(item.key, item.label)}
-                      <span className="text-xs text-gray-500 mt-1.5 font-medium">
-                        {item.label}
-                        {item.optional && <span className="text-gray-400">（选填）</span>}
-                      </span>
+                      {renderEditableImageCard(
+                        item.key,
+                        item.optional ? `${item.label}（选填）` : item.label
+                      )}
                     </div>
                   ))}
                 </div>
@@ -2113,14 +2138,12 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
                 <div className="grid grid-cols-4 gap-5">
                   {YISHENG_ATTACHMENTS.map((item) => (
                     <div key={item.key} className="flex flex-col items-center">
-                      {renderEditableImageCard(item.key, item.label)}
-                      <span className="text-xs text-gray-500 mt-1.5 font-medium">
-                        {item.label}
-                        {item.optional && <span className="text-gray-400">（选填）</span>}
-                        {item.enterpriseRequired && isEnterpriseNature && (
-                          <span className="text-rose-500">（必填）</span>
-                        )}
-                      </span>
+                      {renderEditableImageCard(
+                        item.key,
+                        `${item.label}${item.optional ? '（选填）' : ''}${
+                          item.enterpriseRequired && isEnterpriseNature ? '（必填）' : ''
+                        }`
+                      )}
                     </div>
                   ))}
                 </div>
@@ -2354,22 +2377,12 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
               onClick={handleSave}
               className="px-6 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white transition text-sm font-medium flex items-center gap-2 shadow-sm active:scale-95"
             >
-              <Save size={16} />
               保存修改
             </button>
           </div>
         </div>
       </div>
 
-      {/* 专属有效期选择器弹窗 */}
-      {validityModalField && (
-        <ValidityDatePickerModal
-          title={`选择${validityModalField.label}`}
-          value={form[validityModalField.key] || ''}
-          onConfirm={(newVal) => updateField(validityModalField.key, newVal)}
-          onClose={() => setValidityModalField(null)}
-        />
-      )}
 
       {/* 二次确认修改弹框 */}
       {confirming && (
