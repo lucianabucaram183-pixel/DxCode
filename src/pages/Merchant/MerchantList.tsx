@@ -2822,12 +2822,15 @@ export default function MerchantList() {
 
               {/* 按钮区域 */}
               <div className="px-7 py-5 flex flex-wrap gap-3">
-                <button
-                  onClick={() => { setChangeModal(null); setEditMerchant(changeModal); }}
-                  className="px-5 py-2.5 rounded-full bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-all shadow-md shadow-blue-600/20 active:scale-[0.97]"
-                >
-                  商户基本信息变更
-                </button>
+                {/* 乐刷 / 富友 / 中投 渠道不开放「商户基本信息变更」入口 */}
+                {!['乐刷', '富友', '中投'].includes(changeModal.channel) && (
+                  <button
+                    onClick={() => { setChangeModal(null); setEditMerchant(changeModal); }}
+                    className="px-5 py-2.5 rounded-full bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-all shadow-md shadow-blue-600/20 active:scale-[0.97]"
+                  >
+                    商户基本信息变更
+                  </button>
+                )}
                 <button
                   onClick={() => { setChangeModal(null); setSignupActivityForm(changeModal?.signupActivity || ''); setSignupActivityError(''); setSignupActivityModal(changeModal); }}
                   className="px-5 py-2.5 rounded-full bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-all shadow-md shadow-blue-600/20 active:scale-[0.97]"

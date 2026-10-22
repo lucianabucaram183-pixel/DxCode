@@ -12,12 +12,14 @@ import {
   RefreshCw,
   Search,
   ChevronDown,
+  Calendar as CalendarIcon,
 } from 'lucide-react';
 import type { Merchant } from '../../pages/Merchant/MerchantList';
 import { useAuthStore } from '../../store/useAuthStore';
 import { appendStatusUpdateRecord, saveMerchantOverride, formatNow } from '../../utils/merchantStorage';
 import { getMerchantSignupActivity } from '../../utils/merchantActivity';
-import Cascader, { CascaderOption } from '../ui/Cascader';
+import { CascaderOption } from '../ui/Cascader';
+import M3Select from '../ui/M3Select';
 
 interface Props {
   merchant: Merchant;
@@ -103,7 +105,7 @@ const IMAGE_MATERIALS = [
 // ==================== 华夏自收单-GT 专属模块字段配置 ====================
 // 模块一：经营信息（主体信息子模块 - 全部可编辑）
 const HUAXIA_BUSINESS_FIELDS: FieldDef[] = [
-  { key: 'legalPerson', label: '营业执照法人姓名' },
+  { key: 'licenseLegalPerson', label: '营业执照法人姓名' },
   { key: 'businessLicense', label: '统一社会信用代码' },
   { key: 'licenseExpiry', label: '营业执照有效期', type: 'dateRange' },
   { key: 'registeredName', label: '注册名称' },
@@ -199,7 +201,7 @@ const DEFAULT_IMAGE_MAP: Record<string, string> = {
 // ==================== 易生渠道 专属字段配置 ====================
 // 模块一：经营信息（仅非个人性质商户展示；营业执照照片单独展示）
 const YISHENG_BUSINESS_FIELDS: FieldDef[] = [
-  { key: 'legalPerson', label: '营业执照法人姓名', disabled: true },
+  { key: 'licenseLegalPerson', label: '营业执照法人姓名', disabled: true },
   { key: 'businessLicense', label: '统一社会信用代码', disabled: true },
   { key: 'licenseExpiry', label: '营业执照有效期', type: 'dateRange' },
   { key: 'registeredName', label: '注册名称', disabled: true },
@@ -265,7 +267,7 @@ const COOPERATIVE_BANK_BRANCH_OPTIONS = [
 // ==================== 银盛渠道 专属字段配置 ====================
 // 模块一：经营信息（仅非个人性质商户展示；营业执照照片可更换）
 const YINSHENG_BUSINESS_FIELDS: FieldDef[] = [
-  { key: 'legalPerson', label: '营业执照法人姓名' },
+  { key: 'licenseLegalPerson', label: '营业执照法人姓名' },
   { key: 'businessLicense', label: '统一社会信用代码', disabled: true },
   { key: 'licenseExpiry', label: '营业执照有效期', type: 'dateRange' },
   { key: 'registeredName', label: '注册名称' },
@@ -316,7 +318,7 @@ const YINSHENG_ATTACHMENTS = [
 // ==================== 国通渠道 专属字段配置 ====================
 // 模块一：经营信息（仅非个人性质商户展示；营业执照照片可更换）
 const GUOTONG_BUSINESS_FIELDS: FieldDef[] = [
-  { key: 'legalPerson', label: '营业执照法人姓名' },
+  { key: 'licenseLegalPerson', label: '营业执照法人姓名' },
   { key: 'businessLicense', label: '统一社会信用代码', disabled: true },
   { key: 'licenseExpiry', label: '营业执照有效期', type: 'dateRange' },
   { key: 'registeredName', label: '注册名称', disabled: true },
@@ -368,7 +370,7 @@ const GUOTONG_ATTACHMENTS = [
 // ==================== 拉卡拉渠道 专属字段配置 ====================
 // 模块一：经营信息（仅非个人性质商户展示；营业执照照片可更换）
 const LAKALA_BUSINESS_FIELDS: FieldDef[] = [
-  { key: 'legalPerson', label: '营业执照法人姓名' },
+  { key: 'licenseLegalPerson', label: '营业执照法人姓名' },
   { key: 'businessLicense', label: '统一社会信用代码', disabled: true },
   { key: 'licenseExpiry', label: '营业执照有效期', type: 'dateRange' },
   { key: 'registeredName', label: '注册名称' },
@@ -686,6 +688,59 @@ const CHINA_REGION_OPTIONS: CascaderOption[] = [
   },
 ];
 
+/**
+ * 区域联想输入候选：将省/市/区三级完整路径铺平为「河南省-郑州市-金水区」，
+ * 输入任意一级关键字（如「金水区」）均可联想出完整三级路径。
+ */
+const REGION_FULL_PATH_OPTIONS: string[] = (() => {
+  const list: string[] = [];
+  CHINA_REGION_OPTIONS.forEach((province) => {
+    const cities = province.children || [];
+    if (cities.length === 0) {
+      list.push(province.label);
+      return;
+    }
+    cities.forEach((city) => {
+      const districts = city.children || [];
+      if (districts.length === 0) {
+        list.push(`${province.label}-${city.label}`);
+        return;
+      }
+      districts.forEach((district) => {
+        list.push(`${province.label}-${city.label}-${district.label}`);
+      });
+    });
+  });
+  return list;
+})();
+
+/** 身份证合法性：18 位（GB11643，含校验位，末位支持 X/x） */
+export const isValidIdCard = (val: string): boolean => {
+  const v = (val || '').trim().toUpperCase();
+  if (!/^\d{17}[\dX]$/.test(v)) return false;
+  const weights = [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2];
+  const checkCodes = ['1', '0', 'X', '9', '8', '7', '6', '5', '4', '3', '2'];
+  let sum = 0;
+  for (let i = 0; i < 17; i++) sum += Number(v[i]) * weights[i];
+  return checkCodes[sum % 11] === v[17];
+};
+
+/** 手机号合法性：11 位，1 开头，第二位 3-9 */
+export const isValidPhone = (val: string): boolean => /^1[3-9]\d{9}$/.test((val || '').trim());
+
+/** 邮箱合法性 */
+export const isValidEmail = (val: string): boolean =>
+  /^[\w.!#$%&'*+/=?^`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/.test(
+    (val || '').trim()
+  );
+
+/**
+ * 国通：地址类信息不允许出现特殊符号
+ * 允许：中文、字母、数字、空格及 - ( ) （ ） · # / 、 ， 。
+ */
+const ADDRESS_SPECIAL_CHAR_RE = /[^一-龥a-zA-Z0-9\s\-()（）·#/、，。]/;
+export const hasSpecialChar = (val: string): boolean => ADDRESS_SPECIAL_CHAR_RE.test(val || '');
+
 /** 确保单个日期格式为规范的 YYYY-MM-DD，或者是 "长期" */
 export function normalizeDateStr(str: string, fallback = '2023-01-01'): string {
   if (!str) return fallback;
@@ -867,6 +922,494 @@ function EditableImageCard({
           更换图片
         </button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * 商户区域选择控件：
+ * - 上方：单个联想输入框，输入省/市/区任意一级关键字（如「金水区」）即可联想出完整三级路径
+ * - 下方（点击编辑框展开）：整体联想输入框 + 省 / 市 / 区 三列逐级选择面板
+ */
+function RegionSearchSelect({ value, onChange }: { value: string; onChange: (val: string) => void }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [draft, setDraft] = useState(value || '');
+  /** 面板内「整体联想」输入关键字 */
+  const [panelKeyword, setPanelKeyword] = useState('');
+  const [activeProvince, setActiveProvince] = useState('');
+  const [activeCity, setActiveCity] = useState('');
+  const containerRef = useRef<HTMLDivElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
+  const panelInputRef = useRef<HTMLInputElement>(null);
+  const [popupPos, setPopupPos] = useState<{ top?: number; bottom?: number; left?: number; width?: number }>({});
+
+  // 选中值变化时：同步输入框文案与逐级面板的高亮项
+  useEffect(() => {
+    setDraft(value || '');
+    const [p, c] = (value || '').split('-').filter(Boolean);
+    setActiveProvince(p || '');
+    setActiveCity(c || '');
+  }, [value]);
+
+  const updatePosition = () => {
+    if (!containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    const width = Math.max(rect.width, 420);
+    const left = Math.min(rect.left, Math.max(8, window.innerWidth - width - 8));
+    const isUp = window.innerHeight - rect.bottom < 300 && rect.top > 300;
+    setPopupPos({
+      ...(isUp ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }),
+      left,
+      width,
+    });
+  };
+
+  useLayoutEffect(() => {
+    if (isOpen) {
+      updatePosition();
+      // 展开时聚焦面板内的整体联想输入框
+      setTimeout(() => panelInputRef.current?.focus(), 30);
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handle = () => updatePosition();
+    window.addEventListener('scroll', handle, true);
+    window.addEventListener('resize', handle);
+    return () => {
+      window.removeEventListener('scroll', handle, true);
+      window.removeEventListener('resize', handle);
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    const handleOut = (e: MouseEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target as Node) &&
+        popupRef.current &&
+        !popupRef.current.contains(e.target as Node)
+      ) {
+        setIsOpen(false);
+        setDraft(value || '');
+        setPanelKeyword('');
+      }
+    };
+    document.addEventListener('mousedown', handleOut);
+    return () => document.removeEventListener('mousedown', handleOut);
+  }, [value]);
+
+  const commit = (val: string) => {
+    onChange(val);
+    setDraft(val);
+    setPanelKeyword('');
+    setIsOpen(false);
+  };
+
+  // 整体联想关键字：优先取面板输入框，其次取编辑框中用户改写的内容
+  const query = (panelKeyword.trim() || (draft !== (value || '') ? draft.trim() : '')).toLowerCase();
+  const matched = query ? REGION_FULL_PATH_OPTIONS.filter((p) => p.toLowerCase().includes(query)).slice(0, 60) : [];
+
+  // 逐级选择：省 → 市 → 区
+  const provinceOptions = CHINA_REGION_OPTIONS;
+  const currentProvince = provinceOptions.find((p) => p.label === activeProvince) || provinceOptions[0];
+  const cityOptions = currentProvince?.children || [];
+  const currentCity = cityOptions.find((c) => c.label === activeCity) || cityOptions[0];
+  const districtOptions = currentCity?.children || [];
+  const valueDistrict = (value || '').split('-').filter(Boolean)[2] || '';
+
+  const pickCity = (city: CascaderOption) => {
+    setActiveCity(city.label);
+    // 无下级的城市（如部分直辖市）直接选中
+    if (!city.children || city.children.length === 0) {
+      commit(`${currentProvince.label}-${city.label}`);
+    }
+  };
+
+  const renderLevelColumn = (
+    title: string,
+    options: CascaderOption[],
+    activeLabel: string,
+    onPick: (opt: CascaderOption) => void
+  ) => (
+    <div className="border-r border-gray-100 last:border-r-0">
+      <div className="px-3 py-1.5 text-[11px] text-gray-400 bg-gray-50/60 border-b border-gray-100">{title}</div>
+      <div className="max-h-56 overflow-y-auto custom-scrollbar py-1">
+        {options.length === 0 ? (
+          <div className="px-3 py-3 text-[11px] text-gray-300 text-center">—</div>
+        ) : (
+          options.map((o) => (
+            <div
+              key={o.label}
+              onClick={() => onPick(o)}
+              className={`px-3 py-1.5 text-xs cursor-pointer truncate transition ${
+                o.label === activeLabel ? 'bg-primary-50 text-primary-700 font-medium' : 'text-gray-700 hover:bg-gray-50'
+              }`}
+            >
+              {o.label}
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <div ref={containerRef} className="relative w-full">
+      <div className="relative">
+        <input
+          type="text"
+          value={draft}
+          placeholder="请输入所属区域，如：金水区"
+          onChange={(e) => {
+            setDraft(e.target.value);
+            setIsOpen(true);
+          }}
+          onFocus={() => setIsOpen(true)}
+          className="w-full border border-gray-300 rounded-lg pl-3 pr-7 py-1.5 text-sm outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 transition bg-white"
+        />
+        {draft ? (
+          <button
+            type="button"
+            onClick={() => {
+              setDraft('');
+              onChange('');
+            }}
+            className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-300 hover:text-gray-500"
+          >
+            <X size={13} />
+          </button>
+        ) : (
+          <Search size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-300" />
+        )}
+      </div>
+
+      {isOpen && (
+        <div
+          ref={popupRef}
+          style={{ position: 'fixed', top: popupPos.top, bottom: popupPos.bottom, left: popupPos.left, width: popupPos.width }}
+          className="z-[1000] bg-white border border-gray-200 rounded-xl shadow-2xl overflow-hidden"
+        >
+          {/* 整体联想输入 */}
+          <div className="p-2 bg-gray-50/70 border-b border-gray-100">
+            <div className="relative">
+              <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+              <input
+                ref={panelInputRef}
+                type="text"
+                value={panelKeyword}
+                onChange={(e) => setPanelKeyword(e.target.value)}
+                placeholder="整体联想：输入省 / 市 / 区任意关键字，如：金水区"
+                className="w-full pl-8 pr-7 py-1.5 text-xs bg-white border border-gray-200 rounded-lg outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500/20"
+              />
+              {panelKeyword && (
+                <button
+                  type="button"
+                  onClick={() => setPanelKeyword('')}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-300 hover:text-gray-500"
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {query ? (
+            /* 联想结果：完整三级路径 */
+            <div className="max-h-60 overflow-y-auto custom-scrollbar py-1">
+              {matched.length === 0 ? (
+                <div className="px-4 py-3 text-xs text-gray-400 text-center">无匹配区域</div>
+              ) : (
+                matched.map((item) => (
+                  <div
+                    key={item}
+                    onClick={() => commit(item)}
+                    className={`px-4 py-2 text-sm cursor-pointer transition ${
+                      item === value ? 'bg-primary-50 text-primary-700 font-medium' : 'text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    {item}
+                  </div>
+                ))
+              )}
+            </div>
+          ) : (
+            /* 逐级选择：省 / 市 / 区 三列 */
+            <div className="grid grid-cols-3">
+              {renderLevelColumn('省 / 自治区 / 直辖市', provinceOptions, currentProvince?.label || '', (o) => {
+                setActiveProvince(o.label);
+                setActiveCity('');
+              })}
+              {renderLevelColumn('市', cityOptions, currentCity?.label || '', pickCity)}
+              {renderLevelColumn('区 / 县', districtOptions, valueDistrict, (o) =>
+                commit(`${currentProvince.label}-${currentCity.label}-${o.label}`)
+              )}
+            </div>
+          )}
+
+          <div className="px-3 py-1.5 border-t border-gray-100 bg-gray-50/60 text-[11px] text-gray-400 truncate">
+            已选：{value || '—'}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** 年/月/日滚轮列：滚动/点击选择，选中项居中加粗高亮 */
+function WheelColumn({
+  items,
+  value,
+  suffix,
+  pad,
+  onChange,
+}: {
+  items: number[];
+  value: number;
+  suffix: string;
+  pad?: boolean;
+  onChange: (v: number) => void;
+}) {
+  const listRef = useRef<HTMLDivElement>(null);
+  const itemRefs = useRef<Record<number, HTMLDivElement | null>>({});
+
+  // 选中项变化时滚动到列表中央
+  useEffect(() => {
+    const el = itemRefs.current[value];
+    const container = listRef.current;
+    if (el && container) {
+      container.scrollTop = el.offsetTop - container.clientHeight / 2 + el.clientHeight / 2;
+    }
+  }, [value, items.length]);
+
+  return (
+    <div ref={listRef} className="h-[220px] overflow-y-auto custom-scrollbar py-[88px]">
+      {items.map((item) => {
+        const isActive = item === value;
+        return (
+          <div
+            key={item}
+            ref={(el) => {
+              itemRefs.current[item] = el;
+            }}
+            onClick={() => onChange(item)}
+            className={`w-full h-11 flex items-center justify-center text-lg cursor-pointer select-none transition-colors ${
+              isActive
+                ? 'text-black font-bold'
+                : 'text-gray-300 hover:bg-gray-100 hover:text-black'
+            }`}
+          >
+            {pad ? String(item).padStart(2, '0') : item}
+            {suffix}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * 有效期选择弹窗（参考移动端样式）：
+ * 标题「请选择有效期」+ 右上角「长期」，起止日期胶囊，年/月/日三列滚轮，底部取消/确定。
+ */
+function ValidityPickerModal({
+  title,
+  value,
+  onConfirm,
+  onClose,
+}: {
+  title: string;
+  value: string;
+  onConfirm: (val: string) => void;
+  onClose: () => void;
+}) {
+  const parsed = parseValidityRange(value);
+  const fmt = (y: number, m: number, d: number) =>
+    `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+
+  const [isLongTerm, setIsLongTerm] = useState(parsed.isLongTerm);
+  const [editing, setEditing] = useState<'start' | 'end'>('start');
+  const [start, setStart] = useState(() => {
+    const d = parsed.startDate ? new Date(parsed.startDate) : new Date();
+    return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() };
+  });
+  const [end, setEnd] = useState<{ y: number; m: number; d: number } | null>(() => {
+    if (!parsed.endDate) return null;
+    const d = new Date(parsed.endDate);
+    return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() };
+  });
+
+  // 勾选「长期」后结束日期固定为长期，滚轮只能编辑开始日期
+  useEffect(() => {
+    if (isLongTerm) setEditing('start');
+  }, [isLongTerm]);
+
+  // 当前滚轮正在编辑的日期
+  const active = editing === 'start' ? start : end ?? start;
+
+  const years = Array.from({ length: 61 }, (_, i) => 2000 + i);
+  const months = Array.from({ length: 12 }, (_, i) => i + 1);
+  const daysCount = new Date(active.y, active.m, 0).getDate();
+  const days = Array.from({ length: daysCount }, (_, i) => i + 1);
+
+  /** 修改年/月/日，跨月时自动收敛日期（如 1月31日 切到 2月 → 2月28日） */
+  const setPart = (part: 'y' | 'm' | 'd', v: number) => {
+    const base = editing === 'start' ? start : end ?? start;
+    const next = { ...base, [part]: v };
+    const maxDay = new Date(next.y, next.m, 0).getDate();
+    if (next.d > maxDay) next.d = maxDay;
+    if (editing === 'start') setStart(next);
+    else setEnd(next);
+  };
+
+  const handleConfirm = () => {
+    const startStr = fmt(start.y, start.m, start.d);
+    if (isLongTerm) {
+      onConfirm(`${startStr} ~ 长期`);
+      return;
+    }
+    const endBase = end ?? start;
+    let endStr = fmt(endBase.y, endBase.m, endBase.d);
+    if (endStr < startStr) endStr = startStr;
+    onConfirm(`${startStr} ~ ${endStr}`);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[1100] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white rounded-2xl shadow-2xl w-[480px] max-w-full overflow-hidden animate-in zoom-in-95 duration-150"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* 标题栏：标题居中，「长期」右上角 */}
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center px-6 py-4">
+          <span />
+          <h3 className="text-base font-bold text-gray-900">{title}</h3>
+          <label className="flex items-center gap-1.5 cursor-pointer select-none justify-self-end">
+            <span
+              onClick={() => setIsLongTerm(!isLongTerm)}
+              className={`w-[18px] h-[18px] rounded-full border-2 flex items-center justify-center transition ${
+                isLongTerm ? 'border-primary-600' : 'border-gray-300'
+              }`}
+            >
+              {isLongTerm && <span className="w-2.5 h-2.5 rounded-full bg-primary-600" />}
+            </span>
+            <span className="text-sm text-gray-700 font-medium" onClick={() => setIsLongTerm(!isLongTerm)}>
+              长期
+            </span>
+          </label>
+        </div>
+
+        {/* 起止日期胶囊（勾选长期后：开始日期可编辑，结束日期固定为「长期」不可编辑） */}
+        <div className="px-6 flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setEditing('start')}
+            className={`flex-1 min-w-0 rounded-lg px-3 py-2.5 text-sm font-semibold font-mono transition ${
+              editing === 'start'
+                ? 'bg-primary-600 text-white shadow-md shadow-primary-600/25'
+                : 'bg-primary-50 text-gray-500 hover:bg-primary-100'
+            }`}
+          >
+            {fmt(start.y, start.m, start.d)}
+          </button>
+          <span className="text-gray-500 text-sm shrink-0">至</span>
+          {isLongTerm ? (
+            <div className="flex-1 min-w-0 rounded-lg px-3 py-2.5 text-sm font-semibold font-mono bg-gray-100 text-gray-400 text-center cursor-not-allowed select-none">
+              长期
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setEditing('end')}
+              className={`flex-1 min-w-0 rounded-lg px-3 py-2.5 text-sm font-semibold font-mono transition ${
+                editing === 'end'
+                  ? 'bg-primary-600 text-white shadow-md shadow-primary-600/25'
+                  : 'bg-primary-50 text-gray-400 hover:bg-primary-100'
+              }`}
+            >
+              {end ? fmt(end.y, end.m, end.d) : '请选择结束日期'}
+            </button>
+          )}
+        </div>
+
+        {/* 年/月/日三列滚轮（始终可编辑；勾选长期时用于编辑开始日期） */}
+        <div className="px-4 py-2">
+          <div className="relative">
+            {/* 中部选中行：整行浅灰高亮带 + 上下细分割线 */}
+            <div className="absolute left-0 right-0 top-1/2 -translate-y-1/2 h-11 bg-gray-100 border-y border-gray-200 pointer-events-none rounded-sm" />
+            {/* 上下渐隐遮罩 */}
+            <div className="absolute left-0 right-0 top-0 h-12 bg-gradient-to-b from-white via-white/80 to-transparent pointer-events-none z-10" />
+            <div className="absolute left-0 right-0 bottom-0 h-12 bg-gradient-to-t from-white via-white/80 to-transparent pointer-events-none z-10" />
+            <div className="relative grid grid-cols-3">
+              <WheelColumn items={years} value={active.y} suffix="年" onChange={(v) => setPart('y', v)} />
+              <WheelColumn items={months} value={active.m} suffix="月" pad onChange={(v) => setPart('m', v)} />
+              <WheelColumn items={days} value={active.d} suffix="日" pad onChange={(v) => setPart('d', v)} />
+            </div>
+          </div>
+        </div>
+
+        {/* 底部操作 */}
+        <div className="px-6 pb-6 pt-1 flex gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 py-2.5 rounded-xl border border-gray-200 text-gray-600 font-semibold hover:bg-gray-50 transition active:scale-[0.98]"
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            onClick={handleConfirm}
+            className="flex-1 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-semibold shadow-md shadow-primary-600/25 transition active:scale-[0.98]"
+          >
+            确定
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 有效期单输入框：一个输入框展示「yyyy-mm-dd ~ yyyy-mm-dd」或「yyyy-mm-dd ~ 长期」，
+ * 「长期」仅在弹出框中提供，点击输入框/日历图标弹出有效期选择弹窗。
+ */
+function ValidityRangeInput({ value, onChange }: { value: string; onChange: (val: string) => void }) {
+  const parsed = parseValidityRange(value);
+  const [open, setOpen] = useState(false);
+
+  const display = parsed.isLongTerm
+    ? `${parsed.startDate} ~ 长期`
+    : `${parsed.startDate} ~ ${parsed.endDate || ''}`.trim();
+
+  return (
+    <div className="w-full">
+      <div className="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm bg-white flex items-center gap-2 transition focus-within:border-primary-500 focus-within:ring-2 focus-within:ring-primary-500/20">
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="flex-1 min-w-0 text-left truncate font-mono text-xs sm:text-sm text-gray-800"
+        >
+          {display}
+        </button>
+        <CalendarIcon size={14} className="text-gray-400 shrink-0 cursor-pointer" onClick={() => setOpen(true)} />
+      </div>
+
+      {open && (
+        <ValidityPickerModal
+          title="请选择有效期"
+          value={value}
+          onConfirm={(newVal) => {
+            onChange(newVal);
+            setOpen(false);
+          }}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </div>
   );
 }
@@ -1079,6 +1622,8 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
     init.businessLicense = merchant.businessLicense || '91440101MA5DEMPL01';
     init.registeredName = merchant.registeredName || merchant.operatingName || merchant.merchantName || '';
     init.legalPerson = merchant.legalPerson || merchant.contactPerson || '';
+    // 营业执照法人姓名（与「法人姓名」分开维护，用于一致性校验）
+    init.licenseLegalPerson = merchant.legalPerson || merchant.contactPerson || '';
     init.registeredAddress = merchant.registeredAddress || merchant.actualAddress || '广东省广州市天河区天河路123号首层';
     init.merchantRegion = merchant.merchantRegion || '广东省-广州市-天河区';
     init.actualAddress = merchant.actualAddress || '广东省广州市天河区天河路123号';
@@ -1120,6 +1665,8 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
   });
 
   const [error, setError] = useState('');
+  /** 字段级校验错误（key → 提示文案），展示在对应输入框下方 */
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [confirming, setConfirming] = useState(false);
 
   // 易生渠道：个人性质商户无营业执照类工商字段，不展示「经营信息」模块
@@ -1178,6 +1725,13 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
   const updateField = (key: string, value: string) => {
     setForm((prev) => ({ ...prev, [key]: value }));
     if (error) setError('');
+    // 字段修改后清除该字段下方的校验提示
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
   };
 
   /** 上传更换本地图片 */
@@ -1271,6 +1825,11 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
       let oldValue = String((merchant as any)[f.key] ?? '');
       let newValue = String(form[f.key] ?? '').trim();
 
+      // 「营业执照法人姓名」原始数据取自 merchant.legalPerson
+      if (f.key === 'licenseLegalPerson') {
+        oldValue = String(merchant.legalPerson ?? merchant.contactPerson ?? '');
+      }
+
       // 有效期显示归一化后再比对
       if (f.key === 'licenseExpiry' || f.key === 'idCardExpiry') {
         oldValue = formatValidityDisplay(oldValue, f.key === 'licenseExpiry' ? '2023-01-01 ~ 长期' : '2023-01-01 ~ 2043-01-01');
@@ -1321,14 +1880,88 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
     return changes;
   };
 
+  /**
+   * 保存前统一校验（返回 字段key → 提示文案，空对象表示通过）：
+   * 1. 身份证 / 手机号 / 邮箱 合法性
+   * 2. 法人姓名与营业执照法人姓名一致性
+   * 3. 国通：地址类信息不允许特殊符号
+   * 4. 执照类商户：商户名称需与注册名称保持一致
+   */
+  const validateForm = (): Record<string, string> => {
+    const fields = getActiveFieldList();
+    const enabled = fields.filter((f) => !f.disabled);
+    const hasField = (key: string) => fields.some((f) => f.key === key);
+    const valueOf = (key: string) => String(form[key] ?? '').trim();
+    const errors: Record<string, string> = {};
+
+    // 1) 身份证 / 手机号 / 邮箱 合法性
+    for (const f of enabled) {
+      const v = valueOf(f.key);
+      if (!v) continue;
+      if (f.key === 'idNumber' && !isValidIdCard(v)) {
+        errors[f.key] = '请输入正确的身份证号码';
+        continue;
+      }
+      if ((f.key === 'contactPhone' || f.key === 'merchantPhone' || f.key === 'reservedPhone') && !isValidPhone(v)) {
+        errors[f.key] = `请输入正确的${f.label}`;
+        continue;
+      }
+      if ((f.key === 'contactEmail' || f.key === 'email') && !isValidEmail(v)) {
+        errors[f.key] = `请输入正确的${f.label}`;
+      }
+    }
+
+    // 2) 法人姓名与营业执照法人姓名一致性（两个字段下方同时提示）
+    const legalName = valueOf('legalPerson');
+    const licenseLegalName = valueOf('licenseLegalPerson');
+    if (hasField('licenseLegalPerson') && legalName && licenseLegalName && legalName !== licenseLegalName) {
+      errors.legalPerson = '法人姓名和营业执照法人姓名需保持一致';
+      errors.licenseLegalPerson = '法人姓名和营业执照法人姓名需保持一致';
+    }
+
+    // 3) 国通：地址类信息不允许特殊符号
+    if (isGuotong) {
+      enabled.forEach((f) => {
+        const isAddress =
+          f.key === 'registeredAddress' || f.key === 'actualAddress' || f.key === 'idAddress' || f.label.includes('地址');
+        if (!isAddress) return;
+        const v = String(form[f.key] ?? '');
+        if (v && hasSpecialChar(v)) errors[f.key] = '请删除特殊符号';
+      });
+    }
+
+    // 4) 执照类商户：商户名称需与注册名称保持一致
+    //    国通/拉卡拉的「商户名称」为渠道展示名（小微/普通商户信息变更），不参与该校验
+    const merchantNameEditable = enabled.some((f) => f.key === 'merchantName');
+    if (hasField('registeredName') && merchantNameEditable && !isGuotong && !isLakala) {
+      const merchantNameVal = valueOf('merchantName');
+      const registeredNameVal = valueOf('registeredName');
+      if (merchantNameVal && registeredNameVal && merchantNameVal !== registeredNameVal) {
+        errors.merchantName = '商户名称需和注册名称保持一致';
+      }
+    }
+
+    return errors;
+  };
+
   const handleSave = () => {
     const fields = getActiveFieldList();
     const required = fields.filter((f) => f.required && !f.disabled);
     const missing = required.find((f) => !String(form[f.key] ?? '').trim());
     if (missing) {
-      setError(`请填写「${missing.label}」`);
+      // 必填项提示展示在对应输入框下方
+      setError('');
+      setFieldErrors({ [missing.key]: `请填写「${missing.label}」` });
       return;
     }
+
+    const validateErrors = validateForm();
+    if (Object.keys(validateErrors).length > 0) {
+      setError('');
+      setFieldErrors(validateErrors);
+      return;
+    }
+    setFieldErrors({});
 
     const changes = buildChanges();
     if (changes.length === 0) {
@@ -1410,53 +2043,9 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
       );
     }
 
-    // 1. 日期区间（营业执照有效期、法人证件有效期）：开始/结束两个原生日期框 + 长期复选框
+    // 1. 日期区间（营业执照有效期、法人证件有效期）：单个输入框 + 日历弹窗 + 长期复选框
     if (f.type === 'dateRange') {
-      const parsed = parseValidityRange(val);
-      const isLongTerm = parsed.isLongTerm;
-      const startVal = parsed.startDate;
-      const endVal = isLongTerm ? '长期' : parsed.endDate;
-      const todayStr = new Date().toISOString().slice(0, 10);
-
-      const commit = (nextStart: string, nextEnd: string) => {
-        updateField(f.key, `${nextStart} ~ ${nextEnd}`);
-      };
-
-      return (
-        <div className="w-full flex items-center gap-1.5">
-          <input
-            type="date"
-            value={startVal}
-            onChange={(e) => commit(e.target.value, isLongTerm ? '长期' : endVal)}
-            className={`${inputCls} flex-1 min-w-0`}
-          />
-          <span className="text-gray-400 text-xs shrink-0">~</span>
-          {isLongTerm ? (
-            <input
-              type="text"
-              value="长期"
-              readOnly
-              className={`${inputCls} flex-1 min-w-0 text-gray-500 bg-gray-50 cursor-default`}
-            />
-          ) : (
-            <input
-              type="date"
-              value={endVal}
-              onChange={(e) => commit(startVal, e.target.value)}
-              className={`${inputCls} flex-1 min-w-0`}
-            />
-          )}
-          <label className="flex items-center gap-1 shrink-0 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={isLongTerm}
-              onChange={(e) => commit(startVal, e.target.checked ? '长期' : startVal || todayStr)}
-              className="w-3.5 h-3.5 accent-primary-600 cursor-pointer"
-            />
-            <span className="text-xs text-gray-600 whitespace-nowrap">长期</span>
-          </label>
-        </div>
-      );
+      return <ValidityRangeInput value={val} onChange={(newVal) => updateField(f.key, newVal)} />;
     }
 
     // 2. 所属行业（对应MCC选择，支持搜索）
@@ -1484,32 +2073,21 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
       );
     }
 
-    // 4. 所属区域（三级联动 省市区）
-    if (f.type === 'regionCascader' || f.key === 'merchantRegion') {
-      return (
-        <div className="w-full">
-          <Cascader
-            options={CHINA_REGION_OPTIONS}
-            value={val}
-            placeholder="请选择所属区域 (省市区)"
-            searchable
-            onChange={(selectedRegion: string) => updateField(f.key, selectedRegion)}
-          />
-        </div>
-      );
+    // 4. 所属区域（单个联想输入框，输入省/市/区任意一级关键字即可联想完整路径）
+    if (f.type === 'regionCascader' || f.key === 'merchantRegion' || f.key === 'registeredRegion') {
+      return <RegionSearchSelect value={val} onChange={(newVal) => updateField(f.key, newVal)} />;
     }
 
-    // 5. 单选项（公司规模、商户性质等）
+    // 5. 单选项（公司规模、商户性质等）—— 统一使用 MD3 风格下拉
     if (f.type === 'select') {
       return (
-        <select value={val} onChange={(e) => updateField(f.key, e.target.value)} className={inputCls}>
-          <option value="">请选择</option>
-          {f.options?.map((opt) => (
-            <option key={opt} value={opt}>
-              {opt}
-            </option>
-          ))}
-        </select>
+        <M3Select
+          value={val}
+          options={(f.options || []).map((opt) => ({ value: opt, label: opt }))}
+          placeholder={`请选择${f.label}`}
+          searchable={false}
+          onChange={(newVal) => updateField(f.key, Array.isArray(newVal) ? String(newVal[0] ?? '') : String(newVal))}
+        />
       );
     }
 
@@ -1537,6 +2115,19 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
   };
 
   /** 渲染字段网格 */
+  /** 字段单元格：输入控件 + 下方校验提示 */
+  const renderFieldCell = (f: FieldDef) => (
+    <div className="w-full">
+      {renderFieldInput(f)}
+      {fieldErrors[f.key] && (
+        <p className="text-[11px] text-rose-500 mt-1 leading-4 flex items-center gap-0.5">
+          <AlertCircle size={11} className="shrink-0" />
+          {fieldErrors[f.key]}
+        </p>
+      )}
+    </div>
+  );
+
   const renderFieldRows = (fieldList: FieldDef[]) => {
     const rows: (FieldDef[] | FieldDef)[] = [];
     let i = 0;
@@ -1573,7 +2164,7 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
                   {f1.label}
                   {f1.required && !f1.disabled && <span className="text-rose-500 ml-0.5">*</span>}
                 </div>
-                <div className="px-4 py-2 border-r border-gray-200 flex items-center">{renderFieldInput(f1)}</div>
+                <div className="px-4 py-2 border-r border-gray-200 flex items-center">{renderFieldCell(f1)}</div>
                 {/* 字段2 */}
                 {f2 ? (
                   <>
@@ -1581,7 +2172,7 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
                       {f2.label}
                       {f2.required && !f2.disabled && <span className="text-rose-500 ml-0.5">*</span>}
                     </div>
-                    <div className="px-4 py-2 flex items-center">{renderFieldInput(f2)}</div>
+                    <div className="px-4 py-2 flex items-center">{renderFieldCell(f2)}</div>
                   </>
                 ) : (
                   <>
@@ -1602,7 +2193,7 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
                   {row.label}
                   {row.required && !row.disabled && <span className="text-rose-500 ml-0.5">*</span>}
                 </div>
-                <div className="px-4 py-2 col-span-3 flex items-center">{renderFieldInput(row)}</div>
+                <div className="px-4 py-2 col-span-3 flex items-center">{renderFieldCell(row)}</div>
               </div>
             );
           }
@@ -1819,14 +2410,6 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
                 </button>
               ))}
             </div>
-          </div>
-        )}
-
-        {/* 错误提示 */}
-        {error && (
-          <div className="mx-7 mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2 shrink-0">
-            <AlertCircle size={15} />
-            <span>{error}</span>
           </div>
         )}
 
@@ -2357,7 +2940,12 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
         {/* 底部操作栏 */}
         <div className="px-7 py-4 border-t border-gray-100 bg-gray-50 flex justify-between items-center shrink-0">
           <div className="text-xs text-gray-500">
-            {buildChanges().length > 0 ? (
+            {error ? (
+              <span className="text-rose-600 font-medium flex items-center gap-1.5">
+                <AlertCircle size={14} />
+                {error}
+              </span>
+            ) : buildChanges().length > 0 ? (
               <span className="text-emerald-700 font-medium flex items-center gap-1.5">
                 <Check size={14} />
                 已检测到 <strong>{buildChanges().length}</strong> 项字段/材料修改

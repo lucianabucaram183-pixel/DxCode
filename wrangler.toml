@@ -1,0 +1,17 @@
+# ==========================================================
+# Cloudflare Pages 部署配置
+# 文档：https://developers.cloudflare.com/pages/
+#
+# 方式一（推荐，本地构建后上传）：
+#   npm run build
+#   npx -y wrangler pages deploy dist --project-name dxcl-ht
+#
+# 方式二（Cloudflare 侧构建，需在 Dashboard 或此处配置）：
+#   构建命令：npm run build
+#   输出目录：dist
+# ==========================================================
+name = "dxcl-ht"
+compatibility_date = "2025-01-01"
+
+# 构建产物目录（与 vite build 输出一致）
+pages_build_output_dir = "dist"
