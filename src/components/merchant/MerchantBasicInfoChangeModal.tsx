@@ -305,11 +305,11 @@ const YINSHENG_ATTACHMENTS = [
   { key: 'cashierImg', label: '收银台' },
   { key: 'interiorImg', label: '内部环境照' },
   { key: 'storefrontImg', label: '门头照' },
-  { key: 'rentalContractImg', label: '租赁合同' },
+  { key: 'rentalContractImg', label: '租赁合同', optional: true },
   { key: 'surveyMaterial1Img', label: '尽调材料一', optional: true },
   { key: 'surveyMaterial2Img', label: '尽调材料二', optional: true },
-  { key: 'policyNoticeImg', label: '法人手持政策告知书' },
-  { key: 'specialLicenseImg', label: '特殊行业许可证', optional: true },
+  { key: 'policyNoticeImg', label: '法人手持告知书' },
+  { key: 'specialLicenseImg', label: '特殊行业许可证' },
   { key: 'supplement1Img', label: '补充材料一', optional: true },
   { key: 'supplement2Img', label: '补充材料二', optional: true },
   { key: 'supplement3Img', label: '补充材料三', optional: true },
@@ -332,6 +332,7 @@ const GUOTONG_BASIC_FIELDS: FieldDef[] = [
   { key: 'merchantName', label: '商户名称', required: true },
   { key: 'operatingName', label: '经营名称', required: true },
   { key: 'category1', label: '所属行业', type: 'searchSelect', disabled: true },
+  { key: 'businessType', label: '经营类型' },
   { key: 'merchantRegion', label: '商户区域', type: 'regionCascader' },
   { key: 'actualAddress', label: '实际经营地址', colSpan: 2 },
 ];
@@ -350,21 +351,20 @@ const GUOTONG_LEGAL_PHOTOS = [
   { key: 'handHeldIdCardImg', label: '手持身份证照片（选填）' },
 ];
 
-/** 国通-附件信息（13 类，均可更换） */
+/** 国通-附件信息（12 类，均可更换；名称与选填标记对齐需求文档） */
 const GUOTONG_ATTACHMENTS = [
   { key: 'cashierImg', label: '收银台' },
   { key: 'interiorImg', label: '内部环境照' },
   { key: 'storefrontImg', label: '门头照' },
-  { key: 'rentalContractImg', label: '租赁合同' },
-  { key: 'settlerCashierImg', label: '结算人站收银台照', optional: true },
+  { key: 'settlerCashierImg', label: '结算人站收银台照' },
   { key: 'settlerStorefrontImg', label: '结算人站门头照' },
   { key: 'surveyMaterial1Img', label: '尽调材料一', optional: true },
   { key: 'surveyMaterial2Img', label: '尽调材料二', optional: true },
   { key: 'surveyMaterial3Img', label: '尽调材料三', optional: true },
   { key: 'surveyMaterial4Img', label: '尽调材料四', optional: true },
   { key: 'doorPlateImg', label: '门牌号' },
-  { key: 'policyNoticeImg', label: '法人手持政策告知书' },
-  { key: 'specialLicenseImg', label: '特殊行业许可证', optional: true },
+  { key: 'policyNoticeImg', label: '法人手持告知书' },
+  { key: 'specialLicenseImg', label: '特殊行业经营许可证' },
 ];
 
 // ==================== 拉卡拉渠道 专属字段配置 ====================
@@ -392,10 +392,11 @@ const LAKALA_BASIC_FIELDS: FieldDef[] = [
 // 模块五：附加信息（同国通）
 const LAKALA_EXTRA_FIELDS: FieldDef[] = GUOTONG_EXTRA_FIELDS;
 
-/** 拉卡拉-法人证件照片（可更换，仅人像面/国徽面） */
+/** 拉卡拉-法人证件照片（可更换：人像面 / 国徽面 / 手持身份证照片（选填）） */
 const LAKALA_LEGAL_PHOTOS = [
   { key: 'idCardFrontImg', label: '身份证人像面' },
   { key: 'idCardBackImg', label: '身份证国徽面' },
+  { key: 'handHeldIdCardImg', label: '手持身份证照片（选填）' },
 ];
 
 /** 拉卡拉-附件信息（8 类，均可更换） */
@@ -403,7 +404,7 @@ const LAKALA_ATTACHMENTS = [
   { key: 'cashierImg', label: '收银台' },
   { key: 'interiorImg', label: '内部环境照' },
   { key: 'storefrontImg', label: '门头照' },
-  { key: 'policyNoticeImg', label: '法人手持政策告知书' },
+  { key: 'policyNoticeImg', label: '法人手持告知书', optional: true },
   { key: 'surveyMaterial1Img', label: '尽调材料一', optional: true },
   { key: 'surveyMaterial2Img', label: '尽调材料二', optional: true },
   { key: 'surveyMaterial3Img', label: '尽调材料三', optional: true },
@@ -1559,10 +1560,6 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
   const isGuotong = merchant.channel === '国通';
   const isLakala = merchant.channel === '拉卡拉';
   const isXingye = merchant.channel === '兴业自收单';
-  // 国通/拉卡拉渠道：商户名称按商户性质区分（个人=小微商户信息变更 / 非个人=普通商户信息变更）
-  const channelMerchantName =
-    merchant.merchantNature === '个人' ? '小微商户信息变更' : '普通商户信息变更';
-
   const [activeTab, setActiveTab] = useState<TabKey>(isHuaxiaGT ? 'subject' : 'basic');
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
 
@@ -1600,9 +1597,7 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
   const [form, setForm] = useState<Record<string, string>>(() => {
     const init: Record<string, string> = {};
     init.id = merchant.id || '';
-    init.merchantName = isGuotong || isLakala
-      ? channelMerchantName
-      : merchant.merchantName || '';
+    init.merchantName = merchant.merchantName || '';
     init.operatingName = merchant.operatingName || merchant.merchantName || '';
     init.merchantNature = isHuaxiaGT ? '个体户' : (merchant.merchantNature || '个体户');
     init.aggregatedMerchantId = merchant.aggregatedMerchantId || '';
@@ -1723,7 +1718,15 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
   ];
 
   const updateField = (key: string, value: string) => {
-    setForm((prev) => ({ ...prev, [key]: value }));
+    setForm((prev) => {
+      const next = { ...prev, [key]: value };
+      // 国通：「注册名称」不可编辑，修改「商户名称」时同步注册名称，
+      // 既满足「商户名称与注册名称需保持一致」，也让新的商户名称支持变更。
+      if (isGuotong && key === 'merchantName') {
+        next.registeredName = value;
+      }
+      return next;
+    });
     if (error) setError('');
     // 字段修改后清除该字段下方的校验提示
     setFieldErrors((prev) => {
@@ -1915,8 +1918,8 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
     const legalName = valueOf('legalPerson');
     const licenseLegalName = valueOf('licenseLegalPerson');
     if (hasField('licenseLegalPerson') && legalName && licenseLegalName && legalName !== licenseLegalName) {
-      errors.legalPerson = '法人姓名和营业执照法人姓名需保持一致';
-      errors.licenseLegalPerson = '法人姓名和营业执照法人姓名需保持一致';
+      errors.legalPerson = '法人姓名与营业执照法人姓名需保持一致';
+      errors.licenseLegalPerson = '法人姓名与营业执照法人姓名需保持一致';
     }
 
     // 3) 国通：地址类信息不允许特殊符号
@@ -1930,14 +1933,13 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
       });
     }
 
-    // 4) 执照类商户：商户名称需与注册名称保持一致
-    //    国通/拉卡拉的「商户名称」为渠道展示名（小微/普通商户信息变更），不参与该校验
+    // 4) 执照类商户：商户名称需与注册名称保持一致（国通 / 拉卡拉 同样校验）
     const merchantNameEditable = enabled.some((f) => f.key === 'merchantName');
-    if (hasField('registeredName') && merchantNameEditable && !isGuotong && !isLakala) {
+    if (hasField('registeredName') && merchantNameEditable) {
       const merchantNameVal = valueOf('merchantName');
       const registeredNameVal = valueOf('registeredName');
       if (merchantNameVal && registeredNameVal && merchantNameVal !== registeredNameVal) {
-        errors.merchantName = '商户名称需和注册名称保持一致';
+        errors.merchantName = '商户名称与注册名称需保持一致';
       }
     }
 
@@ -1988,6 +1990,11 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
     }
     if (updated.idCardExpiry) {
       updated.idCardExpiry = formatValidityDisplay(updated.idCardExpiry, '2023-01-01 ~ 2043-01-01');
+    }
+
+    // 国通：注册名称不可编辑，商户名称变更时随新商户名称一并写回
+    if (isGuotong && updated.merchantName) {
+      updated.registeredName = updated.merchantName;
     }
 
     // 附带更新后的照片
