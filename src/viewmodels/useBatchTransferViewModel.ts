@@ -10,11 +10,8 @@ import {
   type TransferableRow,
 } from '../utils/teamTransferImport';
 
-/** 批量转移弹窗步骤 */
-export type BatchTransferStep = 'upload' | 'verify' | 'setting' | 'confirm' | 'result';
-
-/** 批量转移商户处理方式（批量语义二选一） */
-export type BatchMerchantMode = 'follow' | 'retain';
+/** 批量转移弹窗步骤（校验结果与转移设置合并为同一步） */
+export type BatchTransferStep = 'upload' | 'verify' | 'confirm' | 'result';
 
 /** 提交结果 */
 export interface BatchTransferSubmitResult {
@@ -22,24 +19,29 @@ export interface BatchTransferSubmitResult {
   successCount: number;
   /** 跳过人数 */
   skippedCount: number;
-  /** 跟随转移的商户数 */
+  /** 同步转移的商户数（商户/库存/业绩等资源全部跟随） */
   followMerchantCount: number;
-  /** 留存原团队的商户数 */
-  retainMerchantCount: number;
-  /** 接管家姓名 */
-  transfereeName?: string;
+  /** 接收机构名称 */
+  targetOrgName: string;
   /** 来源上级名称 */
   sourceOrgName: string;
-  /** 目标上级名称 */
-  targetOrgName: string;
   /** 生效日期 */
   effectiveDate: string;
-  /** 转移原因 */
-  reason: string;
   /** 操作人 */
   operator: string;
+  /** 是否需要上级审核（集团角色操作无需审核） */
+  needsApproval: boolean;
+  /** 审核说明文案 */
+  approvalText: string;
   /** 不可转移明细（结果页可导出） */
   rejected: RejectedTransferRow[];
+}
+
+/** 当前操作人机构信息（用于直属上级权限校验与同集团限制） */
+export interface OperatorOrgInfo {
+  orgId?: string;
+  orgName?: string;
+  orgLevel?: string;
 }
 
 export interface UseBatchTransferViewModel {
@@ -53,31 +55,33 @@ export interface UseBatchTransferViewModel {
   rejected: RejectedTransferRow[];
   /** 表格有效数据行数 */
   totalRows: number;
-  /** 推导出的来源上级 */
+  /** 来源上级（=当前操作人所属机构） */
   sourceOrgId: string;
   sourceOrgName: string;
-  /** 选中的目标组织 */
+  /** 选中的目标机构 */
   targetOrg: Organization | null;
   targetCascaderValue: string[];
+  /** 同集团下可选的目标机构（排除来源上级） */
+  targetOptions: Organization[];
+  /** 所属集团名称 */
+  allowedGroup: string;
   /** 生效日期 */
   effectiveDate: dayjs.Dayjs;
-  /** 转移原因 */
-  reason: string;
-  /** 商户处理方式 */
-  merchantMode: BatchMerchantMode;
-  /** 接管人（留在原团队时必填） */
-  transfereeId: string;
-  /** 接管人可选列表 */
-  transfereeOptions: { value: string; label: string }[];
-  /** 转移名单成员的商户总数 */
+  /** 转移名单成员的商户总数（资源同步转移） */
   totalMerchantCount: number;
+  /** 是否需要上级审核（集团角色操作无需审核） */
+  needsApproval: boolean;
+  /** 审核说明文案 */
+  approvalText: string;
+  /** 审核人称谓（集团操作无需审核） */
+  approverTitle: string;
   /** 读取文件并校验 */
   handleFileChange: (file: File) => void;
   /** 载入演示数据（仅供原型演示，无需上传文件） */
   loadDemoData: () => void;
   /** 导出不可转移明细 */
   handleExportRejected: () => void;
-  /** 设置目标组织 */
+  /** 设置目标机构 */
   handleTargetChange: (org: Organization | null, path: string[]) => void;
   /** 离开当前步骤（返回禁用原因字符串，空串=可进入） */
   getStepBlockReason: (next: BatchTransferStep) => string;
@@ -93,11 +97,6 @@ export interface UseBatchTransferViewModel {
   reset: () => void;
   /** 视图层直接绑定的 setter */
   setEffectiveDate: (date: dayjs.Dayjs) => void;
-  setReason: (value: string) => void;
-  setMerchantMode: (mode: BatchMerchantMode) => void;
-  setTransfereeId: (id: string) => void;
-  /** 「留在原团队」模式不可用时的原因（空串代表可用） */
-  transfereeUnavailableReason: string;
 }
 
 /** 落库参数 */
@@ -108,7 +107,7 @@ export interface SubmitParams {
   parentCompany: string;
   parentCenter: string;
   parentGroup: string;
-  merchantMode: BatchMerchantMode;
+  merchantMode: 'follow' | 'retain';
   followMerchantIds: string[];
   retainMerchantIds: string[];
   transfereeName?: string;
@@ -116,30 +115,36 @@ export interface SubmitParams {
   operator: string;
 }
 
-const STEP_ORDER: BatchTransferStep[] = ['upload', 'verify', 'setting', 'confirm', 'result'];
+const STEP_ORDER: BatchTransferStep[] = ['upload', 'verify', 'confirm', 'result'];
 
 /**
  * 批量转移 ViewModel：
- * 负责「上传 → 校验 → 设置 → 确认 → 结果」的状态机、来源上级推导、
- * 表单级校验与提交编排；纯数据逻辑与 React 视图解耦。
+ * 负责「上传 → 校验与设置 → 确认 → 结果」的状态机、直属上级权限校验、
+ * 同集团目标过滤、审核标识与提交编排；纯数据逻辑与 React 视图解耦。
+ *
+ * 业务规则：
+ * 1. 只有业务员的直属上级（当前操作人所辖机构）可操作转移其业务员；
+ * 2. 目标机构必须与操作人同属一个集团；
+ * 3. 转移为申请制：需操作人的上级审核，集团角色操作无需审核；
+ * 4. 转移后业务员名下全部资源（商户、库存、业绩等）同步转移；
+ * 5. 无需填写转移原因。
  */
 export function useBatchTransferViewModel(
   members: TeamMember[],
   merchants: Merchant[],
   organizations: Organization[],
   currentUserName: string,
+  /** 当前操作人机构信息（直属上级权限与同集团限制依据） */
+  operatorOrg: OperatorOrgInfo | null,
   /** 注入演示成员（仅演示用）：由页面注入，返回注入后的成员列表 */
-  ensureDemoMembers?: (members: TeamMember[], merchants: Merchant[]) => TeamMember[]
+  ensureDemoMembers?: (members: TeamMember[], merchants: Merchant[], operatorOrgId?: string) => TeamMember[]
 ): UseBatchTransferViewModel {
   const [step, setStep] = useState<BatchTransferStep>('upload');
   const [fileName, setFileName] = useState('');
-  const [rows, setRows] = useState<{ rowNo: number; name: string; account: string }[]>([]);
+  const [rows, setRows] = useState<{ rowNo: number; name: string; account: string; orgName: string }[]>([]);
   const [targetOrg, setTargetOrg] = useState<Organization | null>(null);
   const [targetCascaderValue, setTargetCascaderValue] = useState<string[]>([]);
   const [effectiveDate, setEffectiveDate] = useState<dayjs.Dayjs>(dayjs());
-  const [reason, setReason] = useState('');
-  const [merchantMode, setMerchantMode] = useState<BatchMerchantMode>('follow');
-  const [transfereeId, setTransfereeId] = useState('');
   const [result, setResult] = useState<BatchTransferSubmitResult | null>(null);
 
   /** 成员名下商户数量索引 */
@@ -152,32 +157,60 @@ export function useBatchTransferViewModel(
     return map;
   }, [merchants]);
 
-  /** 校验结果：目标组织变化时需重新判定「已在目标上级」，故将targetOrgId 作为依赖 */
+  /** 校验结果：目标机构变化时需重新判定「已在目标上级」，故将 targetOrgId 作为依赖 */
   const validation = useMemo(
-    () => validateTransferRows(rows, members, merchantCountBySalesman, targetOrg?.id),
-    [rows, members, merchantCountBySalesman, targetOrg?.id]
+    () =>
+      validateTransferRows(rows, members, merchantCountBySalesman, {
+        operatorOrgId: operatorOrg?.orgId,
+        operatorOrgName: operatorOrg?.orgName,
+        targetOrgId: targetOrg?.id,
+      }),
+    [rows, members, merchantCountBySalesman, operatorOrg?.orgId, operatorOrg?.orgName, targetOrg?.id]
   );
 
   const { transferable, rejected, sourceOrgId, sourceOrgName } = validation;
 
-  /** 转移名单成员占用的成员 ID 集合 */
-  const transferringIdSet = useMemo(() => new Set(transferable.map((r) => r.member.id)), [transferable]);
+  /** 操作人在组织表中的完整信息（用于取所属集团） */
+  const operatorOrgFull = useMemo(
+    () => organizations.find((o) => o.id === operatorOrg?.orgId) || null,
+    [organizations, operatorOrg?.orgId]
+  );
 
-  /** 接管人候选：来源上级内、未参与本次转移、在职且账户正常 */
-  const transfereeOptions = useMemo(() => {
-    if (!sourceOrgId) return [];
-    return members
-      .filter(
-        (m) =>
-          m.orgId === sourceOrgId &&
-          !transferringIdSet.has(m.id) &&
-          m.status === '在职' &&
-          m.accountStatus === '正常'
-      )
-      .map((m) => ({ value: m.id, label: `${m.name}（${m.account}）` }));
-  }, [members, sourceOrgId, transferringIdSet]);
+  /** 所属集团：优先取操作人机构的集团；无则取可转移成员的集团 */
+  const allowedGroup = useMemo(() => {
+    if (operatorOrgFull?.parentGroup && operatorOrgFull.parentGroup !== '—') return operatorOrgFull.parentGroup;
+    return transferable[0]?.member.parentGroup || '';
+  }, [operatorOrgFull, transferable]);
 
-  /** 转移名单成员的商户合计 */
+  /** 目标机构可选项：仅同一集团下的机构，并排除来源上级 */
+  const targetOptions = useMemo(() => {
+    const pool = allowedGroup ? organizations.filter((o) => o.parentGroup === allowedGroup) : organizations;
+    return pool.filter((o) => o.id !== sourceOrgId);
+  }, [organizations, allowedGroup, sourceOrgId]);
+
+  /** 是否需要上级审核：集团角色操作无需审核 */
+  const needsApproval = (operatorOrg?.orgLevel || '') !== '集团';
+  const approvalText = needsApproval
+    ? '本次转移为申请，需操作人的上级审核通过后生效'
+    : '集团角色操作，无需审核，转移立即生效';
+
+  /** 审核人称谓：集团操作无需审核；否则取操作人的上级机构负责人称谓 */
+  const approverTitle = useMemo(() => {
+    if (!needsApproval) return '无需审核';
+    const parentName = operatorOrgFull?.parentCompany && operatorOrgFull.parentCompany !== '—' ? operatorOrgFull.parentCompany : '';
+    if (!parentName) return '上级审核人';
+    const parentOrg = organizations.find((o) => o.orgName === parentName);
+    const level = parentOrg?.orgLevel || operatorOrgFull?.orgLevel || '';
+    const map: Record<string, string> = {
+      集团: '集团责任人',
+      运营中心: '运营中心负责人',
+      分公司: '分公司负责人',
+      团队: '团队负责人',
+    };
+    return map[level] || '上级审核人';
+  }, [needsApproval, operatorOrgFull, organizations]);
+
+  /** 转移名单成员的商户合计（资源同步转移） */
   const totalMerchantCount = useMemo(
     () => transferable.reduce((sum, r) => sum + r.merchantCount, 0),
     [transferable]
@@ -198,7 +231,6 @@ export function useBatchTransferViewModel(
         setRows(parsed);
         setTargetOrg(null);
         setTargetCascaderValue([]);
-        setTransfereeId('');
         setStep('verify');
       };
       reader.onerror = () => console.error('[批量转移] 文件读取失败', reader.error);
@@ -213,44 +245,34 @@ export function useBatchTransferViewModel(
 
   /** 载入演示数据：注入演示成员后直接跳过上传环节，便于原型演示校验清单 */
   const loadDemoData = useCallback(() => {
-    const scoped = ensureDemoMembers ? ensureDemoMembers(members, merchants) : members;
-    const demoRows = buildDemoTransferRows(scoped);
+    const scoped = ensureDemoMembers ? ensureDemoMembers(members, merchants, operatorOrg?.orgId) : members;
+    const demoRows = buildDemoTransferRows(scoped, operatorOrg?.orgId);
     setRows(demoRows);
     setFileName('演示数据（无需上传文件）');
     setTargetOrg(null);
     setTargetCascaderValue([]);
-    setTransfereeId('');
     setStep('verify');
-  }, [members, merchants, ensureDemoMembers]);
+  }, [members, merchants, ensureDemoMembers, operatorOrg?.orgId]);
 
   const handleTargetChange = useCallback((org: Organization | null, path: string[]) => {
     setTargetOrg(org);
     setTargetCascaderValue(path);
-    setTransfereeId('');
   }, []);
-
-  /** 接管人不可选（来源上级会被转空）时的提示 */
-  const transfereeUnavailableReason = useMemo(() => {
-    if (merchantMode !== 'retain') return '';
-    if (transfereeOptions.length > 0) return '';
-    return totalMerchantCount === 0 ? '本次转移成员名下无商户，无需指定接管人' : '来源上级内已无可接管的在职成员，无法将商户留在原团队';
-  }, [merchantMode, transfereeOptions.length, totalMerchantCount]);
 
   /** 表单级校验：返回禁用原因（空串代表通过） */
   const getFormBlockReason = useCallback((): string => {
-    if (transferable.length === 0) return '没有可转移的成员，请检查上传的表格';
-    if (!targetOrg) return '请选择目标上级';
-    if (targetOrg.id === sourceOrgId) return '目标上级不可与来源上级相同';
-    if (!effectiveDate) return '请选择生效日期';
-    if (transfereeUnavailableReason) return transfereeUnavailableReason;
-    if (merchantMode === 'retain' && !transfereeId) return '请选择商户接管人';
+    if (transferable.length === 0) return '没有可转移的业务员，请检查上传的表格';
+    if (!targetOrg) return '请选择接收机构';
+    if (allowedGroup && targetOrg.parentGroup !== allowedGroup) {
+      return `只能转移给同一集团（${allowedGroup}）下的机构`;
+    }
     return '';
-  }, [transferable.length, targetOrg, sourceOrgId, effectiveDate, transfereeUnavailableReason, merchantMode, transfereeId]);
+  }, [transferable.length, targetOrg, allowedGroup]);
 
   const getStepBlockReason = useCallback(
     (next: BatchTransferStep): string => {
-      if (next === 'setting' || next === 'confirm' || next === 'result') {
-        if (transferable.length === 0) return '没有可转移的成员，请重新上传表格';
+      if (next === 'verify' || next === 'confirm' || next === 'result') {
+        if (transferable.length === 0) return '没有可转移的业务员，请重新上传表格';
       }
       if (next === 'confirm' || next === 'result') {
         return getFormBlockReason();
@@ -280,8 +302,8 @@ export function useBatchTransferViewModel(
 
       const transferringNames = new Set(transferable.map((r) => r.member.name));
       const scopedMerchants = merchants.filter((mc) => transferringNames.has(mc.salesmanName || ''));
-      const transferee = members.find((m) => m.id === transfereeId);
 
+      // 转移后业务员名下全部资源（商户、库存、业绩等）同步转移，无需选择处理方式
       const params: SubmitParams = {
         memberIds: transferable.map((r) => r.member.id),
         targetOrgId: targetOrg.id,
@@ -289,10 +311,9 @@ export function useBatchTransferViewModel(
         parentCompany: targetOrg.parentCompany,
         parentCenter: targetOrg.parentCenter,
         parentGroup: targetOrg.parentGroup,
-        merchantMode,
-        followMerchantIds: merchantMode === 'follow' ? scopedMerchants.map((mc) => mc.id) : [],
-        retainMerchantIds: merchantMode === 'retain' ? scopedMerchants.map((mc) => mc.id) : [],
-        transfereeName: merchantMode === 'retain' ? transferee?.name : undefined,
+        merchantMode: 'follow',
+        followMerchantIds: scopedMerchants.map((mc) => mc.id),
+        retainMerchantIds: [],
         effectiveDate: effectiveDate.format('YYYY-MM-DD'),
         operator: currentUserName,
       };
@@ -303,13 +324,12 @@ export function useBatchTransferViewModel(
         successCount: transferable.length,
         skippedCount: rejected.length,
         followMerchantCount: params.followMerchantIds.length,
-        retainMerchantCount: params.retainMerchantIds.length,
-        transfereeName: params.transfereeName,
-        sourceOrgName,
         targetOrgName: targetOrg.orgName,
+        sourceOrgName,
         effectiveDate: params.effectiveDate,
-        reason: reason.trim(),
         operator: currentUserName,
+        needsApproval,
+        approvalText,
         rejected,
       });
       setStep('result');
@@ -319,14 +339,12 @@ export function useBatchTransferViewModel(
       getFormBlockReason,
       transferable,
       merchants,
-      members,
-      transfereeId,
-      merchantMode,
       effectiveDate,
       currentUserName,
       rejected,
       sourceOrgName,
-      reason,
+      needsApproval,
+      approvalText,
     ]
   );
 
@@ -337,9 +355,6 @@ export function useBatchTransferViewModel(
     setTargetOrg(null);
     setTargetCascaderValue([]);
     setEffectiveDate(dayjs());
-    setReason('');
-    setMerchantMode('follow');
-    setTransfereeId('');
     setResult(null);
   }, []);
 
@@ -353,12 +368,13 @@ export function useBatchTransferViewModel(
     sourceOrgName,
     targetOrg,
     targetCascaderValue,
+    targetOptions,
+    allowedGroup,
     effectiveDate,
-    reason,
-    merchantMode,
-    transfereeId,
-    transfereeOptions,
     totalMerchantCount,
+    needsApproval,
+    approvalText,
+    approverTitle,
     result,
     handleFileChange,
     loadDemoData,
@@ -370,9 +386,5 @@ export function useBatchTransferViewModel(
     submit,
     reset,
     setEffectiveDate,
-    setReason,
-    setMerchantMode,
-    setTransfereeId,
-    transfereeUnavailableReason,
   };
 }

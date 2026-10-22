@@ -33,6 +33,7 @@ interface MemberFilterBarProps {
   onSearch: () => void;
   /** 全部组织（用于「所属机构」下拉选项） */
   organizations: Organization[];
+  /** 批量转移：打开弹窗 */
   onBatchTransfer: () => void;
 }
 

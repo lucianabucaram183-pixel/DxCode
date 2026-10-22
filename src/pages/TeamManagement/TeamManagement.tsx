@@ -189,12 +189,11 @@ const TeamManagement: React.FC = () => {
       }));
 
     addOperationLogs(logs);
-    message.success(`批量转移成功：${params.memberIds.length} 名成员已从原团队转移至 ${params.targetOrgName}`);
   };
 
   /** 演示用：向成员列表注入 2 名演示业务员，使批量转移可一次演示多人 */
-  const handleEnsureDemoMembers = (current: TeamMember[], merchantList: Merchant[]): TeamMember[] => {
-    const next = ensureDemoTransferMembers(current, merchantList);
+  const handleEnsureDemoMembers = (current: TeamMember[], merchantList: Merchant[], operatorOrgId?: string): TeamMember[] => {
+    const next = ensureDemoTransferMembers(current, merchantList, operatorOrgId);
     if (next !== current) {
       useOrgStore.setState({ teamMembers: next });
     }
@@ -691,6 +690,7 @@ const TeamManagement: React.FC = () => {
         merchants={merchants}
         organizations={organizations}
         currentUserName={currentUserName}
+        currentUserOrg={currentUserOrg}
         currentOrgName={selectedOrg?.orgName}
         onApply={handleBatchTransferApply}
         ensureDemoMembers={handleEnsureDemoMembers}

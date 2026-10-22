@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Users } from 'lucide-react';
+import { Users, Check } from 'lucide-react';
 import { TeamMember, Organization } from '../../../store/useOrgStore';
 import MemberOperationButtons from './MemberOperationButtons';
 import MemberFilterBar, { MemberFilters, EMPTY_MEMBER_FILTERS } from './MemberFilterBar';
@@ -119,6 +119,30 @@ const MemberListTab: React.FC<MemberListTabProps> = ({
     });
   }, [scopedMembers, filters]);
 
+  /** 勾选的成员（跨页保留） */
+  const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
+
+  const allChecked = filteredMembers.length > 0 && filteredMembers.every((m) => checkedIds.has(m.id));
+  const someChecked = filteredMembers.some((m) => checkedIds.has(m.id)) && !allChecked;
+
+  const toggleRow = (id: string) => {
+    setCheckedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleAll = () => {
+    setCheckedIds((prev) => {
+      const next = new Set(prev);
+      if (allChecked) filteredMembers.forEach((m) => next.delete(m.id));
+      else filteredMembers.forEach((m) => next.add(m.id));
+      return next;
+    });
+  };
+
   const totalPages = Math.max(1, Math.ceil(filteredMembers.length / pageSize));
   const safePage = Math.min(currentPage, totalPages);
 
@@ -142,6 +166,23 @@ const MemberListTab: React.FC<MemberListTabProps> = ({
         <table className="min-w-[1520px] w-full text-xs">
           <thead className="bg-[#f8faff] dark:bg-zinc-800/50">
             <tr>
+              <th className={`${thCls} w-[40px]`}>
+                <button
+                  type="button"
+                  onClick={toggleAll}
+                  aria-label="全选"
+                  className={`w-4 h-4 rounded border flex items-center justify-center cursor-pointer transition-colors ${
+                    allChecked
+                      ? 'bg-primary-600 border-primary-600 text-white'
+                      : someChecked
+                      ? 'bg-primary-50 dark:bg-primary-950/40 border-primary-500'
+                      : 'bg-white dark:bg-zinc-800 border-slate-300 dark:border-zinc-600 hover:border-primary-400'
+                  }`}
+                >
+                  {allChecked && <Check size={11} strokeWidth={3} />}
+                  {someChecked && <span className="w-2 h-0.5 bg-primary-600 dark:bg-primary-400 rounded-full" />}
+                </button>
+              </th>
               <th className={`${thCls} w-[48px]`}>序号</th>
               <th className={`${thCls} w-[120px]`}>账号</th>
               <th className={`${thCls} w-[130px]`}>机构名称</th>
@@ -167,7 +208,7 @@ const MemberListTab: React.FC<MemberListTabProps> = ({
           <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/60">
             {pagedMembers.length === 0 ? (
               <tr>
-                <td colSpan={15}>
+                <td colSpan={16}>
                   <div className="flex flex-col items-center justify-center py-12 text-slate-400 dark:text-zinc-500">
                     <Users size={32} strokeWidth={1.5} />
                     <div className="mt-2 text-xs">暂无团队成员数据</div>
@@ -180,6 +221,20 @@ const MemberListTab: React.FC<MemberListTabProps> = ({
                   key={m.id}
                   className="group hover:bg-slate-50/70 dark:hover:bg-zinc-800/30 transition-colors"
                 >
+                  <td className={tdCls}>
+                    <button
+                      type="button"
+                      aria-label={`选择 ${m.name}`}
+                      onClick={() => toggleRow(m.id)}
+                      className={`w-4 h-4 rounded border flex items-center justify-center cursor-pointer transition-colors ${
+                        checkedIds.has(m.id)
+                          ? 'bg-primary-600 border-primary-600 text-white'
+                          : 'bg-white dark:bg-zinc-800 border-slate-300 dark:border-zinc-600 hover:border-primary-400'
+                      }`}
+                    >
+                      {checkedIds.has(m.id) && <Check size={11} strokeWidth={3} />}
+                    </button>
+                  </td>
                   <td className={tdCls}>{(safePage - 1) * pageSize + idx + 1}</td>
                   <td className={`${tdCls} font-mono`}>{m.account}</td>
                   <td className={tdCls}>{m.orgName}</td>

@@ -13,18 +13,23 @@ export type TransferRejectReason =
   | '表格内账号重复'
   | '已离职'
   | '账户已冻结或业务已关停'
+  | '仅业务员可转移'
+  | '现所属机构与系统不符'
+  | '非当前操作人直属业务员'
   | '已在目标上级'
   | '与来源上级不一致';
 
-/** 表格原始行 */
+/** 表格原始行（姓名 / 账号 / 现所属机构） */
 export interface ParsedTransferRow {
   /** Excel 行号（便于运营定位问题） */
   rowNo: number;
   name: string;
   account: string;
+  /** 表格中填写的现所属机构（用于与系统数据交叉核对） */
+  orgName: string;
 }
 
-/** 可转移行（已匹配到成员） */
+/** 可转移行（已匹配到成员且通过全部校验） */
 export interface TransferableRow extends ParsedTransferRow {
   member: TeamMember;
   /** 名下商户数量 */
@@ -44,28 +49,29 @@ export interface TransferImportResult {
   transferable: TransferableRow[];
   /** 不可转移行 */
   rejected: RejectedTransferRow[];
-  /** 推导出的来源上级（取可转移成员中出现次数最多的组织） */
+  /** 来源上级（即当前操作人所属机构） */
   sourceOrgId: string;
   sourceOrgName: string;
 }
 
-/** 表头定位：在前6 行内找到「姓名」「账号」分列的表头行（避免说明文字误判） */
+/** 表头定位：在前 8 行内找到「姓名」「账号」分列的表头行（避免说明文字误判） */
 const HEADER_SCAN_ROWS = 8;
 
 /** 单元格取值：统一转成去除首尾空格的字符串 */
 const cellText = (value: unknown): string => String(value ?? '').trim();
 
-/** 在一行中定位姓名列与账号列；必须是两个不同的单元格 */
-const findHeaderColumns = (row: unknown[]): { nameCol: number; accountCol: number } | null => {
+/** 在一行中定位姓名列、账号列与现所属机构列（机构列可选）；姓名与账号必须是两个不同的单元格 */
+const findHeaderColumns = (row: unknown[]): { nameCol: number; accountCol: number; orgCol: number } | null => {
   const texts = (row || []).map(cellText);
   const nameCol = texts.findIndex((t) => t.includes('姓名'));
   const accountCol = texts.findIndex((t) => t.includes('账号'));
   if (nameCol < 0 || accountCol < 0 || nameCol === accountCol) return null;
-  return { nameCol, accountCol };
+  const orgCol = texts.findIndex((t) => t.includes('机构'));
+  return { nameCol, accountCol, orgCol };
 };
 
 /**
- * 解析上传的Excel 文件，返回「姓名 / 账号」数据行
+ * 解析上传的 Excel 文件，返回「姓名 / 账号 / 现所属机构」数据行
  * 兼容表头不在首行、空行、表头顺序颠倒、说明文字在前等情况
  */
 export function parseTransferWorkbook(data: ArrayBuffer): ParsedTransferRow[] {
@@ -82,12 +88,14 @@ export function parseTransferWorkbook(data: ArrayBuffer): ParsedTransferRow[] {
   let headerIndex = -1;
   let nameCol = 0;
   let accountCol = 1;
+  let orgCol = -1;
   for (let i = 0; i < Math.min(HEADER_SCAN_ROWS, matrix.length); i++) {
     const cols = findHeaderColumns(matrix[i]);
     if (cols) {
       headerIndex = i;
       nameCol = cols.nameCol;
       accountCol = cols.accountCol;
+      orgCol = cols.orgCol;
       break;
     }
   }
@@ -101,8 +109,9 @@ export function parseTransferWorkbook(data: ArrayBuffer): ParsedTransferRow[] {
     const rowNo = headerIndex + offset + 2;
     const name = cellText(raw?.[nameCol]);
     const account = cellText(raw?.[accountCol]);
+    const orgName = orgCol >= 0 ? cellText(raw?.[orgCol]) : '';
     if (!name && !account) return;
-    rows.push({ rowNo, name, account });
+    rows.push({ rowNo, name, account, orgName });
   });
 
   return rows;
@@ -124,19 +133,34 @@ const findMembers = (
   return [];
 };
 
+/** 机构名称比较（忽略空白） */
+const sameOrgName = (a: string, b: string) => a.replace(/\s/g, '') === b.replace(/\s/g, '');
+
+/** 校验上下文：当前操作人机构 + 目标机构（设置目标后二次校验用） */
+export interface TransferValidateContext {
+  /** 当前操作人所属机构 id（操作人 = 被转移业务员的直属上级） */
+  operatorOrgId?: string;
+  /** 当前操作人所属机构名称（用于来源上级展示） */
+  operatorOrgName?: string;
+  /** 目标机构 id（选择目标后传入，用于「已在目标上级」校验） */
+  targetOrgId?: string;
+}
+
 /**
  * 逐行校验并输出「可转移 / 不可转移」双清单。
  * 规则说明：
- * 1. 先做表格式校验（姓名与账号至少有一个；匹配到的成员必须唯一）；
- * 2. 校验成员状态（在职 / 账户正常且业务未关停）；
- * 3. 以「出现次数最多的组织」推导本次转移的来源上级，不属于该上级的成员标为「与来源上级不一致」；
- * 4. 「已在目标上级」在设置目标上级后由 ViewModel 二次过滤（此处保留该原因枚举用于目标校验）。
+ * 1. 表格式校验：姓名与账号至少有一个；匹配到的成员必须唯一；同一成员不可重复出现；
+ * 2. 成员状态校验：在职 / 账户正常且业务未关停；
+ * 3. 权限校验：仅「业务员」角色可被转移，且其现所属机构必须是当前操作人
+ *    （业务员的直属上级）所辖机构，否则标为不可转移并写明原因；
+ * 4. 交叉核对：表格填写的「现所属机构」与系统数据不符时标为不可转移；
+ * 5. 「已在目标上级」在设置目标机构后由 ViewModel 二次过滤。
  */
 export function validateTransferRows(
   rows: ParsedTransferRow[],
   members: TeamMember[],
   merchantCountBySalesman: Map<string, number>,
-  targetOrgId?: string
+  context: TransferValidateContext = {}
 ): TransferImportResult {
   const byAccount = new Map<string, TeamMember>();
   const byName = new Map<string, TeamMember[]>();
@@ -194,31 +218,41 @@ export function validateTransferRows(
       push('账户已冻结或业务已关停');
       return;
     }
+    if (member.role !== '业务员') {
+      push('仅业务员可转移');
+      return;
+    }
+    if (row.orgName && member.orgName && !sameOrgName(row.orgName, member.orgName)) {
+      push('现所属机构与系统不符');
+      return;
+    }
 
     staged.push({ row, member });
   });
 
-  // 以出现次数最多的组织作为本次转移的来源上级
-  const orgFreq = new Map<string, number>();
-  staged.forEach(({ member }) => orgFreq.set(member.orgId, (orgFreq.get(member.orgId) || 0) + 1));
-  let sourceOrgId = '';
-  let maxFreq = 0;
-  orgFreq.forEach((freq, orgId) => {
-    if (freq > maxFreq) {
-      maxFreq = freq;
-      sourceOrgId = orgId;
-    }
-  });
-  const sourceMember = staged.find(({ member }) => member.orgId === sourceOrgId)?.member;
-  const sourceOrgName = sourceMember?.orgName || '';
+  // 来源上级 = 当前操作人所属机构；操作人无机构信息时退化为「出现次数最多的组织」
+  let sourceOrgId = context.operatorOrgId || '';
+  let sourceOrgName = context.operatorOrgName || '';
+  if (!sourceOrgId) {
+    const orgFreq = new Map<string, number>();
+    staged.forEach(({ member }) => orgFreq.set(member.orgId, (orgFreq.get(member.orgId) || 0) + 1));
+    let maxFreq = 0;
+    orgFreq.forEach((freq, orgId) => {
+      if (freq > maxFreq) {
+        maxFreq = freq;
+        sourceOrgId = orgId;
+      }
+    });
+    sourceOrgName = staged.find(({ member }) => member.orgId === sourceOrgId)?.member.orgName || '';
+  }
 
   const transferable: TransferableRow[] = [];
   staged.forEach(({ row, member }) => {
     if (sourceOrgId && member.orgId !== sourceOrgId) {
-      rejected.push({ ...row, reason: '与来源上级不一致' });
+      rejected.push({ ...row, reason: context.operatorOrgId ? '非当前操作人直属业务员' : '与来源上级不一致' });
       return;
     }
-    if (targetOrgId && member.orgId === targetOrgId) {
+    if (context.targetOrgId && member.orgId === context.targetOrgId) {
       rejected.push({ ...row, reason: '已在目标上级' });
       return;
     }
@@ -236,23 +270,26 @@ export function validateTransferRows(
 export const DEMO_MEMBER_ID_PREFIX = 'DEMO-BT-';
 
 /**
- * 生成演示成员：注入 2 名演示业务员到「已有成员的团队」中，
+ * 生成演示成员：注入 2 名演示业务员到当前操作人所辖机构（无则取成员最多的团队），
  * 使批量转移在演示数据下也能体现「一次转移多人」的效果。
  * 已存在则原样返回，重复点击不会重复注入。
  */
 export function ensureDemoTransferMembers(
   members: TeamMember[],
-  merchants: { salesmanName?: string }[] = []
+  merchants: { salesmanName?: string }[] = [],
+  operatorOrgId?: string
 ): TeamMember[] {
   if (members.some((m) => m.id.startsWith(DEMO_MEMBER_ID_PREFIX))) return members;
 
-  // 选一个团队节点作为演示来源上级：优先选名下有商户的在职成员，便于演示商户处理方式
+  // 锚定机构：优先用当前操作人所属机构，其次选名下有商户的在职成员所在团队
   const teamMembersPool = members.filter(
     (m) => !m.id.startsWith(DEMO_MEMBER_ID_PREFIX) && m.status === '在职' && m.accountStatus === '正常'
   );
   const salesmanNames = new Set(merchants.map((m) => m.salesmanName).filter(Boolean));
   const anchor =
-    teamMembersPool.find((m) => salesmanNames.has(m.name)) || teamMembersPool[0];
+    (operatorOrgId ? teamMembersPool.find((m) => m.orgId === operatorOrgId) : undefined) ||
+    teamMembersPool.find((m) => salesmanNames.has(m.name)) ||
+    teamMembersPool[0];
   if (!anchor) {
     console.error('[批量转移] 当前没有可用的在职成员，无法生成演示数据');
     return members;
@@ -277,47 +314,53 @@ export function ensureDemoTransferMembers(
     },
   ];
 
-  console.log(`[批量转移] 已注入 2 名演示成员到「${anchor.orgName}」用于演示批量转移`);
+  console.log(`[批量转移] 已注入 2 名演示业务员到「${anchor.orgName}」用于演示批量转移`);
   return [...members, ...demoMembers];
 }
 
 /**
- * 生成演示数据行（仅供原型演示使用，不读取任何文件）
- * 自动挑选成员最多的组织作为来源上级，并覆盖全部校验分支：
- * 正常 / 表格内重复 / 已离职 / 账户冻结 / 与来源上级不一致 / 未匹配到成员
+ * 生成演示数据行（仅供原型演示使用，不读取任何文件）。
+ * 覆盖全部校验分支：正常 / 现所属机构填写错误 / 表格内重复 / 已离职 /
+ * 账户冻结 / 非业务员角色 / 非本人直属业务员 / 未匹配到成员。
  */
-export function buildDemoTransferRows(members: TeamMember[]): ParsedTransferRow[] {
+export function buildDemoTransferRows(members: TeamMember[], operatorOrgId?: string): ParsedTransferRow[] {
   const rows: ParsedTransferRow[] = [];
-  const push = (name: string, account: string) => {
-    rows.push({ rowNo: rows.length + 5, name, account });
+  const push = (name: string, account: string, orgName = '') => {
+    rows.push({ rowNo: rows.length + 6, name, account, orgName });
   };
 
-  // 取成员最多的组织作为演示来源上级
-  const demoOrgId = pickMostMemberOrgId(members);
-  const demoOrgMemberCount = members.filter((m) => m.orgId === demoOrgId).length;
-
+  // 来源机构：优先当前操作人所属机构，其次取成员最多的组织
+  const demoOrgId = (operatorOrgId && members.some((m) => m.orgId === operatorOrgId) ? operatorOrgId : '') || pickMostMemberOrgId(members);
   const sameOrg = members.filter((m) => m.orgId === demoOrgId);
-  const activeNormal = sameOrg.filter((m) => m.status === '在职' && m.accountStatus === '正常');
+  const demoOrgName = sameOrg[0]?.orgName || '';
+
+  const salesman = sameOrg.filter((m) => m.role === '业务员');
+  const activeNormal = salesman.filter((m) => m.status === '在职' && m.accountStatus === '正常' && m.businessStatus === '活跃');
   const resigned = sameOrg.find((m) => m.status !== '在职');
-  const frozen = sameOrg.find((m) => m.status === '在职' && m.accountStatus !== '正常');
-  const otherOrgMember = members.find((m) => m.orgId !== demoOrgId);
+  const frozen = sameOrg.find((m) => m.status === '在职' && (m.accountStatus !== '正常' || m.businessStatus !== '活跃'));
+  const nonSalesman = sameOrg.find((m) => m.role !== '业务员' && m.status === '在职');
+  const otherOrgMember = members.find((m) => m.orgId !== demoOrgId && m.status === '在职');
 
-  // 1) 正常可转移成员（最多 3 人，保证来源上级可被推导）
-  activeNormal.slice(0, 3).forEach((m) => push(m.name, m.account));
-  // 2) 同一成员在表格中重复出现
-  if (activeNormal[0]) push(activeNormal[0].name, activeNormal[0].account);
-  // 3) 已离职 / 4) 账户冻结或业务关停
-  if (resigned) push(resigned.name, resigned.account);
-  if (frozen) push(frozen.name, frozen.account);
-  // 5) 其他组织的成员 6) 系统中不存在的成员
-  if (otherOrgMember) push(otherOrgMember.name, otherOrgMember.account);
-  push('演示-不存在的成员', 'A00000000000');
+  // 1) 正常可转移业务员（最多 3 人）
+  activeNormal.slice(0, 3).forEach((m) => push(m.name, m.account, m.orgName));
+  // 2) 现所属机构填写错误（与系统不符）
+  if (activeNormal[0]) push(activeNormal[0].name, 'DEMO20001', '错误填写机构');
+  // 3) 同一业务员在表格中重复出现
+  if (activeNormal[0]) push(activeNormal[0].name, activeNormal[0].account, activeNormal[0].orgName);
+  // 4) 已离职 5) 账户冻结或业务关停
+  if (resigned) push(resigned.name, resigned.account, resigned.orgName);
+  if (frozen) push(frozen.name, frozen.account, frozen.orgName);
+  // 6) 非业务员角色 7) 非当前操作人直属业务员
+  if (nonSalesman) push(nonSalesman.name, nonSalesman.account, nonSalesman.orgName);
+  if (otherOrgMember) push(otherOrgMember.name, otherOrgMember.account, otherOrgMember.orgName);
+  // 8) 系统中不存在的成员
+  push('演示-不存在的成员', 'A00000000000', demoOrgName);
 
-  console.log(`[批量转移] 已生成演示数据 ${rows.length} 行（来源上级成员 ${demoOrgMemberCount} 人）`);
+  console.log(`[批量转移] 已生成演示数据 ${rows.length} 行（来源机构成员 ${sameOrg.length} 人）`);
   return rows;
 }
 
-/** 取出成员数量最多的组织 id（演示数据用） */
+/** 取出成员数量最多的组织 id（演示数据兜底用） */
 function pickMostMemberOrgId(members: TeamMember[]): string {
   const counter = new Map<string, number>();
   members.forEach((m) => counter.set(m.orgId, (counter.get(m.orgId) || 0) + 1));
@@ -335,31 +378,32 @@ function pickMostMemberOrgId(members: TeamMember[]): string {
 /** 导出不可转移明细 Excel */
 export function exportRejectedRows(rejected: RejectedTransferRow[]): void {
   const aoa: (string | number)[][] = [
-    ['行号', '姓名', '账号', '不可转移原因'],
-    ...rejected.map((r) => [r.rowNo, r.name || '—', r.account || '—', r.reason]),
+    ['行号', '姓名', '账号', '现所属机构', '不可转移原因'],
+    ...rejected.map((r) => [r.rowNo, r.name || '—', r.account || '—', r.orgName || '—', r.reason]),
   ];
   const sheet = XLSX.utils.aoa_to_sheet(aoa);
-  sheet['!cols'] = [{ wch: 8 }, { wch: 14 }, { wch: 20 }, { wch: 24 }];
+  sheet['!cols'] = [{ wch: 8 }, { wch: 14 }, { wch: 20 }, { wch: 20 }, { wch: 26 }];
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, sheet, '不可转移明细');
   XLSX.writeFile(workbook, TRANSFER_REJECT_FILE);
 }
 
-/** 下载批量转移导入模板（姓名、账号两列 + 示例行 + 填写说明） */
+/** 下载批量转移导入模板（姓名、账号、现所属机构三列 + 示例行 + 填写说明） */
 export function downloadTransferTemplate(): void {
   const aoa: (string | number)[][] = [
     ['批量转移导入模板填写说明'],
-    ['1. 本模板仅需填写「姓名」「账号」两列，缺失任意一列会导致该行无法匹配成员。'],
-    ['2. 一次导入对应「一个来源上级 → 一个目标上级」，成员必须同属一个上级。'],
-    ['3. 目标上级在导入后于弹窗内统一选择，无需在表格中填写。'],
-    ['4. 请勿修改表头名称与所在行位置，表头需位于前 6 行内。'],
+    ['1. 本模板需填写「姓名」「账号」「现所属机构」三列，姓名与账号缺失任意一列将无法匹配成员。'],
+    ['2. 仅业务员的直属上级（当前操作人）可转移其名下业务员，且只能转移给同一集团下的机构。'],
+    ['3. 转移需操作人的上级审核后生效；集团角色操作则无需审核。'],
+    ['4. 转移后业务员名下全部资源（商户、库存、业绩等）同步转移，无需填写转移原因。'],
+    ['5. 请勿修改表头名称与所在行位置，表头需位于前 6 行内。'],
     [],
-    ['姓名', '账号'],
-    ['陈刚', '13800138008'],
-    ['李娜', '13800138009'],
+    ['姓名', '账号', '现所属机构'],
+    ['陈刚', '13800138008', '上海分公司'],
+    ['李娜', '13800138009', '上海分公司'],
   ];
   const sheet = XLSX.utils.aoa_to_sheet(aoa);
-  sheet['!cols'] = [{ wch: 16 }, { wch: 20 }];
+  sheet['!cols'] = [{ wch: 16 }, { wch: 20 }, { wch: 20 }];
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, sheet, '批量转移模板');
   XLSX.writeFile(workbook, TRANSFER_TEMPLATE_FILE);
