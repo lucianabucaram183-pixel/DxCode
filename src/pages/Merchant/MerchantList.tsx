@@ -544,6 +544,21 @@ function fetchThirdPartyMerchantId(): Promise<{ success: boolean; merchantId?: s
   });
 }
 
+/** 模拟调取三方接口同步最新商户资料（兴业自收单「更新三方资料」，演示用随机成功/失败） */
+function fetchThirdPartyInfo(): Promise<{ success: boolean; reason?: string }> {
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      const success = Math.random() > 0.3;
+      if (success) {
+        resolve({ success: true });
+      } else {
+        const reasons = ['三方接口超时', '通道返回未知错误', '签名校验失败'];
+        resolve({ success: false, reason: reasons[Math.floor(Math.random() * reasons.length)] });
+      }
+    }, 800);
+  });
+}
+
 const MERCHANT_TYPE_OPTIONS = [
   { value: '全部', label: '全部' },
   { value: '企业', label: '企业' },
@@ -884,8 +899,9 @@ export default function MerchantList() {
   const [signupActivityForm, setSignupActivityForm] = useState<string>('');
   const [signupActivityError, setSignupActivityError] = useState<string>('');
   const [settlerChangeModal, setSettlerChangeModal] = useState<Merchant | null>(null);
-  const [toastMsg, setToastMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+  const [toastMsg, setToastMsg] = useState<{ text: string; type: 'success' | 'error'; center?: boolean } | null>(null);
   const [updatingThirdPartyId, setUpdatingThirdPartyId] = useState<string | null>(null);
+  const [updatingThirdPartyInfoId, setUpdatingThirdPartyInfoId] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const { hasButton } = usePermission();
 
@@ -1252,9 +1268,10 @@ export default function MerchantList() {
   const paginatedData = filteredData.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const totalPages = Math.ceil(filteredData.length / pageSize);
 
-  const showToast = (text: string, type: 'success' | 'error' = 'success') => {
-    setToastMsg({ text, type });
-    setTimeout(() => setToastMsg(null), 3000);
+  /** center=true 时提示居中展示（如兴业「更新三方资料」），否则沿用右上角 */
+  const showToast = (text: string, type: 'success' | 'error' = 'success', center = false) => {
+    setToastMsg({ text, type, center });
+    setTimeout(() => setToastMsg(null), center ? 2000 : 3000);
   };
 
   /** 商户报名活动变更 - 保存 */
@@ -1392,6 +1409,50 @@ export default function MerchantList() {
     }
   };
 
+  /** 兴业自收单「更新三方资料」：调三方接口拉取最新资料覆盖本地，成功/失败均提示，并生成「三方商户信息覆盖」变更记录 */
+  const handleUpdateThirdPartyInfo = async (item: Merchant) => {
+    if (updatingThirdPartyInfoId) return;
+    setUpdatingThirdPartyInfoId(item.id);
+    setOpenMenuId(null);
+    try {
+      const res = await fetchThirdPartyInfo();
+      if (res.success) {
+        const val = (v?: string) => v || '—';
+        appendStatusUpdateRecord({
+          id: `${item.id}-${Date.now()}`,
+          merchantId: item.aggregatedMerchantId,
+          merchantName: item.merchantName,
+          operatingName: item.operatingName,
+          merchantNature: item.merchantNature,
+          contactPerson: item.contactPerson,
+          contactPhone: item.contactPhone,
+          aggregatedMerchantId: item.aggregatedMerchantId,
+          thirdPartyMerchantId: item.thirdPartyMerchantId,
+          channel: item.channel,
+          auditStatus: item.auditStatus,
+          merchantStatus: item.merchantStatus,
+          operationType: '三方商户信息覆盖',
+          operator,
+          operationTime: nowStr(),
+          changes: [
+            { field: '商户名称', oldValue: val(item.merchantName), newValue: val(item.merchantName) },
+            { field: '统一社会信用代码', oldValue: val(item.businessLicense), newValue: val(item.businessLicense) },
+            { field: '审核状态', oldValue: val(item.auditStatus), newValue: val(item.auditStatus) },
+            { field: '三方商户号', oldValue: val(item.thirdPartyMerchantId), newValue: val(item.thirdPartyMerchantId) },
+            { field: '微信子商户号', oldValue: val(item.wechatMerchantId), newValue: val(item.wechatMerchantId) },
+            { field: '支付宝子商户号', oldValue: val(item.alipayMerchantId), newValue: val(item.alipayMerchantId) },
+            { field: '银联商户号', oldValue: val(item.unionpayMerchantId), newValue: val(item.unionpayMerchantId) },
+          ],
+        });
+        showToast('更新成功', 'success', true);
+      } else {
+        showToast('更新失败，请稍后重试', 'error', true);
+      }
+    } finally {
+      setUpdatingThirdPartyInfoId(null);
+    }
+  };
+
   // 分页导航 - 生成显示页码
   const getPageNumbers = () => {
     const pages: (number | string)[] = [];
@@ -1442,7 +1503,20 @@ export default function MerchantList() {
   return (
     <div className="space-y-4">
       {/* Toast 提示 */}
-      {toastMsg && (
+      {toastMsg && (toastMsg.center ? (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center pointer-events-none animate-in fade-in duration-150">
+          <div
+            className={`flex items-center gap-3 px-6 py-4 rounded-2xl shadow-2xl border text-sm font-semibold ${
+              toastMsg.type === 'error'
+                ? 'bg-rose-50 border-rose-200 text-rose-700'
+                : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+            }`}
+          >
+            {toastMsg.type === 'error' ? <XCircle size={20} /> : <CheckCircle2 size={20} />}
+            {toastMsg.text}
+          </div>
+        </div>
+      ) : (
         <div className="fixed top-20 right-8 z-[200] animate-in fade-in slide-in-from-top-4 duration-200">
           <div
             className={`flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-xs font-semibold ${
@@ -1455,7 +1529,7 @@ export default function MerchantList() {
             {toastMsg.text}
           </div>
         </div>
-      )}
+      ))}
 
       {/* Filters Card (MD3 风格重构) */}
       <div className="bg-white dark:bg-zinc-900 p-5 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-xs space-y-4 text-xs">
@@ -1988,6 +2062,19 @@ export default function MerchantList() {
                           </button>
                         )}
 
+                        {/* 兴业自收单：审核通过后可在操作列「更新三方资料」（权限可配置） */}
+                        {item.auditStatus.trim() === '审核通过' &&
+                          item.channel?.includes('兴业') &&
+                          hasButton('btn:merchant:update-third-party-info') && (
+                            <button
+                              onClick={() => handleUpdateThirdPartyInfo(item)}
+                              disabled={updatingThirdPartyInfoId === item.id}
+                              className="hover:text-primary-900 disabled:text-gray-400 disabled:cursor-not-allowed"
+                            >
+                              {updatingThirdPartyInfoId === item.id ? '更新中…' : '更新三方资料'}
+                            </button>
+                          )}
+
                         {item.auditStatus.trim() === '终审拒绝' && <button className="hover:text-primary-900">重新进件</button>}
                         <button onClick={() => setDetailMerchant(item)} className="hover:text-primary-900">详情</button>
                         <div className="relative">
@@ -2230,9 +2317,15 @@ export default function MerchantList() {
                                         更新商户号
                                       </button>
                                     )}
-                                    {item.channel?.includes('兴业') && (
-                                      <button className="w-full px-4 py-2 hover:bg-gray-50 text-red-600 font-semibold text-sm text-left">更新三方资料</button>
-                                    )}
+                                    {item.channel?.includes('兴业') &&
+                                      hasButton('btn:merchant:update-third-party-info') && (
+                                        <button
+                                          onClick={() => handleUpdateThirdPartyInfo(item)}
+                                          className="w-full px-4 py-2 hover:bg-gray-50 text-red-600 font-semibold text-sm text-left cursor-pointer"
+                                        >
+                                          更新三方资料
+                                        </button>
+                                      )}
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">发起终端绑定</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">同步终端状态</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">发起终端解绑</button>
@@ -2822,12 +2915,15 @@ export default function MerchantList() {
 
               {/* 按钮区域 */}
               <div className="px-7 py-5 flex flex-wrap gap-3">
-                <button
-                  onClick={() => { setChangeModal(null); setEditMerchant(changeModal); }}
-                  className="px-5 py-2.5 rounded-full bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-all shadow-md shadow-blue-600/20 active:scale-[0.97]"
-                >
-                  商户基本信息变更
-                </button>
+                {/* 乐刷 / 富友 / 中投 渠道不开放「商户基本信息变更」入口 */}
+                {!['乐刷', '富友', '中投'].includes(changeModal.channel) && (
+                  <button
+                    onClick={() => { setChangeModal(null); setEditMerchant(changeModal); }}
+                    className="px-5 py-2.5 rounded-full bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-all shadow-md shadow-blue-600/20 active:scale-[0.97]"
+                  >
+                    商户基本信息变更
+                  </button>
+                )}
                 <button
                   onClick={() => { setChangeModal(null); setSignupActivityForm(changeModal?.signupActivity || ''); setSignupActivityError(''); setSignupActivityModal(changeModal); }}
                   className="px-5 py-2.5 rounded-full bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-all shadow-md shadow-blue-600/20 active:scale-[0.97]"
