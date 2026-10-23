@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Search, RotateCcw, Download, CheckSquare, X, Inbox, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Search, RotateCcw, X, Inbox, AlertCircle, CheckCircle2 } from 'lucide-react';
 import M3Select from '../../components/ui/M3Select';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
 import { readSettlementApplications, updateSettlementApplicationStatus, updateStatusUpdateRecordAuditStatus, appendStatusUpdateRecord } from '../../utils/merchantStorage';
+import { useCloseApplyStore, type CloseApplyRecord } from '../../utils/closeTransaction';
 import { usePermission } from '../../hooks/usePermission';
 import { useTagsStore } from '../../store/useTagsStore';
 
@@ -402,6 +403,7 @@ const changeTypeOptions = [
   { value: '变更结算周期', label: '变更结算周期' },
   { value: '变更报名活动', label: '变更报名活动' },
   { value: '变更结算卡', label: '变更结算卡' },
+  { value: '关停交易', label: '关停交易' },
 ];
 
 const activityOptions = [
@@ -456,6 +458,34 @@ function StatusTag({ value }: { value: string }) {
       {value}
     </span>
   );
+}
+
+/** 将「批量关停交易申请」转换为审核记录 */
+function closeApplyToRecord(rec: CloseApplyRecord): InfoChangeReviewRecord {
+  return {
+    id: `close-${rec.id}`,
+    merchantId: rec.merchantId,
+    merchantName: rec.merchantName,
+    operatingName: rec.operatingName || '',
+    aggregatedMerchantId: rec.aggregatedMerchantId || '',
+    merchantNature: rec.merchantNature || '',
+    channel: rec.channel || '',
+    thirdPartyMerchantId: rec.thirdPartyMerchantId || '',
+    submitTime: rec.submitTime,
+    submitter: rec.submitter,
+    changeType: '关停交易',
+    activityBefore: '—',
+    activityAfter: '—',
+    source: rec.source || '管理后台',
+    auditStatus: rec.auditStatus,
+    auditTime: rec.auditTime || '—',
+    auditor: rec.auditor,
+    auditOpinion: rec.auditOpinion,
+    finalStatus: '—',
+    thirdPartyUpdateTime: '—',
+    changes: rec.changes.map((c) => ({ field: c.field, before: c.before, after: c.after })),
+    rejectReason: rec.auditOpinion,
+  };
 }
 
 /** 将「结算周期变更申请」转换为审核记录 */
@@ -521,6 +551,21 @@ export default function MerchantInfoChangeReview() {
 
   const [filteredData, setFilteredData] = useState<InfoChangeReviewRecord[]>(records);
 
+  // 关停交易申请（内存 store）：合并到审核列表
+  const closeAdded = useCloseApplyStore((s) => s.addedRecords);
+  const updateCloseApplyAudit = useCloseApplyStore((s) => s.updateCloseApplyAudit);
+
+  /** 将关停交易申请同步进本地列表（仅替换 close- 前缀记录，不影响结算周期等其它记录） */
+  useEffect(() => {
+    const merged = closeAdded.map(closeApplyToRecord);
+    const keep = (list: InfoChangeReviewRecord[]) => [
+      ...merged,
+      ...list.filter((r) => !r.id.startsWith('close-')),
+    ];
+    setRecords((prev) => keep(prev));
+    setFilteredData((prev) => keep(prev));
+  }, [closeAdded]);
+
   // 页面被 KeepAlive 缓存时不会重新挂载，因此需要主动同步外部写入的新申请。
   // 通过「标签页切换（zustand visitedViews）+ 窗口聚焦 + 页面可见性 + 自定义事件 + 定时兜底」
   // 多路触发，确保无论从哪个入口提交后回到本页都能看到最新数据。
@@ -566,7 +611,6 @@ export default function MerchantInfoChangeReview() {
     };
     // visitedViews 变化（切换标签页）时重新同步
   }, [visitedViews]);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
@@ -619,7 +663,6 @@ export default function MerchantInfoChangeReview() {
       result = result.filter((r) => r.submitTime >= `${submitRange[0]} 00:00:00` && r.submitTime <= `${submitRange[1]} 23:59:59`);
     }
     setFilteredData(result);
-    setSelectedIds(new Set());
     setCurrentPage(1);
   };
 
@@ -637,30 +680,14 @@ export default function MerchantInfoChangeReview() {
     setUpdateRange(['', '']);
     setSubmitRange(['', '']);
     setFilteredData(records);
-    setSelectedIds(new Set());
     setCurrentPage(1);
   };
 
-  // 分页（勾选仅当前页有效）
+  // 分页
   const pagedData = useMemo(
     () => filteredData.slice((currentPage - 1) * pageSize, currentPage * pageSize),
     [filteredData, currentPage, pageSize],
   );
-  const allCurrentSelected = pagedData.length > 0 && pagedData.every((r) => selectedIds.has(r.id));
-  const toggleSelect = (id: string) =>
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  const toggleSelectAllCurrent = () =>
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (allCurrentSelected) pagedData.forEach((r) => next.delete(r.id));
-      else pagedData.forEach((r) => next.add(r.id));
-      return next;
-    });
 
   /** 打开「查看审核状态」弹窗，并模拟从三方拉取最新终审状态 */
   /**
@@ -741,28 +768,37 @@ export default function MerchantInfoChangeReview() {
     setOpinionError(false);
   };
 
-  /** 提交审核结果：通过后流转至三方终审；驳回则申请直接终止 */
-  const handleSubmitAudit = (pass: boolean) => {
-    if (!auditRecord) return;
-    // 审核驳回时，审核意见至少 5 个字
-    if (!pass && auditOpinion.trim().length < 5) {
-      setOpinionError(true);
+  /** 对单条记录执行平台审核结果（含申请存储 / 变更记录表联动），单笔与批量审核共用 */
+  const applyAuditRecord = (record: InfoChangeReviewRecord, pass: boolean, opinion: string, now: string) => {
+    // 关停交易申请：仅更新关停申请 store 与本地状态；审核通过后通知商户列表实际关停
+    if (record.changeType === '关停交易') {
+      const closeId = record.id.startsWith('close-') ? record.id.slice('close-'.length) : record.id;
+      const patch = pass
+        ? { auditStatus: '审核通过', auditTime: now, auditor: '当前审核人', auditOpinion: undefined }
+        : { auditStatus: '审核驳回', auditTime: now, auditor: '当前审核人', auditOpinion: opinion };
+      updateCloseApplyAudit(closeId, patch);
+      const localPatch = (r: InfoChangeReviewRecord): InfoChangeReviewRecord =>
+        r.id === record.id ? { ...r, ...patch } : r;
+      setRecords((prev) => prev.map(localPatch));
+      setFilteredData((prev) => prev.map(localPatch));
+      if (pass && record.merchantId) {
+        window.dispatchEvent(new CustomEvent('close-transaction-approved', { detail: [record.merchantId] }));
+      }
       return;
     }
-    const now = new Date().toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-');
     // 国通通道：审核通过后先生成人脸识别链接，待商户识别通过后再由提交人再次申请提交通道
-    const isGuotong = auditRecord.channel === '国通';
+    const isGuotong = record.channel === '国通';
     const faceLink = isGuotong
-      ? `https://face.example.com/verify?serial=GT-FACE-${Math.random().toString(36).slice(2, 10).toUpperCase()}&merchant=${auditRecord.merchantId}`
+      ? `https://face.example.com/verify?serial=GT-FACE-${Math.random().toString(36).slice(2, 10).toUpperCase()}&merchant=${record.merchantId}`
       : undefined;
     const patch = (r: InfoChangeReviewRecord): InfoChangeReviewRecord =>
-      r.id === auditRecord.id
+      r.id === record.id
         ? {
             ...r,
             auditStatus: pass ? '审核通过' : '审核驳回',
             auditTime: now,
             auditor: '当前审核人',
-            auditOpinion: pass ? undefined : auditOpinion.trim(),
+            auditOpinion: pass ? undefined : opinion,
             // 国通：通过后进入「待人脸识别」；其他通道：通过后直接流转至三方终审
             finalStatus: pass ? (isGuotong ? '待人脸识别' : '审核中') : '—',
             faceLink,
@@ -773,36 +809,36 @@ export default function MerchantInfoChangeReview() {
     setRecords((prev) => prev.map(patch));
     setFilteredData((prev) => prev.map(patch));
     // 同步写回申请存储，使「商户资料变更记录」页可联动展示
-    const appId = toAppId(auditRecord.id);
+    const appId = toAppId(record.id);
     updateSettlementApplicationStatus(appId, {
       status: pass ? '已通过' : '已驳回',
       finalStatus: pass ? (isGuotong ? '待人脸识别' : '审核中') : '—',
       auditor: '当前审核人',
-      auditOpinion: pass ? undefined : auditOpinion.trim(),
+      auditOpinion: pass ? undefined : opinion,
     });
     // 平台审核通过 → 写入「商户资料变更记录表」，状态「待三方审核中」；
     // 平台审核驳回 → 写入记录表，状态「已驳回」并附驳回理由。
     // 后续三方终审结果（终审通过/驳回）再更新该条记录状态。
-    const settlementChange = auditRecord.changes.find((c) => c.field === '结算周期');
+    const settlementChange = record.changes.find((c) => c.field === '结算周期');
     const isYiShengD1ToD0 =
       pass &&
       !!settlementChange &&
-      (auditRecord.channel || '').includes('易生') &&
+      (record.channel || '').includes('易生') &&
       settlementChange.before === 'D1' &&
       settlementChange.after === 'D0';
 
     const baseStatusRecord = {
-      merchantId: auditRecord.merchantId,
-      merchantName: auditRecord.merchantName,
-      operatingName: auditRecord.operatingName,
-      merchantNature: auditRecord.merchantNature,
-      thirdPartyMerchantId: auditRecord.thirdPartyMerchantId,
-      aggregatedMerchantId: auditRecord.aggregatedMerchantId,
-      channel: auditRecord.channel,
-      source: auditRecord.source || '管理后台',
+      merchantId: record.merchantId,
+      merchantName: record.merchantName,
+      operatingName: record.operatingName,
+      merchantNature: record.merchantNature,
+      thirdPartyMerchantId: record.thirdPartyMerchantId,
+      aggregatedMerchantId: record.aggregatedMerchantId,
+      channel: record.channel,
+      source: record.source || '管理后台',
       operationType: '变更结算周期' as const,
       optType: '变更结算周期',
-      operator: auditRecord.submitter || '系统管理员',
+      operator: record.submitter || '系统管理员',
       operationTime: now,
       recordTime: now,
     };
@@ -811,7 +847,7 @@ export default function MerchantInfoChangeReview() {
       // 易生通道 D1→D0：合并为一条记录，变更明细仅一项：结算周期 D1 → D0
       appendStatusUpdateRecord({
         ...baseStatusRecord,
-        id: 'SR-' + Date.now(),
+        id: 'SR-' + Date.now() + '-' + record.id,
         appId,
         auditStatus: '待三方审核中',
         changes: [{ field: '结算周期', oldValue: 'D1', newValue: 'D0' }],
@@ -819,11 +855,11 @@ export default function MerchantInfoChangeReview() {
     } else {
       appendStatusUpdateRecord({
         ...baseStatusRecord,
-        id: 'SR-' + Date.now(),
+        id: 'SR-' + Date.now() + '-' + record.id,
         appId,
         auditStatus: pass ? '待三方审核中' : '已驳回',
-        rejectReason: pass ? undefined : auditOpinion.trim(),
-        changes: auditRecord.changes.map((c) => ({
+        rejectReason: pass ? undefined : opinion,
+        changes: record.changes.map((c) => ({
           field: c.field,
           oldValue: (c.before as string) || '—',
           newValue: (c.after as string) || '—',
@@ -832,6 +868,18 @@ export default function MerchantInfoChangeReview() {
     }
     // 广播事件，通知（KeepAlive 缓存的）商户资料变更记录页同步最新数据
     window.dispatchEvent(new CustomEvent('settlement-application-changed'));
+  };
+
+  /** 提交审核结果：通过后流转至三方终审；驳回则申请直接终止 */
+  const handleSubmitAudit = (pass: boolean) => {
+    if (!auditRecord) return;
+    // 审核驳回时，审核意见至少 5 个字
+    if (!pass && auditOpinion.trim().length < 5) {
+      setOpinionError(true);
+      return;
+    }
+    const now = new Date().toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-');
+    applyAuditRecord(auditRecord, pass, auditOpinion.trim(), now);
     setAuditRecord(null);
     setAuditOpinion('');
     setOpinionError(false);
@@ -990,43 +1038,12 @@ export default function MerchantInfoChangeReview() {
         </div>
       </div>
 
-      {/* 已选提示条 + 操作栏 */}
+      {/* 表格 */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs">
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-100">
-          <button className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-primary-500 hover:bg-primary-600 active:scale-[0.98] transition-all flex items-center shadow-xs cursor-pointer">
-            <Download size={14} className="mr-1.5" /> 导出
-          </button>
-          <button className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-primary-500 hover:bg-primary-600 active:scale-[0.98] transition-all flex items-center shadow-xs cursor-pointer">
-            <CheckSquare size={14} className="mr-1.5" /> 批量审核
-          </button>
-        </div>
-
-        {/* 已选提示 */}
-        <div className="flex items-center gap-3 mx-4 my-3 px-4 py-2.5 bg-primary-50/70 border border-primary-100 rounded-xl">
-          <span className="text-xs font-semibold text-primary-700">已选择 {selectedIds.size} 项</span>
-          {selectedIds.size > 0 && (
-            <button
-              onClick={() => setSelectedIds(new Set())}
-              className="text-xs font-semibold text-primary-600 hover:text-primary-800 flex items-center transition-colors cursor-pointer"
-            >
-              <X size={12} className="mr-0.5" /> 清空
-            </button>
-          )}
-        </div>
-
-        {/* 表格 */}
-        <div className="overflow-auto mx-4 mb-4 rounded-xl border border-slate-200">
+        <div className="overflow-auto mx-4 my-4 rounded-xl border border-slate-200">
           <table className="w-full text-xs">
             <thead className="bg-slate-50/80 text-slate-500">
               <tr>
-                <th className="w-12 px-3 py-3 text-center font-semibold border-b border-slate-200">
-                  <input
-                    type="checkbox"
-                    className="w-4 h-4 accent-primary-500 cursor-pointer"
-                    checked={allCurrentSelected}
-                    onChange={toggleSelectAllCurrent}
-                  />
-                </th>
                 {columns.map((c) => (
                   <th
                     key={c.key}
@@ -1042,7 +1059,7 @@ export default function MerchantInfoChangeReview() {
             <tbody>
               {pagedData.length === 0 ? (
                 <tr>
-                  <td colSpan={columns.length + 2} className="py-16">
+                  <td colSpan={columns.length + 1} className="py-16">
                     <div className="flex flex-col items-center justify-center text-slate-400">
                       <Inbox size={40} className="mb-2 opacity-60" />
                       <span className="text-xs font-medium">暂无数据</span>
@@ -1052,14 +1069,6 @@ export default function MerchantInfoChangeReview() {
               ) : (
                 pagedData.map((r) => (
                   <tr key={r.id} className="border-b border-slate-100 last:border-0 hover:bg-primary-50/30 transition-colors">
-                    <td className="px-3 py-3 text-center">
-                      <input
-                        type="checkbox"
-                        className="w-4 h-4 accent-primary-500 cursor-pointer"
-                        checked={selectedIds.has(r.id)}
-                        onChange={() => toggleSelect(r.id)}
-                      />
-                    </td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap tabular-nums">{r.merchantId}</td>
                     <td className="px-3 py-3 text-slate-800 font-medium whitespace-nowrap" title={r.merchantName}>
                       <div className="max-w-[200px] truncate">{r.merchantName}</div>

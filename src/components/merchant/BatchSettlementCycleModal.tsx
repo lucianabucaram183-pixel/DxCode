@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { X, CheckCircle2, AlertCircle } from 'lucide-react';
 import type { Merchant } from '../../pages/Merchant/MerchantList';
-import { hasInProgressChange, hasPendingSettlementApplication, appendSettlementApplication, formatNow } from '../../utils/merchantStorage';
+import { hasInProgressChange, hasPendingSettlementApplication, appendSettlementApplication, appendStatusUpdateRecord, formatNow } from '../../utils/merchantStorage';
 import M3Select from '../ui/M3Select';
 import Pagination from '../ui/Pagination';
 import { diagnoseD0Eligibility, getBatchTargetOptions, type SettlementType } from '../../data/d0SettlementRules';
@@ -152,11 +152,17 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
     // 国通开通 D0 需逐户人脸识别，禁止批量提交
     if (isGuotongD0) return;
     setSubmitting(true);
+    const now = formatNow();
     const updated: Merchant[] = [];
-    for (const m of eligible) {
-      // 登记「审核中」的变更申请；结算周期待三方审核通过后才生效，此处不修改列表数据
+    /**
+     * 每个商户独立生成一条申请 + 一条变更记录（不合并展示）：
+     * - 满足条件的「直接变更」商户：申请直接发送通道，同时在「商户资料变更记录表」生成一条「待三方审核中」记录；
+     * - 强制申请商户：申请进入「商户资料变更审核表」等待平台审核，审核通过后再写入变更记录表。
+     */
+    const writeApplication = (m: Merchant, extra?: { applyKind: 'force'; platformBlocks: string[]; applyReason: string }) => {
+      const appId = 'SA-' + Date.now() + '-' + m.id;
       appendSettlementApplication({
-        id: 'SA-' + Date.now() + '-' + m.id,
+        id: appId,
         merchantId: m.id,
         merchantName: m.merchantName,
         operatingName: (m as Merchant & { operatingName?: string }).operatingName,
@@ -169,28 +175,39 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
         fromType: (m.settlementType as string) || 'T1',
         toType: target,
         status: '审核中',
-        applyTime: formatNow(),
+        applyTime: now,
+        ...(extra || {}),
+      });
+      return appId;
+    };
+    // 直接变更：每户各写一条「商户资料变更记录」，状态「待三方审核中」
+    for (const m of eligible) {
+      const appId = writeApplication(m);
+      appendStatusUpdateRecord({
+        id: 'SR-' + Date.now() + '-' + m.id,
+        appId,
+        merchantId: m.id,
+        merchantName: m.merchantName,
+        operatingName: (m as Merchant & { operatingName?: string }).operatingName,
+        merchantNature: (m as Merchant & { merchantNature?: string }).merchantNature,
+        thirdPartyMerchantId: (m as Merchant & { thirdPartyMerchantId?: string }).thirdPartyMerchantId,
+        aggregatedMerchantId: m.id,
+        channel: m.channel,
+        source: '管理后台',
+        operationType: '变更结算周期',
+        optType: '变更结算周期',
+        operator: '系统管理员',
+        operationTime: now,
+        recordTime: now,
+        auditStatus: '待三方审核中',
+        changes: [{ field: '结算周期', oldValue: (m.settlementType as string) || 'T1', newValue: target }],
       });
       updated.push(m);
     }
-    // 强制申请（不满足 90/30 条件但已填写申请原因）：走平台审核后再转通道
+    // 强制申请：每户各写一条「平台审核」申请，进入商户资料变更审核表，不直接写变更记录表
     for (const row of forceApplyReady) {
       const m = row.merchant;
-      appendSettlementApplication({
-        id: 'SA-' + Date.now() + '-' + m.id,
-        merchantId: m.id,
-        merchantName: m.merchantName,
-        operatingName: (m as Merchant & { operatingName?: string }).operatingName,
-        channel: m.channel,
-        aggregatedMerchantId: m.id,
-        merchantNature: (m as Merchant & { merchantNature?: string }).merchantNature,
-        thirdPartyMerchantId: (m as Merchant & { thirdPartyMerchantId?: string }).thirdPartyMerchantId,
-        submitter: '系统管理员',
-        source: '管理后台',
-        fromType: (m.settlementType as string) || 'T1',
-        toType: target,
-        status: '审核中',
-        applyTime: formatNow(),
+      writeApplication(m, {
         applyKind: 'force',
         platformBlocks: row.platformBlocks,
         applyReason: forceApply[m.id].trim(),
@@ -198,6 +215,8 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
       updated.push(m);
     }
     setSubmitting(false);
+    // 广播事件，通知（KeepAlive 缓存的）商户资料变更审核 / 变更记录页同步最新数据
+    window.dispatchEvent(new CustomEvent('settlement-application-changed'));
     onSubmitted?.(updated);
     onClose();
   };

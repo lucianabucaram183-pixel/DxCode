@@ -465,37 +465,7 @@ function StatusTag({ value }: { value: string }) {
   );
 }
 
-/** 清除原因标签：支持多个标签（以「、」分隔）分别着色展示 */
-function ClearReasonTag({ type }: { type: string }) {
-  const map: Record<string, string> = {
-    '商户觉得贵': 'border-amber-200 bg-amber-50 text-amber-700',
-    '商户无法参加银行活动': 'border-blue-200 bg-blue-50 text-blue-700',
-    '其他': 'border-slate-200 bg-slate-50 text-slate-700',
-    '商户不接受收取服务费': 'border-rose-200 bg-rose-50 text-rose-700',
-    '商户合同到期': 'border-emerald-200 bg-emerald-50 text-emerald-700',
-    '商户认为费率不合理': 'border-indigo-200 bg-indigo-50 text-indigo-700',
-    '综合费率太高': 'border-orange-200 bg-orange-50 text-orange-700',
-    '批量清除': 'border-purple-200 bg-purple-50 text-purple-700',
-  };
-  if (!type || type === '—') return <span className="text-slate-400">—</span>;
-  const tags = type.split(/[、,，]/).map((t) => t.trim()).filter(Boolean);
-  return (
-    <span className="inline-flex shrink-0 flex-wrap items-center gap-1">
-      {tags.map((t, i) => (
-        <span
-          key={`${t}-${i}`}
-          className={`inline-flex items-center rounded-lg border px-2 py-0.5 text-xs font-semibold ${
-            map[t] || map['其他']
-          }`}
-        >
-          {t}
-        </span>
-      ))}
-    </span>
-  );
-}
-
-/** 审核结果标签（列表用，与清除原因标签样式区分） */
+/** 审核结果标签（列表用） */
 function AuditStatusTag({ value }: { value: string }) {
   const map: Record<string, string> = {
     '审核通过': 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -568,97 +538,75 @@ function AuditModal({
           </button>
         </div>
 
-        <div className="max-h-[68vh] space-y-6 overflow-y-auto px-8 py-6">
-          {/* 商户基础信息 */}
-          <section className="rounded-2xl border border-slate-100 bg-slate-50/50 p-5">
-            <div className="mb-4 flex items-center gap-2">
-              <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary-50 text-primary-600">
-                <Building2 size={14} />
-              </div>
-              <h4 className="text-sm font-semibold text-primary-700">商户基础信息</h4>
-            </div>
-            <div className="grid grid-cols-2 gap-x-8 gap-y-4">
+        <div className="max-h-[68vh] overflow-y-auto px-8 py-6">
+          {/* 按行分组展示：商户名称独占一行 → 商户号/入网状态一行 → 通道/业务员/架构一行 → 清除原因独占一行 */}
+          <div className="grid grid-cols-3 gap-x-8 gap-y-4">
+            <div className="col-span-3">
               <ReadOnlyField label="商户名称" value={record.merchantName} />
-              <ReadOnlyField label="聚合商户号" value={record.aggregatedMerchantId} mono />
-              <ReadOnlyField label="商户入网审核状态" value={<StatusTag value={record.merchantAuditStatus} />} />
-              <ReadOnlyField label="所属通道" value={<span className="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">{record.channel}</span>} />
-              <ReadOnlyField
-                label="三方商户号"
-                value={record.auditStatus === '审核通过' ? record.thirdPartyMerchantId : '—'}
-                mono
-              />
-              <ReadOnlyField label="所属业务员" value={record.salesmanName} />
-              <div className="col-span-2">
-                <ReadOnlyField label="组织架构信息" value={record.orgStructure} />
+            </div>
+            <ReadOnlyField label="聚合商户号" value={record.aggregatedMerchantId} mono />
+            <ReadOnlyField label="商户入网审核状态" value={record.merchantAuditStatus} />
+            <ReadOnlyField
+              label="三方商户号"
+              value={record.auditStatus === '审核通过' ? record.thirdPartyMerchantId : '—'}
+              mono
+            />
+            <ReadOnlyField label="所属通道" value={record.channel} />
+            <ReadOnlyField label="所属业务员" value={record.salesmanName} />
+            <ReadOnlyField label="组织架构信息" value={record.orgStructure} />
+            <div className="col-span-3">
+              <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <div className="text-xs font-medium text-slate-500 mb-1.5">申请清除原因</div>
+                <div className="text-sm text-slate-800 leading-relaxed">{record.clearReason}</div>
               </div>
             </div>
-          </section>
+            {readOnly && record.auditStatus === '审核驳回' && (
+              <div className="col-span-3">
+                <ReadOnlyField label="驳回原因" value={record.rejectReason || '—'} />
+              </div>
+            )}
+          </div>
 
-          {/* 清除申请信息 */}
-          <section className="rounded-2xl border border-slate-100 bg-slate-50/50 p-5">
-            <div className="mb-4 flex items-center gap-2">
-              <div className="flex h-6 w-6 items-center justify-center rounded-full bg-rose-50 text-rose-600">
-                <Trash2 size={14} />
-              </div>
-              <h4 className="text-sm font-semibold text-rose-700">清除申请信息</h4>
-            </div>
-            <div className="grid grid-cols-2 gap-x-8 gap-y-4">
-              <ReadOnlyField label="设备绑定情况" value={record.deviceBinding} />
-              <ReadOnlyField label="服务费退款情况" value={`${record.serviceFeeRefund}，${record.serviceFeeRefundTime}`} />
-              <ReadOnlyField label="录入源" value={record.source} />
-            </div>
-            <div className="mt-4 rounded-xl border border-slate-100 bg-white p-4">
-              <div className="text-xs font-medium text-slate-500 mb-2">申请清除原因</div>
-              <div className="flex items-start gap-2 text-sm text-slate-800 leading-relaxed">
-                <ClearReasonTag type={record.clearType} />
-                <span>{record.clearReason}</span>
-              </div>
-            </div>
-          </section>
-
+          {/* 审核结果：无标题，大号标签置于右下角 */}
           {readOnly && (
-            <section className="rounded-2xl border border-slate-100 bg-slate-50/50 p-5">
-              <div className="mb-4 flex items-center gap-2">
-                <div className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
-                  <CheckCircle2 size={14} />
-                </div>
-                <h4 className="text-sm font-semibold text-emerald-700">审核状态</h4>
-              </div>
-              <div className="grid grid-cols-2 gap-x-8 gap-y-4">
-                <ReadOnlyField label="审核结果" value={<AuditStatusTag value={record.auditStatus} />} />
-                {record.auditStatus === '审核驳回' && (
-                  <ReadOnlyField label="驳回原因" value={record.rejectReason || '—'} />
-                )}
-              </div>
-            </section>
+            <div className="mt-4 flex items-center justify-end">
+              {(() => {
+                const map: Record<string, string> = {
+                  '审核通过': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                  '待审核': 'bg-amber-50 text-amber-700 border-amber-200',
+                  '审核驳回': 'bg-rose-50 text-rose-700 border-rose-200',
+                };
+                return (
+                  <span
+                    className={`inline-flex items-center rounded-full border px-5 py-1.5 text-base font-bold ${
+                      map[record.auditStatus] || 'bg-slate-100 text-slate-600 border-slate-200'
+                    }`}
+                  >
+                    {record.auditStatus}
+                  </span>
+                );
+              })()}
+            </div>
           )}
 
           {!readOnly && (
-            <section className="rounded-2xl border border-slate-100 bg-slate-50/50 p-5">
-              <div className="mb-4 flex items-center gap-2">
-                <div className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-50 text-amber-600">
-                  <MessageSquare size={14} />
-                </div>
-                <h4 className="text-sm font-semibold text-amber-700">审核意见</h4>
-              </div>
-              <div className="space-y-1.5">
-                <label className="flex items-center gap-1 text-xs font-medium text-slate-700">
-                  <span className="text-rose-500">*</span>
-                  审核驳回原因
-                </label>
-                <textarea
-                  value={rejectReason}
-                  onChange={(e) => {
-                    setRejectReason(e.target.value);
-                    if (error) setError('');
-                  }}
-                  rows={3}
-                  placeholder="请填写驳回原因（至少 5 个字）"
-                  className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition-all hover:border-slate-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 placeholder:text-slate-400"
-                />
-                {error && <p className="text-xs font-medium text-rose-600">{error}</p>}
-              </div>
-            </section>
+            <div className="mt-5 space-y-1.5">
+              <label className="flex items-center gap-1 text-xs font-medium text-slate-700">
+                <span className="text-rose-500">*</span>
+                审核驳回原因
+              </label>
+              <textarea
+                value={rejectReason}
+                onChange={(e) => {
+                  setRejectReason(e.target.value);
+                  if (error) setError('');
+                }}
+                rows={3}
+                placeholder="请填写驳回原因（至少 5 个字）"
+                className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition-all hover:border-slate-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 placeholder:text-slate-400"
+              />
+              {error && <p className="text-xs font-medium text-rose-600">{error}</p>}
+            </div>
           )}
         </div>
 
@@ -712,94 +660,6 @@ function ReadOnlyField({
     <div className={`space-y-1.5 min-w-0 ${className}`}>
       <div className="text-xs font-medium text-slate-500">{label}</div>
       <div className={valueCls}>{value}</div>
-    </div>
-  );
-}
-
-/** 批量审核通过二次确认 */
-function BatchPassConfirmModal({
-  count,
-  onCancel,
-  onConfirm,
-}: {
-  count: number;
-  onCancel: () => void;
-  onConfirm: () => void;
-}) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onCancel}>
-      <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <h3 className="mb-2 text-base font-semibold text-slate-800">确认批量审核通过</h3>
-        <p className="mb-6 text-sm text-slate-600">已选择 {count} 条待审核记录，确认全部审核通过吗？</p>
-        <div className="flex justify-end gap-3">
-          <button
-            onClick={onCancel}
-            className="rounded-xl bg-slate-100 px-4 py-2 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-200 cursor-pointer"
-          >
-            取消
-          </button>
-          <button
-            onClick={onConfirm}
-            className="rounded-xl bg-primary-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-primary-700 cursor-pointer"
-          >
-            确认
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** 批量审核驳回原因填写 */
-function BatchRejectReasonModal({
-  count,
-  onCancel,
-  onConfirm,
-}: {
-  count: number;
-  onCancel: () => void;
-  onConfirm: (reason: string) => void;
-}) {
-  const [reason, setReason] = useState('');
-  const [error, setError] = useState('');
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onCancel}>
-      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <h3 className="mb-2 text-base font-semibold text-slate-800">批量审核驳回</h3>
-        <p className="mb-4 text-sm text-slate-600">已选择 {count} 条待审核记录，请填写驳回原因。</p>
-        <textarea
-          value={reason}
-          onChange={(e) => {
-            setReason(e.target.value);
-            if (error) setError('');
-          }}
-          rows={4}
-          placeholder="请填写驳回原因（至少 5 个字）"
-          className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition-all hover:border-slate-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 placeholder:text-slate-400"
-        />
-        {error && <p className="mt-1 text-xs font-medium text-rose-600">{error}</p>}
-        <div className="mt-5 flex justify-end gap-3">
-          <button
-            onClick={onCancel}
-            className="rounded-xl bg-slate-100 px-4 py-2 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-200 cursor-pointer"
-          >
-            取消
-          </button>
-          <button
-            onClick={() => {
-              const trimmed = reason.trim();
-              if (trimmed.length < 5) {
-                setError('驳回原因至少 5 个字');
-                return;
-              }
-              onConfirm(trimmed);
-            }}
-            className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-rose-700 cursor-pointer"
-          >
-            确认
-          </button>
-        </div>
-      </div>
     </div>
   );
 }
@@ -951,7 +811,6 @@ function BatchAuditModal({
                       <div className="m-4 rounded-xl border border-slate-100 bg-white p-4">
                         <div className="text-xs font-medium text-slate-500 mb-2">申请清除原因</div>
                         <div className="flex items-start gap-2 text-sm text-slate-800 leading-relaxed">
-                          <ClearReasonTag type={sub.clearType} />
                           <span>{sub.clearReason}</span>
                         </div>
                       </div>
@@ -991,7 +850,7 @@ function BatchAuditModal({
                     <ReadOnlyField label="组织架构信息" value={activeItem.orgStructure} />
                     <ReadOnlyField label="录入源" value={activeItem.source} />
                     <div className="col-span-2">
-                      <ReadOnlyField label="申请清除原因" value={`${activeItem.clearType}　${activeItem.clearReason}`} />
+                      <ReadOnlyField label="申请清除原因" value={activeItem.clearReason} />
                     </div>
                   </div>
                 </section>
@@ -1111,12 +970,9 @@ export default function MerchantClearRecords() {
   const [operatorAccount, setOperatorAccount] = useState('');
   const [source, setSource] = useState('全部');
   const [batchFilter, setBatchFilter] = useState('仅非批量申请');
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [batchAuditItems, setBatchAuditItems] = useState<ClearRecord[] | null>(null);
   const [batchMode, setBatchMode] = useState<'pass' | 'reject' | null>(null);
   const [batchReadOnly, setBatchReadOnly] = useState(false);
-  const [batchPassConfirmOpen, setBatchPassConfirmOpen] = useState(false);
-  const [batchRejectOpen, setBatchRejectOpen] = useState(false);
 
   const [filteredData, setFilteredData] = useState<ClearRecord[]>(records);
   const [currentPage, setCurrentPage] = useState(1);
@@ -1137,7 +993,6 @@ export default function MerchantClearRecords() {
     if (source !== '全部') result = result.filter((r) => r.source === source);
     setFilteredData(result);
     setCurrentPage(1);
-    setSelectedIds([]);
   };
 
   const handleReset = () => {
@@ -1153,7 +1008,6 @@ export default function MerchantClearRecords() {
     setBatchFilter('仅非批量申请');
     setFilteredData(records.filter((r) => !r.isBatch));
     setCurrentPage(1);
-    setSelectedIds([]);
   };
 
   const handleExport = () => {
@@ -1190,86 +1044,6 @@ export default function MerchantClearRecords() {
       ),
     );
     setAuditTarget(null);
-  };
-
-  // 批量多选相关
-  const selectableIds = useMemo(
-    () => filteredData.filter((r) => r.auditStatus === '待审核' && !r.isBatch).map((r) => r.id),
-    [filteredData],
-  );
-  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
-  const allSelected = selectableIds.length > 0 && selectableIds.every((id) => selectedSet.has(id));
-  const someSelected = selectableIds.some((id) => selectedSet.has(id));
-
-  const toggleSelectAll = () => {
-    if (allSelected) {
-      setSelectedIds((prev) => prev.filter((id) => !selectableIds.includes(id)));
-    } else {
-      setSelectedIds((prev) => Array.from(new Set([...prev, ...selectableIds])));
-    }
-  };
-  const toggleSelect = (id: string) => {
-    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  };
-  const openBatchAudit = (mode: 'pass' | 'reject') => {
-    if (selectedIds.length === 0) return;
-    if (mode === 'pass') {
-      setBatchPassConfirmOpen(true);
-    } else {
-      setBatchRejectOpen(true);
-    }
-  };
-
-  function nowStr() {
-    const d = new Date();
-    const pad = (n: number) => n.toString().padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-  }
-
-  const handleBatchPass = () => {
-    const now = nowStr();
-    setAuditOverrides((prev) => {
-      const next = { ...prev };
-      selectedIds.forEach((sid) => {
-        next[sid] = { ...next[sid], auditStatus: '审核通过', auditPerson: '当前审核员', auditTime: now };
-      });
-      return next;
-    });
-    setFilteredData((prev) =>
-      prev.map((r) =>
-        selectedIds.includes(r.id) ? { ...r, auditStatus: '审核通过', auditPerson: '当前审核员', auditTime: now } : r,
-      ),
-    );
-    setSelectedIds([]);
-    setBatchPassConfirmOpen(false);
-    alert('清除成功');
-  };
-
-  const handleBatchReject = (reason: string) => {
-    const now = nowStr();
-    setAuditOverrides((prev) => {
-      const next = { ...prev };
-      selectedIds.forEach((sid) => {
-        next[sid] = {
-          ...next[sid],
-          auditStatus: '审核驳回',
-          rejectReason: reason,
-          auditPerson: '当前审核员',
-          auditTime: now,
-        };
-      });
-      return next;
-    });
-    setFilteredData((prev) =>
-      prev.map((r) =>
-        selectedIds.includes(r.id)
-          ? { ...r, auditStatus: '审核驳回', rejectReason: reason, auditPerson: '当前审核员', auditTime: now }
-          : r,
-      ),
-    );
-    setSelectedIds([]);
-    setBatchRejectOpen(false);
-    alert('审核驳回成功');
   };
 
   const openSingleBatchAudit = (record: ClearRecord, readOnly = false) => {
@@ -1366,47 +1140,10 @@ export default function MerchantClearRecords() {
       {/* 列表区 */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="p-4">
-          {selectedIds.length > 0 && (
-            <div className="mb-4 flex items-center justify-between rounded-xl border border-primary-200 bg-primary-50 px-4 py-3">
-              <span className="text-sm font-medium text-primary-700">已选 {selectedIds.length} 条待审核记录</span>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => openBatchAudit('pass')}
-                  className="rounded-xl bg-primary-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all hover:bg-primary-700 active:scale-[0.98] cursor-pointer"
-                >
-                  批量审核通过
-                </button>
-                <button
-                  onClick={() => openBatchAudit('reject')}
-                  className="rounded-xl bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 active:scale-[0.98] cursor-pointer"
-                >
-                  批量审核驳回
-                </button>
-                <button
-                  onClick={() => setSelectedIds([])}
-                  className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 cursor-pointer"
-                >
-                  清空选择
-                </button>
-              </div>
-            </div>
-          )}
           <div className="overflow-auto">
             <table className="w-full text-xs">
             <thead className="bg-slate-50/80 text-slate-500">
               <tr>
-                <th className="w-10 px-3 py-3 text-center border-b border-slate-200">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 cursor-pointer accent-primary-600"
-                    checked={allSelected}
-                    ref={(el) => {
-                      if (el) el.indeterminate = someSelected && !allSelected;
-                    }}
-                    onChange={toggleSelectAll}
-                    aria-label="全选"
-                  />
-                </th>
                 {columns.map((c) => (
                   <th
                     key={c.key}
@@ -1433,20 +1170,8 @@ export default function MerchantClearRecords() {
                 pagedData.map((r) => (
                   <tr
                     key={r.id}
-                    className={`border-b border-slate-100 last:border-0 transition-colors group ${
-                      selectedSet.has(r.id) ? 'bg-primary-50' : 'hover:bg-primary-50'
-                    }`}
+                    className="border-b border-slate-100 last:border-0 transition-colors group hover:bg-primary-50"
                   >
-                    <td className="w-10 px-3 py-3 text-center">
-                      <input
-                        type="checkbox"
-                        className="h-4 w-4 cursor-pointer accent-primary-600 disabled:cursor-not-allowed disabled:opacity-40"
-                        checked={selectedSet.has(r.id)}
-                        disabled={r.auditStatus !== '待审核' || !!r.isBatch}
-                        onChange={() => toggleSelect(r.id)}
-                        aria-label="选择"
-                      />
-                    </td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap tabular-nums">
                       {r.isBatch ? '—' : r.merchantId}
                     </td>
@@ -1477,10 +1202,7 @@ export default function MerchantClearRecords() {
                         {r.isBatch ? (
                           '—'
                         ) : (
-                          <>
-                            <ClearReasonTag type={r.clearType} />
-                            <span className="truncate">{r.clearReason}</span>
-                          </>
+                          <span className="truncate">{r.clearReason}</span>
                         )}
                       </div>
                     </td>
@@ -1538,20 +1260,6 @@ export default function MerchantClearRecords() {
         onAudit={handleAudit}
         readOnly
       />
-      {batchPassConfirmOpen && (
-        <BatchPassConfirmModal
-          count={selectedIds.length}
-          onCancel={() => setBatchPassConfirmOpen(false)}
-          onConfirm={handleBatchPass}
-        />
-      )}
-      {batchRejectOpen && (
-        <BatchRejectReasonModal
-          count={selectedIds.length}
-          onCancel={() => setBatchRejectOpen(false)}
-          onConfirm={handleBatchReject}
-        />
-      )}
       {batchAuditItems && (
         <BatchAuditModal
           items={batchAuditItems}
@@ -1560,7 +1268,6 @@ export default function MerchantClearRecords() {
             setBatchAuditItems(null);
             setBatchMode(null);
             setBatchReadOnly(false);
-            setSelectedIds([]);
           }}
           onAudit={handleAudit}
           readOnly={batchReadOnly}
