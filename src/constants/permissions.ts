@@ -389,7 +389,7 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
   },
   {
     path: '/merchant/clear-records',
-    name: '清除商户记录',
+    name: '清除商户表',
     module: '商户管理',
     buttons: [
       { key: 'btn:merchant:clear:export', name: '导出清除记录' },

@@ -1023,8 +1023,8 @@ export default function MerchantClearRecords() {
     ]);
     const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, '清除商户记录');
-    XLSX.writeFile(wb, `清除商户记录_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    XLSX.utils.book_append_sheet(wb, ws, '清除商户表');
+    XLSX.writeFile(wb, `清除商户表_${new Date().toISOString().slice(0, 10)}.xlsx`);
   };
 
   const pagedData = useMemo(
@@ -1074,7 +1074,7 @@ export default function MerchantClearRecords() {
     <div className="space-y-4">
       {/* 标题 + 导出 */}
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-slate-800">清除商户记录</h2>
+        <h2 className="text-lg font-semibold text-slate-800">清除商户表</h2>
         <button
           onClick={handleExport}
           className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-primary-500 hover:bg-primary-600 active:scale-[0.98] transition-all flex items-center shadow-xs cursor-pointer"

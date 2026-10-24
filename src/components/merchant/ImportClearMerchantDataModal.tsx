@@ -836,7 +836,7 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants,
                 共 <span className="font-bold text-slate-900 dark:text-zinc-50">{clearReadyCount}</span> 家商户的清除申请，提交后：
               </p>
               <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-relaxed text-slate-500 dark:text-zinc-400">
-                <li>将在「清除商户记录」表生成对应申请，等待审核</li>
+                <li>将在「清除商户表」生成对应申请，等待审核</li>
                 <li>名下已绑定的机具将自动解绑</li>
                 <li>申请提交后不可撤回</li>
               </ul>

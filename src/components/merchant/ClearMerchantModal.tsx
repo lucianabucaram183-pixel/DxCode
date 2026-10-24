@@ -62,7 +62,7 @@ export default function ClearMerchantModal({ open, merchant, onClose, onSubmit }
       });
       if (unbindRecords.length) addBindRecords(unbindRecords);
 
-      // 清除申请写入「清除商户记录」页（纯内存，刷新回归初始）
+      // 清除申请写入「清除商户表」页（纯内存，刷新回归初始）
       const now = nowText();
       const record: ClearRecord = {
         id: nextClearRecordId(),

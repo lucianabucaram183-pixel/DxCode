@@ -96,7 +96,7 @@ export const menuItems: MenuItem[] = [
       { path: '/merchant/list', name: '商户列表', icon: FileText },
       { path: '/merchant/xingye-anomaly', name: '兴业异常商户表', icon: ShieldAlert },
       { path: '/merchant/operation-log', name: '商户资料变更记录', icon: ClipboardList },
-      { path: '/merchant/clear-records', name: '清除商户记录', icon: UserMinus },
+      { path: '/merchant/clear-records', name: '清除商户表', icon: UserMinus },
     ]
   },
   { 

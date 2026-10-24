@@ -20,7 +20,7 @@ const routeNames: Record<string, string> = {
   '/merchant/operation-log': '商户资料变更记录',
   '/merchant/initial-review': '商户初审',
   '/merchant/review-records': '审核记录',
-  '/merchant/clear-records': '清除商户记录',
+  '/merchant/clear-records': '清除商户表',
   '/merchant/info-change-review': '商户资料变更审核',
   '/report': '报表统计',
   '/channel': '通道管理',
