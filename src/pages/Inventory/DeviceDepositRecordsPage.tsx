@@ -1558,6 +1558,10 @@ export default function DeviceDepositRecordsPage() {
                     <span className="text-slate-500 dark:text-zinc-400">退款时间</span>
                     <span className="font-mono text-slate-800 dark:text-zinc-200">{detailItem.refundTime || '—'}</span>
                   </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500 dark:text-zinc-400">退款订单号</span>
+                    <span className="font-mono text-slate-800 dark:text-zinc-200">{detailItem.refundOrderNo || '—'}</span>
+                  </div>
                   <div className="flex items-center justify-between sm:col-span-2">
                     <span className="text-slate-500 dark:text-zinc-400">设备解绑状态</span>
                     <span className={`font-semibold px-2 py-0.5 rounded-md text-[11px] ${

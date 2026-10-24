@@ -9,6 +9,7 @@ import {
   AuditStatusOption,
   RefundMethodOption,
   RefundTypeOption,
+  RefundSourceOption,
 } from '../../types/deviceDeposit';
 import Pagination from '../../components/ui/Pagination';
 import MultiSelect from '../../components/ui/MultiSelect';
@@ -72,6 +73,11 @@ const REFUND_TYPE_OPTIONS: { value: RefundTypeOption; label: string }[] = [
   { value: '团队垫付', label: '团队垫付' },
 ];
 
+const REFUND_SOURCE_OPTIONS: { value: RefundSourceOption; label: RefundSourceOption }[] = [
+  { value: '多鑫创联管理平台', label: '多鑫创联管理平台' },
+  { value: '多鑫创联app/小程序', label: '多鑫创联app/小程序' },
+];
+
 const REFUND_METHOD_OPTIONS: { value: RefundMethodOption; label: string }[] = [
   { value: '线上原路退款', label: '线上原路退款' },
   { value: '线下对私转账', label: '线下对私转账' },
@@ -104,10 +110,12 @@ export default function ServiceRefundAudit() {
   const [selectedRefundTypes, setSelectedRefundTypes] = useState<string[]>([]);
   const [selectedRefundMethods, setSelectedRefundMethods] = useState<string[]>([]);
   const [selectedAuditStatuses, setSelectedAuditStatuses] = useState<string[]>(['待审核']);
+  const [selectedRefundSources, setSelectedRefundSources] = useState<string[]>([]);
   const [selectedTeams, setSelectedTeams] = useState<string[]>([]);
   const [branchOfficeFilter, setBranchOfficeFilter] = useState('');
   const [opsCenterFilter, setOpsCenterFilter] = useState('');
   const [applyDateRange, setApplyDateRange] = useState<[string, string]>(['', '']);
+  const [updateDateRange, setUpdateDateRange] = useState<[string, string]>(['', '']);
   const [auditDateRange, setAuditDateRange] = useState<[string, string]>(['', '']);
 
   // ─── 分页 ──────────────────────────────────────────────────────────────────
@@ -201,6 +209,9 @@ export default function ServiceRefundAudit() {
       if (selectedAuditStatuses.length > 0 && !selectedAuditStatuses.includes(r.auditStatus)) {
         return false;
       }
+      if (selectedRefundSources.length > 0 && !selectedRefundSources.includes(r.refundSource || '—')) {
+        return false;
+      }
       if (selectedTeams.length > 0 && !selectedTeams.includes(r.teamName)) {
         return false;
       }
@@ -208,6 +219,12 @@ export default function ServiceRefundAudit() {
         return false;
       }
       if (applyDateRange[1] && r.refundApplyTime && r.refundApplyTime > `${applyDateRange[1]} 23:59:59`) {
+        return false;
+      }
+      if (updateDateRange[0] && r.refundUpdateTime && r.refundUpdateTime < updateDateRange[0]) {
+        return false;
+      }
+      if (updateDateRange[1] && r.refundUpdateTime && r.refundUpdateTime > `${updateDateRange[1]} 23:59:59`) {
         return false;
       }
       if (auditDateRange[0] && r.auditTime && r.auditTime < auditDateRange[0]) {
@@ -232,8 +249,10 @@ export default function ServiceRefundAudit() {
     selectedRefundTypes,
     selectedRefundMethods,
     selectedAuditStatuses,
+    selectedRefundSources,
     selectedTeams,
     applyDateRange,
+    updateDateRange,
     auditDateRange,
   ]);
 
@@ -289,8 +308,10 @@ export default function ServiceRefundAudit() {
     setSelectedRefundTypes([]);
     setSelectedRefundMethods([]);
     setSelectedAuditStatuses(['待审核']);
+    setSelectedRefundSources([]);
     setSelectedTeams([]);
     setApplyDateRange(['', '']);
+    setUpdateDateRange(['', '']);
     setAuditDateRange(['', '']);
     setCurrentPage(1);
   };
@@ -408,10 +429,13 @@ export default function ServiceRefundAudit() {
         退款类型: displayType,
         退款方式: displayMethod,
         申请退款金额: (r.refundType === '团队垫付' && r.advanceAmount ? r.advanceAmount : r.payAmount).toFixed(2),
+        退款订单号: r.refundOrderNo || '—',
         垫付团队: r.advanceTeamName || '—',
         退款原因: r.refundReason || '—',
         申请人: r.refundApplicant || '—',
+        录入源: r.refundSource || '—',
         申请时间: r.refundApplyTime || '—',
+        更新时间: r.refundUpdateTime || r.refundApplyTime || '—',
         审核状态: r.auditStatus,
         审核人: r.auditor || '—',
         审核时间: r.auditTime || '—',
@@ -707,7 +731,19 @@ export default function ServiceRefundAudit() {
             </div>
           </div>
 
-          {/* 11. 申请人 */}
+          {/* 11. 录入源 */}
+          <div>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">录入源</label>
+            <MultiSelect
+              options={REFUND_SOURCE_OPTIONS}
+              value={selectedRefundSources}
+              onChange={setSelectedRefundSources}
+              placeholder="全部录入源"
+              searchable={false}
+            />
+          </div>
+
+          {/* 12. 申请人 */}
           <div>
             <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">退款申请人</label>
             <div className="relative">
@@ -733,7 +769,18 @@ export default function ServiceRefundAudit() {
             />
           </div>
 
-          {/* 13. 审核时间范围 */}
+          {/* 13. 更新时间范围（首次申请=申请时间；驳回后再次提交=最新提交时间） */}
+          <div>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">更新时间</label>
+            <DateRangePicker
+              startDate={updateDateRange[0]}
+              endDate={updateDateRange[1]}
+              onChange={(start, end) => setUpdateDateRange([start, end])}
+              placeholder="选择更新时间范围"
+            />
+          </div>
+
+          {/* 14. 审核时间范围 */}
           <div>
             <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">审核时间</label>
             <DateRangePicker
@@ -876,6 +923,7 @@ export default function ServiceRefundAudit() {
                 <th className="p-3 w-32">所属团队</th>
                 <th className="p-3 w-28">所属鑫战友</th>
                 <th className="p-3 w-48 truncate max-w-xs">退款原因</th>
+                <th className="p-3 text-center w-24">录入源</th>
                 <th className="p-3 w-24">申请人</th>
                 <th className="p-3 w-36 font-mono">申请时间</th>
                 <th className="p-3 text-center w-24">审核状态</th>
@@ -1016,7 +1064,12 @@ export default function ServiceRefundAudit() {
                         {r.refundReason || '—'}
                       </td>
 
-                      {/* 17. 申请人 */}
+                      {/* 17. 录入源 */}
+                      <td className="p-3 text-center text-slate-600 dark:text-zinc-300">
+                        {r.refundSource || '—'}
+                      </td>
+
+                      {/* 18. 申请人 */}
                       <td className="p-3 text-slate-700 dark:text-zinc-300">
                         {r.refundApplicant || '—'}
                       </td>
@@ -1090,7 +1143,7 @@ export default function ServiceRefundAudit() {
                 })
               ) : (
                 <tr>
-                  <td colSpan={23} className="py-12 text-center text-slate-400 dark:text-zinc-500">
+                  <td colSpan={24} className="py-12 text-center text-slate-400 dark:text-zinc-500">
                     <div className="flex flex-col items-center gap-2">
                       <Receipt size={28} className="text-slate-300 dark:text-zinc-700" />
                       <p>暂无符合条件的押金退款审核单据</p>
@@ -1228,6 +1281,10 @@ export default function ServiceRefundAudit() {
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
+                    <span className="text-slate-500 dark:text-zinc-400">退款订单号</span>
+                    <span className="font-mono text-slate-800 dark:text-zinc-200">{detailItem.refundOrderNo || '—'}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
                     <span className="text-slate-500 dark:text-zinc-400">退款方式</span>
                     <span className="font-semibold text-slate-800 dark:text-zinc-200">
                       {detailItem.refundMethod === '线上退款' ? '线上原路退款' : detailItem.refundMethod === '线下退款' ? '线下对私转账' : detailItem.refundMethod || '—'}
@@ -1242,6 +1299,10 @@ export default function ServiceRefundAudit() {
                   <div className="flex items-center justify-between">
                     <span className="text-slate-500 dark:text-zinc-400">申请人 / 时间</span>
                     <span className="text-slate-800 dark:text-zinc-200">{detailItem.refundApplicant} · {detailItem.refundApplyTime}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500 dark:text-zinc-400">更新时间</span>
+                    <span className="font-mono text-slate-800 dark:text-zinc-200">{detailItem.refundUpdateTime || detailItem.refundApplyTime || '—'}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-slate-500 dark:text-zinc-400">审核状态</span>

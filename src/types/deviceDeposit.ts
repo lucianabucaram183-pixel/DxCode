@@ -6,6 +6,8 @@ export type AuditStatusOption = '待审核' | '审核通过' | '审核驳回';
 export type RefundStatusOption = '未退款' | '退款失败' | '已退款';
 export type RefundMethodOption = '线上原路退款' | '线下对私转账' | '线上退款' | '线下退款';
 export type RefundTypeOption = '平台退款' | '团队垫付' | '常规退款';
+/** 退款录入源：本次退款申请从哪个端发起 */
+export type RefundSourceOption = '多鑫创联管理平台' | '多鑫创联app/小程序';
 
 export interface DeviceDepositRecordItem {
   id: string; // 内部唯一标识 (如: DDR-20260801-001)
@@ -56,6 +58,12 @@ export interface DeviceDepositRecordItem {
   advanceAmount?: number; // 垫付金额
   advanceVoucher?: string; // 垫付凭证图片URL/名称
   advanceReason?: string; // 垫付原因
+
+  // ─── 新增：退款订单号 / 录入源 / 更新时间 ───
+  refundOrderNo?: string; // 退款订单号
+  refundSource?: RefundSourceOption; // 录入源：管理后台 / 哆鑫宝App / 多鑫创联App / 系统
+  /** 更新时间：首次申请时=申请时间；审核驳回后再次提交时=最新提交时间 */
+  refundUpdateTime?: string;
 }
 
 export interface DepositStatisticsGroup {
