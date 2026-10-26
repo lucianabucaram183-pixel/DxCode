@@ -22,6 +22,7 @@ const routeNames: Record<string, string> = {
   '/merchant/review-records': '审核记录',
   '/merchant/clear-records': '清除商户表',
   '/merchant/info-change-review': '商户资料变更审核',
+  '/audit/batch-review-records': '批量审核表',
   '/report': '报表统计',
   '/channel': '通道管理',
   '/qr-code/provider-auth': '服务商认证二维码',

@@ -97,7 +97,7 @@ function exportRowsCsv(rows: XingyeRow[]) {
   if (rows.length === 0) return;
   // 导出字段与列表展示完全一致
   const header = [
-    '商户ID', '创建时间', '商户名称', '经营名称', '联系人', '联系电话',
+    '序号', '创建时间', '商户名称', '经营名称', '联系人', '联系电话',
     '聚合商户号', '业务员信息', '所属团队', '三方商户号', '校验时间', '校验结果',
   ];
   const lines = rows.map((m) => {
@@ -267,25 +267,25 @@ function MerchantXingyeAnomalyPageContent() {
           <Field label="创建时间"><DateRangePicker startDate={f.createStart} endDate={f.createEnd} onChange={(s, e) => { set('createStart', s); set('createEnd', e); }} placeholder="选择创建时间" /></Field>
           <Field label="校验时间"><DateRangePicker startDate={f.verifyStart} endDate={f.verifyEnd} onChange={(s, e) => { set('verifyStart', s); set('verifyEnd', e); }} placeholder="选择校验时间" /></Field>
         </div>
-        <div className="flex items-center justify-end gap-3 mt-4">
-          <button onClick={handleSearch} className="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 transition flex items-center gap-2 cursor-pointer shadow-xs">
-            <Search size={15} /> 筛选
-          </button>
-          <button onClick={reset} className="px-4 py-2 rounded-xl text-sm font-semibold text-gray-600 dark:text-zinc-300 bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer">重置</button>
-        </div>
-      </div>
-
-      {/* 列表标题行 */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-baseline gap-2">
-          <h2 className="text-base font-bold text-gray-800 dark:text-zinc-100">校验异常商户数据列表</h2>
-          <span className="text-sm text-gray-400 dark:text-zinc-500">共 {filtered.length} 条</span>
-        </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center justify-between gap-3 mt-4">
+          <div className="flex items-center gap-3">
+            <button onClick={handleSearch} className="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 transition flex items-center gap-2 cursor-pointer shadow-xs">
+              <Search size={15} /> 筛选
+            </button>
+            <button onClick={reset} className="px-4 py-2 rounded-xl text-sm font-semibold text-gray-600 dark:text-zinc-300 bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer">重置</button>
+          </div>
           <button onClick={() => exportRowsCsv(paginated)} disabled={paginated.length === 0} className="border border-gray-300 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800 text-gray-700 dark:text-zinc-200 px-4 py-1.5 rounded-xl text-sm font-semibold transition-colors flex items-center disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-2xs">
             <Download size={14} className="mr-1.5" />
             导出数据
           </button>
+        </div>
+      </div>
+
+      {/* 列表标题行 */}
+      <div className="flex items-center">
+        <div className="flex items-baseline gap-2">
+          <h2 className="text-base font-bold text-gray-800 dark:text-zinc-100">校验异常商户数据列表</h2>
+          <span className="text-sm text-gray-400 dark:text-zinc-500">共 {filtered.length} 条</span>
         </div>
       </div>
       <p className="flex items-start gap-2 text-sm text-gray-500 dark:text-zinc-400">
@@ -301,7 +301,7 @@ function MerchantXingyeAnomalyPageContent() {
           <table className="min-w-full text-sm">
             <thead className="bg-gray-50 dark:bg-zinc-800/60 border-b border-gray-200/80 dark:border-zinc-800">
               <tr>
-                <Th>商户ID</Th><Th>创建时间</Th><Th>商户名称</Th><Th>经营名称</Th><Th>联系人</Th><Th>联系电话</Th><Th>聚合商户号</Th><Th>业务员信息</Th><Th>所属团队</Th><Th>三方商户号</Th><Th>校验时间</Th><Th>校验结果</Th>
+                <Th>序号</Th><Th>创建时间</Th><Th>商户名称</Th><Th>经营名称</Th><Th>联系人</Th><Th>联系电话</Th><Th>聚合商户号</Th><Th>业务员信息</Th><Th>所属团队</Th><Th>三方商户号</Th><Th>校验时间</Th><Th>校验结果</Th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-zinc-800/80">

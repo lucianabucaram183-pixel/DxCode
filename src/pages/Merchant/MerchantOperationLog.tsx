@@ -1,15 +1,31 @@
 import React, { useState, useMemo, useCallback } from 'react';
-import { Card as AntdCard, Table, Button, Input, Select, Space, Tag, Typography, Empty, Modal, message } from 'antd';
-import { SearchOutlined, ReloadOutlined, HistoryOutlined, DownloadOutlined } from '@ant-design/icons';
+import { Search, RotateCcw } from 'lucide-react';
+import { Card as AntdCard, Table, Button, Tag, Typography, Empty, Modal, message } from 'antd';
+import { DownloadOutlined } from '@ant-design/icons';
 import * as XLSX from 'xlsx';
 import dayjs from 'dayjs';
 import DateRangePicker from '../../components/ui/DateRangePicker';
+import M3Select from '../../components/ui/M3Select';
 import Pagination from '../../components/ui/Pagination';
 import { readStatusUpdateRecords, seedStatusUpdateRecords, removeStatusUpdateRecordsByType, StatusUpdateRecord, StatusUpdateChange, SEED_VERSION, SEED_VERSION_KEY, isSeedRecordId, STATUS_RECORDS_KEY } from '../../utils/merchantStorage';
 import { useTagsStore } from '../../store/useTagsStore';
 
 const Card: any = AntdCard;
 const { Text } = Typography;
+
+/** MD3 风格输入框（与其他页面一致） */
+const inputCls =
+  'w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-800 outline-none shadow-2xs transition-all placeholder:text-slate-400 hover:border-primary-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20';
+
+/** MD3 风格字段容器：右侧对齐标签 + 内联控件 */
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-1.5 min-w-0">
+      <label className="text-xs font-semibold text-slate-700 w-20 shrink-0 text-right">{label}：</label>
+      <div className="flex-1 min-w-0">{children}</div>
+    </div>
+  );
+}
 
 /** 操作类型 → 标签映射（仅供查阅展示） */
 /** 操作类型 → 标签映射（仅供查阅展示）
@@ -315,10 +331,10 @@ const MerchantOperationLog: React.FC = () => {
     [detailRecordId, records],
   );
   const [merchantName, setMerchantName] = useState('');
-  const [channel, setChannel] = useState<string | undefined>(undefined);
+  const [channel, setChannel] = useState('全部');
   const [thirdPartyMerchantId, setThirdPartyMerchantId] = useState('');
   const [aggMerchantId, setAggMerchantId] = useState('');
-  const [operationType, setOperationType] = useState<string | undefined>(undefined);
+  const [operationType, setOperationType] = useState('全部');
   const [operator, setOperator] = useState('');
   const [dateRange, setDateRange] = useState<[string, string]>(['', '']);
   const [currentPage, setCurrentPage] = useState(1);
@@ -329,10 +345,11 @@ const MerchantOperationLog: React.FC = () => {
     records.forEach((r) => {
       if (r.channel) set.add(r.channel);
     });
-    return Array.from(set).map((c) => ({ value: c, label: c }));
+    return [{ value: '全部', label: '全部' }, ...Array.from(set).map((c) => ({ value: c, label: c }))];
   }, [records]);
 
   const operationTypeOptions = [
+    { value: '全部', label: '全部' },
     { value: '基础信息变更', label: '基础信息变更' },
     { value: '结算周期变更', label: '结算周期变更' },
     { value: '三方商户信息覆盖', label: '三方商户信息覆盖' },
@@ -351,7 +368,7 @@ const MerchantOperationLog: React.FC = () => {
       const kw = merchantName.trim();
       result = result.filter((r) => (r.merchantName || '').includes(kw) || (r.operatingName || '').includes(kw));
     }
-    if (channel) {
+    if (channel !== '全部') {
       result = result.filter((r) => r.channel === channel);
     }
     if (thirdPartyMerchantId.trim()) {
@@ -362,7 +379,7 @@ const MerchantOperationLog: React.FC = () => {
       const kw = aggMerchantId.trim();
       result = result.filter((r) => (r.aggregatedMerchantId || '').includes(kw));
     }
-    if (operationType) {
+    if (operationType !== '全部') {
       // 按「归一化后的展示标签」匹配，自动兼容旧 operationType 值
       result = result.filter((r) => {
         const display = operationTypeMap[r.operationType]?.label || r.operationType;
@@ -382,10 +399,10 @@ const MerchantOperationLog: React.FC = () => {
 
   const handleReset = () => {
     setMerchantName('');
-    setChannel(undefined);
+    setChannel('全部');
     setThirdPartyMerchantId('');
     setAggMerchantId('');
-    setOperationType(undefined);
+    setOperationType('全部');
     setOperator('');
     setDateRange(['', '']);
     setFilteredData(records);
@@ -567,103 +584,84 @@ const MerchantOperationLog: React.FC = () => {
 
   return (
     <div>
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 mb-4">
-        <Space wrap size="large">
-          <Space>
-            <Text type="secondary">商户名称：</Text>
-            <Input
-              placeholder="请输入商户名称"
+      {/* 筛选区（MD3 风格，与其他页面一致） */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 mb-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-2.5">
+          <Field label="商户名称">
+            <input
+              className={inputCls}
+              placeholder="请输入"
               value={merchantName}
               onChange={(e) => setMerchantName(e.target.value)}
-              style={{ width: 170 }}
-              allowClear
             />
-          </Space>
-          <Space>
-            <Text type="secondary">所属通道：</Text>
-            <Select
-              placeholder="全部"
-              value={channel}
-              onChange={setChannel}
-              options={channelOptions}
-              style={{ width: 150 }}
-              allowClear
-            />
-          </Space>
-          <Space>
-            <Text type="secondary">三方商户号：</Text>
-            <Input
-              placeholder="请输入三方商户号"
+          </Field>
+          <Field label="所属通道">
+            <M3Select value={channel} onChange={(v) => setChannel((v as string) || '全部')} options={channelOptions} searchable={false} />
+          </Field>
+          <Field label="三方商户号">
+            <input
+              className={inputCls}
+              placeholder="请输入"
               value={thirdPartyMerchantId}
               onChange={(e) => setThirdPartyMerchantId(e.target.value)}
-              style={{ width: 170 }}
-              allowClear
             />
-          </Space>
-          <Space>
-            <Text type="secondary">聚合商户号：</Text>
-            <Input
-              placeholder="请输入聚合商户号"
+          </Field>
+          <Field label="聚合商户号">
+            <input
+              className={inputCls}
+              placeholder="请输入"
               value={aggMerchantId}
               onChange={(e) => setAggMerchantId(e.target.value)}
-              style={{ width: 170 }}
-              allowClear
             />
-          </Space>
-          <Space>
-            <Text type="secondary">操作类型：</Text>
-            <Select
-              placeholder="全部"
-              value={operationType}
-              onChange={setOperationType}
-              options={operationTypeOptions}
-              style={{ width: 160 }}
-              allowClear
-            />
-          </Space>
-          <Space>
-            <Text type="secondary">操作人：</Text>
-            <Input
-              placeholder="请输入操作人"
+          </Field>
+          <Field label="操作类型">
+            <M3Select value={operationType} onChange={(v) => setOperationType((v as string) || '全部')} options={operationTypeOptions} searchable={false} />
+          </Field>
+          <Field label="操作人">
+            <input
+              className={inputCls}
+              placeholder="请输入"
               value={operator}
               onChange={(e) => setOperator(e.target.value)}
-              style={{ width: 160 }}
-              allowClear
             />
-          </Space>
-          <Space>
-            <Text type="secondary">操作时间：</Text>
+          </Field>
+          <Field label="操作时间">
             <DateRangePicker
               startDate={dateRange[0] || undefined}
               endDate={dateRange[1] || undefined}
-              onChange={(start, end) => {
-                setDateRange([start || '', end || '']);
-              }}
+              onChange={(start, end) => setDateRange([start || '', end || ''])}
+              placeholder="请选择开始日期 - 请选择结束日期"
             />
-          </Space>
-          <Button type="primary" icon={<SearchOutlined />} onClick={handleSearch}>
-            查询
-          </Button>
-          <Button icon={<ReloadOutlined />} onClick={handleReset}>
-            重置
-          </Button>
-        </Space>
+          </Field>
+        </div>
+
+        {/* 操作按钮 */}
+        <div className="flex items-center gap-3 mt-4">
+          <button
+            type="button"
+            onClick={handleSearch}
+            className="px-6 py-2.5 bg-primary-500 hover:bg-primary-600 active:scale-[0.98] text-white rounded-xl text-xs font-semibold flex items-center shadow-xs transition-all cursor-pointer"
+          >
+            <Search size={14} className="mr-1.5" /> 查询
+          </button>
+          <button
+            type="button"
+            onClick={handleReset}
+            className="px-5 py-2.5 border border-slate-300 hover:bg-slate-50 active:scale-[0.98] text-slate-700 rounded-xl text-xs font-semibold flex items-center transition-all cursor-pointer"
+          >
+            <RotateCcw size={14} className="mr-1.5" /> 重置
+          </button>
+          <button
+            type="button"
+            onClick={handleExport}
+            className="ml-auto px-5 py-2.5 border border-slate-300 hover:bg-slate-50 active:scale-[0.98] text-slate-700 rounded-xl text-xs font-semibold flex items-center transition-all cursor-pointer"
+          >
+            <DownloadOutlined className="mr-1.5" style={{ fontSize: 14 }} /> 导出数据
+          </button>
+        </div>
       </div>
 
-      <Card
-        title={
-          <Space align="center">
-            <HistoryOutlined />
-            <span style={{ fontWeight: 600 }}>商户资料变更记录</span>
-            <Tag color="blue">共 {filteredData.length} 条</Tag>
-          </Space>
-        }
-        extra={
-          <Button icon={<DownloadOutlined />} onClick={handleExport}>
-            导出数据
-          </Button>
-        }
-      >
+      <Card>
         <Table
           dataSource={paginatedData}
           columns={columns}

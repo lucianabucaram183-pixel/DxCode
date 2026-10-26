@@ -3,6 +3,7 @@ import { Search, RotateCcw, Inbox, Download, FileCheck, X, Building2, Trash2, Me
 import * as XLSX from 'xlsx';
 import M3Select from '../../components/ui/M3Select';
 import Pagination from '../../components/ui/Pagination';
+import DateRangePicker from '../../components/ui/DateRangePicker';
 import { useClearRecordsStore, type ClearRecord } from '../../utils/clearRecords';
 
 export type { ClearRecord } from '../../utils/clearRecords';
@@ -280,121 +281,6 @@ const MOCK_RECORDS: ClearRecord[] = [
     salesmanName: '郑勇',
     rejectReason: '存在未结清交易，需结清后方可申请清除',
   },
-  {
-    id: 'BATCH001',
-    merchantId: '',
-    createTime: '2026-09-28 09:00:00',
-    merchantName: '',
-    operatingName: '',
-    aggregatedMerchantId: '',
-    auditStatus: '待审核',
-    merchantAuditStatus: '审核通过',
-    channel: '',
-    merchantNature: '',
-    settlementType: '',
-    thirdPartyMerchantId: '',
-    operator: '系统管理员',
-    operatorAccount: '13800138000',
-    clearType: '批量清除',
-    clearReason: '批量导入 5 个商户申请清除',
-    source: '管理后台',
-    auditPerson: '—',
-    auditTime: '—',
-    clearTime: '—',
-    deviceBinding: '无绑定任何设备',
-    serviceFeeRefund: '无需退款',
-    serviceFeeRefundTime: '—',
-    orgStructure: '华南大区 / 深圳分公司 / 直销一组',
-    salesmanName: '—',
-    isBatch: true,
-    batchItems: [
-      {
-        merchantId: 'S2001',
-        merchantName: '深圳前海跨境贸易有限公司',
-        operatingName: '经营2001',
-        aggregatedMerchantId: '7029384710293847',
-        merchantAuditStatus: '待审核',
-        channel: '乐刷',
-        thirdPartyMerchantId: '800002001',
-        legalPersonName: '陈前海',
-        salesmanName: '张伟',
-        clearType: '商户觉得贵',
-        clearReason: '费率高于同业 0.05%，商户要求降至 0.3% 否则退机',
-        orgStructure: '华南大区 / 深圳分公司 / 直销一组',
-        deviceBinding: '无绑定任何设备',
-        serviceFeeRefund: '已线下退款',
-        serviceFeeRefundTime: '2026-09-28 10:00:00',
-      },
-      {
-        merchantId: 'S2002',
-        merchantName: '广州天河数码产品经营部',
-        operatingName: '经营2002',
-        aggregatedMerchantId: '7138290465819203',
-        merchantAuditStatus: '待审核',
-        channel: '易生',
-        thirdPartyMerchantId: '800002002',
-        legalPersonName: '李天河',
-        salesmanName: '王强',
-        clearType: '商户无法参加银行活动',
-        clearReason: '银行活动要求月交易≥80万，该商户长期不达标',
-        orgStructure: '华南大区 / 广州分公司 / 直销三组',
-        deviceBinding: '无绑定任何设备',
-        serviceFeeRefund: '已线下退款',
-        serviceFeeRefundTime: '2026-09-28 10:30:00',
-      },
-      {
-        merchantId: 'S2003',
-        merchantName: '东莞松山湖餐饮管理有限公司',
-        operatingName: '经营2003',
-        aggregatedMerchantId: '7293840657182049',
-        merchantAuditStatus: '待审核',
-        channel: '拉卡拉',
-        thirdPartyMerchantId: '800002003',
-        legalPersonName: '黄松山',
-        salesmanName: '赵敏',
-        clearType: '商户合同到期',
-        clearReason: '租赁合同到期门店关闭，主动申请终止合作',
-        orgStructure: '华南大区 / 东莞分公司 / 直销一组',
-        deviceBinding: '无绑定任何设备',
-        serviceFeeRefund: '无需退款',
-        serviceFeeRefundTime: '—',
-      },
-      {
-        merchantId: 'S2004',
-        merchantName: '佛山南海建材批发商行',
-        operatingName: '经营2004',
-        aggregatedMerchantId: '7309182746503817',
-        merchantAuditStatus: '待审核',
-        channel: '银盛',
-        thirdPartyMerchantId: '800002004',
-        legalPersonName: '周南海',
-        salesmanName: '刘洋',
-        clearType: '商户认为费率不合理',
-        clearReason: '提现手续费高于预期，商户不再使用该通道',
-        orgStructure: '华南大区 / 佛山分公司 / 直销二组',
-        deviceBinding: '无绑定任何设备',
-        serviceFeeRefund: '已线上原路退款',
-        serviceFeeRefundTime: '2026-09-28 11:10:00',
-      },
-      {
-        merchantId: 'S2005',
-        merchantName: '珠海横琴海鲜酒楼',
-        operatingName: '经营2005',
-        aggregatedMerchantId: '7482019374651028',
-        merchantAuditStatus: '待审核',
-        channel: '国通',
-        thirdPartyMerchantId: '800002005',
-        legalPersonName: '何横琴',
-        salesmanName: '孙丽',
-        clearType: '综合费率太高',
-        clearReason: '综合成本升高，商户转投竞争对手聚合支付',
-        orgStructure: '华南大区 / 珠海分公司 / 直销一组',
-        deviceBinding: '无绑定任何设备',
-        serviceFeeRefund: '无需退款',
-        serviceFeeRefundTime: '—',
-      },
-    ],
-  },
 ];
 
 const auditStatusOptions = [
@@ -405,12 +291,6 @@ const auditStatusOptions = [
   { value: '签约失败', label: '签约失败' },
   { value: '终审通过', label: '终审通过' },
   { value: '终审驳回', label: '终审驳回' },
-];
-
-const batchFilterOptions = [
-  { value: '仅非批量申请', label: '单商户' },
-  { value: '全部', label: '全部' },
-  { value: '仅批量申请', label: '批量商户' },
 ];
 
 const channelOptions = [
@@ -969,19 +849,16 @@ export default function MerchantClearRecords() {
   const [operator, setOperator] = useState('');
   const [operatorAccount, setOperatorAccount] = useState('');
   const [source, setSource] = useState('全部');
-  const [batchFilter, setBatchFilter] = useState('仅非批量申请');
+  const [auditPersonFilter, setAuditPersonFilter] = useState('');
+  const [auditResultFilter, setAuditResultFilter] = useState('全部');
+  const [auditTimeRange, setAuditTimeRange] = useState<[string, string]>(['', '']);
   const [batchAuditItems, setBatchAuditItems] = useState<ClearRecord[] | null>(null);
   const [batchMode, setBatchMode] = useState<'pass' | 'reject' | null>(null);
   const [batchReadOnly, setBatchReadOnly] = useState(false);
 
-  const [filteredData, setFilteredData] = useState<ClearRecord[]>(records);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  const handleSearch = () => {
+  /** 列表数据由数据源 records + 筛选条件直接派生，新增记录写入后自动刷新（含 KeepAlive 缓存场景） */
+  const filteredData = useMemo(() => {
     let result = records;
-    if (batchFilter === '仅非批量申请') result = result.filter((r) => !r.isBatch);
-    else if (batchFilter === '仅批量申请') result = result.filter((r) => !!r.isBatch);
     if (merchantName.trim()) result = result.filter((r) => r.merchantName.includes(merchantName.trim()));
     if (operatingName.trim()) result = result.filter((r) => r.operatingName.includes(operatingName.trim()));
     if (merchantId.trim()) result = result.filter((r) => r.merchantId.includes(merchantId.trim()));
@@ -991,7 +868,21 @@ export default function MerchantClearRecords() {
     if (operator.trim()) result = result.filter((r) => r.operator.includes(operator.trim()));
     if (operatorAccount.trim()) result = result.filter((r) => r.operatorAccount.includes(operatorAccount.trim()));
     if (source !== '全部') result = result.filter((r) => r.source === source);
-    setFilteredData(result);
+    if (auditPersonFilter.trim()) result = result.filter((r) => (r.auditPerson || '').includes(auditPersonFilter.trim()));
+    if (auditResultFilter !== '全部') result = result.filter((r) => r.auditStatus === auditResultFilter);
+    if (auditTimeRange[0] && auditTimeRange[1]) {
+      result = result.filter((r) => {
+        if (!r.auditTime || r.auditTime === '—') return false;
+        const d = r.auditTime.slice(0, 10);
+        return d >= auditTimeRange[0] && d <= auditTimeRange[1];
+      });
+    }
+    return result;
+  }, [records, merchantName, operatingName, merchantId, aggregatedMerchantId, auditStatus, channel, operator, operatorAccount, source, auditPersonFilter, auditResultFilter, auditTimeRange]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  const handleSearch = () => {
     setCurrentPage(1);
   };
 
@@ -1005,8 +896,9 @@ export default function MerchantClearRecords() {
     setOperator('');
     setOperatorAccount('');
     setSource('全部');
-    setBatchFilter('仅非批量申请');
-    setFilteredData(records.filter((r) => !r.isBatch));
+    setAuditPersonFilter('');
+    setAuditResultFilter('全部');
+    setAuditTimeRange(['', '']);
     setCurrentPage(1);
   };
 
@@ -1038,11 +930,6 @@ export default function MerchantClearRecords() {
     const clearTime = status === '审核通过' ? time : '—';
     const patch = { auditStatus: status, auditPerson: person, auditTime: time, clearTime, rejectReason };
     setAuditOverrides((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
-    setFilteredData((prev) =>
-      prev.map((r) =>
-        r.id === id ? { ...r, auditStatus: status, auditPerson: person, auditTime: time, clearTime, rejectReason } : r,
-      ),
-    );
     setAuditTarget(null);
   };
 
@@ -1066,23 +953,12 @@ export default function MerchantClearRecords() {
     { key: 'source', title: '录入源', width: 110 },
     { key: 'clearReason', title: '申请清除原因', width: 200 },
     { key: 'auditPerson', title: '审核人', width: 110 },
-    { key: 'auditResult', title: '审核结果', width: 110 },
+    { key: 'auditResult', title: '审核状态', width: 110 },
     { key: 'auditTime', title: '审核时间', width: 160 },
   ];
 
   return (
     <div className="space-y-4">
-      {/* 标题 + 导出 */}
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-slate-800">清除商户表</h2>
-        <button
-          onClick={handleExport}
-          className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-primary-500 hover:bg-primary-600 active:scale-[0.98] transition-all flex items-center shadow-xs cursor-pointer"
-        >
-          <Download size={14} className="mr-1.5" /> 导出
-        </button>
-      </div>
-
       {/* 筛选区 */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-x-5 gap-y-3">
@@ -1115,24 +991,54 @@ export default function MerchantClearRecords() {
           <Field label="录入源">
             <M3Select value={source} onChange={(v) => setSource(v as string)} options={sourceOptions} searchable={false} />
           </Field>
-          <Field label="是否批量申请">
-            <M3Select value={batchFilter} onChange={(v) => setBatchFilter(v as string)} options={batchFilterOptions} searchable={false} />
+
+          <Field label="审核人">
+            <input className={inputCls} placeholder="请输入" value={auditPersonFilter} onChange={(e) => setAuditPersonFilter(e.target.value)} />
+          </Field>
+          <Field label="审核状态">
+            <M3Select
+              value={auditResultFilter}
+              onChange={(v) => setAuditResultFilter(v as string)}
+              options={[
+                { value: '全部', label: '全部' },
+                { value: '待审核', label: '待审核' },
+                { value: '审核通过', label: '审核通过' },
+                { value: '审核驳回', label: '审核驳回' },
+              ]}
+              searchable={false}
+            />
+          </Field>
+          <Field label="审核时间">
+            <DateRangePicker
+              startDate={auditTimeRange[0]}
+              endDate={auditTimeRange[1]}
+              onChange={(s, e) => setAuditTimeRange([s, e])}
+              placeholder="选择审核时间"
+            />
           </Field>
         </div>
 
-        {/* 操作按钮 */}
-        <div className="flex items-center gap-3 mt-4">
+        {/* 操作按钮：左侧筛选/重置，右侧导出 */}
+        <div className="flex items-center justify-between mt-4">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={handleSearch}
+              className="px-6 py-2.5 bg-primary-500 hover:bg-primary-600 active:scale-[0.98] text-white rounded-xl text-xs font-semibold flex items-center shadow-xs transition-all cursor-pointer"
+            >
+              <Search size={14} className="mr-1.5" /> 筛选
+            </button>
+            <button
+              onClick={handleReset}
+              className="px-5 py-2.5 border border-slate-300 hover:bg-slate-50 active:scale-[0.98] text-slate-700 rounded-xl text-xs font-semibold flex items-center transition-all cursor-pointer"
+            >
+              <RotateCcw size={14} className="mr-1.5" /> 重置
+            </button>
+          </div>
           <button
-            onClick={handleSearch}
-            className="px-6 py-2.5 bg-primary-500 hover:bg-primary-600 active:scale-[0.98] text-white rounded-xl text-xs font-semibold flex items-center shadow-xs transition-all cursor-pointer"
+            onClick={handleExport}
+            className="px-4 py-2.5 rounded-xl text-xs font-semibold text-white bg-primary-500 hover:bg-primary-600 active:scale-[0.98] transition-all flex items-center shadow-xs cursor-pointer"
           >
-            <Search size={14} className="mr-1.5" /> 筛选
-          </button>
-          <button
-            onClick={handleReset}
-            className="px-5 py-2.5 border border-slate-300 hover:bg-slate-50 active:scale-[0.98] text-slate-700 rounded-xl text-xs font-semibold flex items-center transition-all cursor-pointer"
-          >
-            <RotateCcw size={14} className="mr-1.5" /> 重置
+            <Download size={14} className="mr-1.5" /> 导出
           </button>
         </div>
       </div>

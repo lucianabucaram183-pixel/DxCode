@@ -3,8 +3,9 @@ import { Drawer } from 'antd';
 import { X, FileDown, UploadCloud, CheckCircle2, Check, Loader2, XCircle, Download, AlertCircle } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import type { Merchant } from '../../pages/Merchant/MerchantList';
-import { useCloseApplyStore, nextCloseApplyId, type CloseApplyRecord } from '../../utils/closeTransaction';
+import { useCloseApplyStore } from '../../utils/closeTransaction';
 import { useClearRecordsStore } from '../../utils/clearRecords';
+import { useBatchAuditStore, nextBatchAuditId, type BatchAuditDetailRow } from '../../utils/batchAudit';
 import { formatNow } from '../../utils/merchantStorage';
 import Pagination from '../ui/Pagination';
 
@@ -209,13 +210,22 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
   const [infoExpanded, setInfoExpanded] = useState(true);
   /** 第三步：提交前的二次确认弹窗 */
   const [confirmOpen, setConfirmOpen] = useState(false);
+  /** 二次确认弹窗 10 秒倒计时：倒计时结束前禁止提交 */
+  const [countdown, setCountdown] = useState(0);
+  useEffect(() => {
+    if (!confirmOpen) return;
+    setCountdown(10);
+    const timer = window.setInterval(() => {
+      setCountdown((c) => (c <= 1 ? 0 : c - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [confirmOpen]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   /** 已申请清除 / 已申请关停 的内存数据（用于异常识别） */
   const addedClearRecords = useClearRecordsStore((s) => s.addedRecords);
   const addedCloseRecords = useCloseApplyStore((s) => s.addedRecords);
-  const appendCloseApplies = useCloseApplyStore((s) => s.appendCloseApplies);
   /** 演示数据：强制视为「已申请清除 / 已申请关停、等待审核中」的商户 id */
   const [demoPendingClearIds, setDemoPendingClearIds] = useState<string[]>([]);
   const [demoPendingCloseIds, setDemoPendingCloseIds] = useState<string[]>([]);
@@ -434,33 +444,35 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
     setConfirmOpen(true);
   }
 
-  /** 确认提交：写入审核表申请记录后，弹窗与抽屉一起关闭 */
+  /** 确认提交：生成批量审核申请（提交至「批量审核表」），随后关闭抽屉 */
   function handleConfirmSubmit() {
     if (submitting || closeReadyCount === 0) return;
     setSubmitting(true);
     window.setTimeout(() => {
       const items = readyCloseItems;
       const now = formatNow();
-      const records: CloseApplyRecord[] = items.map((m) => {
+      // 构建批量审核申请明细，提交至「批量审核表」
+      const details: BatchAuditDetailRow[] = items.map((m) => {
         const merchant = m.matchedMerchant!;
         return {
-          id: nextCloseApplyId(),
-          merchantId: merchant.id,
           merchantName: merchant.merchantName,
-          operatingName: merchant.operatingName,
-          aggregatedMerchantId: merchant.aggregatedMerchantId,
           thirdPartyMerchantId: merchant.thirdPartyMerchantId,
-          channel: merchant.channel,
-          merchantNature: merchant.merchantNature,
-          submitTime: now,
-          submitter: operator,
-          changeType: '关停交易',
-          auditStatus: '待审核',
-          source: '管理后台',
-          changes: [{ field: '交易状态', before: merchant.transactionStatus, after: '关停' }],
+          aggregatedMerchantId: merchant.aggregatedMerchantId,
+          reason: '导入批量关停交易申请',
         };
       });
-      if (records.length) appendCloseApplies(records);
+      useBatchAuditStore.getState().appendApplication({
+        id: nextBatchAuditId(),
+        type: '批量关停',
+        count: items.length,
+        channel: items[0]?.matchedMerchant?.channel || '—',
+        applicant: operator,
+        applyTime: now,
+        auditStatus: '待审核',
+        auditor: '—',
+        auditTime: '—',
+        details,
+      });
       setSubmitting(false);
       setConfirmOpen(false);
       resetState();
@@ -552,7 +564,7 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
                 </p>
                 <p>
                   <span className="font-semibold text-slate-800 dark:text-zinc-200">关停说明：</span>
-                  已匹配数据默认勾选，可人工取消。提交后将在<span className="font-semibold">「商户资料变更审核」表</span>生成「关停交易」申请，状态「待审核」；
+                  已匹配数据默认勾选，可人工取消。提交后将在<span className="font-semibold">「批量审核表」</span>生成「批量关停」申请，状态「待审核」；
                   <span className="font-semibold">审核通过后</span>才将商户交易状态置为关闭。
                 </p>
               </div>
@@ -698,12 +710,12 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
                 <p className="text-xs text-slate-500 dark:text-zinc-400">请确认以下关停申请信息</p>
               </div>
             </div>
-            <div className="mt-4 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-700 dark:bg-zinc-800/60 dark:text-zinc-300">
+            <div className="mt-4 rounded-xl bg-rose-50/80 px-4 py-3 text-sm text-rose-600 dark:bg-rose-900/20 dark:text-rose-300">
               <p>
-                共 <span className="font-bold text-slate-900 dark:text-zinc-50">{closeReadyCount}</span> 家商户的关停交易申请，提交后：
+                共 <span className="font-bold text-rose-600 dark:text-rose-300">{closeReadyCount}</span> 家商户的关停交易申请，提交后：
               </p>
-              <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-relaxed text-slate-500 dark:text-zinc-400">
-                <li>将在「商户资料变更审核」表生成「关停交易」申请，状态「待审核」</li>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-relaxed text-rose-500 dark:text-rose-300/80">
+                <li>将在「批量审核表」生成「批量关停」申请，状态「待审核」</li>
                 <li>审核通过前，商户交易状态保持不变</li>
                 <li>申请提交后不可撤回</li>
               </ul>
@@ -718,11 +730,12 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
               </button>
               <button
                 onClick={handleConfirmSubmit}
-                disabled={submitting}
+                disabled={submitting || countdown > 0}
+                title={countdown > 0 ? `请阅读确认信息，${countdown} 秒后可提交` : undefined}
                 className="inline-flex items-center gap-2 rounded-xl bg-rose-500 px-6 py-2 text-sm font-semibold text-white shadow-md shadow-rose-500/25 transition-all hover:bg-rose-600 active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
                 {submitting && <Loader2 className="animate-spin" size={15} />}
-                {submitting ? '提交中…' : '确认提交'}
+                {submitting ? '提交中…' : countdown > 0 ? `确认提交（${countdown}s）` : '确认提交'}
               </button>
             </div>
           </div>
@@ -745,6 +758,9 @@ function MatchedTable({
 }) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  // 一键勾选：对全部已匹配数据生效
+  const allChecked = items.length > 0 && items.every((m) => checkedMap[m.idx]);
+  const toggleAll = () => items.forEach((m) => onChecked(m.idx, !allChecked));
   useEffect(() => {
     const maxPage = Math.max(1, Math.ceil(items.length / pageSize));
     if (page > maxPage) setPage(maxPage);
@@ -764,7 +780,21 @@ function MatchedTable({
           </colgroup>
           <thead className="bg-[#f8faff] dark:bg-zinc-800/50 text-slate-500 dark:text-zinc-400">
             <tr>
-              <Th>勾选</Th>
+              <Th>
+                <button
+                  type="button"
+                  onClick={toggleAll}
+                  aria-label={allChecked ? '一键取消勾选' : '一键勾选'}
+                  title={allChecked ? '一键取消勾选' : '一键勾选'}
+                  className={`flex h-4 w-4 items-center justify-center rounded border transition-colors cursor-pointer ${
+                    allChecked
+                      ? 'border-emerald-500 bg-emerald-500 text-white'
+                      : 'border-slate-300 bg-white hover:border-emerald-400 dark:border-zinc-600 dark:bg-zinc-800'
+                  }`}
+                >
+                  {allChecked && <Check size={11} strokeWidth={3} />}
+                </button>
+              </Th>
               <Th>商户名称</Th>
               <Th>三方商户号</Th>
               <Th>聚合商户号</Th>

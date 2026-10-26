@@ -1,0 +1,53 @@
+import { create } from 'zustand';
+
+/** 批量申请中的单个商户明细（与批量审核表明细一致） */
+export interface BatchAuditDetailRow {
+  merchantName: string;
+  thirdPartyMerchantId?: string;
+  aggregatedMerchantId?: string;
+  legalPerson?: string;
+  salesPerson?: string;
+  reason: string;
+}
+
+/** 由导入弹窗（批量清除商户 / 批量关停）提交的批量审核申请 */
+export interface BatchAuditApplication {
+  id: string;
+  type: string;
+  count: number;
+  channel: string;
+  applicant: string;
+  applyTime: string;
+  auditStatus: string;
+  auditor: string;
+  auditTime: string;
+  details: BatchAuditDetailRow[];
+}
+
+interface BatchAuditState {
+  /** 本次会话新增的批量审核申请（纯内存，刷新后自动清空） */
+  addedApplications: BatchAuditApplication[];
+  /** 追加批量审核申请（来自导入清除商户 / 导入批量关停交易） */
+  appendApplication: (app: BatchAuditApplication) => void;
+  /** 重置 */
+  reset: () => void;
+}
+
+/**
+ * 批量审核申请内存数据源。
+ * 刻意 **不使用 persist**：项目约定「刷新后所有数据回归初始状态」，这里只做进程内共享——
+ * 提交后跳到批量审核页能读到最新数据，刷新浏览器即回到初始假数据。
+ */
+export const useBatchAuditStore = create<BatchAuditState>((set) => ({
+  addedApplications: [],
+
+  appendApplication: (app) =>
+    set((s) => ({ addedApplications: [app, ...s.addedApplications] })),
+
+  reset: () => set({ addedApplications: [] }),
+}));
+
+/** 生成批量审核申请流水号 */
+export function nextBatchAuditId(): string {
+  return `BA-${Date.now().toString(36).toUpperCase()}`;
+}

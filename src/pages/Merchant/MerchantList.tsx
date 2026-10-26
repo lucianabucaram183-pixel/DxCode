@@ -315,6 +315,9 @@ export const MOCK_MERCHANTS: Merchant[] = [
   { id: '307', createTime: '2026-08-07 10:00:00', merchantName: '洛阳市洛龙区盛唐文旅商行', merchantAbbr: 'S307', merchantType: '个体户', operatingName: '盛唐文旅商行', contactPerson: '李盛唐', contactPhone: '13800000307', aggregatedMerchantId: '9182736450918307', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13800000307', channel: '华夏自收单-GT', auditStatus: '审核通过', thirdPartyMerchantId: 'GT8800000307', alipayMerchantId: '20888800000307', wechatMerchantId: 'wx_gt_307', unionpayMerchantId: '802000000307', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-08-07 10:30:00', wechatPush: '绑定', legalPerson: '李盛唐', businessLicense: '91410300MA45HX0101', category1: '餐饮', category2: '正餐餐饮', merchantRegion: '河南省-洛阳市-洛龙区', actualAddress: '河南省洛阳市洛龙区开元大道101号', registeredAddress: '河南省洛阳市洛龙区开元大道101号一层', branchName: '华夏银行洛阳分行营业部', accountNumber: '6217003800001234567', deviceInfo: '碰一下云音箱' },
   // 演示用「已清除」状态商户（供「导入清除商户数据」演示异常-已清除场景，不出现在常规列表业务流）
   { id: '888', createTime: '2026-04-01 10:00:00', merchantName: '演示已清除商户科技有限公司', merchantAbbr: 'S888', merchantType: '企业', operatingName: '演示已清除', contactPerson: '演示人', contactPhone: '13900000888', aggregatedMerchantId: '8888888888888888', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13900000888', channel: '易生', auditStatus: '审核通过', thirdPartyMerchantId: '800000888', merchantStatus: '已清除', transactionStatus: '关停', onboardingTime: '2026-04-01 10:30:00', wechatPush: '解绑', legalPerson: '演示法人', salesPerson: '演示员', teamName: '演示团队' },
+  // 批量审核表示例申请（000005 批量清除商户）对应的系统商户，供清除商户表落地时匹配补全
+  { id: '510', createTime: '2026-03-12 09:20:00', merchantName: '济南市泉城书店', merchantAbbr: 'S510', merchantType: '个体户', operatingName: '泉城书店', contactPerson: '杨文静', contactPhone: '13700000510', aggregatedMerchantId: '8392017564830051', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13700000510', channel: '易生', auditStatus: '审核通过', thirdPartyMerchantId: '830000051', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-03-12 09:50:00', wechatPush: '绑定', legalPerson: '杨文静', salesPerson: '马超', salesPersonAccount: '1350000010', teamName: '团队1', settlementType: 'T1' },
+  { id: '511', createTime: '2026-03-15 14:10:00', merchantName: '洛阳市牡丹花坊', merchantAbbr: 'S511', merchantType: '个体户', operatingName: '牡丹花坊', contactPerson: '高秀兰', contactPhone: '13700000511', aggregatedMerchantId: '8392017564830052', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13700000511', channel: '乐刷', auditStatus: '审核通过', thirdPartyMerchantId: '830000052', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-03-15 14:40:00', wechatPush: '绑定', legalPerson: '高秀兰', salesPerson: '马超', salesPersonAccount: '1350000010', teamName: '团队1', settlementType: 'T1' },
   // ===== [TEST-DATA] D0/结算方式变更 专项测试数据（全部审核通过；每通道按已要求的结算周期各 2 条）=====
   // 易生：D1 / T1 / D0，各 2 条
   { id: '308', createTime: '2026-09-01 09:00:00', merchantName: '易生D1测试商户A', merchantAbbr: 'S308', merchantType: '企业', operatingName: '易生D1-A', contactPerson: '人308', contactPhone: '13900000308', aggregatedMerchantId: '8392017564839308', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13900000308', channel: '易生', auditStatus: '审核通过', thirdPartyMerchantId: '800000308', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-01 09:30:00', lastTransactionTime: '2026-09-15 10:20:00', wechatPush: '绑定', legalPerson: '人308', settlementType: 'D1' },
@@ -1276,6 +1279,11 @@ export default function MerchantList() {
   const paginatedData = filteredData.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const totalPages = Math.ceil(filteredData.length / pageSize);
 
+  // 筛选结果变化时清空已勾选：避免筛选后残留旧勾选，导致角标数量与实际可见勾选不一致
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [filteredData]);
+
   /** center=true 时提示居中展示（如兴业「更新三方资料」），否则沿用右上角 */
   const showToast = (text: string, type: 'success' | 'error' = 'success', center = false) => {
     setToastMsg({ text, type, center });
@@ -1913,7 +1921,6 @@ export default function MerchantList() {
           <table className="min-w-full divide-y divide-gray-200 table-fixed">
             <thead className="bg-[#f8faff]">
               <tr>
-                <th className="w-12 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">ID</th>
                 <th className="w-12 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">
                   <input
                     type="checkbox"
@@ -1922,6 +1929,7 @@ export default function MerchantList() {
                     onChange={() => toggleSelectAll(paginatedData.map((m) => m.id))}
                   />
                 </th>
+                <th className="w-12 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">ID</th>
                 <th className="w-40 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">创建时间</th>
                 <th className="w-64 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">商户名称</th>
                 <th className="w-64 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">经营名称</th>

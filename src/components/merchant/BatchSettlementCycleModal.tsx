@@ -71,6 +71,8 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
 
   // 国通通道开通 D0 需逐户人脸识别，不支持批量申请
   const isGuotongD0 = channels.includes('国通') && target === 'D0';
+  /** 仅 D0 需要资格核验；非 D0 周期无需校验，直接变更（不展示不满足清单） */
+  const isD0 = target === 'D0';
 
   // 不满足清单分页
   const [blockedPage, setBlockedPage] = useState(1);
@@ -83,7 +85,11 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
   }, [batchTargetOptions, target]);
 
   // 逐个核验（含「是否存在正在进行的变更项目」与「是否重复申请」）
+  // 非 D0 目标周期不做资格校验，所有商户均可直接变更
   const { eligible, blocked } = useMemo(() => {
+    if (!isD0) {
+      return { eligible: merchants, blocked: [] as BlockedRow[] };
+    }
     const eligibleList: Merchant[] = [];
     const blockedList: BlockedRow[] = [];
     for (const m of merchants) {
@@ -120,7 +126,7 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
       }
     }
     return { eligible: eligibleList, blocked: blockedList };
-  }, [merchants]);
+  }, [merchants, isD0]);
 
   // blocked 变化（或每页条数变化）时纠正当前页，避免停留在超范围页码
   useEffect(() => {
@@ -260,7 +266,8 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
             </div>
           </div>
 
-          {/* 下块：不满足清单 */}
+          {/* 下块：不满足清单（仅 D0 变更时展示；非 D0 无需校验，全部直接变更） */}
+          {isD0 && (
           <div className="rounded-2xl p-5 border border-gray-100 space-y-3">
             <div className="flex items-center justify-between">
               <div className="text-sm font-semibold text-amber-700 flex items-center gap-2">
@@ -381,6 +388,7 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
               </div>
             )}
           </div>
+          )}
         </div>
 
         {/* 底部提交区 */}

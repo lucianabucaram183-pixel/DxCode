@@ -11,6 +11,7 @@ import {
   type MerchantDevice,
 } from '../../utils/merchantDevices';
 import { useClearRecordsStore, nextClearRecordId, nowText, type ClearRecord } from '../../utils/clearRecords';
+import { useBatchAuditStore, nextBatchAuditId, type BatchAuditDetailRow } from '../../utils/batchAudit';
 import Pagination from '../ui/Pagination';
 
 interface Props {
@@ -218,11 +219,20 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants,
   const [infoExpanded, setInfoExpanded] = useState(true);
   /** 第三步：提交前的二次确认弹窗 */
   const [confirmOpen, setConfirmOpen] = useState(false);
+  /** 二次确认弹窗 10 秒倒计时：倒计时结束前禁止提交 */
+  const [countdown, setCountdown] = useState(0);
+  useEffect(() => {
+    if (!confirmOpen) return;
+    setCountdown(10);
+    const timer = window.setInterval(() => {
+      setCountdown((c) => (c <= 1 ? 0 : c - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [confirmOpen]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { addBindRecords } = useInventoryStore();
-  const appendClearRecords = useClearRecordsStore((s) => s.appendClearRecords);
   /** 本次会话已提交、仍处于待审核的清除申请对应的商户 id */
   const addedClearRecords = useClearRecordsStore((s) => s.addedRecords);
   /** 演示数据：强制视为「已申请清除、等待审核中」的商户 id */
@@ -556,7 +566,7 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants,
     setConfirmOpen(true);
   }
 
-  /** 确认提交：写入解绑 / 清除记录后，弹窗与抽屉一起关闭 */
+  /** 确认提交：生成解绑记录 + 批量审核申请（提交至「批量审核表」），随后关闭弹窗 */
   function handleConfirmSubmit() {
     if (submitting || clearReadyCount === 0) return;
     setSubmitting(true);
@@ -564,8 +574,28 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants,
       const items = readyClearItems;
       const unbindRecords = buildAutoUnbindRecords(items);
       if (unbindRecords.length) addBindRecords(unbindRecords);
-      const clearRecords = buildClearRecords(items);
-      if (clearRecords.length) appendClearRecords(clearRecords);
+      // 构建批量审核申请明细，提交至「批量审核表」
+      const details: BatchAuditDetailRow[] = items.map((item) => ({
+        merchantName: item.row.商户名称 || item.matchedMerchant?.merchantName || '—',
+        thirdPartyMerchantId: item.row.三方商户号 || item.matchedMerchant?.thirdPartyMerchantId || '',
+        aggregatedMerchantId: item.row.聚合商户号 || item.matchedMerchant?.aggregatedMerchantId || '',
+        legalPerson: item.row.法人姓名 || '',
+        salesPerson: item.row.所属业务员姓名 || '',
+        reason: getRowState(item.idx).reasonText.trim(),
+      }));
+      const now = nowText();
+      useBatchAuditStore.getState().appendApplication({
+        id: nextBatchAuditId(),
+        type: '批量清除商户',
+        count: items.length,
+        channel: items[0]?.matchedMerchant?.channel || '—',
+        applicant: OPERATOR,
+        applyTime: now,
+        auditStatus: '待审核',
+        auditor: '—',
+        auditTime: '—',
+        details,
+      });
       setSubmitting(false);
       setConfirmOpen(false);
       const count = items.length;
@@ -678,6 +708,7 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants,
                 <p>
                   <span className="font-semibold text-slate-800 dark:text-zinc-200">清除说明：</span>
                   已匹配数据中，未绑定机具的商户默认勾选；已绑定机具的仅显示设备数量，默认不勾选，需人工勾选。
+                  提交后将在<span className="font-semibold">「批量审核表」</span>生成「批量清除商户」申请，等待审核；
                   <span className="font-semibold">清除商户会自动解绑设备</span>。每条清除原因不少于 5 个字方可提交。
                 </p>
               </div>
@@ -831,13 +862,13 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants,
                 <p className="text-xs text-slate-500 dark:text-zinc-400">请确认以下清除申请信息</p>
               </div>
             </div>
-            <div className="mt-4 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-700 dark:bg-zinc-800/60 dark:text-zinc-300">
+            <div className="mt-4 rounded-xl bg-rose-50/80 px-4 py-3 text-sm text-rose-600 dark:bg-rose-900/20 dark:text-rose-300">
               <p>
-                共 <span className="font-bold text-slate-900 dark:text-zinc-50">{clearReadyCount}</span> 家商户的清除申请，提交后：
+                共 <span className="font-bold text-rose-600 dark:text-rose-300">{clearReadyCount}</span> 家商户的清除申请，提交后：
               </p>
-              <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-relaxed text-slate-500 dark:text-zinc-400">
-                <li>将在「清除商户表」生成对应申请，等待审核</li>
-                <li>名下已绑定的机具将自动解绑</li>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-relaxed text-rose-500 dark:text-rose-300/80">
+                <li>将在「批量审核表」生成「批量清除商户」申请，等待审核</li>
+                <li>名下已绑定的收款设备、硬件、软件将自动解绑，该商户无法交易</li>
                 <li>申请提交后不可撤回</li>
               </ul>
             </div>
@@ -851,11 +882,12 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants,
               </button>
               <button
                 onClick={handleConfirmSubmit}
-                disabled={submitting}
-                className="inline-flex items-center gap-2 rounded-xl bg-primary-600 px-6 py-2 text-sm font-semibold text-white shadow-md shadow-primary-600/25 transition-all hover:bg-primary-700 active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                disabled={submitting || countdown > 0}
+                title={countdown > 0 ? `请阅读确认信息，${countdown} 秒后可提交` : undefined}
+                className="inline-flex items-center gap-2 rounded-xl bg-rose-500 px-6 py-2 text-sm font-semibold text-white shadow-md shadow-rose-500/25 transition-all hover:bg-rose-600 active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
                 {submitting && <Loader2 className="animate-spin" size={15} />}
-                {submitting ? '提交中…' : '确认申请'}
+                {submitting ? '提交中…' : countdown > 0 ? `确认申请（${countdown}s）` : '确认申请'}
               </button>
             </div>
           </div>
@@ -889,6 +921,10 @@ function MatchedTable({
   }, [items.length, pageSize, page]);
   if (items.length === 0) return <EmptyHint />;
   const pagedItems = items.slice((page - 1) * pageSize, page * pageSize);
+  // 一键勾选：仅针对可人工勾选的行（已绑定机具）；未绑定机具的默认清除、不可取消，不参与全选切换
+  const toggleable = items.filter((m) => (m.matchedMerchant ? getMerchantDevices(m.matchedMerchant).length > 0 : false));
+  const allChecked = toggleable.length > 0 && toggleable.every((m) => (rowStates[m.idx] || emptyState).checked);
+  const toggleAll = () => toggleable.forEach((m) => onChecked(m.idx, !allChecked));
   return (
     <>
     <div className="rounded-2xl border border-slate-200 dark:border-zinc-700">
@@ -903,7 +939,21 @@ function MatchedTable({
         </colgroup>
         <thead className="bg-[#f8faff] dark:bg-zinc-800/50 text-slate-500 dark:text-zinc-400">
           <tr>
-            <Th>勾选</Th>
+            <Th>
+              <button
+                type="button"
+                onClick={toggleAll}
+                aria-label={allChecked ? '一键取消勾选' : '一键勾选'}
+                title={allChecked ? '一键取消勾选' : '一键勾选'}
+                className={`flex h-4 w-4 items-center justify-center rounded border transition-colors cursor-pointer ${
+                  allChecked
+                    ? 'border-emerald-500 bg-emerald-500 text-white'
+                    : 'border-slate-300 bg-white hover:border-emerald-400 dark:border-zinc-600 dark:bg-zinc-800'
+                }`}
+              >
+                {allChecked && <Check size={11} strokeWidth={3} />}
+              </button>
+            </Th>
             <Th>商户名称</Th>
             <Th>三方商户号</Th>
             <Th>聚合商户号</Th>

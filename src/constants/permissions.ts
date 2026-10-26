@@ -278,6 +278,13 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
       { key: 'status', name: '处理状态' },
     ],
   },
+  {
+    path: '/audit/batch-review-records',
+    name: '批量审核表',
+    module: '审核管理',
+    buttons: [],
+    fields: [],
+  },
 
   // ─── 4. 商户管理 ───
   {
