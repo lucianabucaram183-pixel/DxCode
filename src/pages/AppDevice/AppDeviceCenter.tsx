@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useAppDeviceStore, AppData, SalesmanReward, ActivationRecord, OrderRefundItem } from '../../store/useAppDeviceStore';
 import { useRefundStore } from '../../store/useRefundStore';
+import { useAuthStore } from '../../store/useAuthStore';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
 import {
@@ -61,6 +62,14 @@ const DEVICE_PRESETS: Record<string, { name: string; stock: number; description:
   touch_card: { name: '碰码牌', stock: 800, description: 'NFC 触碰感应 + 聚合二维码' },
   plugin: { name: '智能收银插件', stock: 300, description: '兼容 Windows/Android 现有收银软件' }
 };
+
+/** 商户联系方式脱敏：保留前 3 后 4，中间以 * 代替 */
+function maskContactPhone(phone: string): string {
+  const digits = (phone || '').trim();
+  if (/^\d{11}$/.test(digits)) return digits.replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2');
+  if (digits.length > 4) return digits.slice(0, digits.length - 4).replace(/\d/g, '*') + digits.slice(-4);
+  return digits;
+}
 
 // ──── M3 风格通用下拉选择组件 ────
 interface M3SelectOption {
@@ -256,6 +265,15 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
     deleteApp,
     toggleAppStatus,
   } = useAppDeviceStore();
+
+  // 当前登录用户：平台身份（仅超级管理员 admin）查看商户联系方式为明文；
+  // 集团 / 运营中心 / 分公司 等均为团队身份，查看时脱敏
+  const currentUser = useAuthStore((s) => s.user);
+  const isPlatformView = !!currentUser && !currentUser.orgLevel && currentUser.role === '超级管理员';
+  const contactPhoneDisplay = (phone?: string) => {
+    if (!phone) return '—';
+    return isPlatformView ? phone : maskContactPhone(phone);
+  };
 
   // Toast State
   const [toastMsg, setToastMsg] = useState<{ text: string; type: 'success' | 'error' | 'info' } | null>(null);
@@ -2224,6 +2242,8 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
                     <div><span className="text-slate-400 dark:text-zinc-500">三方订单号：</span><span className="text-slate-700 dark:text-zinc-300">{activeDetailRecord.thirdPartyOrderNo || '—'}</span></div>
                     <div><span className="text-slate-400 dark:text-zinc-500">支付渠道：</span><span className="font-sans text-slate-700 dark:text-zinc-300">{activeDetailRecord.payChannel || '国通'}</span></div>
                     <div><span className="text-slate-400 dark:text-zinc-500">支付方式：</span><span className="font-sans text-slate-700 dark:text-zinc-300">{activeDetailRecord.payMethod || '微信'}</span></div>
+                    <div><span className="text-slate-400 dark:text-zinc-500">商户区域：</span><span className="font-sans text-slate-700 dark:text-zinc-300">{activeDetailRecord.merchantRegion || '—'}</span></div>
+                    <div><span className="text-slate-400 dark:text-zinc-500">商户联系方式：</span><span className="font-sans text-slate-700 dark:text-zinc-300">{contactPhoneDisplay(activeDetailRecord.merchantContact)}</span></div>
                     <div><span className="text-slate-400 dark:text-zinc-500">支付状态：</span><span className="font-sans text-emerald-600 dark:text-emerald-400 font-semibold">{activeDetailRecord.payStatus || '支付成功'}</span></div>
                     <div><span className="text-slate-400 dark:text-zinc-500">开票状态：</span><span className="font-sans text-slate-700 dark:text-zinc-300">{activeDetailRecord.invoiceStatus || '未开票'}</span></div>
                     <div><span className="text-slate-400 dark:text-zinc-500">支付时间：</span><span className="text-slate-700 dark:text-zinc-300">{activeDetailRecord.paymentTime || activeDetailRecord.activationTime}</span></div>

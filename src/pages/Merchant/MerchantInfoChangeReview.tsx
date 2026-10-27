@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Search, RotateCcw, Download, CheckSquare, X, Inbox, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Search, RotateCcw, X, Inbox, AlertCircle, CheckCircle2, Download, CheckSquare } from 'lucide-react';
 import M3Select from '../../components/ui/M3Select';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
@@ -566,7 +566,6 @@ export default function MerchantInfoChangeReview() {
     };
     // visitedViews 变化（切换标签页）时重新同步
   }, [visitedViews]);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
@@ -619,7 +618,6 @@ export default function MerchantInfoChangeReview() {
       result = result.filter((r) => r.submitTime >= `${submitRange[0]} 00:00:00` && r.submitTime <= `${submitRange[1]} 23:59:59`);
     }
     setFilteredData(result);
-    setSelectedIds(new Set());
     setCurrentPage(1);
   };
 
@@ -646,6 +644,7 @@ export default function MerchantInfoChangeReview() {
     () => filteredData.slice((currentPage - 1) * pageSize, currentPage * pageSize),
     [filteredData, currentPage, pageSize],
   );
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const allCurrentSelected = pagedData.length > 0 && pagedData.every((r) => selectedIds.has(r.id));
   const toggleSelect = (id: string) =>
     setSelectedIds((prev) => {
@@ -741,28 +740,21 @@ export default function MerchantInfoChangeReview() {
     setOpinionError(false);
   };
 
-  /** 提交审核结果：通过后流转至三方终审；驳回则申请直接终止 */
-  const handleSubmitAudit = (pass: boolean) => {
-    if (!auditRecord) return;
-    // 审核驳回时，审核意见至少 5 个字
-    if (!pass && auditOpinion.trim().length < 5) {
-      setOpinionError(true);
-      return;
-    }
-    const now = new Date().toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-');
+  /** 对单条记录执行平台审核结果（含申请存储 / 变更记录表联动），单笔与批量审核共用 */
+  const applyAuditRecord = (record: InfoChangeReviewRecord, pass: boolean, opinion: string, now: string) => {
     // 国通通道：审核通过后先生成人脸识别链接，待商户识别通过后再由提交人再次申请提交通道
-    const isGuotong = auditRecord.channel === '国通';
+    const isGuotong = record.channel === '国通';
     const faceLink = isGuotong
-      ? `https://face.example.com/verify?serial=GT-FACE-${Math.random().toString(36).slice(2, 10).toUpperCase()}&merchant=${auditRecord.merchantId}`
+      ? `https://face.example.com/verify?serial=GT-FACE-${Math.random().toString(36).slice(2, 10).toUpperCase()}&merchant=${record.merchantId}`
       : undefined;
     const patch = (r: InfoChangeReviewRecord): InfoChangeReviewRecord =>
-      r.id === auditRecord.id
+      r.id === record.id
         ? {
             ...r,
             auditStatus: pass ? '审核通过' : '审核驳回',
             auditTime: now,
             auditor: '当前审核人',
-            auditOpinion: pass ? undefined : auditOpinion.trim(),
+            auditOpinion: pass ? undefined : opinion,
             // 国通：通过后进入「待人脸识别」；其他通道：通过后直接流转至三方终审
             finalStatus: pass ? (isGuotong ? '待人脸识别' : '审核中') : '—',
             faceLink,
@@ -773,36 +765,36 @@ export default function MerchantInfoChangeReview() {
     setRecords((prev) => prev.map(patch));
     setFilteredData((prev) => prev.map(patch));
     // 同步写回申请存储，使「商户资料变更记录」页可联动展示
-    const appId = toAppId(auditRecord.id);
+    const appId = toAppId(record.id);
     updateSettlementApplicationStatus(appId, {
       status: pass ? '已通过' : '已驳回',
       finalStatus: pass ? (isGuotong ? '待人脸识别' : '审核中') : '—',
       auditor: '当前审核人',
-      auditOpinion: pass ? undefined : auditOpinion.trim(),
+      auditOpinion: pass ? undefined : opinion,
     });
     // 平台审核通过 → 写入「商户资料变更记录表」，状态「待三方审核中」；
     // 平台审核驳回 → 写入记录表，状态「已驳回」并附驳回理由。
     // 后续三方终审结果（终审通过/驳回）再更新该条记录状态。
-    const settlementChange = auditRecord.changes.find((c) => c.field === '结算周期');
+    const settlementChange = record.changes.find((c) => c.field === '结算周期');
     const isYiShengD1ToD0 =
       pass &&
       !!settlementChange &&
-      (auditRecord.channel || '').includes('易生') &&
+      (record.channel || '').includes('易生') &&
       settlementChange.before === 'D1' &&
       settlementChange.after === 'D0';
 
     const baseStatusRecord = {
-      merchantId: auditRecord.merchantId,
-      merchantName: auditRecord.merchantName,
-      operatingName: auditRecord.operatingName,
-      merchantNature: auditRecord.merchantNature,
-      thirdPartyMerchantId: auditRecord.thirdPartyMerchantId,
-      aggregatedMerchantId: auditRecord.aggregatedMerchantId,
-      channel: auditRecord.channel,
-      source: auditRecord.source || '管理后台',
+      merchantId: record.merchantId,
+      merchantName: record.merchantName,
+      operatingName: record.operatingName,
+      merchantNature: record.merchantNature,
+      thirdPartyMerchantId: record.thirdPartyMerchantId,
+      aggregatedMerchantId: record.aggregatedMerchantId,
+      channel: record.channel,
+      source: record.source || '管理后台',
       operationType: '变更结算周期' as const,
       optType: '变更结算周期',
-      operator: auditRecord.submitter || '系统管理员',
+      operator: record.submitter || '系统管理员',
       operationTime: now,
       recordTime: now,
     };
@@ -811,7 +803,7 @@ export default function MerchantInfoChangeReview() {
       // 易生通道 D1→D0：合并为一条记录，变更明细仅一项：结算周期 D1 → D0
       appendStatusUpdateRecord({
         ...baseStatusRecord,
-        id: 'SR-' + Date.now(),
+        id: 'SR-' + Date.now() + '-' + record.id,
         appId,
         auditStatus: '待三方审核中',
         changes: [{ field: '结算周期', oldValue: 'D1', newValue: 'D0' }],
@@ -819,11 +811,11 @@ export default function MerchantInfoChangeReview() {
     } else {
       appendStatusUpdateRecord({
         ...baseStatusRecord,
-        id: 'SR-' + Date.now(),
+        id: 'SR-' + Date.now() + '-' + record.id,
         appId,
         auditStatus: pass ? '待三方审核中' : '已驳回',
-        rejectReason: pass ? undefined : auditOpinion.trim(),
-        changes: auditRecord.changes.map((c) => ({
+        rejectReason: pass ? undefined : opinion,
+        changes: record.changes.map((c) => ({
           field: c.field,
           oldValue: (c.before as string) || '—',
           newValue: (c.after as string) || '—',
@@ -832,6 +824,18 @@ export default function MerchantInfoChangeReview() {
     }
     // 广播事件，通知（KeepAlive 缓存的）商户资料变更记录页同步最新数据
     window.dispatchEvent(new CustomEvent('settlement-application-changed'));
+  };
+
+  /** 提交审核结果：通过后流转至三方终审；驳回则申请直接终止 */
+  const handleSubmitAudit = (pass: boolean) => {
+    if (!auditRecord) return;
+    // 审核驳回时，审核意见至少 5 个字
+    if (!pass && auditOpinion.trim().length < 5) {
+      setOpinionError(true);
+      return;
+    }
+    const now = new Date().toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-');
+    applyAuditRecord(auditRecord, pass, auditOpinion.trim(), now);
     setAuditRecord(null);
     setAuditOpinion('');
     setOpinionError(false);
@@ -990,8 +994,9 @@ export default function MerchantInfoChangeReview() {
         </div>
       </div>
 
-      {/* 已选提示条 + 操作栏 */}
+      {/* 表格 */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs">
+        {/* 工具栏：导出 / 批量审核 */}
         <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-100">
           <button className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-primary-500 hover:bg-primary-600 active:scale-[0.98] transition-all flex items-center shadow-xs cursor-pointer">
             <Download size={14} className="mr-1.5" /> 导出
@@ -1014,7 +1019,6 @@ export default function MerchantInfoChangeReview() {
           )}
         </div>
 
-        {/* 表格 */}
         <div className="overflow-auto mx-4 mb-4 rounded-xl border border-slate-200">
           <table className="w-full text-xs">
             <thead className="bg-slate-50/80 text-slate-500">
@@ -1042,7 +1046,7 @@ export default function MerchantInfoChangeReview() {
             <tbody>
               {pagedData.length === 0 ? (
                 <tr>
-                  <td colSpan={columns.length + 2} className="py-16">
+                  <td colSpan={columns.length + 1} className="py-16">
                     <div className="flex flex-col items-center justify-center text-slate-400">
                       <Inbox size={40} className="mb-2 opacity-60" />
                       <span className="text-xs font-medium">暂无数据</span>

@@ -27,6 +27,7 @@ import {
   Image as ImageIcon,
   ScanLine,
   Menu,
+  ListChecks,
   LayoutDashboard,
   ClipboardCheck,
   Wrench,
@@ -86,6 +87,7 @@ export const menuItems: MenuItem[] = [
       { path: '/merchant/initial-review', name: '商户初审', icon: UserCheck },
       { path: '/merchant/review-records', name: '审核记录', icon: ClipboardList },
       { path: '/merchant/info-change-review', name: '商户资料变更审核', icon: FileEdit },
+      { path: '/audit/batch-review-records', name: '批量审核表', icon: ListChecks },
     ]
   },
   { 
@@ -96,7 +98,7 @@ export const menuItems: MenuItem[] = [
       { path: '/merchant/list', name: '商户列表', icon: FileText },
       { path: '/merchant/xingye-anomaly', name: '兴业异常商户表', icon: ShieldAlert },
       { path: '/merchant/operation-log', name: '商户资料变更记录', icon: ClipboardList },
-      { path: '/merchant/clear-records', name: '清除商户记录', icon: UserMinus },
+      { path: '/merchant/clear-records', name: '清除商户表', icon: UserMinus },
     ]
   },
   { 

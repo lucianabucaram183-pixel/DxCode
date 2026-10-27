@@ -16,7 +16,14 @@ interface TagsState {
 export const useTagsStore = create<TagsState>((set) => ({
   visitedViews: [],
   addVisitedView: (view) => set((state) => {
-    if (state.visitedViews.some(v => v.path === view.path)) return state;
+    const existing = state.visitedViews.find(v => v.path === view.path);
+    if (existing) {
+      // 路径已存在但名称变化（如菜单改名）时同步更新名称
+      if (existing.name !== view.name) {
+        return { visitedViews: state.visitedViews.map(v => (v.path === view.path ? { ...v, name: view.name } : v)) };
+      }
+      return state;
+    }
     return { visitedViews: [...state.visitedViews, view] };
   }),
   delVisitedView: (path) => set((state) => ({

@@ -1,12 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Loader2, X } from 'lucide-react';
+import { Loader2, X } from 'lucide-react';
 import type { Merchant } from '../../pages/Merchant/MerchantList';
 import { useInventoryStore } from '../../store/useInventoryStore';
 import { useClearRecordsStore, nextClearRecordId, nowText, type ClearRecord } from '../../utils/clearRecords';
 import { getMerchantDevices, buildUnbindRecords } from '../../utils/merchantDevices';
-
-/** 清除原因可选项（与「导入清除商户数据」保持一致） */
-const REASON_TAGS = ['商户觉得贵', '商户无法参加银行活动', '商户不接受收取服务费', '其他'];
 
 /** 补充说明最少字数 */
 const MIN_TEXT = 5;
@@ -19,17 +16,15 @@ interface Props {
   onClose: () => void;
   onSubmit?: (payload: {
     merchant: Merchant;
-    reasons: string[];
     reasonText: string;
     /** 本次自动解绑的设备台数 */
     unboundCount: number;
   }) => void;
 }
 
-/** 清除商户弹窗：展示清除条件 + 申请清除原因
- *  规则与「导入清除商户数据」一致：设备在提交时自动解绑，退费需自行前往押金退款审核页面申请 */
+/** 清除商户弹窗：展示商户在绑设备 + 申请清除原因
+ *  规则与「导入清除商户数据」一致：设备在提交时自动解绑 */
 export default function ClearMerchantModal({ open, merchant, onClose, onSubmit }: Props) {
-  const [reasons, setReasons] = useState<string[]>([]);
   const [reasonText, setReasonText] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -39,7 +34,6 @@ export default function ClearMerchantModal({ open, merchant, onClose, onSubmit }
   // 每次打开时重置表单
   useEffect(() => {
     if (open && merchant) {
-      setReasons([]);
       setReasonText('');
       setSubmitting(false);
     }
@@ -49,16 +43,9 @@ export default function ClearMerchantModal({ open, merchant, onClose, onSubmit }
 
   const devices = getMerchantDevices(merchant);
   const bound = devices.length > 0;
-  // 唯一障碍：服务费是否已退还（设备改为提交时自动解绑，不再阻塞）
-  const feeRefunded = merchant.serviceFeeReturned !== false;
-  const conditionsMet = feeRefunded;
   const textLen = reasonText.replace(/\s/g, '').length;
   const textValid = textLen >= MIN_TEXT;
-  const canSubmit = conditionsMet && reasons.length >= 1 && textValid;
-
-  const toggleReason = (tag: string) => {
-    setReasons((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]));
-  };
+  const canSubmit = textValid;
 
   const handleSubmit = () => {
     if (!canSubmit || submitting) return;
@@ -75,7 +62,7 @@ export default function ClearMerchantModal({ open, merchant, onClose, onSubmit }
       });
       if (unbindRecords.length) addBindRecords(unbindRecords);
 
-      // 清除申请写入「清除商户记录」页（纯内存，刷新回归初始）
+      // 清除申请写入「清除商户表」页（纯内存，刷新回归初始）
       const now = nowText();
       const record: ClearRecord = {
         id: nextClearRecordId(),
@@ -92,7 +79,7 @@ export default function ClearMerchantModal({ open, merchant, onClose, onSubmit }
         thirdPartyMerchantId: merchant.thirdPartyMerchantId || '—',
         operator: '康蕊怡',
         operatorAccount: merchant.salesPersonAccount || '—',
-        clearType: reasons.join('、') || '其他',
+        clearType: '其他',
         clearReason: reasonText.trim(),
         source: '管理后台',
         auditPerson: '',
@@ -109,7 +96,6 @@ export default function ClearMerchantModal({ open, merchant, onClose, onSubmit }
       setSubmitting(false);
       onSubmit?.({
         merchant,
-        reasons,
         reasonText: reasonText.trim(),
         unboundCount: unbindRecords.length,
       });
@@ -131,7 +117,7 @@ export default function ClearMerchantModal({ open, merchant, onClose, onSubmit }
           <div>
             <h3 className="text-lg font-bold text-gray-900">清除商户</h3>
             <p className="mt-1 text-sm text-gray-500">
-              商户：<span className="font-medium text-gray-700">{merchant.merchantName}</span>
+              商户名称：<span className="font-medium text-gray-700">{merchant.merchantName}</span>
             </p>
           </div>
           <button
@@ -143,32 +129,11 @@ export default function ClearMerchantModal({ open, merchant, onClose, onSubmit }
           </button>
         </div>
 
-        {/* 清除商户条件 */}
-        <div className="mt-4 rounded-2xl bg-gray-50 p-4 border border-gray-100">
-          <div className="mb-3 flex items-center gap-2">
-            <span className="h-4 w-1 rounded-full bg-gray-800" />
-            <h4 className="text-sm font-semibold text-gray-800">清除商户条件</h4>
-          </div>
-          <div className="space-y-3">
-            {/* 服务费：退费需自行前往押金退款审核页面申请（无跳转按钮）
-                设备不再列为清除条件——提交申请时会自动解绑该商户名下全部设备 */}
-            <div className="flex items-start justify-between gap-3">
-              <span className="shrink-0 pt-0.5 text-sm text-gray-500">是否退回服务费</span>
-              {feeRefunded ? (
-                <span className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-600">
-                  <CheckCircle2 size={15} />
-                  已退还
-                </span>
-              ) : (
-                <span className="text-right text-xs leading-relaxed text-orange-500">
-                  待申请退费（¥{merchant.serviceFeeAmount ?? 99}）
-                  <br />
-                  请前往押金退款审核页面申请
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
+        {/* 商户在绑设备：与商户名称同样式的文本展示 */}
+        <p className="mt-1 text-sm text-gray-500">
+          商户在绑设备：
+          <span className="font-medium text-gray-700">{bound ? `${devices.length} 台` : '无'}</span>
+        </p>
 
         {/* 申请清除原因（必填，校验规则不变） */}
         <div className="mt-4">
@@ -177,30 +142,11 @@ export default function ClearMerchantModal({ open, merchant, onClose, onSubmit }
             申请清除原因
           </label>
 
-          <div className="flex flex-wrap gap-2">
-            {REASON_TAGS.map((tag) => {
-              const active = reasons.includes(tag);
-              return (
-                <button
-                  key={tag}
-                  onClick={() => toggleReason(tag)}
-                  className={`inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                    active
-                      ? 'border-primary-500 bg-primary-50 text-primary-700'
-                      : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'
-                  }`}
-                >
-                  {tag}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="mt-3 rounded-2xl border border-gray-200 bg-gray-50/60 p-3 focus-within:border-primary-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-primary-500/15">
+          <div className="rounded-2xl border border-gray-200 bg-gray-50/60 p-3 focus-within:border-primary-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-primary-500/15">
             <textarea
               value={reasonText}
               onChange={(e) => setReasonText(e.target.value.slice(0, MAX_TEXT))}
-              placeholder="请选择至少一个合适的标签，并补充说明不少于5个字"
+              placeholder="请填写不少于5个字的清除原因"
               rows={3}
               className="w-full resize-none border-0 bg-transparent p-0 text-sm leading-relaxed text-gray-800 outline-none placeholder:text-gray-400"
             />
@@ -209,13 +155,8 @@ export default function ClearMerchantModal({ open, merchant, onClose, onSubmit }
             </div>
           </div>
 
-          {reasons.length > 0 && !textValid && (
-            <p className="mt-1.5 text-xs text-amber-600">补充说明不少于 {MIN_TEXT} 个字</p>
-          )}
-          {!conditionsMet && (
-            <p className="mt-2.5 text-xs leading-relaxed text-orange-500">
-              服务费未退还，请前往押金退款审核页面申请退费，完成后再提交清除申请
-            </p>
+          {reasonText.length > 0 && !textValid && (
+            <p className="mt-1.5 text-xs text-amber-600">清除原因不少于 {MIN_TEXT} 个字</p>
           )}
         </div>
 

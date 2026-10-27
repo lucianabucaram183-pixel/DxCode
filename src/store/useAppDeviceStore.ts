@@ -122,6 +122,8 @@ export interface ActivationRecord {
   branchName: string; // 所属分公司
   opsCenterName: string; // 所属运营中心
   teamName: string; // 所属团队
+  merchantRegion?: string; // 商户区域
+  merchantContact?: string; // 商户联系方式（团队侧查看脱敏，平台侧查看明文）
   payOrderNo: string; // 支付单号
   payChannel: '国通' | '易生'; // 支付渠道
   payMethod: '微信' | '支付宝'; // 支付方式
@@ -299,6 +301,8 @@ const initialRecords: ActivationRecord[] = [
     branchName: '华东分公司',
     opsCenterName: '上海运营中心',
     teamName: '战狼队',
+    merchantRegion: '上海市-闵行区',
+    merchantContact: '13912340001',
     payOrderNo: 'PAY-20260625-8801',
     payChannel: '国通',
     payMethod: '微信',
@@ -326,6 +330,8 @@ const initialRecords: ActivationRecord[] = [
     branchName: '华北分公司',
     opsCenterName: '北京运营中心',
     teamName: '先锋队',
+    merchantRegion: '北京市-朝阳区',
+    merchantContact: '13822220002',
     payOrderNo: 'PAY-20260629-8802',
     payChannel: '易生',
     payMethod: '支付宝',
@@ -377,6 +383,8 @@ const initialRecords: ActivationRecord[] = [
     branchName: '华东分公司',
     opsCenterName: '上海运营中心',
     teamName: '战狼队',
+    merchantRegion: '上海市-浦东新区',
+    merchantContact: '13633330003',
     payOrderNo: 'PAY-20260115-8803',
     payChannel: '国通',
     payMethod: '微信',
@@ -418,6 +426,8 @@ const initialRecords: ActivationRecord[] = [
     branchName: '华南分公司',
     opsCenterName: '广州运营中心',
     teamName: '雄鹰队',
+    merchantRegion: '广州市-天河区',
+    merchantContact: '13544440004',
     payOrderNo: 'PAY-20250601-8804',
     payChannel: '易生',
     payMethod: '支付宝',
@@ -444,6 +454,8 @@ const initialRecords: ActivationRecord[] = [
     branchName: '黑龙江分公司',
     opsCenterName: '哈尔滨运营中心',
     teamName: '黑龙江鑫战友分销团队',
+    merchantRegion: '大庆市-萨尔图区',
+    merchantContact: '13755550005',
     payOrderNo: 'PAY-20260708-8805',
     payChannel: '国通',
     payMethod: '微信',

@@ -278,6 +278,13 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
       { key: 'status', name: '处理状态' },
     ],
   },
+  {
+    path: '/audit/batch-review-records',
+    name: '批量审核表',
+    module: '审核管理',
+    buttons: [],
+    fields: [],
+  },
 
   // ─── 4. 商户管理 ───
   {
@@ -389,7 +396,7 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
   },
   {
     path: '/merchant/clear-records',
-    name: '清除商户记录',
+    name: '清除商户表',
     module: '商户管理',
     buttons: [
       { key: 'btn:merchant:clear:export', name: '导出清除记录' },

@@ -10,6 +10,8 @@ interface PaginationProps {
   onPageSizeChange: (size: number) => void;
   /** 每页条数可选项，默认 10/20/50/100 */
   pageSizeOptions?: number[];
+  /** 紧凑模式：缩小占位（按钮、间距、内边距），并隐藏跳页输入框与记录统计 */
+  compact?: boolean;
 }
 
 const Pagination: React.FC<PaginationProps> = ({
@@ -19,6 +21,7 @@ const Pagination: React.FC<PaginationProps> = ({
   onPageChange,
   onPageSizeChange,
   pageSizeOptions = [10, 20, 50, 100],
+  compact = false,
 }) => {
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   const [jumpPageInput, setJumpPageInput] = useState('');
@@ -66,20 +69,29 @@ const Pagination: React.FC<PaginationProps> = ({
   };
 
   const arrowCls =
-    'w-8 h-8 flex items-center justify-center rounded-xl border transition-all duration-200 cursor-pointer ' +
+    (compact ? 'w-7 h-7 rounded-lg ' : 'w-8 h-8 rounded-xl ') +
+    'flex items-center justify-center border transition-all duration-200 cursor-pointer ' +
     'disabled:opacity-40 disabled:cursor-not-allowed';
 
-  return (
-    <div className="px-5 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600 dark:text-zinc-300">
-      <div className="flex items-center gap-1.5 font-semibold text-slate-500 dark:text-zinc-400">
-        <span>
-          {totalItems === 0
-            ? '显示 0 条记录'
-            : `显示 ${(currentPage - 1) * pageSize + 1}-${Math.min(currentPage * pageSize, totalItems)} 条，共 ${totalItems.toLocaleString()} 条记录`}
-        </span>
-      </div>
+  const justifyCls = compact ? 'justify-end' : 'justify-between';
 
-      <div className="flex items-center flex-wrap gap-3">
+  return (
+    <div
+      className={`flex flex-col sm:flex-row items-center ${justifyCls} gap-2 ${
+        compact ? 'px-2 py-1.5 text-[11px]' : 'px-5 py-3.5 text-xs'
+      } text-slate-600 dark:text-zinc-300`}
+    >
+      {!compact && (
+        <div className="flex items-center gap-1.5 font-semibold text-slate-500 dark:text-zinc-400">
+          <span>
+            {totalItems === 0
+              ? '显示 0 条记录'
+              : `显示 ${(currentPage - 1) * pageSize + 1}-${Math.min(currentPage * pageSize, totalItems)} 条，共 ${totalItems.toLocaleString()} 条记录`}
+          </span>
+        </div>
+      )}
+
+      <div className={`flex items-center flex-wrap ${compact ? 'gap-2' : 'gap-3'}`}>
         {/* 页码选择器 */}
         <div className="flex items-center gap-1">
           <button
@@ -88,7 +100,7 @@ const Pagination: React.FC<PaginationProps> = ({
             disabled={currentPage === 1}
             className={`${arrowCls} border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:border-primary-400 hover:text-primary-600 dark:hover:text-primary-400 shadow-2xs text-slate-500 dark:text-zinc-400`}
           >
-            <ChevronLeft size={14} />
+            <ChevronLeft size={compact ? 13 : 14} />
           </button>
 
           {getPageNumbers().map((page, idx) =>
@@ -101,7 +113,7 @@ const Pagination: React.FC<PaginationProps> = ({
                 key={page}
                 type="button"
                 onClick={() => onPageChange(page)}
-                className={`w-8 h-8 flex items-center justify-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer ${
+                className={`${compact ? 'w-7 h-7 text-[11px] rounded-lg' : 'w-8 h-8 text-xs rounded-xl'} flex items-center justify-center font-bold transition-all duration-200 cursor-pointer ${
                   page === currentPage
                     ? 'bg-primary-600 text-white shadow-sm shadow-primary-600/25 ring-2 ring-primary-500/20'
                     : 'bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 shadow-2xs hover:border-primary-400 hover:text-primary-600 dark:hover:text-primary-400'
@@ -118,36 +130,40 @@ const Pagination: React.FC<PaginationProps> = ({
             disabled={currentPage === totalPages}
             className={`${arrowCls} border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:border-primary-400 hover:text-primary-600 dark:hover:text-primary-400 shadow-2xs text-slate-500 dark:text-zinc-400`}
           >
-            <ChevronRight size={14} />
+            <ChevronRight size={compact ? 13 : 14} />
           </button>
         </div>
 
-        {/* 每页条数选择（MD3 下拉） */}
-        <div className="w-[104px]">
-          <M3Select
-            value={String(pageSize)}
-            onChange={(v) => {
-              onPageSizeChange(Number(v));
-              setJumpPageInput('');
-            }}
-            options={sizeOptions.map((n) => ({ value: String(n), label: `${n} 条/页` }))}
-            searchable={false}
-          />
-        </div>
+        {/* 每页条数选择（MD3 下拉）；紧凑模式下固定 10 条/页，不提供切换 */}
+        {!compact && (
+          <div className="w-[104px]">
+            <M3Select
+              value={String(pageSize)}
+              onChange={(v) => {
+                onPageSizeChange(Number(v));
+                setJumpPageInput('');
+              }}
+              options={sizeOptions.map((n) => ({ value: String(n), label: `${n} 条/页` }))}
+              searchable={false}
+            />
+          </div>
+        )}
 
         {/* 页码跳转 */}
-        <div className="flex items-center gap-1.5 text-slate-500 dark:text-zinc-400 font-medium">
-          <span>跳至</span>
-          <input
-            className="w-11 h-8 px-2 border border-slate-300 dark:border-zinc-700 rounded-xl text-center outline-none transition-all bg-white dark:bg-zinc-800 text-slate-900 dark:text-white font-mono font-bold shadow-2xs hover:border-primary-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
-            value={jumpPageInput}
-            placeholder={String(currentPage)}
-            onChange={(e) => setJumpPageInput(e.target.value.replace(/\D/g, ''))}
-            onKeyDown={handleJumpKeyDown}
-            onBlur={handleJumpPage}
-          />
-          <span>页</span>
-        </div>
+        {!compact && (
+          <div className="flex items-center gap-1.5 text-slate-500 dark:text-zinc-400 font-medium">
+            <span>跳至</span>
+            <input
+              className="w-11 h-8 px-2 border border-slate-300 dark:border-zinc-700 rounded-xl text-center outline-none transition-all bg-white dark:bg-zinc-800 text-slate-900 dark:text-white font-mono font-bold shadow-2xs hover:border-primary-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+              value={jumpPageInput}
+              placeholder={String(currentPage)}
+              onChange={(e) => setJumpPageInput(e.target.value.replace(/\D/g, ''))}
+              onKeyDown={handleJumpKeyDown}
+              onBlur={handleJumpPage}
+            />
+            <span>页</span>
+          </div>
+        )}
       </div>
     </div>
   );

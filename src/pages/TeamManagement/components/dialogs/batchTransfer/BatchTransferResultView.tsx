@@ -1,5 +1,5 @@
 import React from 'react';
-import { Download, ArrowRight, Store, CalendarDays, UserCircle2, FileText, ListX } from 'lucide-react';
+import { Download, ArrowRight, Store, CalendarDays, UserCircle2, FileText, ListX, ShieldCheck, BadgeCheck } from 'lucide-react';
 import type { BatchTransferSubmitResult } from '../../../../../viewmodels/useBatchTransferViewModel';
 
 interface Props {
@@ -20,11 +20,7 @@ const SummaryRow: React.FC<{ icon: React.ReactNode; label: string; value: string
 
 /** 步骤 5：结果页 */
 const BatchTransferResultView: React.FC<Props> = ({ result, onExportRejected }) => {
-  const merchantText =
-    result.followMerchantCount > 0
-      ? `${result.followMerchantCount} 家商户已跟随至 ${result.targetOrgName}`
-      : `${result.retainMerchantCount} 家商户留在 ${result.sourceOrgName}` +
-        (result.transfereeName ? `，由 ${result.transfereeName} 接管` : '');
+  const merchantText = `${result.followMerchantCount} 家商户及名下库存、业绩等资源已同步转移至 ${result.targetOrgName}`;
 
   return (
     <div className="space-y-4">
@@ -54,9 +50,14 @@ const BatchTransferResultView: React.FC<Props> = ({ result, onExportRejected }) 
           value={`${result.sourceOrgName} → ${result.targetOrgName}`}
           tone="text-primary-700 dark:text-primary-300"
         />
-        <SummaryRow icon={<Store size={13} />} label="商户处理" value={merchantText} />
+        <SummaryRow icon={<Store size={13} />} label="资源同步" value={merchantText} />
         <SummaryRow icon={<CalendarDays size={13} />} label="生效日期" value={result.effectiveDate} />
-        {result.reason && <SummaryRow icon={<FileText size={13} />} label="转移原因" value={result.reason} />}
+        <SummaryRow
+          icon={result.needsApproval ? <ShieldCheck size={13} /> : <BadgeCheck size={13} />}
+          label="审核状态"
+          value={result.approvalText}
+          tone={result.needsApproval ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300'}
+        />
         <SummaryRow icon={<UserCircle2 size={13} />} label="操作人" value={result.operator} />
       </div>
 

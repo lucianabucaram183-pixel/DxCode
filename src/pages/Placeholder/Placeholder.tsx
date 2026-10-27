@@ -8,6 +8,7 @@ export default function Placeholder() {
   const getTitle = (path: string) => {
     const map: Record<string, string> = {
       '/merchant': '商户管理',
+      '/audit/batch-review-records': '批量审核表',
       '/report': '报表统计',
       '/channel': '通道管理',
       '/risk': '风控管理',

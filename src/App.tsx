@@ -17,6 +17,7 @@ import MerchantOperationLog from './pages/Merchant/MerchantOperationLog';
 import MerchantInfoChangeReview from './pages/Merchant/MerchantInfoChangeReview';
 import MerchantClearRecords from './pages/Merchant/MerchantClearRecords';
 import MerchantXingyeAnomalyPage from './pages/Merchant/MerchantXingyeAnomalyPage';
+import BatchAuditTable from './pages/Audit/BatchAuditTable';
 import DepositModeConfig from './pages/Deposit/DepositModeConfig';
 import ChannelAccess from './pages/Deposit/ChannelAccess';
 import MerchantManagement from './pages/Deposit/MerchantManagement';
@@ -112,6 +113,8 @@ export default function App() {
             <Route path="clear-records" element={<MerchantClearRecords />} />
             <Route path="info-change-review" element={<MerchantInfoChangeReview />} />
           </Route>
+          {/* 审核管理：批量审核表 */}
+          <Route path="audit/batch-review-records" element={<BatchAuditTable />} />
           <Route path="report" element={<DataCockpit />} />
           <Route path="channel" element={<Placeholder />} />
           <Route path="ops/deposit">
