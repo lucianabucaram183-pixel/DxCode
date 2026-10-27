@@ -163,7 +163,7 @@ function eq(a?: string, b?: string) {
  * 匹配项 = 商户名称、三方商户号、聚合商户号（聚合商户号导入为空则不参与匹配）；
  * 全部匹配项与系统一致 → 已匹配；任一项不匹配 / 系统内无匹配商户 / 商户状态为已清除 / 已存在待审核清除申请 → 异常。
  */
-function computeMatch(row: ImportRow, allMerchants: Merchant[], pendingClearIds?: Set<string>): MatchItem {
+function computeMatch(row: ImportRow, allMerchants: Merchant[], pendingClearIds?: Set<string>, pendingClearKeys?: Set<string>): MatchItem {
   // 候选：三个匹配项中至少命中一项的系统商户
   const candidates = allMerchants.filter((m) => {
     if (eq(m.merchantName, row.商户名称)) return true;
@@ -196,7 +196,14 @@ function computeMatch(row: ImportRow, allMerchants: Merchant[], pendingClearIds?
   if ((best.merchantStatus || '').trim() === '已清除') {
     reasons.push('该商户在系统内状态为「已清除」');
   }
-  if (pendingClearIds && pendingClearIds.has(best.id)) {
+  const keyOf = (v?: string) => (v || '').trim().toLowerCase();
+  if (
+    (pendingClearIds && pendingClearIds.has(best.id)) ||
+    (pendingClearKeys &&
+      ((best.merchantName && pendingClearKeys.has(keyOf(best.merchantName))) ||
+        (best.thirdPartyMerchantId && pendingClearKeys.has(keyOf(best.thirdPartyMerchantId))) ||
+        (best.aggregatedMerchantId && pendingClearKeys.has(keyOf(best.aggregatedMerchantId)))))
+  ) {
     reasons.push('该商户已申请清除，等待审核中');
   }
 
@@ -235,8 +242,26 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants,
   const { addBindRecords } = useInventoryStore();
   /** 本次会话已提交、仍处于待审核的清除申请对应的商户 id */
   const addedClearRecords = useClearRecordsStore((s) => s.addedRecords);
+  /** 批量审核表中待审核的「批量清除商户」申请：提交后再次导入需识别为异常 */
+  const addedApps = useBatchAuditStore((s) => s.addedApplications);
   /** 演示数据：强制视为「已申请清除、等待审核中」的商户 id */
   const [demoPendingClearIds, setDemoPendingClearIds] = useState<string[]>([]);
+  /** 待审核清除申请涉及的商户标识（名称 / 三方商户号 / 聚合商户号） */
+  const pendingClearKeys = useMemo(() => {
+    const keys = new Set<string>();
+    const add = (v?: string) => {
+      const t = (v || '').trim().toLowerCase();
+      if (t) keys.add(t);
+    };
+    addedApps
+      .filter((a) => a.type === '批量清除商户' && a.auditStatus === '待审核')
+      .forEach((a) => a.details.forEach((d) => {
+        add(d.merchantName);
+        add(d.thirdPartyMerchantId);
+        add(d.aggregatedMerchantId);
+      }));
+    return keys;
+  }, [addedApps]);
   const pendingClearIds = useMemo(
     () =>
       new Set<string>([
@@ -399,7 +424,7 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants,
   function buildRowStates(rows: ImportRow[]): Record<number, RowState> {
     const states: Record<number, RowState> = {};
     rows.forEach((r, i) => {
-      const item = computeMatch(r, merchants, pendingClearIds);
+      const item = computeMatch(r, merchants, pendingClearIds, pendingClearKeys);
       const hasDevices = item.matchedMerchant ? getMerchantDevices(item.matchedMerchant).length > 0 : false;
       states[i] = {
         reasonText: (r.清除原因 || '').trim(),
@@ -468,11 +493,11 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants,
   /** 计算所有导入行的匹配结果 */
   const allMatches = useMemo<MatchItem[]>(() => {
     return importRows.map((row, idx) => {
-      const m = computeMatch(row, merchants, pendingClearIds);
+      const m = computeMatch(row, merchants, pendingClearIds, pendingClearKeys);
       m.idx = idx;
       return m;
     });
-  }, [importRows, merchants, pendingClearIds]);
+  }, [importRows, merchants, pendingClearIds, pendingClearKeys]);
 
   const grouped = useMemo(() => {
     const g: Record<'matched' | 'abnormal', MatchItem[]> = { matched: [], abnormal: [] };
@@ -581,6 +606,7 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants,
         aggregatedMerchantId: item.row.聚合商户号 || item.matchedMerchant?.aggregatedMerchantId || '',
         legalPerson: item.row.法人姓名 || '',
         salesPerson: item.row.所属业务员姓名 || '',
+        teamName: item.matchedMerchant?.teamName || '',
         reason: getRowState(item.idx).reasonText.trim(),
       }));
       const now = nowText();
@@ -707,7 +733,7 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants,
                 </p>
                 <p>
                   <span className="font-semibold text-slate-800 dark:text-zinc-200">清除说明：</span>
-                  已匹配数据中，未绑定机具的商户默认勾选；已绑定机具的仅显示设备数量，默认不勾选，需人工勾选。
+                  已匹配数据中，未绑定设备/软件/硬件的商户默认勾选；已绑定设备/软件/硬件的仅显示设备数量，默认不勾选，需人工勾选。
                   提交后将在<span className="font-semibold">「批量审核表」</span>生成「批量清除商户」申请，等待审核；
                   <span className="font-semibold">清除商户会自动解绑设备</span>。每条清除原因不少于 5 个字方可提交。
                 </p>
@@ -864,7 +890,7 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants,
             </div>
             <div className="mt-4 rounded-xl bg-rose-50/80 px-4 py-3 text-sm text-rose-600 dark:bg-rose-900/20 dark:text-rose-300">
               <p>
-                共 <span className="font-bold text-rose-600 dark:text-rose-300">{clearReadyCount}</span> 家商户的清除申请，提交后：
+                共 <span className="font-bold text-rose-600 dark:text-rose-300">{clearReadyCount}</span> 个商户的清除申请，提交后：
               </p>
               <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-relaxed text-rose-500 dark:text-rose-300/80">
                 <li>将在「批量审核表」生成「批量清除商户」申请，等待审核</li>
@@ -898,6 +924,17 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants,
 }
 
 const cell = 'px-3 py-1.5 text-sm align-middle';
+
+/** 单元格文本：最多两行，超出显示省略号，悬停展示完整内容（title 提示） */
+function Clamp2({ text }: { text?: string }) {
+  const v = (text || '').trim();
+  if (!v) return <span>—</span>;
+  return (
+    <span className="line-clamp-2 break-all" title={v}>
+      {v}
+    </span>
+  );
+}
 
 function MatchedTable({
   items,
@@ -934,8 +971,8 @@ function MatchedTable({
           <col className="w-[20%]" />
           <col className="w-[12%]" />
           <col className="w-[16%]" />
-          <col className="w-[7%]" />
-          <col className="w-[41%]" />
+          <col className="w-[13%]" />
+          <col className="w-[35%]" />
         </colgroup>
         <thead className="bg-[#f8faff] dark:bg-zinc-800/50 text-slate-500 dark:text-zinc-400">
           <tr>
@@ -957,7 +994,7 @@ function MatchedTable({
             <Th>商户名称</Th>
             <Th>三方商户号</Th>
             <Th>聚合商户号</Th>
-            <Th>绑定机具</Th>
+            <Th>绑定设备/软件/硬件</Th>
             <Th>清除原因</Th>
           </tr>
         </thead>
@@ -979,7 +1016,7 @@ function MatchedTable({
                     onClick={() => hasDevices && onChecked(m.idx, !st.checked)}
                     disabled={!hasDevices}
                     aria-label={`选择 ${m.row.商户名称}`}
-                    title={hasDevices ? undefined : '未绑定机具的商户默认清除，不可取消勾选'}
+                    title={hasDevices ? undefined : '未绑定设备/软件/硬件的商户默认清除，不可取消勾选'}
                     className={`flex h-4 w-4 items-center justify-center rounded border transition-colors ${
                       st.checked || !hasDevices
                         ? 'border-emerald-500 bg-emerald-500 text-white'
@@ -989,9 +1026,9 @@ function MatchedTable({
                     {(st.checked || !hasDevices) && <Check size={11} strokeWidth={3} />}
                   </button>
                 </Td>
-                <Td className="font-medium break-words">{m.row.商户名称 || '—'}</Td>
-                <Td className="font-mono whitespace-nowrap">{m.row.三方商户号 || '—'}</Td>
-                <Td className="font-mono whitespace-nowrap">{m.row.聚合商户号 || '—'}</Td>
+                <Td className="font-medium"><Clamp2 text={m.row.商户名称} /></Td>
+                <Td className="font-mono"><Clamp2 text={m.row.三方商户号} /></Td>
+                <Td className="font-mono"><Clamp2 text={m.row.聚合商户号} /></Td>
                 <Td>
                   {hasDevices ? (
                     <span className="inline-block whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
@@ -1004,12 +1041,13 @@ function MatchedTable({
                   )}
                 </Td>
                 <Td>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 @container">
                     <textarea
                       value={st.reasonText || ''}
                       onChange={(e) => onReasonText(m.idx, e.target.value)}
                       placeholder="请填写不少于5个字的清除原因"
-                      className={`h-9 min-w-0 flex-1 resize-none rounded-lg border px-2.5 py-1.5 text-sm leading-[1.4] outline-none transition-all ${
+                      title={st.reasonText || undefined}
+                      className={`h-13 min-w-0 flex-1 resize-none rounded-lg border px-2.5 py-1.5 text-sm leading-[1.4] outline-none transition-all ${
                         valid
                           ? 'border-emerald-300 bg-emerald-50/40 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:bg-emerald-900/15 dark:border-emerald-800'
                           : 'border-slate-200 bg-white focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 dark:border-zinc-700 dark:bg-zinc-800'
@@ -1017,7 +1055,8 @@ function MatchedTable({
                     />
                     {valid && (
                       <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-emerald-600">
-                        <CheckCircle2 size={11} /> 已填写完整
+                        <CheckCircle2 size={11} />
+                        <span className="hidden @min-[280px]:inline">已填写完整</span>
                       </span>
                     )}
                   </div>
@@ -1070,12 +1109,12 @@ function AbnormalTable({ items }: { items: MatchItem[] }) {
         <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
           {pagedItems.map((m) => (
             <tr key={m.idx} className="text-slate-600 dark:text-zinc-300">
-              <Td className="whitespace-nowrap font-medium">{m.row.商户名称 || '—'}</Td>
-              <Td className="font-mono whitespace-nowrap">{m.row.三方商户号 || '—'}</Td>
-              <Td className="font-mono whitespace-nowrap">{m.row.聚合商户号 || '—'}</Td>
-              <Td className="whitespace-nowrap">{m.row.法人姓名 || '—'}</Td>
-              <Td className="whitespace-nowrap">{m.row.所属业务员姓名 || '—'}</Td>
-              <Td className="whitespace-nowrap text-xs leading-relaxed text-amber-700 dark:text-amber-300">{m.abnormalReason}</Td>
+              <Td className="font-medium"><Clamp2 text={m.row.商户名称} /></Td>
+              <Td className="font-mono"><Clamp2 text={m.row.三方商户号} /></Td>
+              <Td className="font-mono"><Clamp2 text={m.row.聚合商户号} /></Td>
+              <Td><Clamp2 text={m.row.法人姓名} /></Td>
+              <Td><Clamp2 text={m.row.所属业务员姓名} /></Td>
+              <Td className="text-xs leading-relaxed text-amber-700 dark:text-amber-300"><Clamp2 text={m.abnormalReason} /></Td>
             </tr>
           ))}
         </tbody>
@@ -1097,7 +1136,7 @@ function AbnormalTable({ items }: { items: MatchItem[] }) {
 }
 
 function Th({ children, className = '' }: { children: React.ReactNode; className?: string }) {
-  return <th className={`${cell} ${className} font-semibold whitespace-nowrap`}>{children}</th>;
+  return <th className={`${cell} ${className} font-semibold whitespace-normal break-words`}>{children}</th>;
 }
 function Td({ children, className = '' }: { children: React.ReactNode; className?: string }) {
   return <td className={`${cell} ${className}`}>{children}</td>;

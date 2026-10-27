@@ -32,6 +32,10 @@ interface MerchantDetailRow {
   aggregatedMerchantId?: string;
   legalPerson?: string;
   salesPerson?: string;
+  /** 所属团队 / 运营中心 / 分公司（用于导出明细） */
+  teamName?: string;
+  opsCenter?: string;
+  branchOffice?: string;
   reason: string;
 }
 
@@ -123,11 +127,11 @@ function appRow(app: BatchAuditApplication): BatchAuditRow {
 /** 各申请单的商户明细（示例数据，字段与对应批量导入模板一致） */
 const DETAIL_MAP: Record<string, MerchantDetailRow[]> = {
   '000001': [
-    { merchantName: '北京恒通商贸有限公司', thirdPartyMerchantId: '800000001', aggregatedMerchantId: '8392017564830001', legalPerson: '张建国', salesPerson: '王小明', reason: '商户觉得费率过高，主动要求退出' },
-    { merchantName: '上海晨光餐饮有限公司', thirdPartyMerchantId: '800000002', aggregatedMerchantId: '8392017564830002', legalPerson: '李国强', salesPerson: '赵敏', reason: '长期无交易，自动清退' },
-    { merchantName: '广州华丰贸易有限公司', thirdPartyMerchantId: '800000003', aggregatedMerchantId: '8392017564830003', legalPerson: '陈志明', salesPerson: '王小明', reason: '商户资料过期，无法完成年审' },
-    { merchantName: '深圳市蓝天电子商行', thirdPartyMerchantId: '800000004', aggregatedMerchantId: '8392017564830004', legalPerson: '刘志强', salesPerson: '李静', reason: '涉及码牌外放违规，风控要求清除' },
-    { merchantName: '杭州锦程服装厂', thirdPartyMerchantId: '800000005', aggregatedMerchantId: '8392017564830005', legalPerson: '周伟东', salesPerson: '张涛', reason: '商户已注销营业执照' },
+    { merchantName: '北京恒通商贸有限公司', thirdPartyMerchantId: '800000001', aggregatedMerchantId: '8392017564830001', legalPerson: '张建国', salesPerson: '王小明', teamName: '华北先锋团队', opsCenter: '华北运营中心', branchOffice: '北京分公司', reason: '商户觉得费率过高，主动要求退出' },
+    { merchantName: '上海晨光餐饮有限公司', thirdPartyMerchantId: '800000002', aggregatedMerchantId: '8392017564830002', legalPerson: '李国强', salesPerson: '赵敏', teamName: '华东雷霆团队', opsCenter: '华东运营中心', branchOffice: '上海分公司', reason: '长期无交易，自动清退' },
+    { merchantName: '广州华丰贸易有限公司', thirdPartyMerchantId: '800000003', aggregatedMerchantId: '8392017564830003', legalPerson: '陈志明', salesPerson: '王小明', teamName: '华南精英团队', opsCenter: '华南运营中心', branchOffice: '广州分公司', reason: '商户资料过期，无法完成年审' },
+    { merchantName: '深圳市蓝天电子商行', thirdPartyMerchantId: '800000004', aggregatedMerchantId: '8392017564830004', legalPerson: '刘志强', salesPerson: '李静', teamName: '华南先锋团队', opsCenter: '华南运营中心', branchOffice: '深圳分公司', reason: '涉及码牌外放违规，风控要求清除' },
+    { merchantName: '杭州锦程服装厂', thirdPartyMerchantId: '800000005', aggregatedMerchantId: '8392017564830005', legalPerson: '周伟东', salesPerson: '张涛', teamName: '华东战狼团队', opsCenter: '华东运营中心', branchOffice: '杭州分公司', reason: '商户已注销营业执照' },
   ],
   '000002': [
     { merchantName: '成都市锦香火锅店', thirdPartyMerchantId: '810000021', aggregatedMerchantId: '8392017564830021', reason: '存在异常交易行为，三方要求整改关停' },
@@ -135,14 +139,14 @@ const DETAIL_MAP: Record<string, MerchantDetailRow[]> = {
     { merchantName: '西安市秦风面馆', thirdPartyMerchantId: '810000023', aggregatedMerchantId: '', reason: '长期未交易且存在风险，三方要求关停' },
   ],
   '000003': [
-    { merchantName: '南京市金陵茶楼', thirdPartyMerchantId: '820000031', aggregatedMerchantId: '8392017564830031', legalPerson: '孙建国', salesPerson: '吴婷', reason: '商户主动申请退出' },
-    { merchantName: '苏州市园林工艺品店', thirdPartyMerchantId: '820000032', aggregatedMerchantId: '8392017564830032', legalPerson: '钱丽华', salesPerson: '吴婷', reason: '商户转行，不再经营' },
-    { merchantName: '厦门市海风景区民宿', thirdPartyMerchantId: '820000033', aggregatedMerchantId: '8392017564830033', legalPerson: '郑海涛', salesPerson: '冯杰', reason: '商户停业整顿，申请清除' },
-    { merchantName: '长沙市湘味土菜馆', thirdPartyMerchantId: '820000034', aggregatedMerchantId: '8392017564830034', legalPerson: '何建国', salesPerson: '冯杰', reason: '商户资料造假，审核不通过清除' },
+    { merchantName: '南京市金陵茶楼', thirdPartyMerchantId: '820000031', aggregatedMerchantId: '8392017564830031', legalPerson: '孙建国', salesPerson: '吴婷', teamName: '华东战狼团队', opsCenter: '华东运营中心', branchOffice: '南京分公司', reason: '商户主动申请退出' },
+    { merchantName: '苏州市园林工艺品店', thirdPartyMerchantId: '820000032', aggregatedMerchantId: '8392017564830032', legalPerson: '钱丽华', salesPerson: '吴婷', teamName: '华东战狼团队', opsCenter: '华东运营中心', branchOffice: '苏州分公司', reason: '商户转行，不再经营' },
+    { merchantName: '厦门市海风景区民宿', thirdPartyMerchantId: '820000033', aggregatedMerchantId: '8392017564830033', legalPerson: '郑海涛', salesPerson: '冯杰', teamName: '华南精英团队', opsCenter: '华南运营中心', branchOffice: '厦门分公司', reason: '商户停业整顿，申请清除' },
+    { merchantName: '长沙市湘味土菜馆', thirdPartyMerchantId: '820000034', aggregatedMerchantId: '8392017564830034', legalPerson: '何建国', salesPerson: '冯杰', teamName: '华中飞跃团队', opsCenter: '华中运营中心', branchOffice: '长沙分公司', reason: '商户资料造假，审核不通过清除' },
   ],
   '000005': [
-    { merchantName: '济南市泉城书店', thirdPartyMerchantId: '830000051', aggregatedMerchantId: '8392017564830051', legalPerson: '杨文静', salesPerson: '马超', reason: '商户升级为连锁品牌，重新进件' },
-    { merchantName: '洛阳市牡丹花坊', thirdPartyMerchantId: '830000052', aggregatedMerchantId: '8392017564830052', legalPerson: '高秀兰', salesPerson: '马超', reason: '商户不再使用收款服务' },
+    { merchantName: '济南市泉城书店', thirdPartyMerchantId: '830000051', aggregatedMerchantId: '8392017564830051', legalPerson: '杨文静', salesPerson: '马超', teamName: '团队1', opsCenter: '华东运营中心', branchOffice: '济南分公司', reason: '商户升级为连锁品牌，重新进件' },
+    { merchantName: '洛阳市牡丹花坊', thirdPartyMerchantId: '830000052', aggregatedMerchantId: '8392017564830052', legalPerson: '高秀兰', salesPerson: '马超', teamName: '团队1', opsCenter: '华中运营中心', branchOffice: '洛阳分公司', reason: '商户不再使用收款服务' },
   ],
   '000006': [
     { merchantName: '哈尔滨市北国冷饮店', thirdPartyMerchantId: '', aggregatedMerchantId: '8392017564830061', reason: '交易异常，三方要求关停整改' },
@@ -390,9 +394,19 @@ export default function BatchAuditTable() {
   /** 导出当前申请的全部商户明细（不受分页限制） */
   const handleExportDetails = () => {
     if (!modalRow) return;
+    // 组织架构三列：插入到「所属业务员姓名」列之后（无该列时放在「申请原因」之前）
+    const orgCols: { key: keyof MerchantDetailRow; title: string }[] = [
+      { key: 'branchOffice', title: '所属分公司' },
+      { key: 'opsCenter', title: '所属运营中心' },
+      { key: 'teamName', title: '所属团队' },
+    ];
+    const salesIdx = detailColumns.findIndex((c) => c.key === 'salesPerson');
+    const reasonIdx = detailColumns.findIndex((c) => c.key === 'reason');
+    const insertAt = salesIdx >= 0 ? salesIdx + 1 : reasonIdx >= 0 ? reasonIdx : detailColumns.length;
+    const exportCols = [...detailColumns.slice(0, insertAt), ...orgCols, ...detailColumns.slice(insertAt)];
     // 明细列（商户级）+ 申请单级字段（每行相同）
     const headers = [
-      ...detailColumns.map((c) => c.title),
+      ...exportCols.map((c) => c.title),
       '申请人',
       '申请时间',
       '审核状态',
@@ -400,7 +414,7 @@ export default function BatchAuditTable() {
       '审核时间',
     ];
     const rows = detailRows.map((m) => [
-      ...detailColumns.map((c) => (m[c.key] as string) || '—'),
+      ...exportCols.map((c) => (m[c.key] as string) || '—'),
       modalRow.applicant,
       modalRow.applyTime,
       modalRow.auditStatus,
@@ -548,7 +562,6 @@ export default function BatchAuditTable() {
                 <Th>申请序号</Th>
                 <Th>类型</Th>
                 <Th>数量</Th>
-                <Th>通道</Th>
                 <Th>申请人</Th>
                 <Th>申请时间</Th>
                 <Th>审核状态</Th>
@@ -576,7 +589,6 @@ export default function BatchAuditTable() {
                       </span>
                     </Td>
                     <Td>{row.count}个商户</Td>
-                    <Td>{row.channel}</Td>
                     <Td>{row.applicant}</Td>
                     <Td className="font-mono">{row.applyTime}</Td>
                     <Td>

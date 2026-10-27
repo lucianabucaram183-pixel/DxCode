@@ -136,6 +136,8 @@ function computeMatch(
   allMerchants: Merchant[],
   pendingClearIds: Set<string>,
   pendingCloseIds: Set<string>,
+  pendingClearKeys?: Set<string>,
+  pendingCloseKeys?: Set<string>,
 ): MatchItem {
   const name = row.商户名称.trim();
   const agg = row.聚合商户号.trim();
@@ -183,10 +185,16 @@ function computeMatch(
   if (best.transactionStatus === '关停' && (best.merchantStatus || '').trim() !== '已清除') {
     reasons.push('该商户交易状态已为「关停」');
   }
-  if (pendingCloseIds.has(best.id)) {
+  const keyOf = (v?: string) => (v || '').trim().toLowerCase();
+  const hitKeys = (keys?: Set<string>) =>
+    !!keys &&
+    ((!!best.merchantName && keys.has(keyOf(best.merchantName))) ||
+      (!!best.thirdPartyMerchantId && keys.has(keyOf(best.thirdPartyMerchantId))) ||
+      (!!best.aggregatedMerchantId && keys.has(keyOf(best.aggregatedMerchantId))));
+  if (pendingCloseIds.has(best.id) || hitKeys(pendingCloseKeys)) {
     reasons.push('该商户已申请关停，等待审核中');
   }
-  if (pendingClearIds.has(best.id)) {
+  if (pendingClearIds.has(best.id) || hitKeys(pendingClearKeys)) {
     reasons.push('该商户已申请清除，等待审核中');
   }
 
@@ -226,9 +234,31 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
   /** 已申请清除 / 已申请关停 的内存数据（用于异常识别） */
   const addedClearRecords = useClearRecordsStore((s) => s.addedRecords);
   const addedCloseRecords = useCloseApplyStore((s) => s.addedRecords);
+  /** 批量审核表中待审核申请：提交后再次导入需识别为异常 */
+  const addedApps = useBatchAuditStore((s) => s.addedApplications);
   /** 演示数据：强制视为「已申请清除 / 已申请关停、等待审核中」的商户 id */
   const [demoPendingClearIds, setDemoPendingClearIds] = useState<string[]>([]);
   const [demoPendingCloseIds, setDemoPendingCloseIds] = useState<string[]>([]);
+  /** 待审核批量申请涉及的商户标识（名称 / 三方商户号 / 聚合商户号），按申请类型区分关停/清除 */
+  const { pendingCloseKeys, pendingClearKeys } = useMemo(() => {
+    const closeKeys = new Set<string>();
+    const clearKeys = new Set<string>();
+    const add = (set: Set<string>, v?: string) => {
+      const t = (v || '').trim().toLowerCase();
+      if (t) set.add(t);
+    };
+    addedApps
+      .filter((a) => a.auditStatus === '待审核')
+      .forEach((a) =>
+        a.details.forEach((d) => {
+          const target = a.type === '批量关停' ? closeKeys : clearKeys;
+          add(target, d.merchantName);
+          add(target, d.thirdPartyMerchantId);
+          add(target, d.aggregatedMerchantId);
+        }),
+      );
+    return { pendingCloseKeys: closeKeys, pendingClearKeys: clearKeys };
+  }, [addedApps]);
   const pendingClearIds = useMemo(
     () =>
       new Set<string>([
@@ -333,7 +363,7 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
   function buildCheckedMap(rows: ImportRow[]): Record<number, boolean> {
     const map: Record<number, boolean> = {};
     rows.forEach((r, i) => {
-      const item = computeMatch(r, merchants, pendingClearIds, pendingCloseIds);
+      const item = computeMatch(r, merchants, pendingClearIds, pendingCloseIds, pendingClearKeys, pendingCloseKeys);
       map[i] = item.category === 'matched';
     });
     return map;
@@ -398,11 +428,11 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
   /** 计算所有导入行的匹配结果 */
   const allMatches = useMemo<MatchItem[]>(() => {
     return importRows.map((row, idx) => {
-      const m = computeMatch(row, merchants, pendingClearIds, pendingCloseIds);
+      const m = computeMatch(row, merchants, pendingClearIds, pendingCloseIds, pendingClearKeys, pendingCloseKeys);
       m.idx = idx;
       return m;
     });
-  }, [importRows, merchants, pendingClearIds, pendingCloseIds]);
+  }, [importRows, merchants, pendingClearIds, pendingCloseIds, pendingClearKeys, pendingCloseKeys]);
 
   const grouped = useMemo(() => {
     const g: Record<'matched' | 'abnormal', MatchItem[]> = { matched: [], abnormal: [] };
@@ -712,7 +742,7 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
             </div>
             <div className="mt-4 rounded-xl bg-rose-50/80 px-4 py-3 text-sm text-rose-600 dark:bg-rose-900/20 dark:text-rose-300">
               <p>
-                共 <span className="font-bold text-rose-600 dark:text-rose-300">{closeReadyCount}</span> 家商户的关停交易申请，提交后：
+                共 <span className="font-bold text-rose-600 dark:text-rose-300">{closeReadyCount}</span> 个商户的关停交易申请，提交后：
               </p>
               <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-relaxed text-rose-500 dark:text-rose-300/80">
                 <li>将在「批量审核表」生成「批量关停」申请，状态「待审核」</li>
@@ -746,6 +776,17 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
 }
 
 const cell = 'px-3 py-1.5 text-sm align-middle';
+
+/** 单元格文本：最多两行，超出显示省略号，悬停展示完整内容（title 提示） */
+function Clamp2({ text }: { text?: string }) {
+  const v = (text || '').trim();
+  if (!v) return <span>—</span>;
+  return (
+    <span className="line-clamp-2 break-all" title={v}>
+      {v}
+    </span>
+  );
+}
 
 function MatchedTable({
   items,
@@ -821,10 +862,10 @@ function MatchedTable({
                       {checked && <Check size={11} strokeWidth={3} />}
                     </button>
                   </Td>
-                  <Td className="font-medium break-words">{m.row.商户名称 || '—'}</Td>
-                  <Td className="font-mono whitespace-nowrap">{m.row.三方商户号 || '—'}</Td>
-                  <Td className="font-mono whitespace-nowrap">{m.row.聚合商户号 || '—'}</Td>
-                  <Td className="whitespace-nowrap">{merchant?.transactionStatus || '—'}</Td>
+                  <Td className="font-medium"><Clamp2 text={m.row.商户名称} /></Td>
+                  <Td className="font-mono"><Clamp2 text={m.row.三方商户号} /></Td>
+                  <Td className="font-mono"><Clamp2 text={m.row.聚合商户号} /></Td>
+                  <Td><Clamp2 text={merchant?.transactionStatus} /></Td>
                 </tr>
               );
             })}
@@ -870,10 +911,10 @@ function AbnormalTable({ items }: { items: MatchItem[] }) {
           <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
             {pagedItems.map((m) => (
               <tr key={m.idx} className="text-slate-600 dark:text-zinc-300">
-                <Td className="whitespace-nowrap font-medium">{m.row.商户名称 || '—'}</Td>
-                <Td className="font-mono whitespace-nowrap">{m.row.三方商户号 || '—'}</Td>
-                <Td className="font-mono whitespace-nowrap">{m.row.聚合商户号 || '—'}</Td>
-                <Td className="text-xs leading-relaxed text-amber-700 dark:text-amber-300">{m.abnormalReason}</Td>
+                <Td className="font-medium"><Clamp2 text={m.row.商户名称} /></Td>
+                <Td className="font-mono"><Clamp2 text={m.row.三方商户号} /></Td>
+                <Td className="font-mono"><Clamp2 text={m.row.聚合商户号} /></Td>
+                <Td className="text-xs leading-relaxed text-amber-700 dark:text-amber-300"><Clamp2 text={m.abnormalReason} /></Td>
               </tr>
             ))}
           </tbody>

@@ -54,6 +54,54 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
    */
   const [forceApplyActive, setForceApplyActive] = useState<Record<string, boolean>>({});
 
+  /** 「申请理由一键同步」的输入内容 */
+  const [bulkReason, setBulkReason] = useState('');
+
+  /** 一键申请：将全部「可发起强制申请」的商户批量置为申请中 */
+  const handleApplyAll = () => {
+    const ids = blocked.filter((r) => r.forceable).map((r) => r.merchant.id);
+    if (ids.length === 0) return;
+    setForceApplyActive((prev) => {
+      const next = { ...prev };
+      ids.forEach((id) => { next[id] = true; });
+      return next;
+    });
+    setForceApply((prev) => {
+      const next = { ...prev };
+      ids.forEach((id) => { if (next[id] === undefined) next[id] = ''; });
+      return next;
+    });
+  };
+
+  /** 一键取消：将全部可申请商户批量取消申请（保留已填写的理由） */
+  const handleCancelAll = () => {
+    const ids = blocked.filter((r) => r.forceable).map((r) => r.merchant.id);
+    if (ids.length === 0) return;
+    setForceApplyActive((prev) => {
+      const next = { ...prev };
+      ids.forEach((id) => { next[id] = false; });
+      return next;
+    });
+  };
+
+  /** 申请理由一键同步：激活全部可申请商户并填充同一理由 */
+  const handleSyncReason = () => {
+    const t = bulkReason.trim();
+    if (t.length < 5) return;
+    const ids = blocked.filter((r) => r.forceable).map((r) => r.merchant.id);
+    if (ids.length === 0) return;
+    setForceApplyActive((prev) => {
+      const next = { ...prev };
+      ids.forEach((id) => { next[id] = true; });
+      return next;
+    });
+    setForceApply((prev) => {
+      const next = { ...prev };
+      ids.forEach((id) => { next[id] = t; });
+      return next;
+    });
+  };
+
   const channels = useMemo(() => [...new Set(merchants.map((m) => m.channel))], [merchants]);
 
   // 所选商户的「当前结算方式」（应保持一致，由调用方保证）
@@ -153,6 +201,18 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
 
   /** 底部按钮计数：满足条件的商户 + 已激活且填写理由的强制申请商户 */
   const submitCount = eligible.length + forceApplyReady.length;
+
+  /** 全部可申请商户是否均处于「申请中」状态（决定表头按钮显示一键申请还是一键取消） */
+  const allForceableActive = useMemo(() => {
+    const ids = blocked.filter((r) => r.forceable).map((r) => r.merchant.id);
+    return ids.length > 0 && ids.every((id) => forceApplyActive[id]);
+  }, [blocked, forceApplyActive]);
+
+  /** 是否存在处于「申请中」的可申请商户（决定表头「申请理由」输入框是否显示） */
+  const anyForceActive = useMemo(
+    () => blocked.some((r) => r.forceable && forceApplyActive[r.merchant.id]),
+    [blocked, forceApplyActive],
+  );
 
   const handleSubmitEligible = () => {
     // 国通开通 D0 需逐户人脸识别，禁止批量提交
@@ -256,18 +316,22 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
                     searchable={false}
                   />
                 </div>
-                {isGuotongD0 && (
-                  <p className="inline-flex items-start gap-1.5 text-xs leading-relaxed text-amber-600">
-                    <AlertCircle className="w-4 h-4 mt-px shrink-0" />
-                    国通通道的商户开通D0时需要进行人脸识别，无法批量申请，请使用单户变更结算周期功能
-                  </p>
-                )}
               </div>
             </div>
           </div>
 
-          {/* 下块：不满足清单（仅 D0 变更时展示；非 D0 无需校验，全部直接变更） */}
-          {isD0 && (
+          {/* 国通批量开通 D0 需逐户人脸识别：页面中间展示提示，不展示清单与统计 */}
+          {isGuotongD0 && (
+            <div className="flex-1 flex flex-col items-center justify-center gap-2 py-10 text-center">
+              <AlertCircle className="w-6 h-6 text-amber-500" />
+              <p className="text-sm font-medium text-amber-600">
+                国通通道的商户开通D0时需要进行人脸识别，无法批量申请，请使用单户变更结算周期功能
+              </p>
+            </div>
+          )}
+
+          {/* 下块：不满足清单（仅 D0 变更且存在不满足商户时展示；国通 D0 除外） */}
+          {isD0 && !isGuotongD0 && blocked.length > 0 && (
           <div className="rounded-2xl p-5 border border-gray-100 space-y-3">
             <div className="flex items-center justify-between">
               <div className="text-sm font-semibold text-amber-700 flex items-center gap-2">
@@ -305,8 +369,50 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
                         <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">通道</th>
                         <th className="text-center px-4 py-2.5 font-medium whitespace-nowrap">现结算周期</th>
                         <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">不满足的理由</th>
-                        <th className="text-center px-4 py-2.5 font-medium whitespace-nowrap">操作</th>
-                        <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">申请理由</th>
+                        <th className="text-center px-4 py-2 font-medium">
+                          <div className="flex justify-center">
+                          {allForceableActive ? (
+                            <button
+                              onClick={handleCancelAll}
+                              title="一键取消全部申请（已填写的理由会保留）"
+                              className="inline-flex items-center whitespace-nowrap px-3 py-1.5 rounded-lg bg-gray-500 hover:bg-gray-600 text-white text-xs font-semibold transition-all active:scale-[0.97] cursor-pointer"
+                            >
+                              一键取消
+                            </button>
+                          ) : (
+                            <button
+                              onClick={handleApplyAll}
+                              disabled={blocked.length === 0}
+                              title="一键为全部可申请商户发起申请"
+                              className="inline-flex items-center whitespace-nowrap px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.97] cursor-pointer"
+                            >
+                              一键申请
+                            </button>
+                          )}
+                          </div>
+                        </th>
+                        <th className="px-3 py-2 font-medium">
+                          {anyForceActive ? (
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                value={bulkReason}
+                                onChange={(e) => setBulkReason(e.target.value)}
+                                placeholder="申请理由（至少 5 字）"
+                                className="min-w-0 flex-1 px-2 py-1 border border-gray-200 rounded-md text-[11px] text-gray-700 bg-white outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 transition"
+                              />
+                              <button
+                                onClick={handleSyncReason}
+                                disabled={bulkReason.trim().length < 5 || blocked.length === 0}
+                                title="将该理由同步到全部可申请商户"
+                                className="inline-flex items-center shrink-0 whitespace-nowrap px-2 py-1 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.97] cursor-pointer"
+                              >
+                                同步到全部
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="font-normal text-gray-300">—</span>
+                          )}
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -342,7 +448,7 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
                                       setForceApply((prev) => ({ ...prev, [id]: prev[id] ?? '' }));
                                     }
                                   }}
-                                  className={`inline-flex items-center px-3 py-1.5 rounded-lg text-white text-xs font-semibold transition-all active:scale-[0.97] cursor-pointer ${
+                                  className={`inline-flex items-center whitespace-nowrap px-3 py-1.5 rounded-lg text-white text-xs font-semibold transition-all active:scale-[0.97] cursor-pointer ${
                                     active
                                       ? 'bg-gray-500 hover:bg-gray-600'
                                       : 'bg-amber-600 hover:bg-amber-700'
@@ -356,14 +462,13 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
                             </td>
                             <td className="px-4 py-3">
                               {active ? (
-                                <textarea
+                                <input
                                   value={forceApply[id] || ''}
                                   onChange={(e) =>
                                     setForceApply((prev) => ({ ...prev, [id]: e.target.value }))
                                   }
-                                  rows={3}
-                                  placeholder="请填写申请原因（至少 5 字，填写后该商户将一并提交变更）"
-                                  className="w-full px-2.5 py-1.5 border border-emerald-300 rounded-lg text-xs text-gray-700 bg-white outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition resize-none"
+                                  placeholder="请填写申请原因（至少 5 字）"
+                                  className="w-full px-2.5 py-1.5 border border-emerald-300 rounded-lg text-xs text-gray-700 bg-white outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition"
                                 />
                               ) : (
                                 <span className="text-gray-300">—</span>
@@ -393,19 +498,21 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
 
         {/* 底部提交区 */}
         <div className="px-7 py-4 border-t border-gray-100 flex items-center justify-end gap-4 bg-white">
-          <p className="text-xs text-gray-500">
-            包含了
-            <span className="mx-1 font-semibold text-gray-700">{eligible.length}</span>
-            个可以直接变更的商户，包含了
-            <span className="mx-1 font-semibold text-gray-700">{forceApplyReady.length}</span>
-            个需要申请通过审核的商户。
-          </p>
+          {!isGuotongD0 && (
+            <p className="text-xs text-gray-500">
+              包含了
+              <span className="mx-1 font-semibold text-gray-700">{eligible.length}</span>
+              个可以直接变更的商户，包含了
+              <span className="mx-1 font-semibold text-gray-700">{forceApplyReady.length}</span>
+              个需要申请通过审核的商户。
+            </p>
+          )}
           <button
             onClick={handleSubmitEligible}
             disabled={submitting || submitCount === 0 || isGuotongD0}
             className="px-6 py-2 rounded-full bg-blue-500 hover:bg-blue-600 text-white text-sm font-semibold shadow-md shadow-blue-600/25 transition-all active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
           >
-            {submitting ? '发送中…' : `确定 (${submitCount})`}
+            {submitting ? '发送中…' : isGuotongD0 ? '确定' : `确定 (${submitCount})`}
           </button>
         </div>
       </div>

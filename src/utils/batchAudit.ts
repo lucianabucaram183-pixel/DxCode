@@ -7,6 +7,10 @@ export interface BatchAuditDetailRow {
   aggregatedMerchantId?: string;
   legalPerson?: string;
   salesPerson?: string;
+  /** 所属团队 / 运营中心 / 分公司（用于导出明细） */
+  teamName?: string;
+  opsCenter?: string;
+  branchOffice?: string;
   reason: string;
 }
 

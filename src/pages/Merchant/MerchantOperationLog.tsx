@@ -41,6 +41,9 @@ const operationTypeMap: Record<string, { label: string; color: string }> = {
   登录密码重置: { label: '登录密码重置', color: 'gold' },
   退款密码重置: { label: '退款密码重置', color: 'lime' },
   交易状态变更: { label: '交易状态变更', color: 'cyan' },
+  刷新经纬度: { label: '刷新经纬度', color: 'geekblue' },
+  修改签约手机号: { label: '修改签约手机号', color: 'purple' },
+  刷新签约链接: { label: '刷新签约链接', color: 'volcano' },
   // —— 兼容旧数据（展示时统一归一到上面的新标签）——
   变更基础信息: { label: '基础信息变更', color: 'blue' },
   变更结算周期: { label: '结算周期变更', color: 'orange' },
@@ -360,6 +363,9 @@ const MerchantOperationLog: React.FC = () => {
     { value: '登录密码重置', label: '登录密码重置' },
     { value: '退款密码重置', label: '退款密码重置' },
     { value: '交易状态变更', label: '交易状态变更' },
+    { value: '刷新经纬度', label: '刷新经纬度' },
+    { value: '修改签约手机号', label: '修改签约手机号' },
+    { value: '刷新签约链接', label: '刷新签约链接' },
     ];
 
   const handleSearch = () => {
