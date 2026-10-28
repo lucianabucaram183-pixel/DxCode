@@ -639,9 +639,11 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants,
       聚合商户号: m.row.聚合商户号 || '',
       法人姓名: m.row.法人姓名 || '',
       所属业务员姓名: m.row.所属业务员姓名 || '',
-      系统匹配商户: m.matchedMerchant ? `${m.matchedMerchant.merchantName}（${m.matchedMerchant.aggregatedMerchantId || '—'}）` : '无',
-      异常原因: m.abnormalReason,
       清除原因: getRowState(m.idx).reasonText || '',
+      系统匹配商户: m.matchedMerchant ? `${m.matchedMerchant.merchantName}（${m.matchedMerchant.aggregatedMerchantId || '—'}）` : '无',
+      系统匹配三方商户号: m.matchedMerchant?.thirdPartyMerchantId || '无',
+      系统匹配聚合商户号: m.matchedMerchant?.aggregatedMerchantId || '无',
+      异常原因: m.abnormalReason,
     }));
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{ 提示: '暂无可导出的异常数据' }]);

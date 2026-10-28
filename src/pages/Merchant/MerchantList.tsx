@@ -17,6 +17,7 @@ import ClearMerchantModal from '../../components/merchant/ClearMerchantModal';
 import MerchantResetPasswordModal from '../../components/merchant/MerchantResetPasswordModal';
 import { useAuthStore } from '../../store/useAuthStore';
 import { usePermission } from '../../hooks/usePermission';
+import { useClearRecordsStore } from '../../utils/clearRecords';
 import { appendStatusUpdateRecord, applyMerchantOverrides, saveMerchantOverride, formatNow, readStatusUpdateRecords, hasPendingChange, hasPendingSettlementApplication } from '../../utils/merchantStorage';
 import type { MerchantDevice } from '../../utils/merchantDevices';
 import { getMerchantSignupActivity } from '../../utils/merchantActivity';
@@ -1315,6 +1316,33 @@ export default function MerchantList() {
     setTimeout(() => setToastMsg(null), center ? 2000 : 3000);
   };
 
+  /** 已申请清除、等待审核中的商户标识（名称 / 聚合商户号），用于「清除商户」重复申请拦截 */
+  const addedClearRecords = useClearRecordsStore((s) => s.addedRecords);
+  const pendingClearKeys = useMemo(() => {
+    const keys = new Set<string>();
+    addedClearRecords
+      .filter((r) => (r.auditStatus || '').trim() === '待审核')
+      .forEach((r) => {
+        if (r.merchantName) keys.add(r.merchantName.trim());
+        if (r.aggregatedMerchantId) keys.add(r.aggregatedMerchantId.trim());
+      });
+    return keys;
+  }, [addedClearRecords]);
+
+  /** 打开单户清除弹窗：若该商户已申请清除且等待审核中，仅提示，不重复发起 */
+  const openClearTarget = (item: Merchant) => {
+    const hit =
+      pendingClearKeys.has(item.merchantName.trim()) ||
+      pendingClearKeys.has((item.aggregatedMerchantId || '').trim());
+    if (hit) {
+      showToast('该商户已申请清除，等待审核中', 'error');
+      setOpenMenuId(null);
+      return;
+    }
+    setClearTarget(item);
+    setOpenMenuId(null);
+  };
+
   /** 商户报名活动变更 - 保存 */
   const handleSaveSignupActivity = () => {
     if (!signupActivityModal) return;
@@ -2152,7 +2180,7 @@ export default function MerchantList() {
                                   <>
                                     <button
                                       onClick={() => {
-                                        setClearTarget(item);
+                                        openClearTarget(item);
                                         setOpenMenuId(null);
                                       }}
                                       className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left cursor-pointer"
@@ -2174,7 +2202,7 @@ export default function MerchantList() {
                                   <>
                                     <button
                                       onClick={() => {
-                                        setClearTarget(item);
+                                        openClearTarget(item);
                                         setOpenMenuId(null);
                                       }}
                                       className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left cursor-pointer"
@@ -2209,7 +2237,7 @@ export default function MerchantList() {
                                   <>
                                     <button
                                       onClick={() => {
-                                        setClearTarget(item);
+                                        openClearTarget(item);
                                         setOpenMenuId(null);
                                       }}
                                       className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left cursor-pointer"
@@ -2262,7 +2290,7 @@ export default function MerchantList() {
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">补充驳回原因</button>
                                     <button
                                       onClick={() => {
-                                        setClearTarget(item);
+                                        openClearTarget(item);
                                         setOpenMenuId(null);
                                       }}
                                       className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left cursor-pointer"
@@ -2286,7 +2314,7 @@ export default function MerchantList() {
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">补充拒绝原因</button>
                                     <button
                                       onClick={() => {
-                                        setClearTarget(item);
+                                        openClearTarget(item);
                                         setOpenMenuId(null);
                                       }}
                                       className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left cursor-pointer"
@@ -2312,7 +2340,7 @@ export default function MerchantList() {
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">查询修改状态</button>
                                     <button
                                       onClick={() => {
-                                        setClearTarget(item);
+                                        openClearTarget(item);
                                         setOpenMenuId(null);
                                       }}
                                       className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left cursor-pointer"
@@ -2334,7 +2362,7 @@ export default function MerchantList() {
                                   <>
                                     <button
                                       onClick={() => {
-                                        setClearTarget(item);
+                                        openClearTarget(item);
                                         setOpenMenuId(null);
                                       }}
                                       className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left border-b border-gray-100 cursor-pointer"
