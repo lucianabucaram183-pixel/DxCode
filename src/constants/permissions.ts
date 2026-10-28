@@ -295,6 +295,8 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
       { key: 'btn:merchant:import', name: '导入三方商户信息' },
       { key: 'btn:merchant:export', name: '导出商户数据' },
       { key: 'btn:merchant:batch-audit-status', name: '批量修改审核状态' },
+      { key: 'btn:merchant:batch-settlement-cycle', name: '批量变更结算周期' },
+      { key: 'btn:merchant:clear-import', name: '导入清除商户数据' },
       { key: 'btn:merchant:detail', name: '查看商户详情' },
       { key: 'btn:merchant:change', name: '商户信息变更' },
       { key: 'btn:merchant:re-apply', name: '重新进件' },

@@ -1392,6 +1392,33 @@ export default function MerchantList() {
     showToast(`商户「${target.merchantName}」的审核状态已由「终审中」修改为「终审驳回」。`, 'success');
   };
 
+  /** 终止入网：终审中商户直接终止入网，审核状态置为「终止入网」并记录进商户资料变更记录 */
+  const handleTerminateOnboarding = (item: Merchant) => {
+    setOpenMenuId(null);
+    const record = { time: nowStr(), content: `审核状态由终审中变更为终止入网`, operator };
+    setMerchants(prev => prev.map(m => (m.id === item.id ? { ...m, auditStatus: '终止入网', auditRecords: [...(m.auditRecords ?? []), record] } : m)));
+    appendStatusUpdateRecord({
+      id: Date.now().toString(),
+      merchantId: item.aggregatedMerchantId,
+      merchantName: item.merchantName,
+      operatingName: item.operatingName,
+      merchantNature: item.merchantNature,
+      contactPerson: item.contactPerson,
+      contactPhone: item.contactPhone,
+      aggregatedMerchantId: item.aggregatedMerchantId,
+      channel: item.channel,
+      operationType: '终止入网',
+      operator,
+      operationTime: nowStr(),
+      auditStatus: '终止入网',
+      merchantStatus: item.merchantStatus,
+      changes: [
+        { field: '审核状态', oldValue: item.auditStatus, newValue: '终止入网' },
+      ],
+    });
+    showToast(`商户「${item.merchantName}」已终止入网。`, 'success');
+  };
+
   /** 更新三方商户号：调取三方接口查询返回的商户号，写回三方商户号字段并提示成功/失败 */
   const handleUpdateThirdPartyMerchantId = async (item: Merchant) => {
     if (updatingThirdPartyId) return;
@@ -1860,6 +1887,7 @@ export default function MerchantList() {
             )}
 
             {/* 批量变更结算周期：icon + tooltip */}
+            {hasButton('btn:merchant:batch-settlement-cycle') && (
             <div className="group relative inline-flex">
               <button
                 onClick={() => {
@@ -1904,8 +1932,10 @@ export default function MerchantList() {
                 批量变更结算周期
               </span>
             </div>
+            )}
 
             {/* 导入三方商户信息：icon + tooltip */}
+            {hasButton('btn:merchant:import') && (
             <div className="group relative inline-flex">
               <button
                 onClick={() => setChannelSelectOpen(true)}
@@ -1918,8 +1948,10 @@ export default function MerchantList() {
                 导入三方商户信息
               </span>
             </div>
+            )}
 
             {/* 导入清除商户数据：icon + tooltip */}
+            {hasButton('btn:merchant:clear-import') && (
             <div className="group relative inline-flex">
               <button
                 onClick={() => setClearImportOpen(true)}
@@ -1932,8 +1964,10 @@ export default function MerchantList() {
                 导入清除商户数据
               </span>
             </div>
+            )}
 
             {/* 导出数据：icon + tooltip */}
+            {hasButton('btn:merchant:export') && (
             <div className="group relative inline-flex">
               <button
                 onClick={() => {}}
@@ -1946,6 +1980,7 @@ export default function MerchantList() {
                 导出数据
               </span>
             </div>
+            )}
           </div>
         </div>
         <div className="overflow-x-auto min-h-[400px]">
@@ -2215,7 +2250,10 @@ export default function MerchantList() {
                                       className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left cursor-pointer"
                                     >登录密码重置</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
-                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">审核状态更新</button>
+                                    <button
+                                      onClick={() => handleTerminateOnboarding(item)}
+                                      className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left cursor-pointer"
+                                    >终止入网</button>
                                   </>
                                 )}
                                 {item.auditStatus.trim() === '终审驳回' && (
@@ -2358,7 +2396,8 @@ export default function MerchantList() {
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">刷新经纬度</button>
                                   </>
                                 )}
-                                {item.merchantStatus !== '热区已关停' && item.merchantStatus !== '已迁移' && (
+                                {hasButton('btn:merchant:toggle-transaction') &&
+                                  item.merchantStatus !== '热区已关停' && item.merchantStatus !== '已迁移' && (
                                   item.transactionStatus === '开启' ? (
                                     <button
                                       onClick={() => {
