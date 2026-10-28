@@ -4,10 +4,31 @@ export type PayMethodOption = '微信' | '支付宝' | '云闪付';
 export type PayStatusOption = '待支付' | '支付成功' | '取消支付' | '已退款';
 export type AuditStatusOption = '待审核' | '审核通过' | '审核驳回';
 export type RefundStatusOption = '未退款' | '退款失败' | '已退款';
-export type RefundMethodOption = '线上原路退款' | '线下对私转账' | '线上退款' | '线下退款';
+export type RefundMethodOption = '线上原路退款' | '线下对私转账' | '线上退款' | '线下退款' | '个人垫付';
 export type RefundTypeOption = '平台退款' | '团队垫付' | '常规退款';
 /** 退款录入源：本次退款申请从哪个端发起 */
 export type RefundSourceOption = '多鑫创联管理平台' | '多鑫创联app/小程序';
+
+/** 审批节点状态 */
+export type RefundApprovalStatus = '已提交' | '已通过' | '已驳回' | '待审核' | '进行中';
+
+/** 单条审批节点（用于多级审批时间轴） */
+export interface RefundApprovalNode {
+  /** 节点名称：申请提交 / 团队负责人初审 / 财务复核 / 财务终审 … */
+  title: string;
+  /** 操作人 */
+  operator: string;
+  /** 操作时间（空串表示尚未发生 / 待处理） */
+  time: string;
+  /** 节点状态 */
+  status: RefundApprovalStatus;
+  /** 审批意见（可选） */
+  opinion?: string;
+  /** 上传的附件 / 支付回单名称（如团队客服审核需上传支付回单） */
+  attachmentName?: string;
+  /** 附件 / 支付回单预览地址 */
+  attachmentUrl?: string;
+}
 
 export interface DeviceDepositRecordItem {
   id: string; // 内部唯一标识 (如: DDR-20260801-001)
@@ -58,6 +79,12 @@ export interface DeviceDepositRecordItem {
   advanceAmount?: number; // 垫付金额
   advanceVoucher?: string; // 垫付凭证图片URL/名称
   advanceReason?: string; // 垫付原因
+  advancePayeeName?: string; // 团队垫付收款户名
+  advanceBankCard?: string; // 团队垫付银行卡号
+  advanceBankName?: string; // 团队垫付开户行
+
+  // ─── 多级审批链路（时间轴展示）───
+  approvalChain?: RefundApprovalNode[]; // 审批节点：申请提交 → 团队初审 → 财务复核 → 财务终审 ……
 
   // ─── 新增：退款订单号 / 录入源 / 更新时间 ───
   refundOrderNo?: string; // 退款订单号

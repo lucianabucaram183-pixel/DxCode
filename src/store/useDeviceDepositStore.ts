@@ -21,6 +21,9 @@ export interface ApplyRefundPayload {
   advanceAmount?: number;
   advanceVoucher?: string;
   advanceReason?: string;
+  advancePayeeName?: string;
+  advanceBankCard?: string;
+  advanceBankName?: string;
   /** 录入源：本次退款申请从哪个端发起 */
   source?: RefundSourceOption;
 }
@@ -104,6 +107,11 @@ const initialRecords: DeviceDepositRecordItem[] = [
     bankCardNo: '6222021234567890123',
     accountName: '张建国',
     contactPhone: '13812340001',
+    approvalChain: [
+      { title: '申请提交', operator: '张明峰', time: '2026-08-20 14:30:00', status: '已提交' },
+      { title: '多鑫客服审核', operator: '赵审计', time: '', status: '待审核' },
+      { title: '多鑫财务审核', operator: '', time: '', status: '待审核' },
+    ],
   },
   {
     id: 'DDR-20260115-002', // 超过 180 天测试记录
@@ -141,6 +149,11 @@ const initialRecords: DeviceDepositRecordItem[] = [
     bankCardNo: '6217001234567890333',
     accountName: '李蜀香',
     contactPhone: '13812340002',
+    approvalChain: [
+      { title: '申请提交', operator: '周美玲', time: '2026-08-21 09:15:20', status: '已提交' },
+      { title: '多鑫客服审核', operator: '赵审计', time: '', status: '待审核' },
+      { title: '多鑫财务审核', operator: '', time: '', status: '待审核' },
+    ],
   },
   {
     id: 'DDR-20260801-003',
@@ -215,12 +228,19 @@ const initialRecords: DeviceDepositRecordItem[] = [
     advanceVoucher: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=60',
     advanceReason: '商户合同到期退回机具，团队先行全额垫付服务费，申请财务核销',
     refundReason: '商户合同到期退回机具，团队已先行垫付',
-    refundMethod: '线下对私转账',
+    refundMethod: '个人垫付',
+    refundOrderNo: 'TXD202608220004',
     isDeviceUnbound: true,
     payerOpenid: 'union_uid_620004',
     refundApplyTime: '2026-08-22 16:20:00',
     refundApplicant: '王大壮',
     legalPersonName: '张蜜雪',
+    approvalChain: [
+      { title: '申请提交', operator: '王大壮', time: '2026-08-22 16:20:00', status: '已提交' },
+      { title: '经理审核', operator: '张队长', time: '2026-08-22 18:00:00', status: '已通过', opinion: '合同到期退回机具，团队先行垫付，情况属实，同意上报' },
+      { title: '多鑫客服审核', operator: '赵审计', time: '', status: '待审核' },
+      { title: '多鑫财务审核', operator: '', time: '', status: '待审核' },
+    ],
   },
   {
     id: 'DDR-20260802-005',
@@ -628,6 +648,9 @@ const initialRecords: DeviceDepositRecordItem[] = [
     advanceTeamName: '华中精英团队',
     advanceAmount: 299.00,
     refundAmount: 299.00,
+    advancePayeeName: '华中精英团队对公账户',
+    advanceBankCard: '6217 0021 8888 6666',
+    advanceBankName: '招商银行深圳分行营业部',
     advanceVoucher: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=60',
     advanceReason: '团队先行垫付押金，申请财务核销',
     refundReason: '团队垫付申请，凭证不全被财务驳回',
@@ -639,6 +662,59 @@ const initialRecords: DeviceDepositRecordItem[] = [
     auditOpinion: '垫付凭证模糊且未见退还机具登记，审核驳回',
     isDeviceUnbound: true,
     legalPersonName: '彭心',
+    approvalChain: [
+      { title: '申请提交', operator: '周美玲', time: '2026-08-12 10:00:00', status: '已提交' },
+      { title: '团队客服审核', operator: '钱多多', time: '2026-08-12 11:30:00', status: '已通过', opinion: '团队垫付申请，已上传支付回单', attachmentName: '支付回单_招商银行_20260812.pdf', attachmentUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=60' },
+      { title: '多鑫客服审核', operator: '赵审计', time: '2026-08-12 14:30:00', status: '已驳回', opinion: '垫付凭证模糊且未见退还机具登记，审核驳回' },
+    ],
+  },
+  {
+    id: 'DDR-20260803-009',
+    duoxinbaoAccount: 'DXB13800138009',
+    duoxinbaoNickname: '团队财务垫付店',
+    deviceSn: 'SN-YS-88009',
+    deviceType: '碰一下云音箱',
+    payChannel: '易生通道',
+    thirdPartyOrderNo: 'YS-PAY-202608030009',
+    merchantOrderNo: 'MO-20260803-1009',
+    merchantNo: '8093692581470009',
+    merchantName: '团队财务垫付',
+    merchantPhone: '13812340009',
+    payMethod: '云闪付',
+    payTime: '2026-08-03 10:20:10',
+    payAmount: 299.00,
+    payStatus: '支付成功',
+    salesmanAccount: '15045678909',
+    salesmanName: '李财务',
+    branchOffice: '广东分公司',
+    opsCenter: '深圳运营中心',
+    teamName: '华南战友团队',
+    policyName: '2026新茶饮专属立减返佣方案',
+    auditStatus: '待审核',
+    refundStatus: '未退款',
+    refundType: '团队垫付',
+    advanceTeamName: '华南战友团队',
+    advanceAmount: 299.00,
+    refundAmount: 299.00,
+    advancePayeeName: '张先生',
+    advanceBankCard: '6225 8801 2345 6789',
+    advanceBankName: '招商银行深圳分行营业部',
+    advanceVoucher: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=60',
+    advanceReason: '团队财务先行垫付服务费，申请财务核销',
+    refundReason: '商户合同到期退回机具，团队已先行垫付',
+    refundMethod: '线下对私转账',
+    refundOrderNo: 'TXD202608230017',
+    isDeviceUnbound: true,
+    payerOpenid: 'union_uid_620009',
+    refundApplyTime: '2026-08-23 11:10:00',
+    refundApplicant: '李财务',
+    legalPersonName: '陈华南',
+    approvalChain: [
+      { title: '申请提交', operator: '李财务', time: '2026-08-23 11:10:00', status: '已提交' },
+      { title: '团队客服审核', operator: '钱多多', time: '2026-08-23 15:20:00', status: '已通过', opinion: '团队垫付属实，机具已收回，已上传支付回单', attachmentName: '支付回单_招商银行_20260823.pdf', attachmentUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=60' },
+      { title: '多鑫客服审核', operator: '赵审计', time: '', status: '待审核' },
+      { title: '多鑫财务审核', operator: '', time: '', status: '待审核' },
+    ],
   }
 ];
 
@@ -966,8 +1042,8 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
       },
     }),
     {
-      // v10：录入源取值调整为「多鑫创联管理平台 / 多鑫创联app/小程序」，重建演示数据
-      name: 'dxcl_device_deposit_records_storage_v10',
+      // v11：新增「团队财务垫付」团队垫付模拟数据（含收款户名/银行卡/开户行），重建演示数据
+      name: 'dxcl_device_deposit_records_storage_v11',
     }
   )
 );

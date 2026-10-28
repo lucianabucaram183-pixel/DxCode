@@ -10,6 +10,8 @@ import {
   RefundMethodOption,
   RefundTypeOption,
   RefundSourceOption,
+  RefundApprovalNode,
+  RefundApprovalStatus,
 } from '../../types/deviceDeposit';
 import Pagination from '../../components/ui/Pagination';
 import MultiSelect from '../../components/ui/MultiSelect';
@@ -25,7 +27,6 @@ import {
   AlertTriangle,
   X,
   Receipt,
-  Building2,
   Calendar,
   Layers,
   Sparkles,
@@ -81,7 +82,71 @@ const REFUND_SOURCE_OPTIONS: { value: RefundSourceOption; label: RefundSourceOpt
 const REFUND_METHOD_OPTIONS: { value: RefundMethodOption; label: string }[] = [
   { value: '线上原路退款', label: '线上原路退款' },
   { value: '线下对私转账', label: '线下对私转账' },
+  { value: '个人垫付', label: '个人垫付' },
 ];
+
+/** 审批节点状态徽标配色 */
+const APPROVAL_STATUS_STYLE: Record<RefundApprovalStatus, string> = {
+  已提交: 'bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300 border-slate-200 dark:border-zinc-700',
+  已通过: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 border',
+  已驳回: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950 dark:text-rose-300 border',
+  待审核: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-300 border',
+  进行中: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950 dark:text-blue-300 border',
+};
+
+/** 多级审批时间轴（按传入顺序展示，调用方已按时间倒序排列） */
+const ApprovalTimeline = ({
+  nodes,
+  onPreviewAttachment,
+}: {
+  nodes: RefundApprovalNode[];
+  onPreviewAttachment?: (url?: string) => void;
+}) => (
+  <ol className="relative border-l-2 border-slate-200 dark:border-zinc-700 ml-2 space-y-3.5 mt-1">
+    {nodes.map((n, i) => (
+      <li key={i} className="ml-4">
+        <span
+          className={`absolute -left-[9px] w-4 h-4 rounded-full border-2 border-white dark:border-zinc-900 ${
+            n.status === '已通过'
+              ? 'bg-emerald-500'
+              : n.status === '已驳回'
+              ? 'bg-rose-500'
+              : n.status === '待审核'
+              ? 'bg-amber-400'
+              : n.status === '进行中'
+              ? 'bg-blue-500'
+              : 'bg-slate-400'
+          }`}
+        />
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-semibold text-slate-800 dark:text-zinc-100 text-xs">{n.title}</span>
+          <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold border ${APPROVAL_STATUS_STYLE[n.status]}`}>
+            {n.status}
+          </span>
+        </div>
+        <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
+          {n.operator}
+          {n.time ? ` · ${n.time}` : ' · 待处理'}
+        </div>
+        {n.opinion && (
+          <div className="mt-1 text-[11px] text-slate-600 dark:text-zinc-300 bg-slate-50 dark:bg-zinc-800 rounded-lg p-1.5 leading-relaxed">
+            {n.opinion}
+          </div>
+        )}
+        {n.attachmentName && (
+          <button
+            type="button"
+            onClick={() => onPreviewAttachment?.(n.attachmentUrl)}
+            className="mt-1 inline-flex items-center gap-1 text-[11px] text-primary-600 hover:text-primary-700 font-semibold cursor-pointer"
+          >
+            <Eye size={12} />
+            支付回单：{n.attachmentName}
+          </button>
+        )}
+      </li>
+    ))}
+  </ol>
+);
 
 export default function ServiceRefundAudit() {
   const {
@@ -115,7 +180,6 @@ export default function ServiceRefundAudit() {
   const [branchOfficeFilter, setBranchOfficeFilter] = useState('');
   const [opsCenterFilter, setOpsCenterFilter] = useState('');
   const [applyDateRange, setApplyDateRange] = useState<[string, string]>(['', '']);
-  const [updateDateRange, setUpdateDateRange] = useState<[string, string]>(['', '']);
   const [auditDateRange, setAuditDateRange] = useState<[string, string]>(['', '']);
 
   // ─── 分页 ──────────────────────────────────────────────────────────────────
@@ -144,6 +208,8 @@ export default function ServiceRefundAudit() {
   const [auditActionType, setAuditActionType] = useState<'approve' | 'reject'>('approve');
   const [auditOpinionInput, setAuditOpinionInput] = useState('');
   const [auditError, setAuditError] = useState('');
+  // 团队垫付审核通过时必传的支付回单（图片，≤5MB）
+  const [auditReceipt, setAuditReceipt] = useState('');
 
   // 4. 批量审核弹窗
   const [batchModalOpen, setBatchModalOpen] = useState(false);
@@ -215,17 +281,13 @@ export default function ServiceRefundAudit() {
       if (selectedTeams.length > 0 && !selectedTeams.includes(r.teamName)) {
         return false;
       }
-      if (applyDateRange[0] && r.refundApplyTime && r.refundApplyTime < applyDateRange[0]) {
-        return false;
+      if (applyDateRange[0]) {
+        const latestApply = r.refundUpdateTime || r.refundApplyTime;
+        if (latestApply && latestApply < applyDateRange[0]) return false;
       }
-      if (applyDateRange[1] && r.refundApplyTime && r.refundApplyTime > `${applyDateRange[1]} 23:59:59`) {
-        return false;
-      }
-      if (updateDateRange[0] && r.refundUpdateTime && r.refundUpdateTime < updateDateRange[0]) {
-        return false;
-      }
-      if (updateDateRange[1] && r.refundUpdateTime && r.refundUpdateTime > `${updateDateRange[1]} 23:59:59`) {
-        return false;
+      if (applyDateRange[1]) {
+        const latestApply = r.refundUpdateTime || r.refundApplyTime;
+        if (latestApply && latestApply > `${applyDateRange[1]} 23:59:59`) return false;
       }
       if (auditDateRange[0] && r.auditTime && r.auditTime < auditDateRange[0]) {
         return false;
@@ -252,7 +314,6 @@ export default function ServiceRefundAudit() {
     selectedRefundSources,
     selectedTeams,
     applyDateRange,
-    updateDateRange,
     auditDateRange,
   ]);
 
@@ -311,7 +372,6 @@ export default function ServiceRefundAudit() {
     setSelectedRefundSources([]);
     setSelectedTeams([]);
     setApplyDateRange(['', '']);
-    setUpdateDateRange(['', '']);
     setAuditDateRange(['', '']);
     setCurrentPage(1);
   };
@@ -335,6 +395,7 @@ export default function ServiceRefundAudit() {
     setAuditTargetItem(item);
     setAuditActionType(action);
     setAuditOpinionInput(action === 'approve' ? '核对无误，同意退还押金。' : '');
+    setAuditReceipt('');
     setAuditError('');
   };
 
@@ -344,6 +405,16 @@ export default function ServiceRefundAudit() {
 
     if (auditActionType === 'reject' && !auditOpinionInput.trim()) {
       setAuditError('审核驳回必须填写驳回原因！');
+      return;
+    }
+
+    // 团队垫付审核通过前必须上传支付回单（图片 ≤5MB）
+    if (
+      auditActionType === 'approve' &&
+      auditTargetItem.refundType === '团队垫付' &&
+      !auditReceipt
+    ) {
+      setAuditError('团队垫付审核通过前必须上传支付回单！');
       return;
     }
 
@@ -434,8 +505,7 @@ export default function ServiceRefundAudit() {
         退款原因: r.refundReason || '—',
         申请人: r.refundApplicant || '—',
         录入源: r.refundSource || '—',
-        申请时间: r.refundApplyTime || '—',
-        更新时间: r.refundUpdateTime || r.refundApplyTime || '—',
+        申请时间: r.refundUpdateTime || r.refundApplyTime || '—',
         审核状态: r.auditStatus,
         审核人: r.auditor || '—',
         审核时间: r.auditTime || '—',
@@ -766,17 +836,6 @@ export default function ServiceRefundAudit() {
               endDate={applyDateRange[1]}
               onChange={(start, end) => setApplyDateRange([start, end])}
               placeholder="选择退款申请时间范围"
-            />
-          </div>
-
-          {/* 13. 更新时间范围（首次申请=申请时间；驳回后再次提交=最新提交时间） */}
-          <div>
-            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">更新时间</label>
-            <DateRangePicker
-              startDate={updateDateRange[0]}
-              endDate={updateDateRange[1]}
-              onChange={(start, end) => setUpdateDateRange([start, end])}
-              placeholder="选择更新时间范围"
             />
           </div>
 
@@ -1201,7 +1260,7 @@ export default function ServiceRefundAudit() {
               <div className="bg-slate-50/60 dark:bg-zinc-800/40 rounded-2xl border border-slate-200/80 dark:border-zinc-700/60 p-4 space-y-3">
                 <h4 className="font-bold text-blue-600 dark:text-blue-400 text-xs flex items-center gap-1.5 pb-2 border-b border-slate-200/60 dark:border-zinc-700/60">
                   <CreditCard size={15} />
-                  5.1 原始订单内容
+                  原始订单内容
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-2.5 gap-x-4">
                   <div className="flex items-center justify-between">
@@ -1267,9 +1326,10 @@ export default function ServiceRefundAudit() {
               <div className="bg-slate-50/60 dark:bg-zinc-800/40 rounded-2xl border border-slate-200/80 dark:border-zinc-700/60 p-4 space-y-3">
                 <h4 className="font-bold text-rose-600 dark:text-rose-400 text-xs flex items-center gap-1.5 pb-2 border-b border-slate-200/60 dark:border-zinc-700/60">
                   <RotateCcw size={15} />
-                  5.2 退款申请与审核明细
+                  退款申请
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-2.5 gap-x-4">
+                  {/* 退款类型（所有场景） */}
                   <div className="flex items-center justify-between">
                     <span className="text-slate-500 dark:text-zinc-400">退款类型</span>
                     <span className={`font-bold px-2 py-0.5 rounded text-[11px] ${
@@ -1280,92 +1340,79 @@ export default function ServiceRefundAudit() {
                       {detailItem.refundType === '团队垫付' ? '团队垫付' : '平台退款'}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-zinc-400">退款订单号</span>
-                    <span className="font-mono text-slate-800 dark:text-zinc-200">{detailItem.refundOrderNo || '—'}</span>
-                  </div>
+
+                  {/* 退款方式（所有场景） */}
                   <div className="flex items-center justify-between">
                     <span className="text-slate-500 dark:text-zinc-400">退款方式</span>
                     <span className="font-semibold text-slate-800 dark:text-zinc-200">
                       {detailItem.refundMethod === '线上退款' ? '线上原路退款' : detailItem.refundMethod === '线下退款' ? '线下对私转账' : detailItem.refundMethod || '—'}
                     </span>
                   </div>
+
+                  {/* 设备解绑状态（所有场景，枚举：已解绑 / 未解绑） */}
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-zinc-400">申请退款额</span>
-                    <span className="font-mono font-extrabold text-rose-600 dark:text-rose-400">
-                      ¥ {(detailItem.refundType === '团队垫付' && detailItem.advanceAmount ? detailItem.advanceAmount : detailItem.payAmount).toFixed(2)}
+                    <span className="text-slate-500 dark:text-zinc-400">设备解绑状态</span>
+                    <span className={`font-semibold ${detailItem.isDeviceUnbound ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                      {detailItem.isDeviceUnbound ? '已解绑' : '未解绑'}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-zinc-400">申请人 / 时间</span>
-                    <span className="text-slate-800 dark:text-zinc-200">{detailItem.refundApplicant} · {detailItem.refundApplyTime}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-zinc-400">更新时间</span>
-                    <span className="font-mono text-slate-800 dark:text-zinc-200">{detailItem.refundUpdateTime || detailItem.refundApplyTime || '—'}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-zinc-400">审核状态</span>
-                    <span className="font-bold text-slate-800 dark:text-zinc-200">{detailItem.auditStatus}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-zinc-400">审核人 / 时间</span>
-                    <span className="text-slate-800 dark:text-zinc-200">{detailItem.auditor || '—'} · {detailItem.auditTime || '—'}</span>
-                  </div>
 
-                  {/* 平台退款且为线下对私转账时展示商户结算账户，团队垫付不展示 */}
-                  {detailItem.refundType !== '团队垫付' && (detailItem.refundMethod === '线下对私转账' || detailItem.refundMethod === '线下退款') && (
-                    <div className="sm:col-span-2 p-3 bg-white dark:bg-zinc-900 rounded-xl border border-slate-200/80 dark:border-zinc-700 space-y-2 mt-1">
-                      <div className="font-bold text-slate-800 dark:text-zinc-200 text-xs flex items-center gap-1.5 text-blue-600 dark:text-blue-400">
-                        <Building2 size={13} />
-                        商户线下打款结算账户信息
+                  {/* 线下退款 / 团队垫付：收款账户名、银行卡号、开户银行 */}
+                  {detailItem.refundMethod === '线下对私转账' && (
+                    <>
+                      <div className="flex items-center justify-between">
+                        <span className="text-slate-500 dark:text-zinc-400">收款账户名</span>
+                        <span className="font-semibold text-slate-800 dark:text-zinc-200">{detailItem.advancePayeeName || detailItem.accountName || '—'}</span>
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                        <div>商户法人/结算人：<strong className="text-slate-800 dark:text-zinc-200">{detailItem.legalPersonName}</strong></div>
-                        <div>收款账户名：<strong className="text-slate-800 dark:text-zinc-200">{detailItem.accountName || detailItem.legalPersonName}</strong></div>
-                        <div>开户银行：<span className="text-slate-700 dark:text-zinc-300">{detailItem.bankName || '—'}</span></div>
-                        <div>银行卡号：<span className="font-mono text-slate-700 dark:text-zinc-300">{detailItem.bankCardNo || '—'}</span></div>
-                        <div className="sm:col-span-2">联系电话：<span className="font-mono text-slate-700 dark:text-zinc-300">{detailItem.contactPhone || '—'}</span></div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-slate-500 dark:text-zinc-400">银行卡号</span>
+                        <span className="font-mono font-semibold text-slate-800 dark:text-zinc-200">{detailItem.advanceBankCard || detailItem.bankCardNo || '—'}</span>
                       </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-slate-500 dark:text-zinc-400">开户银行</span>
+                        <span className="font-semibold text-slate-800 dark:text-zinc-200">{detailItem.advanceBankName || detailItem.bankName || '—'}</span>
+                      </div>
+                    </>
+                  )}
+
+                  {/* 个人垫付：垫付团队、垫付金额 */}
+                  {detailItem.refundMethod === '个人垫付' && (
+                    <>
+                      <div className="flex items-center justify-between">
+                        <span className="text-slate-500 dark:text-zinc-400">垫付团队</span>
+                        <span className="font-semibold text-slate-800 dark:text-zinc-200">{detailItem.advanceTeamName || '—'}</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-slate-500 dark:text-zinc-400">垫付金额</span>
+                        <span className="font-mono font-extrabold text-rose-600 dark:text-rose-400">¥ {detailItem.advanceAmount?.toFixed(2) || '0.00'}</span>
+                      </div>
+                    </>
+                  )}
+
+                  {/* 个人垫付：垫付凭证（仅占左半部分） */}
+                  {detailItem.refundMethod === '个人垫付' && detailItem.advanceVoucher && (
+                    <div className="col-span-1 flex items-center gap-2">
+                      <span className="text-slate-500 dark:text-zinc-400">垫付凭证</span>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewVoucherUrl(detailItem.advanceVoucher || null)}
+                        className="inline-flex items-center gap-1 text-primary-600 hover:text-primary-700 font-semibold cursor-pointer"
+                      >
+                        <Eye size={13} />
+                        查看凭证大图
+                      </button>
                     </div>
                   )}
 
-                  {/* 团队垫付明细 (无银行卡信息，仅展示团队垫付明细与凭证) */}
-                  {detailItem.refundType === '团队垫付' && (
-                    <div className="sm:col-span-2 p-3 bg-purple-50/50 dark:bg-purple-950/30 rounded-xl border border-purple-200/80 dark:border-purple-800/60 space-y-2 mt-1">
-                      <div className="font-bold text-purple-700 dark:text-purple-300 text-xs flex items-center gap-1.5">
-                        <Users size={13} />
-                        团队垫付明细
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                        <div>垫付团队：<strong>{detailItem.advanceTeamName || '—'}</strong></div>
-                        <div>垫付金额：<strong className="text-rose-600 font-mono">¥ {detailItem.advanceAmount?.toFixed(2) || '0.00'}</strong></div>
-                        <div className="sm:col-span-2">垫付原因：<span>{detailItem.advanceReason || '—'}</span></div>
-                        {detailItem.advanceVoucher && (
-                          <div className="sm:col-span-2 flex items-center gap-2 pt-1">
-                            <span className="text-slate-500">垫付凭证：</span>
-                            <button
-                              type="button"
-                              onClick={() => setPreviewVoucherUrl(detailItem.advanceVoucher || null)}
-                              className="inline-flex items-center gap-1 text-xs text-primary-600 hover:text-primary-700 font-semibold cursor-pointer underline"
-                            >
-                              <Eye size={13} />
-                              查看凭证大图
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="sm:col-span-2 pt-1 border-t border-slate-200/50 dark:border-zinc-700/50">
+                  {/* 退款原因（所有场景） */}
+                  <div className="sm:col-span-2">
                     <div className="text-slate-500 dark:text-zinc-400 mb-1">退款原因：</div>
                     <div className="p-2.5 bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-700 text-slate-800 dark:text-zinc-200 leading-relaxed">
                       {detailItem.refundReason || '暂无退款原因说明'}
                     </div>
                   </div>
 
-                  {detailItem.auditOpinion && (
+                  {detailItem.auditOpinion && !detailItem.approvalChain && (
                     <div className="sm:col-span-2">
                       <div className="text-slate-500 dark:text-zinc-400 mb-1">财务审核意见：</div>
                       <div className="p-2.5 bg-amber-50/60 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-900/50 text-amber-900 dark:text-amber-200 leading-relaxed">
@@ -1375,6 +1422,17 @@ export default function ServiceRefundAudit() {
                   )}
                 </div>
               </div>
+
+              {/* 审批详情（独立区块，不嵌在退款申请中） */}
+              {detailItem.approvalChain && detailItem.approvalChain.length > 0 && (
+                <div className="bg-slate-50/60 dark:bg-zinc-800/40 rounded-2xl border border-slate-200/80 dark:border-zinc-700/60 p-4 space-y-3">
+                  <h4 className="font-bold text-slate-700 dark:text-zinc-300 text-xs flex items-center gap-1.5 pb-2 border-b border-slate-200/60 dark:border-zinc-700/60">
+                    <Clock size={15} />
+                    审批详情
+                  </h4>
+                  <ApprovalTimeline nodes={[...detailItem.approvalChain].reverse()} onPreviewAttachment={(url) => setPreviewVoucherUrl(url || null)} />
+                </div>
+              )}
             </div>
 
             <div className="flex justify-end pt-2 border-t border-slate-100 dark:border-zinc-800">
@@ -1462,6 +1520,50 @@ export default function ServiceRefundAudit() {
                 <span>申请人：{auditTargetItem.refundApplicant}</span>
               </div>
             </div>
+
+            {auditActionType === 'approve' && auditTargetItem.refundType === '团队垫付' && (
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
+                  <span className="text-rose-500 mr-0.5">*</span>支付回单（必填，图片 ≤5MB）
+                </label>
+                <div className="flex items-center gap-3">
+                  <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-dashed border-slate-300 dark:border-zinc-600 text-xs text-slate-600 dark:text-zinc-300 cursor-pointer hover:border-primary-500 hover:text-primary-600 transition-colors">
+                    <Upload size={14} />
+                    {auditReceipt ? '重新上传' : '上传支付回单'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        if (!file.type.startsWith('image/')) {
+                          setAuditError('支付回单仅支持图片格式！');
+                          return;
+                        }
+                        if (file.size > 5 * 1024 * 1024) {
+                          setAuditError('支付回单大小不能超过 5MB！');
+                          return;
+                        }
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          setAuditReceipt(reader.result as string);
+                          setAuditError('');
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                  </label>
+                  {auditReceipt && (
+                    <img
+                      src={auditReceipt}
+                      alt="支付回单"
+                      className="h-14 w-14 object-cover rounded-lg border border-slate-200 dark:border-zinc-700"
+                    />
+                  )}
+                </div>
+              </div>
+            )}
 
             <div>
               <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
