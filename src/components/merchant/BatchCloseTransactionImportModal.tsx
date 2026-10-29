@@ -26,20 +26,21 @@ const STEPS = [
   { key: 'confirm', label: '提交关停交易申请' },
 ] as const;
 
-/** 导入记录字段：必填 = 商户名称 +（聚合商户号 / 三方商户号 二选一） */
+/** 导入记录字段：必填 = 商户名称 + 申请关停原因 +（聚合商户号 / 三方商户号 二选一） */
 type ImportRow = {
   商户名称: string;
   三方商户号: string;
   聚合商户号: string;
+  申请关停原因: string;
 };
 
-const IMPORT_COLUMNS: (keyof ImportRow)[] = ['商户名称', '三方商户号', '聚合商户号'];
+const IMPORT_COLUMNS: (keyof ImportRow)[] = ['商户名称', '三方商户号', '聚合商户号', '申请关停原因'];
 
 /** 下载标准导入模版（表头下方标注必填/选填） */
 function downloadTemplate() {
-  const headers = ['商户名称', '聚合商户号', '三方商户号'];
-  const required = ['（必填）', '（必填，与三方商户号二选一）', '（必填，与聚合商户号二选一）'];
-  const example = [['示例商户名称', '8392017564839201', '800000009']];
+  const headers = ['商户名称', '聚合商户号', '三方商户号', '申请关停原因'];
+  const required = ['（必填）', '（必填，与三方商户号二选一）', '（必填，与聚合商户号二选一）', '（必填）'];
+  const example = [['示例商户名称', '8392017564839201', '800000009', '商户主动申请关停']];
   const ws = XLSX.utils.aoa_to_sheet([headers, required, ...example]);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, '批量关停交易模版');
@@ -73,6 +74,7 @@ function parseImportRows(rawData: any[][]): ImportRow[] {
     商户名称: ['商户名称', '名称'],
     三方商户号: ['三方'],
     聚合商户号: ['聚合'],
+    申请关停原因: ['关停原因', '申请原因'],
   };
   IMPORT_COLUMNS.forEach((col) => {
     colIndex[col] = matchCol(map[col]);
@@ -105,6 +107,7 @@ function parseImportRows(rawData: any[][]): ImportRow[] {
       商户名称: getVal(row, '商户名称'),
       三方商户号: getVal(row, '三方商户号'),
       聚合商户号: getVal(row, '聚合商户号'),
+      申请关停原因: getVal(row, '申请关停原因'),
     });
   }
   return rows;
@@ -126,7 +129,7 @@ function eq(a?: string, b?: string) {
 
 /**
  * 计算一条导入记录与系统的匹配结果：
- * - 必填：商户名称；聚合商户号 / 三方商户号 至少填其一；
+ * - 必填：商户名称；聚合商户号 / 三方商户号 二选一；
  * - 匹配规则：商户名称必须一致，且按上传的商户号类型匹配对应字段
  *   （上传聚合商户号则匹配聚合商户号，上传三方商户号则匹配三方商户号）；
  * - 异常：找不到商户 / 已清除 / 已关停 / 已申请关停 / 已申请清除 / 必填缺失 / 字段不符。
@@ -147,6 +150,7 @@ function computeMatch(
   const requiredReasons: string[] = [];
   if (!name) requiredReasons.push('商户名称为空');
   if (!agg && !three) requiredReasons.push('聚合商户号 / 三方商户号均未填写');
+  if (!row.申请关停原因.trim()) requiredReasons.push('申请关停原因为空');
   if (requiredReasons.length > 0) {
     return { idx: 0, row, abnormalReason: requiredReasons.join('；'), category: 'abnormal' };
   }
@@ -310,10 +314,10 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
 
     // 可直接关停：两个开启商户（聚合 + 三方各一）
     if (openOnes[0]) {
-      rows.push({ 商户名称: openOnes[0].merchantName || '', 聚合商户号: openOnes[0].aggregatedMerchantId || '', 三方商户号: '' });
+      rows.push({ 商户名称: openOnes[0].merchantName || '', 聚合商户号: openOnes[0].aggregatedMerchantId || '', 三方商户号: '', 申请关停原因: '商户主动申请关停' });
     }
     if (openOnes[1]) {
-      rows.push({ 商户名称: openOnes[1].merchantName || '', 聚合商户号: '', 三方商户号: openOnes[1].thirdPartyMerchantId || '' });
+      rows.push({ 商户名称: openOnes[1].merchantName || '', 聚合商户号: '', 三方商户号: openOnes[1].thirdPartyMerchantId || '', 申请关停原因: '商户主动申请关停' });
     }
     // 再补三条可直接关停的开启商户（交替使用聚合号 / 三方号）
     [4, 5, 6].forEach((i, k) => {
@@ -321,20 +325,20 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
       if (!m) return;
       rows.push(
         k % 2 === 0
-          ? { 商户名称: m.merchantName || '', 聚合商户号: m.aggregatedMerchantId || '', 三方商户号: '' }
-          : { 商户名称: m.merchantName || '', 聚合商户号: '', 三方商户号: m.thirdPartyMerchantId || '' },
+          ? { 商户名称: m.merchantName || '', 聚合商户号: m.aggregatedMerchantId || '', 三方商户号: '', 申请关停原因: '商户主动申请关停' }
+          : { 商户名称: m.merchantName || '', 聚合商户号: '', 三方商户号: m.thirdPartyMerchantId || '', 申请关停原因: '商户主动申请关停' },
       );
     });
     // 已关闭异常
     if (closed) {
-      rows.push({ 商户名称: closed.merchantName || '', 聚合商户号: closed.aggregatedMerchantId || '', 三方商户号: '' });
+      rows.push({ 商户名称: closed.merchantName || '', 聚合商户号: closed.aggregatedMerchantId || '', 三方商户号: '', 申请关停原因: '商户主动申请关停' });
     }
     // 已清除异常
     if (cleared) {
-      rows.push({ 商户名称: cleared.merchantName || '', 聚合商户号: cleared.aggregatedMerchantId || '', 三方商户号: '' });
+      rows.push({ 商户名称: cleared.merchantName || '', 聚合商户号: cleared.aggregatedMerchantId || '', 三方商户号: '', 申请关停原因: '商户主动申请关停' });
     }
     // 找不到商户异常
-    rows.push({ 商户名称: '不存在科技有限公司', 聚合商户号: '9992017564839999', 三方商户号: '999999999' });
+    rows.push({ 商户名称: '不存在科技有限公司', 聚合商户号: '9992017564839999', 三方商户号: '999999999', 申请关停原因: '商户主动申请关停' });
 
     // 已申请关停 / 已申请清除：以真实开启商户为对象，演示时强制视为「等待审核中」
     const demoPendingClose = openOnes[2];
@@ -342,11 +346,11 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
     const newPendingCloseIds: string[] = [];
     const newPendingClearIds: string[] = [];
     if (demoPendingClose) {
-      rows.push({ 商户名称: demoPendingClose.merchantName || '', 聚合商户号: demoPendingClose.aggregatedMerchantId || '', 三方商户号: '' });
+      rows.push({ 商户名称: demoPendingClose.merchantName || '', 聚合商户号: demoPendingClose.aggregatedMerchantId || '', 三方商户号: '', 申请关停原因: '商户主动申请关停' });
       newPendingCloseIds.push(demoPendingClose.id);
     }
     if (demoPendingClear) {
-      rows.push({ 商户名称: demoPendingClear.merchantName || '', 聚合商户号: demoPendingClear.aggregatedMerchantId || '', 三方商户号: '' });
+      rows.push({ 商户名称: demoPendingClear.merchantName || '', 聚合商户号: demoPendingClear.aggregatedMerchantId || '', 三方商户号: '', 申请关停原因: '商户主动申请关停' });
       newPendingClearIds.push(demoPendingClear.id);
     }
 
@@ -457,7 +461,10 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
       商户名称: m.row.商户名称 || '',
       三方商户号: m.row.三方商户号 || '',
       聚合商户号: m.row.聚合商户号 || '',
+      申请关停原因: m.row.申请关停原因 || '',
       系统匹配商户: m.matchedMerchant ? `${m.matchedMerchant.merchantName}（${m.matchedMerchant.aggregatedMerchantId || '—'}）` : '无',
+      系统匹配三方商户号: m.matchedMerchant?.thirdPartyMerchantId || '无',
+      系统匹配聚合商户号: m.matchedMerchant?.aggregatedMerchantId || '无',
       异常原因: m.abnormalReason,
     }));
     const wb = XLSX.utils.book_new();
@@ -488,7 +495,7 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
           merchantName: merchant.merchantName,
           thirdPartyMerchantId: merchant.thirdPartyMerchantId,
           aggregatedMerchantId: merchant.aggregatedMerchantId,
-          reason: '导入批量关停交易申请',
+          reason: m.row.申请关停原因.trim() || '导入批量关停交易申请',
         };
       });
       useBatchAuditStore.getState().appendApplication({
@@ -610,7 +617,7 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 dark:border-zinc-700 dark:bg-zinc-800/60">
               <span className="text-xs font-semibold text-slate-800 dark:text-zinc-200">下载标准导入模板</span>
               <span className="text-[11px] leading-relaxed text-slate-500 dark:text-zinc-400">
-                必填：<span className="font-semibold text-slate-700 dark:text-zinc-300">商户名称 +（聚合商户号 / 三方商户号 二选一）</span>
+                必填：<span className="font-semibold text-slate-700 dark:text-zinc-300">商户名称 + 申请关停原因 +（聚合商户号 / 三方商户号 二选一）</span>
               </span>
               <button
                 onClick={() => {
@@ -814,10 +821,11 @@ function MatchedTable({
         <table className="w-full table-fixed text-left">
           <colgroup>
             <col className="w-[6%]" />
-            <col className="w-[30%]" />
-            <col className="w-[20%]" />
             <col className="w-[24%]" />
+            <col className="w-[16%]" />
+            <col className="w-[18%]" />
             <col className="w-[20%]" />
+            <col className="w-[16%]" />
           </colgroup>
           <thead className="bg-[#f8faff] dark:bg-zinc-800/50 text-slate-500 dark:text-zinc-400">
             <tr>
@@ -839,6 +847,7 @@ function MatchedTable({
               <Th>商户名称</Th>
               <Th>三方商户号</Th>
               <Th>聚合商户号</Th>
+              <Th>申请关停原因</Th>
               <Th>当前交易状态</Th>
             </tr>
           </thead>
@@ -865,6 +874,7 @@ function MatchedTable({
                   <Td className="font-medium"><Clamp2 text={m.row.商户名称} /></Td>
                   <Td className="font-mono"><Clamp2 text={m.row.三方商户号} /></Td>
                   <Td className="font-mono"><Clamp2 text={m.row.聚合商户号} /></Td>
+                  <Td><Clamp2 text={m.row.申请关停原因} /></Td>
                   <Td><Clamp2 text={merchant?.transactionStatus} /></Td>
                 </tr>
               );
@@ -905,6 +915,7 @@ function AbnormalTable({ items }: { items: MatchItem[] }) {
               <Th>商户名称</Th>
               <Th>三方商户号</Th>
               <Th>聚合商户号</Th>
+              <Th>申请关停原因</Th>
               <Th>异常原因</Th>
             </tr>
           </thead>
@@ -914,6 +925,7 @@ function AbnormalTable({ items }: { items: MatchItem[] }) {
                 <Td className="font-medium"><Clamp2 text={m.row.商户名称} /></Td>
                 <Td className="font-mono"><Clamp2 text={m.row.三方商户号} /></Td>
                 <Td className="font-mono"><Clamp2 text={m.row.聚合商户号} /></Td>
+                <Td><Clamp2 text={m.row.申请关停原因} /></Td>
                 <Td className="text-xs leading-relaxed text-amber-700 dark:text-amber-300"><Clamp2 text={m.abnormalReason} /></Td>
               </tr>
             ))}
