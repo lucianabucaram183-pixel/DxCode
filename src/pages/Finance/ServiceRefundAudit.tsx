@@ -75,8 +75,8 @@ const REFUND_TYPE_OPTIONS: { value: RefundTypeOption; label: string }[] = [
 ];
 
 const REFUND_SOURCE_OPTIONS: { value: RefundSourceOption; label: RefundSourceOption }[] = [
-  { value: '多鑫创联管理平台', label: '多鑫创联管理平台' },
-  { value: '多鑫创联app/小程序', label: '多鑫创联app/小程序' },
+  { value: '团队', label: '团队' },
+  { value: '多鑫平台', label: '多鑫平台' },
 ];
 
 const REFUND_METHOD_OPTIONS: { value: RefundMethodOption; label: string }[] = [
@@ -483,34 +483,34 @@ export default function ServiceRefundAudit() {
         r.refundType === '常规退款' ? '平台退款' :
         r.refundType || '—';
 
+      const refundAmt = r.refundType === '团队垫付' && r.advanceAmount ? r.advanceAmount : r.payAmount;
       return {
         序号: idx + 1,
-        流水单号: r.id,
+        审核状态: r.auditStatus,
+        退款状态: r.refundStatus,
+        提交主体: r.refundSource || '—',
+        申请人: r.refundApplicant || '—',
+        申请时间: r.refundUpdateTime || r.refundApplyTime || '—',
+        审核人: r.auditor || '—',
+        审核时间: r.auditTime || '—',
         商户名称: r.merchantName,
         聚合商户号: r.merchantNo,
         '商户法人/结算人': r.legalPersonName || '—',
         设备SN: r.deviceSn,
         设备类型: r.deviceType,
-        所属分公司: r.branchOffice || '—',
-        所属运营中心: r.opsCenter || '—',
-        所属团队: r.teamName,
-        所属鑫战友: r.salesmanName,
         支付通道: r.payChannel,
         原支付金额: r.payAmount.toFixed(2),
         退款类型: displayType,
         退款方式: displayMethod,
-        申请退款金额: (r.refundType === '团队垫付' && r.advanceAmount ? r.advanceAmount : r.payAmount).toFixed(2),
+        申请退款额: refundAmt.toFixed(2),
+        所属分公司: r.branchOffice || '—',
+        所属运营中心: r.opsCenter || '—',
+        所属团队: r.teamName,
+        所属鑫战友: r.salesmanName,
+        退款原因: r.refundReason || '—',
         退款订单号: r.refundOrderNo || '—',
         垫付团队: r.advanceTeamName || '—',
-        退款原因: r.refundReason || '—',
-        申请人: r.refundApplicant || '—',
-        录入源: r.refundSource || '—',
-        申请时间: r.refundUpdateTime || r.refundApplyTime || '—',
-        审核状态: r.auditStatus,
-        审核人: r.auditor || '—',
-        审核时间: r.auditTime || '—',
         审核意见: r.auditOpinion || '—',
-        退款状态: r.refundStatus,
         线下开户银行: r.bankName || '—',
         线下银行卡号: r.bankCardNo || '—',
         线下收款人: r.accountName || '—',
@@ -801,14 +801,14 @@ export default function ServiceRefundAudit() {
             </div>
           </div>
 
-          {/* 11. 录入源 */}
+          {/* 11. 提交主体 */}
           <div>
-            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">录入源</label>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">提交主体</label>
             <MultiSelect
               options={REFUND_SOURCE_OPTIONS}
               value={selectedRefundSources}
               onChange={setSelectedRefundSources}
-              placeholder="全部录入源"
+              placeholder="全部提交主体"
               searchable={false}
             />
           </div>
@@ -966,7 +966,13 @@ export default function ServiceRefundAudit() {
                     className="rounded text-primary-600 focus:ring-primary-500 cursor-pointer"
                   />
                 </th>
-                <th className="p-3 w-32 font-mono">流水单号</th>
+                <th className="p-3 text-center w-24">审核状态</th>
+                <th className="p-3 text-center w-24">退款状态</th>
+                <th className="p-3 text-center w-24">提交主体</th>
+                <th className="p-3 w-24">申请人</th>
+                <th className="p-3 w-36 font-mono">申请时间</th>
+                <th className="p-3 w-24">审核人</th>
+                <th className="p-3 w-36 font-mono">审核时间</th>
                 <th className="p-3 w-40">商户名称</th>
                 <th className="p-3 w-36 font-mono">聚合商户号</th>
                 <th className="p-3 w-32 font-semibold text-blue-600 dark:text-blue-400">商户法人/结算人</th>
@@ -982,12 +988,6 @@ export default function ServiceRefundAudit() {
                 <th className="p-3 w-32">所属团队</th>
                 <th className="p-3 w-28">所属鑫战友</th>
                 <th className="p-3 w-48 truncate max-w-xs">退款原因</th>
-                <th className="p-3 text-center w-24">录入源</th>
-                <th className="p-3 w-24">申请人</th>
-                <th className="p-3 w-36 font-mono">申请时间</th>
-                <th className="p-3 text-center w-24">审核状态</th>
-                <th className="p-3 w-24">审核人</th>
-                <th className="p-3 w-36 font-mono">审核时间</th>
                 <th className="p-3 text-center sticky right-0 bg-slate-50 dark:bg-zinc-800 shadow-l w-36">操作</th>
               </tr>
             </thead>
@@ -1029,116 +1029,7 @@ export default function ServiceRefundAudit() {
                         />
                       </td>
 
-                      {/* 1. 流水单号 */}
-                      <td className="p-3 font-mono font-bold text-slate-800 dark:text-zinc-200">
-                        {r.id}
-                      </td>
-
-                      {/* 2. 商户名称 */}
-                      <td className="p-3 font-bold text-slate-900 dark:text-white">
-                        {r.merchantName}
-                      </td>
-
-                      {/* 3. 聚合商户号 */}
-                      <td className="p-3 font-mono text-slate-500 dark:text-zinc-400 text-[11px]">
-                        {r.merchantNo}
-                      </td>
-
-                      {/* 4. 商户法人/结算人 */}
-                      <td className="p-3 font-semibold text-slate-800 dark:text-zinc-200">
-                        {r.legalPersonName || '—'}
-                      </td>
-
-                      {/* 5. 设备SN */}
-                      <td className="p-3 font-mono font-bold text-slate-800 dark:text-zinc-200">
-                        {r.deviceSn}
-                      </td>
-
-                      {/* 6. 设备类型 */}
-                      <td className="p-3">
-                        <span className="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 font-semibold text-[11px] border border-indigo-200/60 dark:border-indigo-800/60">
-                          {r.deviceType}
-                        </span>
-                      </td>
-
-                      {/* 7. 支付通道 */}
-                      <td className="p-3">
-                        <span className="px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 font-semibold text-[11px] border border-blue-200/60 dark:border-blue-800/60">
-                          {r.payChannel}
-                        </span>
-                      </td>
-
-                      {/* 8. 原支付金额 */}
-                      <td className="p-3 text-right font-mono text-slate-600 dark:text-zinc-400">
-                        ¥ {r.payAmount.toFixed(2)}
-                      </td>
-
-                      {/* 9. 退款类型 (平台退款 / 团队垫付) */}
-                      <td className="p-3 text-center">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
-                            r.refundType === '团队垫付'
-                              ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800'
-                              : 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800'
-                          }`}
-                        >
-                          {displayRefundType}
-                        </span>
-                      </td>
-
-                      {/* 10. 退款方式 */}
-                      <td className="p-3 text-center">
-                        <span className="font-semibold text-slate-700 dark:text-zinc-300">
-                          {displayRefundMethod}
-                        </span>
-                      </td>
-
-                      {/* 11. 申请退款额 */}
-                      <td className="p-3 text-right font-mono font-extrabold text-rose-600 dark:text-rose-400">
-                        ¥ {refundAmt.toFixed(2)}
-                      </td>
-
-                      {/* 12. 所属分公司 */}
-                      <td className="p-3 text-slate-700 dark:text-zinc-300 font-medium">
-                        {r.branchOffice || '—'}
-                      </td>
-
-                      {/* 13. 所属运营中心 */}
-                      <td className="p-3 text-slate-700 dark:text-zinc-300 font-medium">
-                        {r.opsCenter || '—'}
-                      </td>
-
-                      {/* 14. 所属团队 */}
-                      <td className="p-3 text-slate-600 dark:text-zinc-300">
-                        {r.teamName}
-                      </td>
-
-                      {/* 15. 所属鑫战友 */}
-                      <td className="p-3 text-slate-700 dark:text-zinc-300 font-medium">
-                        {r.salesmanName}
-                      </td>
-
-                      {/* 16. 退款原因 */}
-                      <td className="p-3 text-slate-600 dark:text-zinc-300 max-w-xs truncate" title={r.refundReason || '—'}>
-                        {r.refundReason || '—'}
-                      </td>
-
-                      {/* 17. 录入源 */}
-                      <td className="p-3 text-center text-slate-600 dark:text-zinc-300">
-                        {r.refundSource || '—'}
-                      </td>
-
-                      {/* 18. 申请人 */}
-                      <td className="p-3 text-slate-700 dark:text-zinc-300">
-                        {r.refundApplicant || '—'}
-                      </td>
-
-                      {/* 18. 申请时间 */}
-                      <td className="p-3 font-mono text-slate-500 dark:text-zinc-400 text-[11px]">
-                        {r.refundApplyTime || '—'}
-                      </td>
-
-                      {/* 19. 审核状态 */}
+                      {/* 1. 审核状态 */}
                       <td className="p-3 text-center">
                         <span
                           className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
@@ -1153,14 +1044,133 @@ export default function ServiceRefundAudit() {
                         </span>
                       </td>
 
-                      {/* 20. 审核人 */}
+                      {/* 2. 退款状态 */}
+                      <td className="p-3 text-center">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                            r.refundStatus === '已退款'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300'
+                              : r.refundStatus === '退款失败'
+                              ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300'
+                              : 'bg-slate-50 text-slate-600 border-slate-200 dark:bg-zinc-800 dark:text-zinc-300'
+                          }`}
+                        >
+                          {r.refundStatus}
+                        </span>
+                      </td>
+
+                      {/* 3. 提交主体 */}
+                      <td className="p-3 text-center text-slate-600 dark:text-zinc-300">
+                        {r.refundSource || '—'}
+                      </td>
+
+                      {/* 4. 申请人 */}
+                      <td className="p-3 text-slate-700 dark:text-zinc-300">
+                        {r.refundApplicant || '—'}
+                      </td>
+
+                      {/* 5. 申请时间 */}
+                      <td className="p-3 font-mono text-slate-500 dark:text-zinc-400 text-[11px]">
+                        {r.refundApplyTime || '—'}
+                      </td>
+
+                      {/* 6. 审核人 */}
                       <td className="p-3 text-slate-600 dark:text-zinc-400">
                         {r.auditor || '—'}
                       </td>
 
-                      {/* 21. 审核时间 */}
+                      {/* 7. 审核时间 */}
                       <td className="p-3 font-mono text-slate-500 dark:text-zinc-400 text-[11px]">
                         {r.auditTime || '—'}
+                      </td>
+
+                      {/* 8. 商户名称 */}
+                      <td className="p-3 font-bold text-slate-900 dark:text-white">
+                        {r.merchantName}
+                      </td>
+
+                      {/* 9. 聚合商户号 */}
+                      <td className="p-3 font-mono text-slate-500 dark:text-zinc-400 text-[11px]">
+                        {r.merchantNo}
+                      </td>
+
+                      {/* 10. 商户法人/结算人 */}
+                      <td className="p-3 font-semibold text-slate-800 dark:text-zinc-200">
+                        {r.legalPersonName || '—'}
+                      </td>
+
+                      {/* 11. 设备SN */}
+                      <td className="p-3 font-mono font-bold text-slate-800 dark:text-zinc-200">
+                        {r.deviceSn}
+                      </td>
+
+                      {/* 12. 设备类型 */}
+                      <td className="p-3">
+                        <span className="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 font-semibold text-[11px] border border-indigo-200/60 dark:border-indigo-800/60">
+                          {r.deviceType}
+                        </span>
+                      </td>
+
+                      {/* 13. 支付通道 */}
+                      <td className="p-3">
+                        <span className="px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 font-semibold text-[11px] border border-blue-200/60 dark:border-blue-800/60">
+                          {r.payChannel}
+                        </span>
+                      </td>
+
+                      {/* 14. 原支付金额 */}
+                      <td className="p-3 text-right font-mono text-slate-600 dark:text-zinc-400">
+                        ¥ {r.payAmount.toFixed(2)}
+                      </td>
+
+                      {/* 15. 退款类型 (平台退款 / 团队垫付) */}
+                      <td className="p-3 text-center">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                            r.refundType === '团队垫付'
+                              ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800'
+                              : 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800'
+                          }`}
+                        >
+                          {displayRefundType}
+                        </span>
+                      </td>
+
+                      {/* 16. 退款方式 */}
+                      <td className="p-3 text-center">
+                        <span className="font-semibold text-slate-700 dark:text-zinc-300">
+                          {displayRefundMethod}
+                        </span>
+                      </td>
+
+                      {/* 17. 申请退款额 */}
+                      <td className="p-3 text-right font-mono font-extrabold text-rose-600 dark:text-rose-400">
+                        ¥ {refundAmt.toFixed(2)}
+                      </td>
+
+                      {/* 18. 所属分公司 */}
+                      <td className="p-3 text-slate-700 dark:text-zinc-300 font-medium">
+                        {r.branchOffice || '—'}
+                      </td>
+
+                      {/* 19. 所属运营中心 */}
+                      <td className="p-3 text-slate-700 dark:text-zinc-300 font-medium">
+                        {r.opsCenter || '—'}
+                      </td>
+
+                      {/* 20. 所属团队 */}
+                      <td className="p-3 text-slate-600 dark:text-zinc-300">
+                        {r.teamName}
+                      </td>
+
+                      {/* 21. 所属鑫战友 */}
+                      <td className="p-3 text-slate-700 dark:text-zinc-300 font-medium">
+                        {r.salesmanName}
+                      </td>
+
+                      {/* 22. 退款原因 */}
+                      <td className="p-3 text-slate-600 dark:text-zinc-300 max-w-xs truncate" title={r.refundReason || '—'}>
+                        {r.refundReason || '—'}
                       </td>
 
                       {/* 22. 操作列 */}

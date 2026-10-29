@@ -24,7 +24,7 @@ export interface ApplyRefundPayload {
   advancePayeeName?: string;
   advanceBankCard?: string;
   advanceBankName?: string;
-  /** 录入源：本次退款申请从哪个端发起 */
+  /** 提交主体：本次退款申请由谁发起（团队 / 多鑫平台） */
   source?: RefundSourceOption;
 }
 
@@ -718,14 +718,14 @@ const initialRecords: DeviceDepositRecordItem[] = [
   }
 ];
 
-/** 演示数据录入源轮换顺序 */
-const REFUND_SOURCE_CYCLE: RefundSourceOption[] = ['多鑫创联管理平台', '多鑫创联app/小程序'];
+/** 演示数据提交主体轮换顺序 */
+const REFUND_SOURCE_CYCLE: RefundSourceOption[] = ['团队', '多鑫平台'];
 /** 演示：审核驳回后再次提交的单据（更新时间晚于申请时间） */
 const RESUBMIT_DEMO_UPDATE_TIME: Record<string, string> = {
   'DDR-20260802-004': '2026-08-23 09:40:00',
 };
 
-/** 为已有演示数据补齐退款订单号 / 录入源 / 更新时间 */
+/** 为已有演示数据补齐退款订单号 / 提交主体 / 更新时间 */
 const decoratedInitialRecords: DeviceDepositRecordItem[] = initialRecords.map((r, i) => {
   if (!r.refundApplyTime) return r;
   const timePart = r.refundApplyTime.replace(/[-: ]/g, '');
@@ -837,7 +837,7 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
               refundUpdateTime: now,
               refundApplicant: payload.applicant || '当前操作人',
               refundOrderNo: r.refundOrderNo || buildRefundOrderNo(),
-              refundSource: payload.source || r.refundSource || '多鑫创联管理平台',
+              refundSource: payload.source || r.refundSource || '多鑫平台',
               auditStatus: '待审核' as const,
               // 线下退款信息 (常规平台退款有效，团队垫付不填)
               bankName: isTeamAdvance ? undefined : payload.bankName,
