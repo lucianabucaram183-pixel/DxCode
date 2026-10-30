@@ -29,11 +29,11 @@ interface BlockedRow {
   platformBlocks: string[];
 }
 
-function exportBlocked(rows: BlockedRow[]) {
-  const headers = ['商户名称', '聚合商户号', '通道', '现结算周期', '不满足理由'];
-  const data = rows.map((r) => [r.merchantName, r.aggregatedMerchantId, r.channel, r.currentType, r.reason]);
+function exportBlocked(rows: BlockedRow[], targetType: string) {
+  const headers = ['商户名称', '聚合商户号', '通道', '现结算周期', '变更后的结算周期', '不满足理由'];
+  const data = rows.map((r) => [r.merchantName, r.aggregatedMerchantId, r.channel, r.currentType, targetType, r.reason]);
   const ws = XLSX.utils.aoa_to_sheet([headers, ...data]);
-  ws['!cols'] = [{ wch: 24 }, { wch: 20 }, { wch: 10 }, { wch: 12 }, { wch: 48 }];
+  ws['!cols'] = [{ wch: 24 }, { wch: 20 }, { wch: 10 }, { wch: 12 }, { wch: 18 }, { wch: 48 }];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, '不满足变更条件商户');
   XLSX.writeFile(wb, `不满足D0变更条件商户_${new Date().toISOString().slice(0, 10)}.xlsx`);
@@ -338,7 +338,7 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
                 <AlertCircle className="w-5 h-5" /> 不满足变更条件的商户 ({blocked.length})
               </div>
               <button
-                onClick={() => exportBlocked(blocked)}
+                onClick={() => exportBlocked(blocked, target)}
                 disabled={blocked.length === 0}
                 className="inline-flex items-center px-4 py-2 rounded-full border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-medium transition-all disabled:opacity-40"
               >
@@ -369,8 +369,7 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
                         <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">通道</th>
                         <th className="text-center px-4 py-2.5 font-medium whitespace-nowrap">现结算周期</th>
                         <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">不满足的理由</th>
-                        <th className="text-center px-4 py-2 font-medium">
-                          <div className="flex justify-center">
+                        <th className="text-center px-4 py-2.5 font-medium">
                           {allForceableActive ? (
                             <button
                               onClick={handleCancelAll}
@@ -389,22 +388,21 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
                               一键申请
                             </button>
                           )}
-                          </div>
                         </th>
-                        <th className="px-3 py-2 font-medium">
+                        <th className="text-left px-4 py-2.5 font-medium">
                           {anyForceActive ? (
                             <div className="flex items-center gap-1.5">
                               <input
                                 value={bulkReason}
                                 onChange={(e) => setBulkReason(e.target.value)}
                                 placeholder="申请理由（至少 5 字）"
-                                className="min-w-0 flex-1 px-2 py-1 border border-gray-200 rounded-md text-[11px] text-gray-700 bg-white outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 transition"
+                                className="min-w-0 flex-1 px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs text-gray-700 bg-white outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 transition"
                               />
                               <button
                                 onClick={handleSyncReason}
                                 disabled={bulkReason.trim().length < 5 || blocked.length === 0}
                                 title="将该理由同步到全部可申请商户"
-                                className="inline-flex items-center shrink-0 whitespace-nowrap px-2 py-1 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.97] cursor-pointer"
+                                className="inline-flex items-center shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.97] cursor-pointer"
                               >
                                 同步到全部
                               </button>
