@@ -10,6 +10,7 @@ import {
   RefundMethodOption,
   RefundTypeOption,
   RefundSourceOption,
+  AuditAgentOption,
   RefundApprovalNode,
   RefundApprovalStatus,
 } from '../../types/deviceDeposit';
@@ -70,19 +71,27 @@ const AUDIT_STATUS_OPTIONS: { value: AuditStatusOption; label: AuditStatusOption
 ];
 
 const REFUND_TYPE_OPTIONS: { value: RefundTypeOption; label: string }[] = [
-  { value: '平台退款', label: '平台退款' },
-  { value: '团队垫付', label: '团队垫付' },
+  { value: '多鑫退款', label: '多鑫退款' },
+  { value: '团队退款', label: '团队退款' },
 ];
 
 const REFUND_SOURCE_OPTIONS: { value: RefundSourceOption; label: RefundSourceOption }[] = [
-  { value: '团队', label: '团队' },
-  { value: '多鑫平台', label: '多鑫平台' },
+  { value: '展业人员', label: '展业人员' },
+  { value: '团队客服', label: '团队客服' },
+  { value: '多鑫客服', label: '多鑫客服' },
+];
+
+/** 审核客服筛选项（团队客服 / 多鑫客服） */
+const AUDIT_AGENT_OPTIONS: { value: AuditAgentOption; label: AuditAgentOption }[] = [
+  { value: '团队客服', label: '团队客服' },
+  { value: '多鑫客服', label: '多鑫客服' },
 ];
 
 const REFUND_METHOD_OPTIONS: { value: RefundMethodOption; label: string }[] = [
-  { value: '线上原路退款', label: '线上原路退款' },
-  { value: '线下对私转账', label: '线下对私转账' },
-  { value: '个人垫付', label: '个人垫付' },
+  { value: '线上原路退回', label: '线上原路退回' },
+  { value: '线下多鑫转账', label: '线下多鑫转账' },
+  { value: '个人已垫付', label: '个人已垫付' },
+  { value: '线下团队转账', label: '线下团队转账' },
 ];
 
 /** 审批节点状态徽标配色 */
@@ -148,6 +157,24 @@ const ApprovalTimeline = ({
   </ol>
 );
 
+/**
+ * 审核详情时间轴节点裁剪：
+ * - 审批完成节点（已通过 / 已驳回）全部展示
+ * - 待审批节点（待审核 / 进行中）只展示一个（多个待审批节点压缩为一条）
+ * - 已提交节点始终展示
+ */
+const compactApprovalNodes = (nodes: RefundApprovalNode[]): RefundApprovalNode[] => {
+  let pendingShown = false;
+  return nodes.filter((n) => {
+    const isPending = n.status === '待审核' || n.status === '进行中';
+    if (isPending) {
+      if (pendingShown) return false;
+      pendingShown = true;
+    }
+    return true;
+  });
+};
+
 export default function ServiceRefundAudit() {
   const {
     records,
@@ -176,6 +203,7 @@ export default function ServiceRefundAudit() {
   const [selectedRefundMethods, setSelectedRefundMethods] = useState<string[]>([]);
   const [selectedAuditStatuses, setSelectedAuditStatuses] = useState<string[]>(['待审核']);
   const [selectedRefundSources, setSelectedRefundSources] = useState<string[]>([]);
+  const [selectedAuditAgents, setSelectedAuditAgents] = useState<string[]>([]);
   const [selectedTeams, setSelectedTeams] = useState<string[]>([]);
   const [branchOfficeFilter, setBranchOfficeFilter] = useState('');
   const [opsCenterFilter, setOpsCenterFilter] = useState('');
@@ -208,7 +236,7 @@ export default function ServiceRefundAudit() {
   const [auditActionType, setAuditActionType] = useState<'approve' | 'reject'>('approve');
   const [auditOpinionInput, setAuditOpinionInput] = useState('');
   const [auditError, setAuditError] = useState('');
-  // 团队垫付审核通过时必传的支付回单（图片，≤5MB）
+  // 团队退款审核通过时必传的支付回单（图片，≤5MB）
   const [auditReceipt, setAuditReceipt] = useState('');
 
   // 4. 批量审核弹窗
@@ -259,15 +287,15 @@ export default function ServiceRefundAudit() {
       }
       if (selectedRefundTypes.length > 0) {
         const matchesType = selectedRefundTypes.some((t) => {
-          if (t === '平台退款') return r.refundType === '平台退款' || r.refundType === '常规退款' || !r.refundType;
+          if (t === '多鑫退款') return r.refundType === '多鑫退款' || r.refundType === '常规退款' || !r.refundType;
           return r.refundType === t;
         });
         if (!matchesType) return false;
       }
       if (selectedRefundMethods.length > 0) {
         const matchesMethod = selectedRefundMethods.some((m) => {
-          if (m === '线上原路退款') return r.refundMethod === '线上原路退款' || r.refundMethod === '线上退款';
-          if (m === '线下对私转账') return r.refundMethod === '线下对私转账' || r.refundMethod === '线下退款';
+          if (m === '线上原路退回') return r.refundMethod === '线上原路退回' || r.refundMethod === '线上原路退回';
+          if (m === '线下多鑫转账') return r.refundMethod === '线下多鑫转账' || r.refundMethod === '线下多鑫转账';
           return r.refundMethod === m;
         });
         if (!matchesMethod) return false;
@@ -276,6 +304,9 @@ export default function ServiceRefundAudit() {
         return false;
       }
       if (selectedRefundSources.length > 0 && !selectedRefundSources.includes(r.refundSource || '—')) {
+        return false;
+      }
+      if (selectedAuditAgents.length > 0 && !selectedAuditAgents.includes(r.auditAgent || '')) {
         return false;
       }
       if (selectedTeams.length > 0 && !selectedTeams.includes(r.teamName)) {
@@ -312,6 +343,7 @@ export default function ServiceRefundAudit() {
     selectedRefundMethods,
     selectedAuditStatuses,
     selectedRefundSources,
+    selectedAuditAgents,
     selectedTeams,
     applyDateRange,
     auditDateRange,
@@ -328,7 +360,7 @@ export default function ServiceRefundAudit() {
     const pendingItems = filteredRecords.filter((r) => r.auditStatus === '待审核');
     const pendingCount = pendingItems.length;
     const pendingAmount = pendingItems.reduce((sum, r) => {
-      const amt = r.refundType === '团队垫付' && r.advanceAmount ? r.advanceAmount : r.payAmount;
+      const amt = r.refundType === '团队退款' && r.advanceAmount ? r.advanceAmount : r.payAmount;
       return sum + amt;
     }, 0);
 
@@ -339,7 +371,7 @@ export default function ServiceRefundAudit() {
     const rejectedItems = filteredRecords.filter((r) => r.auditStatus === '审核驳回');
     const rejectedCount = rejectedItems.length;
 
-    const teamAdvanceItems = pendingItems.filter((r) => r.refundType === '团队垫付');
+    const teamAdvanceItems = pendingItems.filter((r) => r.refundType === '团队退款');
     const teamAdvancePendingCount = teamAdvanceItems.length;
     const teamAdvancePendingAmount = teamAdvanceItems.reduce((sum, r) => sum + (r.advanceAmount || r.payAmount), 0);
 
@@ -370,6 +402,7 @@ export default function ServiceRefundAudit() {
     setSelectedRefundMethods([]);
     setSelectedAuditStatuses(['待审核']);
     setSelectedRefundSources([]);
+    setSelectedAuditAgents([]);
     setSelectedTeams([]);
     setApplyDateRange(['', '']);
     setAuditDateRange(['', '']);
@@ -408,13 +441,13 @@ export default function ServiceRefundAudit() {
       return;
     }
 
-    // 团队垫付审核通过前必须上传支付回单（图片 ≤5MB）
+    // 团队退款审核通过前必须上传支付回单（图片 ≤5MB）
     if (
       auditActionType === 'approve' &&
-      auditTargetItem.refundType === '团队垫付' &&
+      auditTargetItem.refundType === '团队退款' &&
       !auditReceipt
     ) {
-      setAuditError('团队垫付审核通过前必须上传支付回单！');
+      setAuditError('团队退款审核通过前必须上传支付回单！');
       return;
     }
 
@@ -475,15 +508,15 @@ export default function ServiceRefundAudit() {
 
     const data = filteredRecords.map((r, idx) => {
       const displayMethod =
-        r.refundMethod === '线上退款' ? '线上原路退款' :
-        r.refundMethod === '线下退款' ? '线下对私转账' :
+        r.refundMethod === '线上原路退回' ? '线上原路退回' :
+        r.refundMethod === '线下多鑫转账' ? '线下多鑫转账' :
         r.refundMethod || '—';
 
       const displayType =
-        r.refundType === '常规退款' ? '平台退款' :
+        r.refundType === '常规退款' ? '多鑫退款' :
         r.refundType || '—';
 
-      const refundAmt = r.refundType === '团队垫付' && r.advanceAmount ? r.advanceAmount : r.payAmount;
+      const refundAmt = r.refundType === '团队退款' && r.advanceAmount ? r.advanceAmount : r.payAmount;
       return {
         序号: idx + 1,
         审核状态: r.auditStatus,
@@ -576,12 +609,12 @@ export default function ServiceRefundAudit() {
           </div>
         </div>
 
-        {/* 卡片 2: 团队垫付待审 */}
+        {/* 卡片 2: 团队退款待审 */}
         <div className="bg-gradient-to-br from-purple-50/90 to-fuchsia-50/40 dark:from-purple-950/40 dark:to-fuchsia-950/20 rounded-2xl p-4 border border-purple-200/80 dark:border-purple-900/40 shadow-xs space-y-2">
           <div className="flex items-center justify-between">
             <span className="font-bold text-purple-900 dark:text-purple-300 flex items-center gap-1.5">
               <Users size={15} className="text-purple-600" />
-              团队垫付待审
+              团队退款待审
             </span>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/15 text-purple-700 dark:text-purple-300">
               需凭证核验
@@ -723,7 +756,7 @@ export default function ServiceRefundAudit() {
             </div>
           </div>
 
-          {/* 5. 退款类型 (平台退款 / 团队垫付) */}
+          {/* 5. 退款类型 (多鑫退款 / 团队退款) */}
           <div>
             <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">退款类型</label>
             <MultiSelect
@@ -735,7 +768,7 @@ export default function ServiceRefundAudit() {
             />
           </div>
 
-          {/* 6. 退款方式 (线上原路退款 / 线下对私转账) */}
+          {/* 6. 退款方式 (线上原路退回 / 线下多鑫转账) */}
           <div>
             <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">退款方式</label>
             <MultiSelect
@@ -836,6 +869,17 @@ export default function ServiceRefundAudit() {
               endDate={applyDateRange[1]}
               onChange={(start, end) => setApplyDateRange([start, end])}
               placeholder="选择退款申请时间范围"
+            />
+          </div>
+
+          {/* 13. 审核客服 */}
+          <div>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">审核客服</label>
+            <MultiSelect
+              options={AUDIT_AGENT_OPTIONS}
+              value={selectedAuditAgents}
+              onChange={setSelectedAuditAgents}
+              placeholder="全部审核客服"
             />
           </div>
 
@@ -968,6 +1012,8 @@ export default function ServiceRefundAudit() {
                 </th>
                 <th className="p-3 text-center w-24">审核状态</th>
                 <th className="p-3 text-center w-24">退款状态</th>
+                <th className="p-3 text-center w-28">退款类型</th>
+                <th className="p-3 text-center w-28">退款方式</th>
                 <th className="p-3 text-center w-24">提交主体</th>
                 <th className="p-3 w-24">申请人</th>
                 <th className="p-3 w-36 font-mono">申请时间</th>
@@ -980,8 +1026,6 @@ export default function ServiceRefundAudit() {
                 <th className="p-3 w-28">设备类型</th>
                 <th className="p-3 w-28">支付通道</th>
                 <th className="p-3 text-right w-28 font-mono">原支付金额</th>
-                <th className="p-3 text-center w-28">退款类型</th>
-                <th className="p-3 text-center w-28">退款方式</th>
                 <th className="p-3 text-right w-28 font-mono">申请退款额</th>
                 <th className="p-3 w-32">所属分公司</th>
                 <th className="p-3 w-32">所属运营中心</th>
@@ -996,16 +1040,16 @@ export default function ServiceRefundAudit() {
                 paginatedRecords.map((r) => {
                   const isPending = r.auditStatus === '待审核';
                   const isSelected = selectedIds.includes(r.id);
-                  const refundAmt = r.refundType === '团队垫付' && r.advanceAmount ? r.advanceAmount : r.payAmount;
+                  const refundAmt = r.refundType === '团队退款' && r.advanceAmount ? r.advanceAmount : r.payAmount;
 
                   const displayRefundMethod =
-                    r.refundMethod === '线上退款' ? '线上原路退款' :
-                    r.refundMethod === '线下退款' ? '线下对私转账' :
+                    r.refundMethod === '线上原路退回' ? '线上原路退回' :
+                    r.refundMethod === '线下多鑫转账' ? '线下多鑫转账' :
                     r.refundMethod || '—';
 
                   const displayRefundType =
-                    r.refundType === '常规退款' ? '平台退款' :
-                    r.refundType || '平台退款';
+                    r.refundType === '常规退款' ? '多鑫退款' :
+                    r.refundType || '多鑫退款';
 
                   return (
                     <tr
@@ -1059,75 +1103,11 @@ export default function ServiceRefundAudit() {
                         </span>
                       </td>
 
-                      {/* 3. 提交主体 */}
-                      <td className="p-3 text-center text-slate-600 dark:text-zinc-300">
-                        {r.refundSource || '—'}
-                      </td>
-
-                      {/* 4. 申请人 */}
-                      <td className="p-3 text-slate-700 dark:text-zinc-300">
-                        {r.refundApplicant || '—'}
-                      </td>
-
-                      {/* 5. 申请时间 */}
-                      <td className="p-3 font-mono text-slate-500 dark:text-zinc-400 text-[11px]">
-                        {r.refundApplyTime || '—'}
-                      </td>
-
-                      {/* 6. 审核人 */}
-                      <td className="p-3 text-slate-600 dark:text-zinc-400">
-                        {r.auditor || '—'}
-                      </td>
-
-                      {/* 7. 审核时间 */}
-                      <td className="p-3 font-mono text-slate-500 dark:text-zinc-400 text-[11px]">
-                        {r.auditTime || '—'}
-                      </td>
-
-                      {/* 8. 商户名称 */}
-                      <td className="p-3 font-bold text-slate-900 dark:text-white">
-                        {r.merchantName}
-                      </td>
-
-                      {/* 9. 聚合商户号 */}
-                      <td className="p-3 font-mono text-slate-500 dark:text-zinc-400 text-[11px]">
-                        {r.merchantNo}
-                      </td>
-
-                      {/* 10. 商户法人/结算人 */}
-                      <td className="p-3 font-semibold text-slate-800 dark:text-zinc-200">
-                        {r.legalPersonName || '—'}
-                      </td>
-
-                      {/* 11. 设备SN */}
-                      <td className="p-3 font-mono font-bold text-slate-800 dark:text-zinc-200">
-                        {r.deviceSn}
-                      </td>
-
-                      {/* 12. 设备类型 */}
-                      <td className="p-3">
-                        <span className="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 font-semibold text-[11px] border border-indigo-200/60 dark:border-indigo-800/60">
-                          {r.deviceType}
-                        </span>
-                      </td>
-
-                      {/* 13. 支付通道 */}
-                      <td className="p-3">
-                        <span className="px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 font-semibold text-[11px] border border-blue-200/60 dark:border-blue-800/60">
-                          {r.payChannel}
-                        </span>
-                      </td>
-
-                      {/* 14. 原支付金额 */}
-                      <td className="p-3 text-right font-mono text-slate-600 dark:text-zinc-400">
-                        ¥ {r.payAmount.toFixed(2)}
-                      </td>
-
-                      {/* 15. 退款类型 (平台退款 / 团队垫付) */}
+                      {/* 3. 退款类型 (多鑫退款 / 团队退款) */}
                       <td className="p-3 text-center">
                         <span
                           className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
-                            r.refundType === '团队垫付'
+                            r.refundType === '团队退款'
                               ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800'
                               : 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800'
                           }`}
@@ -1136,11 +1116,75 @@ export default function ServiceRefundAudit() {
                         </span>
                       </td>
 
-                      {/* 16. 退款方式 */}
+                      {/* 4. 退款方式 */}
                       <td className="p-3 text-center">
                         <span className="font-semibold text-slate-700 dark:text-zinc-300">
                           {displayRefundMethod}
                         </span>
+                      </td>
+
+                      {/* 5. 提交主体 */}
+                      <td className="p-3 text-center text-slate-600 dark:text-zinc-300">
+                        {r.refundSource || '—'}
+                      </td>
+
+                      {/* 6. 申请人 */}
+                      <td className="p-3 text-slate-700 dark:text-zinc-300">
+                        {r.refundApplicant || '—'}
+                      </td>
+
+                      {/* 7. 申请时间 */}
+                      <td className="p-3 font-mono text-slate-500 dark:text-zinc-400 text-[11px]">
+                        {r.refundApplyTime || '—'}
+                      </td>
+
+                      {/* 8. 审核人 */}
+                      <td className="p-3 text-slate-600 dark:text-zinc-400">
+                        {r.auditor || '—'}
+                      </td>
+
+                      {/* 9. 审核时间 */}
+                      <td className="p-3 font-mono text-slate-500 dark:text-zinc-400 text-[11px]">
+                        {r.auditTime || '—'}
+                      </td>
+
+                      {/* 10. 商户名称 */}
+                      <td className="p-3 font-bold text-slate-900 dark:text-white">
+                        {r.merchantName}
+                      </td>
+
+                      {/* 11. 聚合商户号 */}
+                      <td className="p-3 font-mono text-slate-500 dark:text-zinc-400 text-[11px]">
+                        {r.merchantNo}
+                      </td>
+
+                      {/* 12. 商户法人/结算人 */}
+                      <td className="p-3 font-semibold text-slate-800 dark:text-zinc-200">
+                        {r.legalPersonName || '—'}
+                      </td>
+
+                      {/* 13. 设备SN */}
+                      <td className="p-3 font-mono font-bold text-slate-800 dark:text-zinc-200">
+                        {r.deviceSn}
+                      </td>
+
+                      {/* 14. 设备类型 */}
+                      <td className="p-3">
+                        <span className="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 font-semibold text-[11px] border border-indigo-200/60 dark:border-indigo-800/60">
+                          {r.deviceType}
+                        </span>
+                      </td>
+
+                      {/* 15. 支付通道 */}
+                      <td className="p-3">
+                        <span className="px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 font-semibold text-[11px] border border-blue-200/60 dark:border-blue-800/60">
+                          {r.payChannel}
+                        </span>
+                      </td>
+
+                      {/* 16. 原支付金额 */}
+                      <td className="p-3 text-right font-mono text-slate-600 dark:text-zinc-400">
+                        ¥ {r.payAmount.toFixed(2)}
                       </td>
 
                       {/* 17. 申请退款额 */}
@@ -1173,7 +1217,7 @@ export default function ServiceRefundAudit() {
                         {r.refundReason || '—'}
                       </td>
 
-                      {/* 22. 操作列 */}
+                      {/* 23. 操作列 */}
                       <td className="p-3 text-center sticky right-0 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xs shadow-l">
                         <div className="flex items-center justify-center gap-2.5">
                           {canDetail && (
@@ -1242,7 +1286,7 @@ export default function ServiceRefundAudit() {
       </div>
 
       {/* ────────────────────────────────────────────────────────────────────────── */}
-      {/* 详情弹窗 (5.1 + 5.2 兼容平台退款、团队垫付、线上原路退款、线下对私转账) */}
+      {/* 详情弹窗 (5.1 + 5.2 兼容多鑫退款、团队退款、线上原路退回、线下多鑫转账) */}
       {/* ────────────────────────────────────────────────────────────────────────── */}
       {detailItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 animate-in fade-in duration-150">
@@ -1343,11 +1387,11 @@ export default function ServiceRefundAudit() {
                   <div className="flex items-center justify-between">
                     <span className="text-slate-500 dark:text-zinc-400">退款类型</span>
                     <span className={`font-bold px-2 py-0.5 rounded text-[11px] ${
-                      detailItem.refundType === '团队垫付'
+                      detailItem.refundType === '团队退款'
                         ? 'bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300'
                         : 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300'
                     }`}>
-                      {detailItem.refundType === '团队垫付' ? '团队垫付' : '平台退款'}
+                      {detailItem.refundType === '团队退款' ? '团队退款' : '多鑫退款'}
                     </span>
                   </div>
 
@@ -1355,7 +1399,7 @@ export default function ServiceRefundAudit() {
                   <div className="flex items-center justify-between">
                     <span className="text-slate-500 dark:text-zinc-400">退款方式</span>
                     <span className="font-semibold text-slate-800 dark:text-zinc-200">
-                      {detailItem.refundMethod === '线上退款' ? '线上原路退款' : detailItem.refundMethod === '线下退款' ? '线下对私转账' : detailItem.refundMethod || '—'}
+                      {detailItem.refundMethod === '线上原路退回' ? '线上原路退回' : detailItem.refundMethod === '线下多鑫转账' ? '线下多鑫转账' : detailItem.refundMethod || '—'}
                     </span>
                   </div>
 
@@ -1367,8 +1411,8 @@ export default function ServiceRefundAudit() {
                     </span>
                   </div>
 
-                  {/* 线下退款 / 团队垫付：收款账户名、银行卡号、开户银行 */}
-                  {detailItem.refundMethod === '线下对私转账' && (
+                  {/* 线下多鑫转账 / 团队退款：收款账户名、银行卡号、开户银行 */}
+                  {detailItem.refundMethod === '线下多鑫转账' && (
                     <>
                       <div className="flex items-center justify-between">
                         <span className="text-slate-500 dark:text-zinc-400">收款账户名</span>
@@ -1385,8 +1429,8 @@ export default function ServiceRefundAudit() {
                     </>
                   )}
 
-                  {/* 个人垫付：垫付团队、垫付金额 */}
-                  {detailItem.refundMethod === '个人垫付' && (
+                  {/* 个人已垫付：垫付团队、垫付金额 */}
+                  {detailItem.refundMethod === '个人已垫付' && (
                     <>
                       <div className="flex items-center justify-between">
                         <span className="text-slate-500 dark:text-zinc-400">垫付团队</span>
@@ -1399,8 +1443,8 @@ export default function ServiceRefundAudit() {
                     </>
                   )}
 
-                  {/* 个人垫付：垫付凭证（仅占左半部分） */}
-                  {detailItem.refundMethod === '个人垫付' && detailItem.advanceVoucher && (
+                  {/* 个人已垫付：垫付凭证（仅占左半部分） */}
+                  {detailItem.refundMethod === '个人已垫付' && detailItem.advanceVoucher && (
                     <div className="col-span-1 flex items-center gap-2">
                       <span className="text-slate-500 dark:text-zinc-400">垫付凭证</span>
                       <button
@@ -1440,7 +1484,7 @@ export default function ServiceRefundAudit() {
                     <Clock size={15} />
                     审批详情
                   </h4>
-                  <ApprovalTimeline nodes={[...detailItem.approvalChain].reverse()} onPreviewAttachment={(url) => setPreviewVoucherUrl(url || null)} />
+                  <ApprovalTimeline nodes={compactApprovalNodes([...detailItem.approvalChain].reverse())} onPreviewAttachment={(url) => setPreviewVoucherUrl(url || null)} />
                 </div>
               )}
             </div>
@@ -1520,18 +1564,18 @@ export default function ServiceRefundAudit() {
                 <span className="font-mono">SN: {auditTargetItem.deviceSn}</span>
               </div>
               <div className="flex justify-between items-center">
-                <span>退款类型：<strong className="text-purple-600">{auditTargetItem.refundType === '团队垫付' ? '团队垫付' : '平台退款'}</strong></span>
+                <span>退款类型：<strong className="text-purple-600">{auditTargetItem.refundType === '团队退款' ? '团队退款' : '多鑫退款'}</strong></span>
                 <span className="font-bold text-rose-600 font-mono">
-                  金额：¥ {(auditTargetItem.refundType === '团队垫付' && auditTargetItem.advanceAmount ? auditTargetItem.advanceAmount : auditTargetItem.payAmount).toFixed(2)}
+                  金额：¥ {(auditTargetItem.refundType === '团队退款' && auditTargetItem.advanceAmount ? auditTargetItem.advanceAmount : auditTargetItem.payAmount).toFixed(2)}
                 </span>
               </div>
               <div className="flex justify-between items-center">
-                <span>退款方式：<strong className="text-slate-800 dark:text-zinc-200">{auditTargetItem.refundMethod === '线上退款' ? '线上原路退款' : auditTargetItem.refundMethod === '线下退款' ? '线下对私转账' : auditTargetItem.refundMethod || '—'}</strong></span>
+                <span>退款方式：<strong className="text-slate-800 dark:text-zinc-200">{auditTargetItem.refundMethod === '线上原路退回' ? '线上原路退回' : auditTargetItem.refundMethod === '线下多鑫转账' ? '线下多鑫转账' : auditTargetItem.refundMethod || '—'}</strong></span>
                 <span>申请人：{auditTargetItem.refundApplicant}</span>
               </div>
             </div>
 
-            {auditActionType === 'approve' && auditTargetItem.refundType === '团队垫付' && (
+            {auditActionType === 'approve' && auditTargetItem.refundType === '团队退款' && (
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
                   <span className="text-rose-500 mr-0.5">*</span>支付回单（必填，图片 ≤5MB）

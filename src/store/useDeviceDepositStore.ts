@@ -3,6 +3,8 @@ import { persist } from 'zustand/middleware';
 import {
   DeviceDepositRecordItem,
   DeviceDepositStatistics,
+  MerchantAuditStatusOption,
+  AuditAgentOption,
   RefundMethodOption,
   RefundTypeOption,
   RefundSourceOption,
@@ -30,13 +32,13 @@ export interface ApplyRefundPayload {
 
 /**
  * 统一获取押金记录的退款金额：
- * 1. 如果是团队垫付，退款金额 = 团队垫付金额 (advanceAmount ?? refundAmount)
+ * 1. 如果是团队退款，退款金额 = 团队退款金额 (advanceAmount ?? refundAmount)
  * 2. 如果是已退款：取 refundAmount ?? payAmount
  * 3. 如果在退款审核中且有退款申请记录：取 refundAmount ?? payAmount
  * 4. 其余未退款/未申请状态返回 undefined (前端展示为 '—')
  */
 export const getDepositRecordRefundAmount = (r: DeviceDepositRecordItem): number | undefined => {
-  if (r.refundType === '团队垫付') {
+  if (r.refundType === '团队退款') {
     return r.advanceAmount ?? r.refundAmount;
   }
   if (r.refundStatus === '已退款') {
@@ -95,8 +97,8 @@ const initialRecords: DeviceDepositRecordItem[] = [
     policyName: '2026全省微小商户拓客补贴政策',
     auditStatus: '待审核',
     refundStatus: '未退款',
-    refundType: '平台退款',
-    refundMethod: '线上原路退款',
+    refundType: '多鑫退款',
+    refundMethod: '线上原路退回',
     refundReason: '商户合同期满退还音箱，申请线上原路退回押金',
     refundApplyTime: '2026-08-20 14:30:00',
     refundApplicant: '张明峰',
@@ -137,8 +139,8 @@ const initialRecords: DeviceDepositRecordItem[] = [
     policyName: '2026餐饮行业商户优选政策',
     auditStatus: '待审核',
     refundStatus: '未退款',
-    refundType: '平台退款',
-    refundMethod: '线下对私转账',
+    refundType: '多鑫退款',
+    refundMethod: '线下多鑫转账',
     refundReason: '缴费超过180天无法线上原路退回，商户申请打款至法人结算银行卡',
     refundApplyTime: '2026-08-21 09:15:20',
     refundApplicant: '周美玲',
@@ -179,9 +181,9 @@ const initialRecords: DeviceDepositRecordItem[] = [
     policyName: '2026连锁便利店扶持政策',
     auditStatus: '审核通过',
     refundStatus: '已退款',
-    refundType: '平台退款',
+    refundType: '多鑫退款',
     refundReason: '商户门店升级换新设备，押金按流程全额原路退还',
-    refundMethod: '线上原路退款',
+    refundMethod: '线上原路退回',
     isDeviceUnbound: true,
     payerOpenid: 'wx_openid_98765432003',
     refundApplyTime: '2026-08-05 09:30:00',
@@ -221,14 +223,14 @@ const initialRecords: DeviceDepositRecordItem[] = [
     policyName: '2026新茶饮专属立减返佣方案',
     auditStatus: '待审核',
     refundStatus: '未退款',
-    refundType: '团队垫付',
+    refundType: '团队退款',
     advanceTeamName: '北方战友团队',
     advanceAmount: 299.00,
     refundAmount: 299.00,
     advanceVoucher: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=60',
     advanceReason: '商户合同到期退回机具，团队先行全额垫付服务费，申请财务核销',
     refundReason: '商户合同到期退回机具，团队已先行垫付',
-    refundMethod: '个人垫付',
+    refundMethod: '个人已垫付',
     refundOrderNo: 'TXD202608220004',
     isDeviceUnbound: true,
     payerOpenid: 'union_uid_620004',
@@ -237,7 +239,6 @@ const initialRecords: DeviceDepositRecordItem[] = [
     legalPersonName: '张蜜雪',
     approvalChain: [
       { title: '申请提交', operator: '王大壮', time: '2026-08-22 16:20:00', status: '已提交' },
-      { title: '经理审核', operator: '张队长', time: '2026-08-22 18:00:00', status: '已通过', opinion: '合同到期退回机具，团队先行垫付，情况属实，同意上报' },
       { title: '多鑫客服审核', operator: '赵审计', time: '', status: '待审核' },
       { title: '多鑫财务审核', operator: '', time: '', status: '待审核' },
     ],
@@ -330,9 +331,9 @@ const initialRecords: DeviceDepositRecordItem[] = [
     policyName: '2026连锁便利店扶持政策',
     auditStatus: '审核通过',
     refundStatus: '已退款',
-    refundType: '平台退款',
+    refundType: '多鑫退款',
     refundReason: '商户业务转型退还扫码设备，设备完好原路返还押金',
-    refundMethod: '线上原路退款',
+    refundMethod: '线上原路退回',
     isDeviceUnbound: true,
     payerOpenid: 'alipay_uid_20880007',
     refundApplyTime: '2026-08-07 10:15:00',
@@ -499,9 +500,9 @@ const initialRecords: DeviceDepositRecordItem[] = [
     policyName: '2026新茶饮专属立减返佣方案',
     auditStatus: '审核通过',
     refundStatus: '已退款',
-    refundType: '平台退款',
+    refundType: '多鑫退款',
     refundReason: '商户搬迁关店，设备完成注销与回库验收',
-    refundMethod: '线下对私转账',
+    refundMethod: '线下多鑫转账',
     isDeviceUnbound: true,
     payerOpenid: 'alipay_uid_20880012',
     refundApplyTime: '2026-08-08 09:10:00',
@@ -573,8 +574,8 @@ const initialRecords: DeviceDepositRecordItem[] = [
     policyName: '2026新茶饮专属立减返佣方案',
     auditStatus: '审核驳回',
     refundStatus: '未退款',
-    refundType: '平台退款',
-    refundMethod: '线上原路退款',
+    refundType: '多鑫退款',
+    refundMethod: '线上原路退回',
     refundReason: '商户机具遗失申请全额退还押金',
     refundApplyTime: '2026-08-10 11:20:00',
     refundApplicant: '王大壮',
@@ -644,7 +645,7 @@ const initialRecords: DeviceDepositRecordItem[] = [
     policyName: '2026新茶饮专属立减返佣方案',
     auditStatus: '审核驳回',
     refundStatus: '未退款',
-    refundType: '团队垫付',
+    refundType: '团队退款',
     advanceTeamName: '华中精英团队',
     advanceAmount: 299.00,
     refundAmount: 299.00,
@@ -653,8 +654,8 @@ const initialRecords: DeviceDepositRecordItem[] = [
     advanceBankName: '招商银行深圳分行营业部',
     advanceVoucher: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=60',
     advanceReason: '团队先行垫付押金，申请财务核销',
-    refundReason: '团队垫付申请，凭证不全被财务驳回',
-    refundMethod: '线下对私转账',
+    refundReason: '团队退款申请，凭证不全被财务驳回',
+    refundMethod: '线下多鑫转账',
     refundApplyTime: '2026-08-12 10:00:00',
     refundApplicant: '周美玲',
     auditor: '赵审计',
@@ -664,7 +665,7 @@ const initialRecords: DeviceDepositRecordItem[] = [
     legalPersonName: '彭心',
     approvalChain: [
       { title: '申请提交', operator: '周美玲', time: '2026-08-12 10:00:00', status: '已提交' },
-      { title: '团队客服审核', operator: '钱多多', time: '2026-08-12 11:30:00', status: '已通过', opinion: '团队垫付申请，已上传支付回单', attachmentName: '支付回单_招商银行_20260812.pdf', attachmentUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=60' },
+      { title: '团队客服审核', operator: '钱多多', time: '2026-08-12 11:30:00', status: '已通过', opinion: '团队退款申请，已上传支付回单', attachmentName: '支付回单_招商银行_20260812.pdf', attachmentUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=60' },
       { title: '多鑫客服审核', operator: '赵审计', time: '2026-08-12 14:30:00', status: '已驳回', opinion: '垫付凭证模糊且未见退还机具登记，审核驳回' },
     ],
   },
@@ -692,7 +693,7 @@ const initialRecords: DeviceDepositRecordItem[] = [
     policyName: '2026新茶饮专属立减返佣方案',
     auditStatus: '待审核',
     refundStatus: '未退款',
-    refundType: '团队垫付',
+    refundType: '团队退款',
     advanceTeamName: '华南战友团队',
     advanceAmount: 299.00,
     refundAmount: 299.00,
@@ -702,7 +703,7 @@ const initialRecords: DeviceDepositRecordItem[] = [
     advanceVoucher: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=60',
     advanceReason: '团队财务先行垫付服务费，申请财务核销',
     refundReason: '商户合同到期退回机具，团队已先行垫付',
-    refundMethod: '线下对私转账',
+    refundMethod: '线下多鑫转账',
     refundOrderNo: 'TXD202608230017',
     isDeviceUnbound: true,
     payerOpenid: 'union_uid_620009',
@@ -711,26 +712,44 @@ const initialRecords: DeviceDepositRecordItem[] = [
     legalPersonName: '陈华南',
     approvalChain: [
       { title: '申请提交', operator: '李财务', time: '2026-08-23 11:10:00', status: '已提交' },
-      { title: '团队客服审核', operator: '钱多多', time: '2026-08-23 15:20:00', status: '已通过', opinion: '团队垫付属实，机具已收回，已上传支付回单', attachmentName: '支付回单_招商银行_20260823.pdf', attachmentUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=60' },
+      { title: '团队客服审核', operator: '钱多多', time: '2026-08-23 15:20:00', status: '已通过', opinion: '团队退款属实，机具已收回，已上传支付回单', attachmentName: '支付回单_招商银行_20260823.pdf', attachmentUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=60' },
       { title: '多鑫客服审核', operator: '赵审计', time: '', status: '待审核' },
       { title: '多鑫财务审核', operator: '', time: '', status: '待审核' },
     ],
   }
 ];
 
-/** 演示数据提交主体轮换顺序 */
-const REFUND_SOURCE_CYCLE: RefundSourceOption[] = ['团队', '多鑫平台'];
+/** 演示数据提交主体轮换顺序（展业人员 / 团队客服 / 多鑫客服） */
+const REFUND_SOURCE_CYCLE: RefundSourceOption[] = ['展业人员', '团队客服', '多鑫客服'];
+/** 演示数据入网时间轮换 */
+const ENTRY_TIME_CYCLE: string[] = [
+  '2025-03-12 09:20:00', '2025-06-08 14:05:00', '2025-09-21 10:40:00', '2025-11-03 16:15:00',
+  '2026-01-18 08:50:00', '2026-02-25 11:30:00', '2026-04-09 15:10:00', '2026-05-22 13:45:00',
+];
+/** 演示数据商户审核状态轮换 */
+const MERCHANT_AUDIT_CYCLE: MerchantAuditStatusOption[] = ['待预检', '预检中', '预检驳回', '待签约', '终审中', '终审驳回', '审核通过', '未提交'];
+/** 演示数据提交主体轮换（设备押金记录） */
+const SUBMIT_SUBJECT_CYCLE: RefundSourceOption[] = ['展业人员', '团队客服', '多鑫客服'];
+/** 演示数据审核客服轮换（团队客服 / 多鑫客服） */
+const AUDIT_AGENT_CYCLE: AuditAgentOption[] = ['团队客服', '多鑫客服'];
 /** 演示：审核驳回后再次提交的单据（更新时间晚于申请时间） */
 const RESUBMIT_DEMO_UPDATE_TIME: Record<string, string> = {
   'DDR-20260802-004': '2026-08-23 09:40:00',
 };
 
-/** 为已有演示数据补齐退款订单号 / 提交主体 / 更新时间 */
+/** 为已有演示数据补齐退款订单号 / 提交主体 / 更新时间 / 入网信息 */
 const decoratedInitialRecords: DeviceDepositRecordItem[] = initialRecords.map((r, i) => {
-  if (!r.refundApplyTime) return r;
+  const base: DeviceDepositRecordItem = {
+    ...r,
+    entryTime: r.entryTime || ENTRY_TIME_CYCLE[i % ENTRY_TIME_CYCLE.length],
+    merchantAuditStatus: r.merchantAuditStatus || MERCHANT_AUDIT_CYCLE[i % MERCHANT_AUDIT_CYCLE.length],
+    submitSubject: r.submitSubject || SUBMIT_SUBJECT_CYCLE[i % SUBMIT_SUBJECT_CYCLE.length],
+    auditAgent: r.auditAgent || AUDIT_AGENT_CYCLE[i % AUDIT_AGENT_CYCLE.length],
+  };
+  if (!r.refundApplyTime) return base;
   const timePart = r.refundApplyTime.replace(/[-: ]/g, '');
   return {
-    ...r,
+    ...base,
     refundOrderNo: r.refundOrderNo || `TXD${timePart.slice(0, 8)}${String(i + 1).padStart(4, '0')}`,
     refundSource: r.refundSource || REFUND_SOURCE_CYCLE[i % REFUND_SOURCE_CYCLE.length],
     refundUpdateTime: RESUBMIT_DEMO_UPDATE_TIME[r.id] || r.refundApplyTime,
@@ -768,13 +787,13 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
           return { success: false, message: '退款原因字数必须不少于5个字！' };
         }
 
-        const isTeamAdvance = payload.refundType === '团队垫付';
-        const isOffline = payload.refundMethod === '线下对私转账' || payload.refundMethod === '线下退款';
+        const isTeamAdvance = payload.refundType === '团队退款';
+        const isOffline = payload.refundMethod === '线下多鑫转账' || payload.refundMethod === '线下团队转账';
 
-        // 平台退款且为线下对私转账校验
+        // 多鑫退款且为线下多鑫转账校验
         if (!isTeamAdvance && isOffline) {
           if (!payload.accountName || !payload.accountName.trim()) {
-            return { success: false, message: '线下对私转账请填写收款账户名！' };
+            return { success: false, message: '线下转账请填写收款账户名！' };
           }
           if (payload.accountName.trim() !== target.legalPersonName.trim()) {
             return {
@@ -783,45 +802,41 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
             };
           }
           if (!payload.bankName || !payload.bankName.trim()) {
-            return { success: false, message: '线下对私转账请填写开户银行！' };
+            return { success: false, message: '线下转账请填写开户银行！' };
           }
           if (!payload.bankCardNo || !payload.bankCardNo.trim()) {
-            return { success: false, message: '线下对私转账请填写银行卡号！' };
+            return { success: false, message: '线下转账请填写银行卡号！' };
           }
           if (!payload.contactPhone || !payload.contactPhone.trim()) {
-            return { success: false, message: '线下对私转账请填写联系电话！' };
+            return { success: false, message: '线下转账请填写联系电话！' };
           }
         }
 
-        // 团队垫付校验 (团队垫付打款结算账户已删除，仅校验垫付信息)
+        // 团队退款校验 (团队退款打款结算账户已删除，仅校验垫付信息)
         if (isTeamAdvance) {
           if (!payload.advanceTeamName || !payload.advanceTeamName.trim()) {
-            return { success: false, message: '团队垫付请指定垫付团队名称！' };
+            return { success: false, message: '团队退款请指定垫付团队名称！' };
           }
           if (!payload.advanceAmount || payload.advanceAmount <= 0) {
-            return { success: false, message: '团队垫付金额必须大于0元！' };
+            return { success: false, message: '团队退款金额必须大于0元！' };
           }
           if (payload.advanceAmount > target.payAmount) {
             return { success: false, message: `垫付金额不可大于押金缴纳金额（¥${target.payAmount.toFixed(2)}）！` };
           }
           if (!payload.advanceVoucher) {
-            return { success: false, message: '团队垫付必须上传垫付凭证！' };
+            return { success: false, message: '团队退款必须上传垫付凭证！' };
           }
         }
 
         const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
         const resolvedMethod: RefundMethodOption = isTeamAdvance
-          ? '线下对私转账'
-          : payload.refundMethod === '线上退款'
-          ? '线上原路退款'
-          : payload.refundMethod === '线下退款'
-          ? '线下对私转账'
+          ? '线下团队转账'
           : payload.refundMethod;
 
         const resolvedType: RefundTypeOption = isTeamAdvance
-          ? '团队垫付'
+          ? '团队退款'
           : payload.refundType === '常规退款'
-          ? '平台退款'
+          ? '多鑫退款'
           : payload.refundType;
 
         const updatedRecords = records.map((r) => {
@@ -837,19 +852,19 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
               refundUpdateTime: now,
               refundApplicant: payload.applicant || '当前操作人',
               refundOrderNo: r.refundOrderNo || buildRefundOrderNo(),
-              refundSource: payload.source || r.refundSource || '多鑫平台',
+              refundSource: payload.source || r.refundSource || '多鑫客服',
               auditStatus: '待审核' as const,
-              // 线下退款信息 (常规平台退款有效，团队垫付不填)
+              // 线下多鑫转账信息 (常规多鑫退款有效，团队退款不填)
               bankName: isTeamAdvance ? undefined : payload.bankName,
               bankCardNo: isTeamAdvance ? undefined : payload.bankCardNo,
               accountName: isTeamAdvance ? undefined : payload.accountName,
               contactPhone: isTeamAdvance ? undefined : payload.contactPhone,
-              // 团队垫付信息
+              // 团队退款信息
               advanceTeamName: isTeamAdvance ? payload.advanceTeamName : undefined,
               advanceAmount: isTeamAdvance ? payload.advanceAmount : undefined,
               advanceVoucher: isTeamAdvance ? payload.advanceVoucher : undefined,
               advanceReason: isTeamAdvance ? (payload.advanceReason || reason) : undefined,
-              // 关键需求：如果是团队垫付，则退款金额=团队垫付金额
+              // 关键需求：如果是团队退款，则退款金额=团队退款金额
               refundAmount: isTeamAdvance ? payload.advanceAmount : target.payAmount,
             };
           }
@@ -859,7 +874,7 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
         set({ records: updatedRecords });
         return {
           success: true,
-          message: `${isTeamAdvance ? '团队垫付' : '平台退款'}申请已提交，待财务审核！`,
+          message: `${isTeamAdvance ? '团队退款' : '多鑫退款'}申请已提交，待财务审核！`,
         };
       },
 
@@ -875,7 +890,7 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
         }
 
         const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
-        const refundAmt = target.refundType === '团队垫付' && target.advanceAmount ? target.advanceAmount : target.payAmount;
+        const refundAmt = target.refundType === '团队退款' && target.advanceAmount ? target.advanceAmount : target.payAmount;
 
         const updated = records.map((r) => {
           if (r.id === id) {
@@ -939,7 +954,7 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
         const updated = records.map((r) => {
           if (ids.includes(r.id) && r.auditStatus === '待审核') {
             count++;
-            const refundAmt = r.refundType === '团队垫付' && r.advanceAmount ? r.advanceAmount : r.payAmount;
+            const refundAmt = r.refundType === '团队退款' && r.advanceAmount ? r.advanceAmount : r.payAmount;
             return {
               ...r,
               auditStatus: '审核通过' as const,
@@ -1042,8 +1057,8 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
       },
     }),
     {
-      // v11：新增「团队财务垫付」团队垫付模拟数据（含收款户名/银行卡/开户行），重建演示数据
-      name: 'dxcl_device_deposit_records_storage_v11',
+      // v11：新增「团队财务垫付」团队退款模拟数据（含收款户名/银行卡/开户行），重建演示数据
+      name: 'dxcl_device_deposit_records_storage_v14',
     }
   )
 );

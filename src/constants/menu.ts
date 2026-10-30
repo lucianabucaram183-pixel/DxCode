@@ -47,6 +47,10 @@ import {
   Tag,
   History,
   FileSpreadsheet,
+  CalendarCheck2,
+  TrendingUp,
+  BadgeDollarSign,
+  HandCoins,
 } from 'lucide-react';
 
 export interface MenuItem {
@@ -112,6 +116,10 @@ export const menuItems: MenuItem[] = [
       { path: '/data-analysis/device-activation', name: '团队设备激活数据', icon: Smartphone },
       { path: '/data-analysis/device-achievement', name: '团队设备达标数据', icon: ClipboardCheck },
       { path: '/data-analysis/deposit-cashback', name: '商户设备押金返现数据', icon: CircleDollarSign },
+      { path: '/data-analysis/monthly-activation', name: '每月商户激活达标信息表', icon: CalendarCheck2 },
+      { path: '/data-analysis/merchant-transaction-stats', name: '商户交易统计表', icon: TrendingUp },
+      { path: '/data-analysis/aggregate-salesman-reward', name: '聚合业务员奖励统计', icon: Award },
+      { path: '/data-analysis/cashback-stats', name: '商户达标返现统计表', icon: BadgeDollarSign },
     ]
   },
   { 
@@ -210,6 +218,7 @@ export const menuItems: MenuItem[] = [
       { path: '/finance/product-invoice', name: '商品发票管理', icon: FileText },
       { path: '/finance/aggregate-reward', name: '聚合业务奖励发放', icon: CircleDollarSign },
       { path: '/finance/aggregate-withdraw-audit', name: '聚合商户提现审核表', icon: CreditCard },
+      { path: '/finance/team-advance', name: '团队垫付', icon: HandCoins },
     ]
   },
   { path: '/channel', name: '通道管理', icon: Network },

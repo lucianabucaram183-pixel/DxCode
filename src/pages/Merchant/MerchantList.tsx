@@ -390,6 +390,9 @@ export const MOCK_MERCHANTS: Merchant[] = [
   // 国通：非D0但满足开通D0条件 ×2（d0Status 已关闭 + 曾开通 + 结算人未变，免人脸识别）
   { id: '3415', createTime: '2026-05-04 12:02:00', merchantName: '国通待开D0商户A', merchantAbbr: 'S3415', merchantType: '企业', operatingName: '国通待开D0-A', contactPerson: '人3415', contactPhone: '13500003415', aggregatedMerchantId: '9182736453919415', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500003415', channel: '国通', auditStatus: '审核通过', thirdPartyMerchantId: '800003415', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-04-01 12:32:00', lastTransactionTime: '2026-10-20 13:02:00', wechatPush: '绑定', legalPerson: '人3415', settlementType: 'T1', d0Status: '已关闭', d0EverOpened: true, settlePersonChanged: false },
   { id: '3416', createTime: '2026-05-04 12:03:00', merchantName: '国通待开D0商户B', merchantAbbr: 'S3416', merchantType: '企业', operatingName: '国通待开D0-B', contactPerson: '人3416', contactPhone: '13500003416', aggregatedMerchantId: '9182736453919416', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13500003416', channel: '国通', auditStatus: '审核通过', thirdPartyMerchantId: '800003416', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-04-01 12:33:00', lastTransactionTime: '2026-10-20 13:03:00', wechatPush: '绑定', legalPerson: '人3416', settlementType: 'T1', d0Status: '已关闭', d0EverOpened: true, settlePersonChanged: false },
+  // ===== [TEST-DATA] 18费率通道专项数据（详情页展示与国通一致）=====
+  { id: '907', createTime: '2026-10-23 10:00:00', merchantName: '18费率通道小微商户', merchantAbbr: 'S907', merchantType: '个人', operatingName: '18费率通道小微经营部', contactPerson: '张十八', contactPhone: '13700000907', aggregatedMerchantId: '9182736451918907', merchantNature: '个人', accountType: '对私法人', duoxinbaoAccount: '13700000907', salesPersonPhone: '13700000907', channel: '18费率通道', auditStatus: '审核通过', thirdPartyMerchantId: '800000907', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-04 10:30:00', wechatPush: '绑定', legalPerson: '张十八', settlementType: 'T1' },
+  { id: '908', createTime: '2026-10-23 10:01:00', merchantName: '18费率通道普通商户', merchantAbbr: 'S908', merchantType: '企业', operatingName: '18费率通道普通经营部', contactPerson: '李十八', contactPhone: '13700000908', aggregatedMerchantId: '9182736451918908', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13700000908', salesPersonPhone: '13700000908', channel: '18费率通道', auditStatus: '审核通过', thirdPartyMerchantId: '800000908', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-04 10:35:00', wechatPush: '绑定', legalPerson: '李十八', settlementType: 'T1' },
 ];
 
 /** 城市 -> 省份/区域 映射（用于商户基本信息变更弹窗的地址类字段填充） */
@@ -624,6 +627,7 @@ const CHANNEL_OPTIONS = [
   { value: '拉卡拉', label: '拉卡拉' },
   { value: '平安自收单', label: '平安自收单' },
   { value: '华夏自收单-GT', label: '华夏自收单-GT' },
+  { value: '18费率通道', label: '18费率通道' },
 ];
 
 

@@ -411,3 +411,91 @@ export function applyMerchantOverrides<T extends { id: string }>(merchants: T[])
     return merchants;
   }
 }
+
+// ===== 商户资料变更审核：变更基础信息记录 =====
+
+/** 变更前后单项明细（变更基础信息） */
+export interface InfoChangeReviewChange {
+  field: string;
+  before: string;
+  after: string;
+}
+
+/** 商户资料变更审核记录（变更类型：变更基础信息） */
+export interface InfoChangeReviewRecordItem {
+  id: string;
+  merchantId: string;
+  merchantName: string;
+  operatingName: string;
+  aggregatedMerchantId: string;
+  merchantNature: string;
+  channel: string;
+  thirdPartyMerchantId: string;
+  submitTime: string;
+  submitter: string;
+  changeType: string;
+  activityBefore: string;
+  activityAfter: string;
+  source: string;
+  /** 平台审核状态：待审核 / 审核通过 / 审核驳回 */
+  auditStatus: string;
+  auditTime: string;
+  auditor?: string;
+  auditOpinion?: string;
+  /** 三方终审结果：终审通过 / 审核中 / 终审驳回 / — */
+  finalStatus: string;
+  thirdPartyUpdateTime: string;
+  changes: InfoChangeReviewChange[];
+  /** 三方终审驳回原因（三方审核结果） */
+  rejectReason?: string;
+  applyKind?: 'normal' | 'force';
+  platformBlocks?: string[];
+  applyReason?: string;
+  faceLink?: string;
+  faceVerified?: boolean;
+}
+
+const INFO_CHANGE_REVIEW_KEY = 'dxcl_merchant_info_change_review_records';
+
+/** 变更基础信息记录写入后的广播事件名 */
+export const INFO_CHANGE_REVIEW_EVENT = 'info-change-review-changed';
+
+/** 读取「变更基础信息」审核记录 */
+export function readInfoChangeReviewRecords(): InfoChangeReviewRecordItem[] {
+  try {
+    const raw = localStorage.getItem(INFO_CHANGE_REVIEW_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    console.error('Failed to read info change review records from localStorage', e);
+    return [];
+  }
+}
+
+/** 新增一条「变更基础信息」审核记录（置顶） */
+export function appendInfoChangeReviewRecord(record: InfoChangeReviewRecordItem): void {
+  try {
+    const list = readInfoChangeReviewRecords();
+    list.unshift(record);
+    localStorage.setItem(INFO_CHANGE_REVIEW_KEY, JSON.stringify(list.slice(0, 500)));
+    window.dispatchEvent(new CustomEvent(INFO_CHANGE_REVIEW_EVENT));
+  } catch (e) {
+    console.error('Failed to append info change review record to localStorage', e);
+  }
+}
+
+/** 更新「变更基础信息」审核记录（如三方终审结果回执） */
+export function updateInfoChangeReviewRecord(
+  id: string,
+  patch: Partial<InfoChangeReviewRecordItem>,
+): void {
+  try {
+    const list = readInfoChangeReviewRecords();
+    const next = list.map((r) => (r.id === id ? { ...r, ...patch } : r));
+    localStorage.setItem(INFO_CHANGE_REVIEW_KEY, JSON.stringify(next.slice(0, 500)));
+    window.dispatchEvent(new CustomEvent(INFO_CHANGE_REVIEW_EVENT));
+  } catch (e) {
+    console.error('Failed to update info change review record in localStorage', e);
+  }
+}
