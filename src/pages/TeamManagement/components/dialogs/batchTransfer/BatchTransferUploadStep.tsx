@@ -40,7 +40,7 @@ const BatchTransferUploadStep: React.FC<BatchTransferUploadStepProps> = ({ fileN
           <FileSpreadsheet size={16} className="text-primary-600 dark:text-primary-400 mt-0.5 shrink-0" />
           <div className="space-y-1 text-[11px] leading-relaxed text-primary-900/80 dark:text-primary-200/80">
             <p className="font-bold text-[12px] text-primary-800 dark:text-primary-200">导入前请务必阅读</p>
-            <p>1. 表格需填写「姓名」「账号」「现所属机构」三列，姓名与账号缺失任意一列该行将无法匹配成员。</p>
+            <p>1. 表格需填写「姓名昵称」「账号」「现直属上级」三列，姓名与账号缺失任意一列该行将无法匹配成员。</p>
             <p>2. 仅业务员的直属上级（当前操作人）可转移其业务员，且只能转移给同一集团下的机构。</p>
             <p>3. 转移生效后名下全部资源（商户、库存、业绩等）同步转移；无需填写转移原因。</p>
           </div>
