@@ -164,6 +164,8 @@ interface InventoryState {
   addBatchTransfer: (record: (Omit<TransferRecordItem, 'id' | 'transferTime'> & { id?: string; transferTime?: string }) | TransferRecordItem[]) => void;
   addSoftwareItems: (newItems: SoftwareListItem[]) => void;
   addHardwareItems: (newItems: HardwareListItem[]) => void;
+  /** 划拨生效：按设备 SN 批量更新归属团队与使用状态（下拨改归属、回拨回收至总库存） */
+  applyHardwareTransfer: (updates: { deviceSn: string; teamName: string; usageStatus: HardwareUsageStatus }[]) => void;
   addBindRecords: (items: Omit<BindRecordItem, 'id' | 'actionTime'>[]) => void;
 }
 
@@ -585,6 +587,17 @@ export const useInventoryStore = create<InventoryState>((set) => ({
   addHardwareItems: (newItems) => {
     set((state) => ({
       hardwareInventoryList: [...newItems, ...state.hardwareInventoryList],
+    }));
+  },
+
+  applyHardwareTransfer: (updates) => {
+    if (!updates.length) return;
+    const bySn = new Map(updates.map((u) => [u.deviceSn, u]));
+    set((state) => ({
+      hardwareInventoryList: state.hardwareInventoryList.map((h) => {
+        const u = bySn.get(h.deviceSn);
+        return u ? { ...h, teamName: u.teamName, usageStatus: u.usageStatus } : h;
+      }),
     }));
   },
 
