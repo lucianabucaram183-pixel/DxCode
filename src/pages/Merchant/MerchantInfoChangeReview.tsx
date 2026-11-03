@@ -3,7 +3,7 @@ import { Search, RotateCcw, X, Inbox, AlertCircle, CheckCircle2, Download, Check
 import M3Select from '../../components/ui/M3Select';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
-import { readSettlementApplications, updateSettlementApplicationStatus, updateStatusUpdateRecordAuditStatus, appendStatusUpdateRecord } from '../../utils/merchantStorage';
+import { readSettlementApplications, updateSettlementApplicationStatus, updateStatusUpdateRecordAuditStatus, appendStatusUpdateRecord, readInfoChangeReviewRecords, INFO_CHANGE_REVIEW_EVENT } from '../../utils/merchantStorage';
 import { usePermission } from '../../hooks/usePermission';
 import { useTagsStore } from '../../store/useTagsStore';
 
@@ -15,47 +15,8 @@ export interface ChangeItem {
 }
 
 /** 商户资料变更审核记录 */
-export interface InfoChangeReviewRecord {
-  id: string;
-  merchantId: string;
-  merchantName: string;
-  operatingName: string;
-  aggregatedMerchantId: string;
-  merchantNature: string;
-  channel: string;
-  thirdPartyMerchantId: string;
-  submitTime: string;
-  /** 提交人（发起本次变更申请的人） */
-  submitter: string;
-  changeType: string;
-  activityBefore: string;
-  activityAfter: string;
-  source: string;
-  /** 平台审核状态：待审核 / 审核通过 / 审核驳回 */
-  auditStatus: string;
-  auditTime: string;
-  /** 平台审核人（执行审核操作的人） */
-  auditor?: string;
-  /** 平台审核意见 / 驳回原因 */
-  auditOpinion?: string;
-  /** 三方返回的终审结果：终审通过 / 审核中 / 终审驳回 / — */
-  finalStatus: string;
-  thirdPartyUpdateTime: string;
-  /** 变更前后的基本信息明细 */
-  changes: ChangeItem[];
-  /** 终审驳回原因 */
-  rejectReason?: string;
-  /** 申请类型：normal 常规申请 / force 不满足平台规则时的强制申请 */
-  applyKind?: 'normal' | 'force';
-  /** 强制申请时，该商户不满足的平台条件 */
-  platformBlocks?: string[];
-  /** 强制申请时填写的申请原因 */
-  applyReason?: string;
-  /** 国通强制申请：平台审核通过后生成的人脸识别链接 */
-  faceLink?: string;
-  /** 国通强制申请：商户是否已完成人脸识别 */
-  faceVerified?: boolean;
-}
+export type InfoChangeReviewRecord = import('../../utils/merchantStorage').InfoChangeReviewRecordItem;
+export type { InfoChangeReviewRecordItem } from '../../utils/merchantStorage';
 
 /** 自动审核类型：提交后由系统自动通过平台审核，直接进入三方终审阶段 */
 const AUTO_AUDIT_TYPES = ['变更结算卡'];
@@ -368,6 +329,114 @@ const MOCK_RECORDS: InfoChangeReviewRecord[] = [
   },
 ];
 
+/** 「变更基础信息」演示数据：模拟商户基本信息变更提交成功后生成的审核记录 */
+const MOCK_BASIC_INFO_CHANGE_RECORDS: InfoChangeReviewRecord[] = [
+  {
+    id: 'basic-01',
+    merchantId: '901',
+    merchantName: '商户信息变更易生',
+    operatingName: '商户信息变更易生经营部',
+    aggregatedMerchantId: '8392017564839901',
+    merchantNature: '个人',
+    channel: '易生',
+    thirdPartyMerchantId: '800000901',
+    submitTime: '2026-10-22 15:12:30',
+    submitter: '系统管理员',
+    changeType: '变更基础信息',
+    activityBefore: '—',
+    activityAfter: '—',
+    source: '管理后台',
+    auditStatus: '审核通过',
+    auditTime: '2026-10-22 15:12:30',
+    auditor: '系统自动审核',
+    // 三方终审驳回：驳回原因展示三方审核结果
+    finalStatus: '终审驳回',
+    thirdPartyUpdateTime: '2026-10-22 15:13:02',
+    changes: [
+      { field: '经营名称', before: '商户信息变更易生经营部', after: '易生变更测试经营部' },
+      { field: '法人手机号', before: '13900000901', after: '13800000901' },
+    ],
+    rejectReason: '三方通道审核驳回：法人身份证人像面识别不清晰，无法完成身份核验，请重新上传清晰的证件照片后再次提交变更。',
+  },
+  {
+    id: 'basic-02',
+    merchantId: '318',
+    merchantName: '国通D1测试商户A',
+    operatingName: '国通D1-A',
+    aggregatedMerchantId: '9182736453918318',
+    merchantNature: '企业',
+    channel: '国通',
+    thirdPartyMerchantId: '800000318',
+    submitTime: '2026-10-22 16:05:11',
+    submitter: '系统管理员',
+    changeType: '变更基础信息',
+    activityBefore: '—',
+    activityAfter: '—',
+    source: '管理后台',
+    auditStatus: '审核通过',
+    auditTime: '2026-10-22 16:05:11',
+    auditor: '系统自动审核',
+    // 三方审核中：可通过「查看审核状态」拉取最新结果
+    finalStatus: '审核中',
+    thirdPartyUpdateTime: '—',
+    changes: [
+      { field: '经营类型', before: '个体户', after: '企业' },
+      { field: '实际经营地址', before: '北京市朝阳区望京街道某大厦101室', after: '北京市朝阳区望京街道某大厦2201室' },
+    ],
+  },
+  {
+    id: 'basic-03',
+    merchantId: '903',
+    merchantName: '小微商户信息变更',
+    operatingName: '小微商户信息变更经营部',
+    aggregatedMerchantId: '9182736452918903',
+    merchantNature: '个人',
+    channel: '银盛',
+    thirdPartyMerchantId: '800000903',
+    submitTime: '2026-10-22 14:20:08',
+    submitter: '系统管理员',
+    changeType: '变更基础信息',
+    activityBefore: '—',
+    activityAfter: '—',
+    source: '管理后台',
+    auditStatus: '审核通过',
+    auditTime: '2026-10-22 14:20:08',
+    auditor: '系统自动审核',
+    // 三方终审通过：变更已生效
+    finalStatus: '终审通过',
+    thirdPartyUpdateTime: '2026-10-22 14:22:41',
+    changes: [
+      { field: '联系邮箱', before: 'test@test.com', after: 'yinsheng_change@example.com' },
+      { field: '经营名称', before: '小微商户信息变更经营部', after: '银盛变更测试经营部' },
+    ],
+  },
+  {
+    id: 'basic-04',
+    merchantId: '905',
+    merchantName: '小微商户信息变更',
+    operatingName: '小微商户信息变更经营部',
+    aggregatedMerchantId: '9182736451918905',
+    merchantNature: '个人',
+    channel: '拉卡拉',
+    thirdPartyMerchantId: '800000905',
+    submitTime: '2026-10-23 09:30:26',
+    submitter: '系统管理员',
+    changeType: '变更基础信息',
+    activityBefore: '—',
+    activityAfter: '—',
+    source: '管理后台',
+    // 平台待审核：审核通过后再流转三方终审
+    auditStatus: '待审核',
+    auditTime: '—',
+    finalStatus: '—',
+    thirdPartyUpdateTime: '—',
+    changes: [
+      { field: '法人手机号', before: '13700000905', after: '13600000905' },
+      { field: '法人身份证人像面照片', before: '原图片', after: '已更换新图片' },
+    ],
+  },
+];
+
 const auditStatusOptions = [
   { value: '全部', label: '全部' },
   { value: '待审核', label: '待审核' },
@@ -395,6 +464,7 @@ const channelOptions = [
   { value: '易生', label: '易生' },
   { value: '国通', label: '国通' },
   { value: '银盛', label: '银盛' },
+  { value: '18费率通道', label: '18费率通道' },
 ];
 
 const changeTypeOptions = [
@@ -402,6 +472,7 @@ const changeTypeOptions = [
   { value: '变更结算周期', label: '变更结算周期' },
   { value: '变更报名活动', label: '变更报名活动' },
   { value: '变更结算卡', label: '变更结算卡' },
+  { value: '变更基础信息', label: '变更基础信息' },
 ];
 
 const activityOptions = [
@@ -414,6 +485,7 @@ const changeTypeColorMap: Record<string, { bg: string; text: string; border: str
   变更结算周期: { bg: 'bg-orange-50', text: 'text-orange-700', border: 'border-orange-200' },
   变更报名活动: { bg: 'bg-blue-50', text: 'text-blue-700', border: 'border-blue-200' },
   变更结算卡: { bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200' },
+  变更基础信息: { bg: 'bg-violet-50', text: 'text-violet-700', border: 'border-violet-200' },
 };
 
 /** MD3 风格输入框 */
@@ -501,6 +573,9 @@ export default function MerchantInfoChangeReview() {
 
   // 本表仅展示「不满足 90/30 条件但仍在平台内申请开通」的强制申请记录
   const [records, setRecords] = useState<InfoChangeReviewRecord[]>(() => [
+    // 商户基本信息变更提交成功后写入的「变更基础信息」记录
+    ...readInfoChangeReviewRecords(),
+    ...MOCK_BASIC_INFO_CHANGE_RECORDS,
     ...readSettlementApplications().map(applicationToRecord).filter((r) => r.applyKind === 'force').map(normalizeAutoAuditRecord),
     ...MOCK_RECORDS.filter((r) => r.applyKind === 'force').map(normalizeAutoAuditRecord),
   ]);
@@ -529,39 +604,48 @@ export default function MerchantInfoChangeReview() {
   const syncedAppIdsRef = React.useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    const sync = () => {
-      const appRecords = readSettlementApplications()
-        .map(applicationToRecord)
-        .filter((r) => r.applyKind === 'force')
-        .map(normalizeAutoAuditRecord);
-      if (appRecords.length === 0) return;
-      const appMap = new Map(appRecords.map((r) => [r.id, r]));
-      // 无新增申请时跳过，避免干扰用户当前筛选
-      const hasNew = appRecords.some((r) => !syncedAppIdsRef.current.has(r.id));
+    /** 合并外部写入的记录（新增置顶、已有则合并最新字段） */
+    const mergeExternal = (externals: InfoChangeReviewRecord[]) => {
+      if (externals.length === 0) return;
+      const map = new Map(externals.map((r) => [r.id, r]));
+      // 无新增记录时跳过，避免干扰用户当前筛选
+      const hasNew = externals.some((r) => !syncedAppIdsRef.current.has(r.id));
       if (!hasNew) return;
-      appRecords.forEach((r) => syncedAppIdsRef.current.add(r.id));
+      externals.forEach((r) => syncedAppIdsRef.current.add(r.id));
       setRecords((prev) => {
         const existIds = new Set(prev.map((r) => r.id));
-        const merged = prev.map((r) => (appMap.has(r.id) ? { ...r, ...appMap.get(r.id)! } : r));
-        return [...appRecords.filter((r) => !existIds.has(r.id)), ...merged];
+        const merged = prev.map((r) => (map.has(r.id) ? { ...r, ...map.get(r.id)! } : r));
+        return [...externals.filter((r) => !existIds.has(r.id)), ...merged];
       });
       // 新增记录置顶后同步展示列表，保证新申请立即可见
       setFilteredData((prev) => {
         const existIds = new Set(prev.map((r) => r.id));
-        const merged = prev.map((r) => (appMap.has(r.id) ? { ...r, ...appMap.get(r.id)! } : r));
-        return [...appRecords.filter((r) => !existIds.has(r.id)), ...merged];
+        const merged = prev.map((r) => (map.has(r.id) ? { ...r, ...map.get(r.id)! } : r));
+        return [...externals.filter((r) => !existIds.has(r.id)), ...merged];
       });
+    };
+    const sync = () => {
+      // 商户基本信息变更提交成功后写入的「变更基础信息」记录
+      mergeExternal(readInfoChangeReviewRecords());
+      mergeExternal(
+        readSettlementApplications()
+          .map(applicationToRecord)
+          .filter((r) => r.applyKind === 'force')
+          .map(normalizeAutoAuditRecord),
+      );
     };
     sync();
     window.addEventListener('focus', sync);
     document.addEventListener('visibilitychange', sync);
     window.addEventListener('settlement-application-changed', sync);
+    window.addEventListener(INFO_CHANGE_REVIEW_EVENT, sync);
     // 定时兜底（每 1.5s），覆盖 KeepAlive 缓存下其它触发均未命中的极端情况
     const timer = window.setInterval(sync, 1500);
     return () => {
       window.removeEventListener('focus', sync);
       document.removeEventListener('visibilitychange', sync);
       window.removeEventListener('settlement-application-changed', sync);
+      window.removeEventListener(INFO_CHANGE_REVIEW_EVENT, sync);
       window.clearInterval(timer);
     };
     // visitedViews 变化（切换标签页）时重新同步
@@ -1348,7 +1432,9 @@ export default function MerchantInfoChangeReview() {
                 <div><span className="text-slate-400">商户名称：</span><span className="text-slate-800 font-semibold">{rejectRecord.merchantName}</span></div>
                 <div><span className="text-slate-400">变更类型：</span><span className="text-slate-800 font-semibold">{rejectRecord.changeType}</span></div>
                 <div><span className="text-slate-400">三方更新时间：</span><span className="text-slate-800 font-semibold tabular-nums">{rejectRecord.thirdPartyUpdateTime}</span></div>
+                <div><span className="text-slate-400">三方审核结果：</span><span className="text-rose-600 font-semibold">{rejectRecord.finalStatus || '终审驳回'}</span></div>
               </div>
+              <div className="text-xs text-slate-400">三方审核结果说明：</div>
               <div className="rounded-xl p-4 bg-rose-50 border border-rose-200 text-sm text-rose-700 leading-relaxed">
                 {rejectRecord.rejectReason || '暂无驳回原因'}
               </div>

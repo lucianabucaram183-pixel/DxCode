@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import type { Merchant } from '../../pages/Merchant/MerchantList';
 import { useAuthStore } from '../../store/useAuthStore';
-import { appendStatusUpdateRecord, saveMerchantOverride, formatNow } from '../../utils/merchantStorage';
+import { appendStatusUpdateRecord, saveMerchantOverride, formatNow, appendInfoChangeReviewRecord, updateInfoChangeReviewRecord } from '../../utils/merchantStorage';
 import { getMerchantSignupActivity } from '../../utils/merchantActivity';
 import { CascaderOption } from '../ui/Cascader';
 import M3Select from '../ui/M3Select';
@@ -2024,6 +2024,51 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
       operationTime: formatNow(),
       changes,
     });
+
+    // 提交成功后同步在「商户资料变更审核」生成变更类型为「变更基础信息」的记录
+    const reviewRecordId = `bic-${Date.now()}-${merchant.id}`;
+    const submitTime = formatNow();
+    appendInfoChangeReviewRecord({
+      id: reviewRecordId,
+      merchantId: merchant.id,
+      merchantName: updated.merchantName,
+      operatingName: updated.operatingName,
+      aggregatedMerchantId: updated.aggregatedMerchantId,
+      merchantNature: updated.merchantNature || updated.merchantType || '',
+      channel: updated.channel,
+      thirdPartyMerchantId: updated.thirdPartyMerchantId || '',
+      submitTime,
+      submitter: operator,
+      changeType: '变更基础信息',
+      activityBefore: '—',
+      activityAfter: '—',
+      source: '管理后台',
+      // 基本信息变更由系统自动完成平台审核，随后流转三方终审
+      auditStatus: '审核通过',
+      auditTime: submitTime,
+      auditor: '系统自动审核',
+      finalStatus: '审核中',
+      thirdPartyUpdateTime: '—',
+      changes: changes.map((c) => ({ field: c.field, before: c.oldValue, after: c.newValue })),
+    });
+
+    // 模拟三方审核结果回执：终审通过 / 终审驳回（驳回时在「查看驳回原因」中展示三方审核结果）
+    const merchantIdNum = Number(merchant.id) || 0;
+    const isRejected = merchantIdNum % 2 === 1;
+    const thirdPartyRejectReasons = [
+      '三方通道审核驳回：法人身份证人像面识别不清晰，无法完成身份核验，请重新上传清晰的证件照片后再次提交变更。',
+      '三方通道审核驳回：营业执照登记的经营地址与实际经营地址不一致，请补充经营场所证明材料后再次提交。',
+      '三方通道审核驳回：上传的门头照无法辨认商户名称，请重新上传清晰的门头照片后再次提交。',
+    ];
+    window.setTimeout(() => {
+      updateInfoChangeReviewRecord(reviewRecordId, {
+        finalStatus: isRejected ? '终审驳回' : '终审通过',
+        thirdPartyUpdateTime: formatNow(),
+        rejectReason: isRejected
+          ? thirdPartyRejectReasons[merchantIdNum % thirdPartyRejectReasons.length]
+          : undefined,
+      });
+    }, 1200);
 
     setConfirming(false);
     onSaved?.(updated);
