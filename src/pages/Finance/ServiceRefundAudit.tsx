@@ -441,13 +441,13 @@ export default function ServiceRefundAudit() {
       return;
     }
 
-    // 团队退款审核通过前必须上传支付回单（图片 ≤5MB）
+    // 团队退款·线下团队转账审核通过前必须上传支付回单（图片 ≤5MB）；个人已垫付无需回单
     if (
       auditActionType === 'approve' &&
-      auditTargetItem.refundType === '团队退款' &&
+      auditTargetItem.refundMethod === '线下团队转账' &&
       !auditReceipt
     ) {
-      setAuditError('团队退款审核通过前必须上传支付回单！');
+      setAuditError('线下团队转账审核通过前必须上传支付回单！');
       return;
     }
 
@@ -1575,7 +1575,7 @@ export default function ServiceRefundAudit() {
               </div>
             </div>
 
-            {auditActionType === 'approve' && auditTargetItem.refundType === '团队退款' && (
+            {auditActionType === 'approve' && auditTargetItem.refundMethod === '线下团队转账' && (
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
                   <span className="text-rose-500 mr-0.5">*</span>支付回单（必填，图片 ≤5MB）
