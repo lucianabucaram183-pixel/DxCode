@@ -906,12 +906,12 @@ export default function MerchantClearRecords() {
     const headers = [
       '商户ID', '商户名称', '经营名称', '聚合商户号', '入网审核状态',
       '所属通道', '三方商户号', '申请人', '申请人账号',
-      '清除类型', '录入源', '申请清除原因', '审核人', '审核时间',
+      '申请时间', '录入源', '申请清除原因', '审核人', '清除申请审核状态', '审核时间',
     ];
     const rows = filteredData.map((r) => [
       r.merchantId, r.merchantName, r.operatingName, r.aggregatedMerchantId,
-      r.auditStatus, r.channel, r.auditStatus === '审核通过' ? r.thirdPartyMerchantId : '—',
-      r.operator, r.operatorAccount, r.clearType, r.source, r.clearReason, r.auditPerson, r.auditTime,
+      r.merchantAuditStatus, r.channel, r.auditStatus === '审核通过' ? r.thirdPartyMerchantId : '—',
+      r.operator, r.operatorAccount, r.createTime, r.source, r.clearReason, r.auditPerson, r.auditStatus, r.auditTime,
     ]);
     const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
     const wb = XLSX.utils.book_new();

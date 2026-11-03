@@ -195,6 +195,14 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
   /** 目标结算周期是否为 D0（仅 D0 需逐条规则校验） */
   const isTargetD0 = target === 'D0';
 
+  /**
+   * 暂不支持结算周期变更的通道（选择非 D0 周期时）：
+   * 乐刷 / 富友 / 中投 / 易生特殊费率 —— 提示并禁用「确定」。
+   */
+  const UNSUPPORTED_CYCLE_CHANGE_CHANNELS = ['乐刷', '富友', '中投', '易生特殊费率'];
+  const cycleChangeBlocked =
+    !isTargetD0 && UNSUPPORTED_CYCLE_CHANGE_CHANNELS.includes(channel);
+
   /** 逐条规则校验清单（仅目标为 D0 时展示） */
   const checklist = useMemo(
     () =>
@@ -319,7 +327,7 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
   const canSubmit =
     isTargetD0
       ? forceableFails.length === 0 && !hasHardFail
-      : true;
+      : !cycleChangeBlocked;
 
   const handleSubmit = async () => {
     if (!canSubmit) return;
@@ -525,15 +533,15 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
         <div className="px-7 py-6 space-y-4 overflow-y-auto">
           {/* 商户信息 */}
           <div className="grid grid-cols-2 gap-3 text-sm">
+            <div className="col-span-2"><span className="text-gray-400">商户名称: </span><span className="text-gray-800 font-semibold">{merchant.merchantName}</span></div>
             {activeTab === 'fee' && (
-              <div className="col-span-2 flex items-center gap-2">
+              <div className="flex items-center gap-2">
                 <span className="text-gray-400">商户费率类型: </span>
                 <span className="inline-flex items-center px-2 py-0.5 rounded-md text-sm font-semibold bg-blue-50 text-blue-600">
                   {isFlexible ? '灵活费率' : '固定费率'}
                 </span>
               </div>
             )}
-            <div><span className="text-gray-400">商户名称: </span><span className="text-gray-800 font-semibold">{merchant.merchantName}</span></div>
             <div><span className="text-gray-400">所属通道: </span><span className="text-gray-800 font-semibold">{channel}</span></div>
             <div><span className="text-gray-400">聚合商户号: </span><span className="text-gray-800 font-semibold">{merchant.aggregatedMerchantId || '—'}</span></div>
             <div><span className="text-gray-400">三方商户号: </span><span className="text-gray-800 font-semibold">{(merchant as Merchant & { thirdPartyMerchantId?: string }).thirdPartyMerchantId || '—'}</span></div>
@@ -562,6 +570,14 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
                 </div>
               </div>
             </div>
+            {cycleChangeBlocked && (
+              <div className="rounded-xl border border-gray-200 overflow-hidden">
+                <div className="flex items-start justify-between gap-3 px-3.5 py-2.5">
+                  <span className="text-xs text-gray-700">{channel}通道暂不支持结算周期变更</span>
+                  <XCircle size={16} className="text-rose-500 shrink-0 mt-0.5" />
+                </div>
+              </div>
+            )}
             {targetOptions.length === 0 && (
               <div className="text-xs text-amber-600 flex items-center gap-1">
                 <Info size={14} /> 除当前结算周期外暂无可选项（默认 D0/D1，已去重）

@@ -66,7 +66,7 @@ const findHeaderColumns = (row: unknown[]): { nameCol: number; accountCol: numbe
   const nameCol = texts.findIndex((t) => t.includes('姓名'));
   const accountCol = texts.findIndex((t) => t.includes('账号'));
   if (nameCol < 0 || accountCol < 0 || nameCol === accountCol) return null;
-  const orgCol = texts.findIndex((t) => t.includes('机构'));
+  const orgCol = texts.findIndex((t) => t.includes('机构') || t.includes('上级'));
   return { nameCol, accountCol, orgCol };
 };
 
@@ -390,15 +390,14 @@ export function exportRejectedRows(rejected: RejectedTransferRow[]): void {
 
 /** 下载批量转移导入模板（姓名、账号、现所属机构三列 + 示例行 + 填写说明） */
 export function downloadTransferTemplate(): void {
+  // 仅保留弹窗「导入前请务必阅读」中未展示的说明，避免重复；
+  // 说明压缩到 3 行内，确保表头位于前 6 行（与说明中的要求一致）
   const aoa: (string | number)[][] = [
     ['批量转移导入模板填写说明'],
-    ['1. 本模板需填写「姓名」「账号」「现所属机构」三列，姓名与账号缺失任意一列将无法匹配成员。'],
-    ['2. 仅业务员的直属上级（当前操作人）可转移其名下业务员，且只能转移给同一集团下的机构。'],
-    ['3. 转移需操作人的上级审核后生效；集团角色操作则无需审核。'],
-    ['4. 转移后业务员名下全部资源（商户、库存、业绩等）同步转移，无需填写转移原因。'],
-    ['5. 请勿修改表头名称与所在行位置，表头需位于前 6 行内。'],
+    ['1. 转移需操作人的上级审核后生效；集团角色操作则无需审核。'],
+    ['2. 请勿修改表头名称与所在行位置，表头需位于前 6 行内。'],
     [],
-    ['姓名', '账号', '现所属机构'],
+    ['姓名昵称', '账号', '现直属上级'],
     ['陈刚', '13800138008', '上海分公司'],
     ['李娜', '13800138009', '上海分公司'],
   ];

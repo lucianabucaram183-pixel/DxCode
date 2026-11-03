@@ -17,6 +17,7 @@ import ClearMerchantModal from '../../components/merchant/ClearMerchantModal';
 import MerchantResetPasswordModal from '../../components/merchant/MerchantResetPasswordModal';
 import { useAuthStore } from '../../store/useAuthStore';
 import { usePermission } from '../../hooks/usePermission';
+import { useClearRecordsStore } from '../../utils/clearRecords';
 import { appendStatusUpdateRecord, applyMerchantOverrides, saveMerchantOverride, formatNow, readStatusUpdateRecords, hasPendingChange, hasPendingSettlementApplication } from '../../utils/merchantStorage';
 import type { MerchantDevice } from '../../utils/merchantDevices';
 import { getMerchantSignupActivity } from '../../utils/merchantActivity';
@@ -1319,6 +1320,33 @@ export default function MerchantList() {
     setTimeout(() => setToastMsg(null), center ? 2000 : 3000);
   };
 
+  /** 已申请清除、等待审核中的商户标识（名称 / 聚合商户号），用于「清除商户」重复申请拦截 */
+  const addedClearRecords = useClearRecordsStore((s) => s.addedRecords);
+  const pendingClearKeys = useMemo(() => {
+    const keys = new Set<string>();
+    addedClearRecords
+      .filter((r) => (r.auditStatus || '').trim() === '待审核')
+      .forEach((r) => {
+        if (r.merchantName) keys.add(r.merchantName.trim());
+        if (r.aggregatedMerchantId) keys.add(r.aggregatedMerchantId.trim());
+      });
+    return keys;
+  }, [addedClearRecords]);
+
+  /** 打开单户清除弹窗：若该商户已申请清除且等待审核中，仅提示，不重复发起 */
+  const openClearTarget = (item: Merchant) => {
+    const hit =
+      pendingClearKeys.has(item.merchantName.trim()) ||
+      pendingClearKeys.has((item.aggregatedMerchantId || '').trim());
+    if (hit) {
+      showToast('该商户已申请清除，等待审核中', 'error');
+      setOpenMenuId(null);
+      return;
+    }
+    setClearTarget(item);
+    setOpenMenuId(null);
+  };
+
   /** 商户报名活动变更 - 保存 */
   const handleSaveSignupActivity = () => {
     if (!signupActivityModal) return;
@@ -1394,6 +1422,33 @@ export default function MerchantList() {
     });
     setRowAuditModal(null);
     showToast(`商户「${target.merchantName}」的审核状态已由「终审中」修改为「终审驳回」。`, 'success');
+  };
+
+  /** 终止入网：终审中商户直接终止入网，审核状态置为「终止入网」并记录进商户资料变更记录 */
+  const handleTerminateOnboarding = (item: Merchant) => {
+    setOpenMenuId(null);
+    const record = { time: nowStr(), content: `审核状态由终审中变更为终止入网`, operator };
+    setMerchants(prev => prev.map(m => (m.id === item.id ? { ...m, auditStatus: '终止入网', auditRecords: [...(m.auditRecords ?? []), record] } : m)));
+    appendStatusUpdateRecord({
+      id: Date.now().toString(),
+      merchantId: item.aggregatedMerchantId,
+      merchantName: item.merchantName,
+      operatingName: item.operatingName,
+      merchantNature: item.merchantNature,
+      contactPerson: item.contactPerson,
+      contactPhone: item.contactPhone,
+      aggregatedMerchantId: item.aggregatedMerchantId,
+      channel: item.channel,
+      operationType: '终止入网',
+      operator,
+      operationTime: nowStr(),
+      auditStatus: '终止入网',
+      merchantStatus: item.merchantStatus,
+      changes: [
+        { field: '审核状态', oldValue: item.auditStatus, newValue: '终止入网' },
+      ],
+    });
+    showToast(`商户「${item.merchantName}」已终止入网。`, 'success');
   };
 
   /** 更新三方商户号：调取三方接口查询返回的商户号，写回三方商户号字段并提示成功/失败 */
@@ -1864,6 +1919,7 @@ export default function MerchantList() {
             )}
 
             {/* 批量变更结算周期：icon + tooltip */}
+            {hasButton('btn:merchant:batch-settlement-cycle') && (
             <div className="group relative inline-flex">
               <button
                 onClick={() => {
@@ -1908,8 +1964,10 @@ export default function MerchantList() {
                 批量变更结算周期
               </span>
             </div>
+            )}
 
             {/* 导入三方商户信息：icon + tooltip */}
+            {hasButton('btn:merchant:import') && (
             <div className="group relative inline-flex">
               <button
                 onClick={() => setChannelSelectOpen(true)}
@@ -1922,8 +1980,10 @@ export default function MerchantList() {
                 导入三方商户信息
               </span>
             </div>
+            )}
 
             {/* 导入清除商户数据：icon + tooltip */}
+            {hasButton('btn:merchant:clear-import') && (
             <div className="group relative inline-flex">
               <button
                 onClick={() => setClearImportOpen(true)}
@@ -1936,8 +1996,10 @@ export default function MerchantList() {
                 导入清除商户数据
               </span>
             </div>
+            )}
 
             {/* 导出数据：icon + tooltip */}
+            {hasButton('btn:merchant:export') && (
             <div className="group relative inline-flex">
               <button
                 onClick={() => {}}
@@ -1950,6 +2012,7 @@ export default function MerchantList() {
                 导出数据
               </span>
             </div>
+            )}
           </div>
         </div>
         <div className="overflow-x-auto min-h-[400px]">
@@ -2121,7 +2184,7 @@ export default function MerchantList() {
                                   <>
                                     <button
                                       onClick={() => {
-                                        setClearTarget(item);
+                                        openClearTarget(item);
                                         setOpenMenuId(null);
                                       }}
                                       className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left cursor-pointer"
@@ -2143,7 +2206,7 @@ export default function MerchantList() {
                                   <>
                                     <button
                                       onClick={() => {
-                                        setClearTarget(item);
+                                        openClearTarget(item);
                                         setOpenMenuId(null);
                                       }}
                                       className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left cursor-pointer"
@@ -2178,7 +2241,7 @@ export default function MerchantList() {
                                   <>
                                     <button
                                       onClick={() => {
-                                        setClearTarget(item);
+                                        openClearTarget(item);
                                         setOpenMenuId(null);
                                       }}
                                       className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left cursor-pointer"
@@ -2219,7 +2282,10 @@ export default function MerchantList() {
                                       className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left cursor-pointer"
                                     >登录密码重置</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
-                                    <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">审核状态更新</button>
+                                    <button
+                                      onClick={() => handleTerminateOnboarding(item)}
+                                      className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left cursor-pointer"
+                                    >终止入网</button>
                                   </>
                                 )}
                                 {item.auditStatus.trim() === '终审驳回' && (
@@ -2228,7 +2294,7 @@ export default function MerchantList() {
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">补充驳回原因</button>
                                     <button
                                       onClick={() => {
-                                        setClearTarget(item);
+                                        openClearTarget(item);
                                         setOpenMenuId(null);
                                       }}
                                       className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left cursor-pointer"
@@ -2252,7 +2318,7 @@ export default function MerchantList() {
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">补充拒绝原因</button>
                                     <button
                                       onClick={() => {
-                                        setClearTarget(item);
+                                        openClearTarget(item);
                                         setOpenMenuId(null);
                                       }}
                                       className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left cursor-pointer"
@@ -2278,7 +2344,7 @@ export default function MerchantList() {
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">查询修改状态</button>
                                     <button
                                       onClick={() => {
-                                        setClearTarget(item);
+                                        openClearTarget(item);
                                         setOpenMenuId(null);
                                       }}
                                       className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left cursor-pointer"
@@ -2300,7 +2366,7 @@ export default function MerchantList() {
                                   <>
                                     <button
                                       onClick={() => {
-                                        setClearTarget(item);
+                                        openClearTarget(item);
                                         setOpenMenuId(null);
                                       }}
                                       className="w-full px-4 py-2 hover:bg-gray-50 text-red-500 text-sm text-left border-b border-gray-100 cursor-pointer"
@@ -2362,7 +2428,8 @@ export default function MerchantList() {
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">刷新经纬度</button>
                                   </>
                                 )}
-                                {item.merchantStatus !== '热区已关停' && item.merchantStatus !== '已迁移' && (
+                                {hasButton('btn:merchant:toggle-transaction') &&
+                                  item.merchantStatus !== '热区已关停' && item.merchantStatus !== '已迁移' && (
                                   item.transactionStatus === '开启' ? (
                                     <button
                                       onClick={() => {
