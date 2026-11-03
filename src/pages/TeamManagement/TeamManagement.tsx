@@ -41,6 +41,7 @@ import TransferDialog, { TransferResult } from './components/dialogs/TransferDia
 import BatchTransferDialog from './components/dialogs/BatchTransferDialog';
 import { ensureDemoTransferMembers } from '../../utils/teamTransferImport';
 import type { SubmitParams } from '../../viewmodels/useBatchTransferViewModel';
+import type { TransferAuditRecord } from '../../store/useOrgStore';
 import OperationTimeline, { TimelineLogEntry } from './components/OperationTimeline';
 import { TreeNodeData } from './components/OrgTreeNode';
 
@@ -55,6 +56,7 @@ const TeamManagement: React.FC = () => {
   const addOperationLog = useOrgStore((state) => state.addOperationLog);
   const addOperationLogs = useOrgStore((state) => state.addOperationLogs);
   const batchTransferMembers = useOrgStore((state) => state.batchTransferMembers);
+  const addTransferAudits = useOrgStore((state) => state.addTransferAudits);
   const currentUserRole = useAuthStore((state) => state.user?.role) || '';
   const currentUserName = useAuthStore((state) => state.user?.username) || '系统管理员';
   const currentUser = useAuthStore((state) => state.user);
@@ -189,6 +191,11 @@ const TeamManagement: React.FC = () => {
       }));
 
     addOperationLogs(logs);
+  };
+
+  /** 批量转移申请落库：生成待审核记录，等待操作人的上级在「转移审核」中处理 */
+  const handleBatchTransferSubmitAudit = (records: TransferAuditRecord[]) => {
+    addTransferAudits(records);
   };
 
   /** 演示用：向成员列表注入 2 名演示业务员，使批量转移可一次演示多人 */
@@ -683,7 +690,7 @@ const TeamManagement: React.FC = () => {
         }}
       />
 
-      {/* 批量转移（导入表格：单来源上级 → 单目标上级） */}
+      {/* 批量转移（导入表格：单来源上级 → 单目标上级；分公司/中心级操作需上级审核） */}
       <BatchTransferDialog
         open={batchTransferOpen}
         members={teamMembers}
@@ -693,6 +700,8 @@ const TeamManagement: React.FC = () => {
         currentUserOrg={currentUserOrg}
         currentOrgName={selectedOrg?.orgName}
         onApply={handleBatchTransferApply}
+        onSubmitAudit={handleBatchTransferSubmitAudit}
+        showDemo={currentUserName.toLowerCase() === 'branch_admin'}
         ensureDemoMembers={handleEnsureDemoMembers}
         onClose={() => setBatchTransferOpen(false)}
       />

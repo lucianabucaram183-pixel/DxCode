@@ -167,6 +167,7 @@ const getGroupPermissionsPayload = (): RoleItem['permissions'] => {
     '/',
     '/team',
     '/team/member-log',
+    '/team/transfer-audit',
     '/bank-activity/merchants',
     '/bank-activity/policies',
     '/bank-activity/tags',
@@ -238,6 +239,7 @@ const getOpCenterPermissionsPayload = (): RoleItem['permissions'] => {
     '/',
     '/team',
     '/team/member-log',
+    '/team/transfer-audit',
     '/bank-activity/merchants',
     '/bank-activity/policies',
     '/bank-activity/tags',
@@ -1015,6 +1017,21 @@ export const useRoleUserStore = create<RoleUserState>()(
         INITIAL_ROLES.forEach((initRole) => {
           if (!roles.some((r) => r.id === initRole.id || r.name === initRole.name)) {
             roles.push(initRole);
+          }
+        });
+        // 内置角色的菜单权限增量补齐：新增的系统菜单（如转移审核）对存量角色同样生效，
+        // 避免已登录过的用户刷新后仍看不到新菜单（仅做并集，不移除用户已勾选的权限）
+        const builtinMenuDeltas: Record<string, string[]> = {
+          集团: ['/team/transfer-audit'],
+          运营中心: ['/team/transfer-audit'],
+        };
+        roles.forEach((role) => {
+          const delta = builtinMenuDeltas[role.name];
+          if (!delta || !role.permissions) return;
+          const menus = role.permissions.menus || [];
+          const merged = Array.from(new Set([...menus, ...delta]));
+          if (merged.length !== menus.length) {
+            role.permissions = { ...role.permissions, menus: merged };
           }
         });
 

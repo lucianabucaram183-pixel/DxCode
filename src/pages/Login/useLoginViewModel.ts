@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useRoleUserStore } from '../../store/useRoleUserStore';
+import { DEMO_ACCOUNT_MAP } from '../../constants/demoAccounts';
 import { useNavigate } from 'react-router-dom';
 
 export function useLoginViewModel() {
@@ -62,12 +63,8 @@ export function useLoginViewModel() {
       return;
     }
 
-    // 演示账号组织归属映射（用于组织架构按集团过滤）
-    const demoOrgMap: Record<string, { orgId: string; orgName: string; orgLevel: '集团' | '运营中心' | '分公司' }> = {
-      group_admin: { orgId: 'ORG001', orgName: '多鑫集团', orgLevel: '集团' },
-      op_center_admin: { orgId: 'ORG002', orgName: '华东运营中心', orgLevel: '运营中心' },
-      branch_admin: { orgId: 'ORG004', orgName: '上海分公司', orgLevel: '分公司' },
-    };
+    // 演示账号组织归属映射（用于组织架构按集团过滤，与顶栏「切换账号」共用同一份清单）
+    const demoAccount = DEMO_ACCOUNT_MAP[matchedUser.account.toLowerCase()];
 
     if (matchedUser) {
       if (matchedUser.status === '禁用') {
@@ -79,11 +76,12 @@ export function useLoginViewModel() {
 
       const expectedPassword = matchedUser.password || '123456';
       if (password === expectedPassword || password === '123456' || password === 'admin123') {
-        const demoOrg = demoOrgMap[matchedUser.account.toLowerCase()];
         login({
           username: matchedUser.account,
           role: matchedUser.roles[0] || '员工',
-          ...(demoOrg ? demoOrg : {}),
+          ...(demoAccount?.orgId
+            ? { orgId: demoAccount.orgId, orgName: demoAccount.orgName, orgLevel: demoAccount.orgLevel }
+            : {}),
         });
         localStorage.setItem('user_name', matchedUser.account);
         navigate('/');

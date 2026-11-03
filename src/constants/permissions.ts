@@ -70,6 +70,26 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
       { key: 'summary', name: '操作摘要' },
     ],
   },
+  {
+    path: '/team/transfer-audit',
+    name: '转移审核',
+    module: '组织架构管理',
+    buttons: [
+      { key: 'btn:transfer-audit:approve', name: '审核通过' },
+      { key: 'btn:transfer-audit:reject', name: '审核驳回' },
+      { key: 'btn:transfer-audit:detail', name: '查看详情' },
+      { key: 'btn:transfer-audit:export', name: '导出' },
+    ],
+    fields: [
+      { key: 'memberName', name: '成员姓名' },
+      { key: 'sourceOrg', name: '转出机构' },
+      { key: 'targetOrg', name: '转入机构' },
+      { key: 'transferType', name: '转移类型' },
+      { key: 'applyTime', name: '申请时间' },
+      { key: 'auditStatus', name: '审核状态' },
+      { key: 'auditor', name: '审核人' },
+    ],
+  },
 
   // ─── 2. 银行活动管理 ───
   {

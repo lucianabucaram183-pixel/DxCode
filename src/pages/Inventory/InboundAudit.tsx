@@ -198,7 +198,7 @@ export default function InboundAudit() {
           name: hwName,
           sn: `SN-HW-${padNum}`,
           bindCode:
-            hwName === '哆鑫宝-大趋云打印机'
+            hwName === '云打印机'
               ? generateHardwareBindCode(77000 + i)
               : undefined,
           simCardNo: `8986040120268${i.toString().padStart(4, '0')}`,

@@ -64,6 +64,7 @@ export const menuItems: MenuItem[] = [
     icon: UsersRound,
     children: [
       { path: '/team', name: '团队管理', icon: UsersRound },
+      { path: '/team/transfer-audit', name: '转移审核', icon: ClipboardCheck },
       { path: '/team/member-log', name: '成员操作日志', icon: ClipboardList },
     ]
   },

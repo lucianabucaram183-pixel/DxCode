@@ -56,6 +56,7 @@ import DeviceDepositRecordsPage from './pages/Inventory/DeviceDepositRecordsPage
 import { useAuthStore } from './store/useAuthStore';
 import TeamManagement from './pages/TeamManagement/TeamManagement';
 import MemberOperationLog from './pages/MemberOperationLog';
+import TransferAudit from './pages/TeamManagement/TransferAudit';
 import ActivityMerchantsPage from './pages/BankActivity/ActivityMerchantsPage';
 import BankPoliciesPage from './pages/BankActivity/BankPoliciesPage';
 import BankPolicyDetailPage from './pages/BankActivity/BankPolicyDetailPage';
@@ -158,6 +159,7 @@ export default function App() {
           <Route path="team">
             <Route index element={<TeamManagement />} />
             <Route path="member-log" element={<MemberOperationLog />} />
+            <Route path="transfer-audit" element={<TransferAudit />} />
           </Route>
           <Route path="finance" element={<Navigate to="refund-service" replace />} />
           <Route path="finance/refund-service" element={<ServiceRefundAudit />} />
