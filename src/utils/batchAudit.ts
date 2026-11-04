@@ -25,6 +25,8 @@ export interface BatchAuditApplication {
   auditStatus: string;
   auditor: string;
   auditTime: string;
+  /** 驳回原因（仅「审核驳回」时有值） */
+  rejectReason?: string;
   details: BatchAuditDetailRow[];
 }
 
@@ -33,6 +35,11 @@ interface BatchAuditState {
   addedApplications: BatchAuditApplication[];
   /** 追加批量审核申请（来自导入清除商户 / 导入批量关停交易） */
   appendApplication: (app: BatchAuditApplication) => void;
+  /** 回写审核结果（审核状态 / 审核人 / 审核时间 / 驳回原因） */
+  updateAudit: (
+    id: string,
+    patch: Partial<Pick<BatchAuditApplication, 'auditStatus' | 'auditor' | 'auditTime' | 'rejectReason'>>
+  ) => void;
   /** 重置 */
   reset: () => void;
 }
@@ -47,6 +54,11 @@ export const useBatchAuditStore = create<BatchAuditState>((set) => ({
 
   appendApplication: (app) =>
     set((s) => ({ addedApplications: [app, ...s.addedApplications] })),
+
+  updateAudit: (id, patch) =>
+    set((s) => ({
+      addedApplications: s.addedApplications.map((a) => (a.id === id ? { ...a, ...patch } : a)),
+    })),
 
   reset: () => set({ addedApplications: [] }),
 }));
