@@ -55,6 +55,20 @@ export interface ActivityMerchantPreviewItem {
   mismatchReason?: string;
 }
 
+// 批量变更活动标签导入预检项
+export interface ActivityTagChangePreviewItem {
+  key: string;
+  merchantName: string;
+  channel: string;
+  thirdPartyMerchantNo: string;
+  oldTag: string;
+  newTag: string;
+  activityName: string;
+  activityNo: string;
+  isMismatch: boolean;
+  mismatchReason?: string;
+}
+
 export interface ActivityMerchantChangeHistory {
   id: string;
   merchantKey: string;

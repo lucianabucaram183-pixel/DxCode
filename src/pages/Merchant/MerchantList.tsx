@@ -16,6 +16,9 @@ import UpdateThirdPartyMerchantModal from '../../components/merchant/UpdateThird
 import ClearMerchantModal from '../../components/merchant/ClearMerchantModal';
 import MerchantResetPasswordModal from '../../components/merchant/MerchantResetPasswordModal';
 import { useAuthStore } from '../../store/useAuthStore';
+import { ChannelSwitchModal, BatchChannelSwitchModal, CsvSelectModal, checkChannelSwitchEligibility, type SwitchEligibilityCtx } from '../../components/merchant/ChannelSwitchModal';
+import { useBatchAuditStore, nextBatchAuditId, type BatchAuditApplication } from '../../utils/batchAudit';
+import { useMerchantPreCheckStore, nowPreCheckTime, type MerchantPreCheckRecord } from '../../utils/merchantPreCheck';
 import { usePermission } from '../../hooks/usePermission';
 import { useClearRecordsStore } from '../../utils/clearRecords';
 import { appendStatusUpdateRecord, applyMerchantOverrides, saveMerchantOverride, formatNow, readStatusUpdateRecords, hasPendingChange, hasPendingSettlementApplication } from '../../utils/merchantStorage';
@@ -208,7 +211,36 @@ export interface Merchant {
   settlementCardImg?: string; // 结算卡照片
   idCardExpiry?: string; // 证件有效期
   companyScale?: string; // 公司规模
+  // ===== 支付通道切换（生产环境界面改造）扩展字段 =====
+  /** 通道变更状态：无 / 待审核 / 待商户确认 / 割接中 */
+  channelChangeStatus?: '无' | '待审核' | '待商户确认' | '割接中';
+  /** 目标通道（切换中）：切换完成后成为主通道 */
+  targetChannel?: string;
+  /** 切换中当前环节文案（如「待团队客服审核」），仅切换中展示 */
+  channelChangeStep?: string;
+  /** 已入网通道数（含主通道） */
+  enrolledChannelCount?: number;
+  /** 首次入网时间（始终不变，区别于 onboardingTime 可随切换变化） */
+  firstEntryTime?: string;
+  /** 归属人（切换通道权限判断，默认=业务员） */
+  owner?: string;
 }
+
+/** 商户端确认完成 → 生成一条商户预检记录（预检状态初始为「待预检」） */
+export const buildPreCheckRecord = (m: Merchant): MerchantPreCheckRecord => ({
+  id: m.id,
+  merchantName: m.merchantName,
+  contactPerson: m.contactPerson,
+  contactPhone: m.contactPhone,
+  submitTime: nowPreCheckTime(),
+  deviceType: m.deviceTypes?.length ? m.deviceTypes.join('、') : (m.deviceInfo || '—'),
+  thirdPartyMerchantId: m.thirdPartyMerchantId || '—',
+  signupActivity: m.signupActivity || '无',
+  merchantStatus: m.merchantStatus,
+  preCheckStatus: '待预检',
+  channel: m.channel,
+  preCheckType: '通道变更',
+});
 
 export const MOCK_MERCHANTS: Merchant[] = [
   // 易生 — 不需要开卡（结算信息只显示一行）
@@ -765,54 +797,20 @@ function ModifyPhoneModal({ merchant, onClose }: { merchant: Merchant, onClose: 
 
 export default function MerchantList() {
   const operator = useAuthStore((s) => s.user?.username) ?? '系统管理员';
+  const role = useAuthStore((s) => s.user?.role);
+  const isAdmin = !role || /admin|管理|超级/i.test(role || '');
+  const switchCtx: SwitchEligibilityCtx = { isAdmin, ownerName: operator };
+  // 支付通道切换：弹窗/批量/CSV 圈选状态与 24h 限频集合
+  const [switchModal, setSwitchModal] = useState<Merchant | null>(null);
+  const [batchSwitchOpen, setBatchSwitchOpen] = useState(false);
+  const [channelTip, setChannelTip] = useState<string | null>(null);
+  const [csvSelectOpen, setCsvSelectOpen] = useState(false);
+  const [recentSwitchIds, setRecentSwitchIds] = useState<Set<string>>(new Set());
 
   // 不持久化商户数据：每次进入/刷新都使用初始 mock 数据，
   // 导入覆盖、审核驳回等操作仅存在于本次会话内存中，刷新即恢复，便于演示文件重复使用。
   // 「变更基础信息」保存的覆盖数据（MERCHANT_EDIT_OVERRIDES）会在此处合并，保证修改后的数据在列表页可见。
-  const buildMerchants = () =>
-    applyMerchantOverrides(
-      MOCK_MERCHANTS.map((m, i) => {
-        const deviceTypes = m.deviceTypes || (() => {
-          // 约每 11 个商户有 1 个无设备；其余随机绑定 1~3 种设备，用于演示"包含"筛选
-          if (i % 11 === 10) return [];
-          const count = (i % 3) + 1;
-          const picked = new Set<string>();
-          for (let k = 0; k < count; k++) {
-            picked.add(DEVICE_TYPE_VALUES[(i * 3 + k) % DEVICE_TYPE_VALUES.length]);
-          }
-          return Array.from(picked);
-        })();
-        /** 设备台数：与 deviceTypes 保持一致（每种设备类型对应一台设备），用于演示一台商户多台设备 */
-        const devices: MerchantDevice[] = deviceTypes.map((type, k) => ({
-          qrCodeId: `${100000 + ((i * 7919 + k * 104729) % 900000)}`,
-          sn: m.deviceInfo ? (k === 0 ? m.deviceInfo : `${m.deviceInfo}-${k + 1}`) : `SN${m.id.padStart(6, '0')}${k > 0 ? `-${k + 1}` : ''}`,
-          type,
-        }));
-        return {
-          ...m,
-          ...buildMerchantDetailFields(m, i),
-          salesPerson: m.salesPerson || `业务员${(i % 10) + 1}`,
-          salesPersonAccount: m.salesPersonAccount || `13500000${String((i % 10) + 1).padStart(2, '0')}`,
-          teamName: m.teamName || `团队${Math.floor(i / 6) + 1}`,
-          settlementType: m.settlementType || defaultSettlementType(m.channel, i),
-          deviceTypes,
-          /** 绑定设备的商户生成六位数码牌ID（无设备时为空） */
-          qrCodeId: m.qrCodeId || (devices.length ? devices[0].qrCodeId : ''),
-          /** 设备信息仍代表主设备，语义不变 */
-          deviceInfo: m.deviceInfo || (devices.length ? devices[0].sn : undefined),
-          /** 该商户绑定的全部设备（1~3 台） */
-          devices,
-          /** 服务费：约每 10 个商户有 1 个未退还，用于演示「未退费商户」场景 */
-          serviceFeeReturned: m.serviceFeeReturned ?? i % 10 !== 9,
-          /** 已缴纳服务费金额 */
-          serviceFeeAmount: m.serviceFeeAmount ?? 99,
-        };
-      })
-    ).map((m, i) => ({
-      ...m,
-      // 费率类型以 mock 数据源为准，避免本地编辑覆盖数据中的旧值把它覆盖成固定费率
-      rateType: (MOCK_MERCHANTS[i] as Merchant).rateType || 'fixed',
-    }));
+  const buildMerchants = buildAllMerchants;
   const [merchants, setMerchants] = useState<Merchant[]>(buildMerchants);
   const fetchMerchants = () => setMerchants(buildMerchants());
   const [filters, setFilters] = useState({
@@ -836,7 +834,71 @@ export default function MerchantList() {
     teamName: ['全部'],
     settlementType: '全部',
     deviceType: '全部',
+    channelChangeStatus: '全部',
+    enrolledChannelCountMin: '',
+    enrolledChannelCountMax: '',
   });
+
+  // —— 支付通道切换：发起 / 批量 / CSV 圈选 处理器 ——
+  const handleConfirmSwitch = (id: string, target: string) => {
+    setMerchants((prev) => prev.map((m) => m.id === id ? {
+      ...m,
+      channelChangeStatus: '待审核',
+      targetChannel: target,
+      channelChangeStep: `切换中·${target}`,
+      enrolledChannelCount: (m.enrolledChannelCount ?? 1) + 1,
+    } : m));
+    // 持久化切换状态，供「切换通道商户」页经 applyMerchantOverrides 读取
+    saveMerchantOverride({ id, channelChangeStatus: '待审核', targetChannel: target, channelChangeStep: `切换中·${target}` });
+    setRecentSwitchIds((prev) => new Set(prev).add(id));
+    showToast(`已发起「${target}」通道切换（演示）`, 'success');
+    // 商户端确认完成后生成预检数据（演示：发起切换即视为商户端确认完成）
+    const switchedMerchant = merchants.find((m) => m.id === id);
+    if (switchedMerchant) useMerchantPreCheckStore.getState().appendRecords([buildPreCheckRecord(switchedMerchant)]);
+  };
+  const handleConfirmBatch = (ids: string[], target: string, activity?: string) => {
+    setMerchants((prev) => prev.map((m) => ids.includes(m.id) ? {
+      ...m,
+      channelChangeStatus: '待审核',
+      targetChannel: target,
+      channelChangeStep: `切换中·${target}`,
+      enrolledChannelCount: (m.enrolledChannelCount ?? 1) + 1,
+    } : m));
+    // 持久化切换状态，供「切换通道商户」页经 applyMerchantOverrides 读取
+    ids.forEach((id) => saveMerchantOverride({ id, channelChangeStatus: '待审核', targetChannel: target, channelChangeStep: `切换中·${target}` }));
+    setRecentSwitchIds((prev) => { const n = new Set(prev); ids.forEach((i) => n.add(i)); return n; });
+    showToast(`已批量发起 ${ids.length} 户「${target}」通道切换（活动：${activity || '无'}）（演示）`, 'success');
+
+    // 提交成功后，在「审核管理-批量审核表」追加一条批量切换通道申请记录
+    const switched = merchants.filter((m) => ids.includes(m.id));
+    const d = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const applyTime = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    const app: BatchAuditApplication = {
+      id: nextBatchAuditId(),
+      type: '批量切换通道',
+      count: switched.length,
+      channel: target,
+      applicant: operator,
+      applyTime,
+      auditStatus: '待审核',
+      auditor: '—',
+      auditTime: '—',
+      details: switched.map((m) => ({
+        merchantName: m.merchantName,
+        thirdPartyMerchantId: m.thirdPartyMerchantId || '',
+        aggregatedMerchantId: m.aggregatedMerchantId || '',
+        reason: `由${m.channel}切换至${target}`,
+      })),
+    };
+    useBatchAuditStore.getState().appendApplication(app);
+    // 商户端确认完成后生成预检数据（演示：批量发起即视为商户端确认完成）
+    useMerchantPreCheckStore.getState().appendRecords(switched.map(buildPreCheckRecord));
+  };
+  const handleCsvApply = (ids: string[]) => {
+    setSelectedIds((prev) => { const n = new Set(prev); ids.forEach((i) => n.add(i)); return n; });
+    showToast(`CSV 圈选已并入 ${ids.length} 户`, 'success');
+  };
 
   // 结算周期选项固定为全部 / D0 / D1 / T1（不再与所属通道联动）
   const settlementTypeOptions = SETTLEMENT_TYPE_OPTIONS;
@@ -877,6 +939,8 @@ export default function MerchantList() {
 
   // 批量变更结算周期：选中的商户
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  // 勾选变化后清除跨通道提示
+  useEffect(() => { setChannelTip(null); }, [selectedIds]);
   const toggleSelect = (id: string) =>
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -1280,6 +1344,14 @@ export default function MerchantList() {
       if (channelFilter.length > 0 && !channelFilter.includes('全部')) {
         if (!channelFilter.includes(item.channel)) return false;
       }
+
+      // 通道变更状态筛选
+      if (filters.channelChangeStatus !== '全部') {
+        if (item.channelChangeStatus !== filters.channelChangeStatus) return false;
+      }
+      // 已入网通道数区间筛选
+      if (filters.enrolledChannelCountMin !== '' && (item.enrolledChannelCount ?? 0) < Number(filters.enrolledChannelCountMin)) return false;
+      if (filters.enrolledChannelCountMax !== '' && (item.enrolledChannelCount ?? 0) > Number(filters.enrolledChannelCountMax)) return false;
 
       const merchantTypeFilter = Array.isArray(filters.merchantType) ? filters.merchantType : [filters.merchantType];
       if (merchantTypeFilter.length > 0 && !merchantTypeFilter.includes('全部')) {
@@ -1783,13 +1855,32 @@ export default function MerchantList() {
           </div>
 
           <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">所属通道:</label>
+            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">主通道:</label>
             <div className="flex-1 min-w-0">
               <MultiSelect 
                 options={CHANNEL_OPTIONS}
                 value={filters.channel}
                 onChange={(values) => handleMultiFilterChange('channel', values)}
-                placeholder="选择所属通道"
+                placeholder="选择主通道"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">通道变更状态:</label>
+            <div className="flex-1 min-w-0">
+              <M3Select
+                value={filters.channelChangeStatus}
+                onChange={(val) => handleFilterChange('channelChangeStatus', val)}
+                options={[
+                  { value: '全部', label: '全部' },
+                  { value: '无', label: '无' },
+                  { value: '待审核', label: '切换中·待审核' },
+                  { value: '待商户确认', label: '切换中·待商户确认' },
+                  { value: '割接中', label: '切换中·割接中' },
+                ]}
+                placeholder="选择通道变更状态"
+                searchable={false}
               />
             </div>
           </div>
@@ -1966,6 +2057,53 @@ export default function MerchantList() {
             </div>
             )}
 
+            {/* 批量切换通道：icon + tooltip */}
+            <div className="group relative inline-flex">
+              <button
+                onClick={() => {
+                  const selected = paginatedData.filter((m) => selectedIds.has(m.id));
+                  if (selected.length === 0) { showToast('请先勾选要批量切换通道的商户', 'error'); return; }
+                  const channels = new Set(selected.map((m) => m.channel));
+                  if (channels.size > 1) { setChannelTip('只能同时操作相同通道的商户'); return; }
+                  setChannelTip(null);
+                  setBatchSwitchOpen(true);
+                }}
+                disabled={selectedIds.size === 0}
+                className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white/0 text-slate-700 transition-all duration-150 hover:bg-slate-500/10 active:bg-slate-500/15 active:scale-[0.96] focus:outline-none focus:ring-2 focus:ring-slate-300 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                aria-label="批量切换通道"
+              >
+                <ArrowRight size={18} />
+                {selectedIds.size > 0 && (
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-500 px-1 text-[10px] font-bold text-white shadow-sm">
+                    {selectedIds.size > 99 ? '99+' : selectedIds.size}
+                  </span>
+                )}
+              </button>
+              {channelTip ? (
+                <div className="absolute top-full left-1/2 mt-2 -translate-x-1/2 z-50 px-2.5 py-1 rounded bg-rose-600 text-white text-xs whitespace-nowrap shadow-lg">
+                  {channelTip}
+                </div>
+              ) : (
+                <span className="absolute top-full left-1/2 mt-2 -translate-x-1/2 px-2 py-1 rounded bg-gray-800 text-white text-xs whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
+                  批量切换通道
+                </span>
+              )}
+            </div>
+
+            {/* 导入通道切换数据：icon + tooltip */}
+            <div className="group relative inline-flex">
+              <button
+                onClick={() => setCsvSelectOpen(true)}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white/0 text-slate-700 transition-all duration-150 hover:bg-slate-500/10 active:bg-slate-500/15 active:scale-[0.96] focus:outline-none focus:ring-2 focus:ring-slate-300 cursor-pointer"
+                aria-label="导入通道切换数据"
+              >
+                <ImportThirdIcon size={18} />
+              </button>
+              <span className="absolute top-full left-1/2 mt-2 -translate-x-1/2 px-2 py-1 rounded bg-gray-800 text-white text-xs whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
+                导入通道切换数据
+              </span>
+            </div>
+
             {/* 导入三方商户信息：icon + tooltip */}
             {hasButton('btn:merchant:import') && (
             <div className="group relative inline-flex">
@@ -2040,14 +2178,14 @@ export default function MerchantList() {
                 <th className="w-32 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">哆鑫宝账号</th>
                 <th className="w-40 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">业务员信息</th>
                 <th className="w-28 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">所属团队</th>
-                <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">所属通道</th>
+                <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">主通道</th>
                 <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">结算周期</th>
                 <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">审核状态</th>
                 <th className="w-52 min-w-[210px] px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">三方商户号</th>
                 <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">交易状态</th>
                 <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">商户状态</th>
-                <th className="w-40 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">入网时间</th>
-                <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">微信推送</th>
+                <th className="w-40 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">首次入网时间</th>
+                <th className="w-40 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">通道变更状态</th>
                 <th className="w-32 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider sticky right-0 bg-[#f8faff] shadow-[-2px_0_4px_rgba(0,0,0,0.02)] whitespace-nowrap">操作</th>
               </tr>
             </thead>
@@ -2130,9 +2268,16 @@ export default function MerchantList() {
                       </span>
                     </td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs border-r border-gray-50 text-gray-600 text-center">{item.merchantStatus}</td>
-                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-500 border-r border-gray-50 text-center">{item.onboardingTime || '-'}</td>
-                    <td className="px-4 py-4 whitespace-nowrap text-xs border-r border-gray-50 text-center">
-                      <button className="text-primary-600 hover:text-primary-800 font-medium">绑定</button>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-500 border-r border-gray-50 text-center">{item.firstEntryTime || '-'}</td>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">
+                      {item.channelChangeStatus === '无' ? (
+                        <span className="text-gray-400">无</span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-amber-600 font-medium">
+                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                          切换中·{item.targetChannel}
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-4 whitespace-nowrap text-center text-xs font-medium sticky right-0 bg-white shadow-[-2px_0_4px_rgba(0,0,0,0.02)] border-l border-gray-50">
                       <div className="flex justify-center space-x-2 text-primary-600">
@@ -2180,6 +2325,28 @@ export default function MerchantList() {
                               className="w-48 bg-white border border-gray-200 rounded-xl shadow-2xl z-[9999] py-1 text-center overflow-y-auto overscroll-contain divide-y divide-gray-100 animate-in fade-in zoom-in-95 duration-100"
                             >
                               <div className="flex flex-col">
+                                {(() => {
+                                  const el = checkChannelSwitchEligibility(item, switchCtx, recentSwitchIds);
+                                  return (
+                                    <button
+                                      disabled={!el.ok}
+                                      title={el.ok ? '发起通道切换' : `不可切换：${el.reason}`}
+                                      onClick={() => { setSwitchModal(item); setOpenMenuId(null); }}
+                                      className="w-full px-4 py-2 text-sm text-left cursor-pointer hover:bg-gray-50 text-primary-600 disabled:opacity-40 disabled:cursor-not-allowed"
+                                    >
+                                      切换通道
+                                    </button>
+                                  );
+                                })()}
+                                <button
+                                  onClick={() => {
+                                    setOpenMenuId(null);
+                                    showToast(`已向商户【${item.merchantName}】发起微信绑定，请商户在微信端确认`, 'success');
+                                  }}
+                                  className="w-full px-4 py-2 text-sm text-left cursor-pointer hover:bg-gray-50 text-primary-600"
+                                >
+                                  绑定微信
+                                </button>
                                 {item.auditStatus.trim() === '未提交' && (
                                   <>
                                     <button
@@ -2471,7 +2638,7 @@ export default function MerchantList() {
                 ))
               ) : (
                 <tr>
-                  <td colSpan={24} className="px-4 py-10 text-center text-gray-400 text-sm">暂无数据</td>
+                  <td colSpan={23} className="px-4 py-10 text-center text-gray-400 text-sm">暂无数据</td>
                 </tr>
               )}
             </tbody>
@@ -2544,6 +2711,7 @@ export default function MerchantList() {
           <MerchantDetailModal
             merchant={detailMerchant}
             onClose={() => setDetailMerchant(null)}
+            onSwitchChannel={(m) => { setDetailMerchant(null); setSwitchModal(m); }}
           />
         )}
         {editMerchant && (
@@ -3092,6 +3260,34 @@ export default function MerchantList() {
             }}
           />
         )}
+
+        {/* 支付通道切换：单户 / 批量 / CSV 圈选 弹窗 */}
+        {switchModal && (
+          <ChannelSwitchModal
+            merchant={switchModal}
+            ctx={switchCtx}
+            recent={recentSwitchIds}
+            onClose={() => setSwitchModal(null)}
+            onConfirmSwitch={handleConfirmSwitch}
+          />
+        )}
+        {batchSwitchOpen && (
+          <BatchChannelSwitchModal
+            merchants={merchants.filter((m) => selectedIds.has(m.id))}
+            ctx={switchCtx}
+            recent={recentSwitchIds}
+            onClose={() => setBatchSwitchOpen(false)}
+            onConfirmBatch={handleConfirmBatch}
+          />
+        )}
+        {csvSelectOpen && (
+          <CsvSelectModal
+            allMerchants={merchants}
+            onClose={() => setCsvSelectOpen(false)}
+            onApply={handleCsvApply}
+          />
+        )}
+
       </div>
     </div>
   );
@@ -3132,4 +3328,67 @@ export function getMerchantsForVerify(): Merchant[] {
       return base;
     })
   );
+}
+
+/** 供「切换通道商户」等页面复用：返回与商户列表一致的当前商户数据（含覆盖与切换演示字段） */
+export function buildAllMerchants(): Merchant[] {
+  return applyMerchantOverrides(
+    MOCK_MERCHANTS.map((m, i) => {
+      const deviceTypes = m.deviceTypes || (() => {
+        // 约每 11 个商户有 1 个无设备；其余随机绑定 1~3 种设备，用于演示"包含"筛选
+        if (i % 11 === 10) return [];
+        const count = (i % 3) + 1;
+        const picked = new Set<string>();
+        for (let k = 0; k < count; k++) {
+          picked.add(DEVICE_TYPE_VALUES[(i * 3 + k) % DEVICE_TYPE_VALUES.length]);
+        }
+        return Array.from(picked);
+      })();
+      /** 设备台数：与 deviceTypes 保持一致（每种设备类型对应一台设备），用于演示一台商户多台设备 */
+      const devices: MerchantDevice[] = deviceTypes.map((type, k) => ({
+        qrCodeId: `${100000 + ((i * 7919 + k * 104729) % 900000)}`,
+        sn: m.deviceInfo ? (k === 0 ? m.deviceInfo : `${m.deviceInfo}-${k + 1}`) : `SN${m.id.padStart(6, '0')}${k > 0 ? `-${k + 1}` : ''}`,
+        type,
+      }));
+      // 支付通道切换演示字段：每 7 个商户有 1 个处于切换中，便于演示冻结/徽标/筛选
+      const SWITCH_CHANNELS = ['易生', '乐刷', '富友', '兴业自收单', '华夏自收单-GT', '平安自收单'];
+      const inSwitch = i % 7 === 3;
+      const chgStatus: Merchant['channelChangeStatus'] = inSwitch
+        ? (['待审核', '待商户确认', '割接中'] as const)[i % 3]
+        : '无';
+      const tgtChannel = inSwitch
+        ? SWITCH_CHANNELS[(SWITCH_CHANNELS.indexOf(m.channel) + 1) % SWITCH_CHANNELS.length]
+        : undefined;
+      return {
+        ...m,
+        ...buildMerchantDetailFields(m, i),
+        salesPerson: m.salesPerson || `业务员${(i % 10) + 1}`,
+        salesPersonAccount: m.salesPersonAccount || `13500000${String((i % 10) + 1).padStart(2, '0')}`,
+        teamName: m.teamName || `团队${Math.floor(i / 6) + 1}`,
+        settlementType: m.settlementType || defaultSettlementType(m.channel, i),
+        deviceTypes,
+        /** 绑定设备的商户生成六位数码牌ID（无设备时为空） */
+        qrCodeId: m.qrCodeId || (devices.length ? devices[0].qrCodeId : ''),
+        /** 设备信息仍代表主设备，语义不变 */
+        deviceInfo: m.deviceInfo || (devices.length ? devices[0].sn : undefined),
+        /** 该商户绑定的全部设备（1~3 台） */
+        devices,
+        /** 服务费：约每 10 个商户有 1 个未退还，用于演示「未退费商户」场景 */
+        serviceFeeReturned: m.serviceFeeReturned ?? i % 10 !== 9,
+        /** 已缴纳服务费金额 */
+        serviceFeeAmount: m.serviceFeeAmount ?? 99,
+        // —— 支付通道切换演示字段 ——
+        channelChangeStatus: chgStatus,
+        targetChannel: tgtChannel,
+        channelChangeStep: chgStatus === '无' ? undefined : `切换中·${tgtChannel}`,
+        enrolledChannelCount: chgStatus === '无' ? 1 : 2,
+        firstEntryTime: m.onboardingTime || m.createTime,
+        owner: m.salesPerson || `业务员${(i % 10) + 1}`,
+      };
+    })
+  ).map((m, i) => ({
+    ...m,
+    // 费率类型以 mock 数据源为准，避免本地编辑覆盖数据中的旧值把它覆盖成固定费率
+    rateType: (MOCK_MERCHANTS[i] as Merchant).rateType || 'fixed',
+  }));
 }

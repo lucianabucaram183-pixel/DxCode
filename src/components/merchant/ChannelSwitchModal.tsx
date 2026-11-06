@@ -1,0 +1,1063 @@
+import React, { useRef, useState, useEffect } from 'react';
+import { CloudUpload, ArrowLeft, CheckCircle2, ChevronDown, Upload, FileSpreadsheet, Download, Search, PencilLine, X, ZoomIn, Info } from 'lucide-react';
+import * as XLSX from 'xlsx';
+import type { Merchant } from '../../pages/Merchant/MerchantList';
+import { SectionTitle } from './MerchantDetailModal';
+import { isValidIdCard, isValidPhone, isValidEmail, parseValidityRange, ValidityRangeInput, getChannelFieldList, getChangeInitValues, IMAGE_MATERIALS, CHANNEL_ATTACHMENTS, RegionSearchSelect, type FieldDef, type AttachmentItem } from './MerchantBasicInfoChangeModal';
+import { CHINA_REGION_OPTIONS } from '../../constants/chinaRegions';
+import Cascader from '../../components/ui/Cascader';
+import M3Select from '../../components/ui/M3Select';
+
+/** 可选目标通道全集 */
+export const CHANNELS = ['易生', '国通', '银盛', '拉卡拉', '兴业自收单', '平安自收单'];
+
+export interface SwitchEligibilityCtx {
+  /** 是否为管理员/超管（管理员可发起任意归属商户的切换） */
+  isAdmin: boolean;
+  /** 当前登录人作为归属人的名称（非管理员时用于归属人校验） */
+  ownerName: string;
+}
+
+/**
+ * 通道切换准入校验：返回首个不通过原因。
+ * 用于「更多」菜单灰置、发起弹窗与批量任务的不可切判定。
+ */
+export function checkChannelSwitchEligibility(
+  m: Merchant,
+  ctx: SwitchEligibilityCtx,
+  recent: Set<string>,
+): { ok: boolean; reason?: string } {
+  if (m.merchantStatus !== '正常') return { ok: false, reason: `商户状态为「${m.merchantStatus}」，不可切换` };
+  if ((m.transactionStatus || '关停') !== '开启') return { ok: false, reason: `交易状态为「${m.transactionStatus || '关停'}」，需先开启交易` };
+  if (m.auditStatus !== '审核通过' && m.auditStatus !== '终审驳回') return { ok: false, reason: `当前审核状态为「${m.auditStatus}」，不可发起通道切换` };
+  if (m.channelChangeStatus && m.channelChangeStatus !== '无') return { ok: false, reason: `该商户通道变更进行中（${m.channelChangeStatus}），不可重复发起` };
+  if (recent.has(m.id)) return { ok: false, reason: '24 小时内已发起过通道切换，请稍后再试' };
+  if (!ctx.isAdmin && m.owner && m.owner !== ctx.ownerName) return { ok: false, reason: `仅归属人（${m.owner}）可发起切换` };
+  return { ok: true };
+}
+
+const OVERLAY = 'fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4';
+const CARD = 'w-full max-w-lg rounded-2xl bg-white shadow-2xl max-h-[90vh] overflow-auto';
+const BTN = 'px-4 py-2 rounded-xl text-sm font-medium transition-all';
+const BTN_PRIMARY = 'bg-primary-600 text-white hover:bg-primary-700 disabled:opacity-40 disabled:cursor-not-allowed';
+const BTN_GHOST = 'bg-slate-100 text-slate-600 hover:bg-slate-200';
+
+interface SingleProps {
+  merchant: Merchant;
+  ctx: SwitchEligibilityCtx;
+  recent: Set<string>;
+  onClose: () => void;
+  onConfirmSwitch: (
+    id: string,
+    target: string,
+    extra?: { activity?: string; supplemented?: Record<string, string> },
+  ) => void;
+}
+
+// ─── 入网信息项 schema（与变更页一致：全字段可编辑、必填按通道*标识、有效期/区域/行业/图片/身份证/手机号校验） ───
+type FieldType = 'text' | 'select' | 'dateRange' | 'regionCascader' | 'searchSelect' | 'image';
+interface EnrollField { key: string; label: string; value: string; type?: FieldType; options?: string[]; full?: boolean; required?: boolean; }
+interface EnrollAttach { key: string; label: string; value: string; required?: boolean; }
+interface EnrollSection { key: string; title: string; attachments: EnrollAttach[]; fields: EnrollField[]; }
+
+const INDUSTRY_OPTIONS = ['零售', '超市便利店', '餐饮', '服饰鞋包', '美容美发', '教育培训', '医疗健康', '酒店住宿', '电子产品', '家居建材', '汽车服务', '物流快递', '休闲娱乐', '生活服务', '其他'];
+
+// 字段 → 模块归类（文档从表 8 大分区：经营信息 / 基础信息 / 法人信息 / 结算信息 / 对公信息 / 费率信息 / 附件信息 / 附加信息）
+type ModuleKey = 'business' | 'basic' | 'legal' | 'settlement' | 'corporate' | 'rate' | 'attach' | 'extra';
+const MODULE_ORDER: ModuleKey[] = ['business', 'basic', 'legal', 'settlement', 'corporate', 'rate', 'attach', 'extra'];
+const MODULE_TITLE: Record<ModuleKey, string> = {
+  business: '经营信息', basic: '基础信息', legal: '法人信息', settlement: '结算信息', corporate: '对公信息', rate: '费率信息', attach: '附件信息', extra: '附加信息',
+};
+// 附件图片归属模块：营业执照图片→经营信息，身份证图片→法人信息，其余→附件信息
+const IMAGE_MODULE: Record<string, ModuleKey> = {
+  businessLicenseImg: 'business',
+  idCardFrontImg: 'legal',
+  idCardBackImg: 'legal',
+  handHeldIdCardImg: 'legal',
+};
+function imageModule(key: string): ModuleKey {
+  return IMAGE_MODULE[key] || 'attach';
+}
+
+const ACTIVITIES = ['新客立减', '刷卡返现', '消费满减', '无'];
+
+// 附件缩略图占位图
+const ATTACH_IMG = 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400';
+
+// 未单独配置附件清单的通道（乐刷 / 富友 / 华夏自收单-GT 等）通用兜底
+export const GENERIC_ATTACHMENTS: AttachmentItem[] = [
+  { key: 'storefrontImg', label: '门头照' },
+  { key: 'cashierImg', label: '收银台照' },
+  { key: 'interiorImg', label: '店内环境照' },
+  { key: 'policyNoticeImg', label: '手持政策告知书', optional: true },
+  { key: 'supplementImg', label: '补充资料', optional: true },
+];
+
+// 区域值 字符串 <-> 数组（兼容变更页的“省-市-区”与切换页的“省 / 市 / 区”）
+const regionToArr = (s: string): string[] => (s ? s.split(/[\s/｜|,\-]/).map((x) => x.trim()).filter(Boolean) : []);
+const regionToStr = (arr: string[]): string => (arr || []).join(' / ');
+
+// 是否为「有值」（图片/文本通用：排除 无需 / 未上传 / 空 / —）
+const hasValue = (v: string): boolean => {
+  const t = (v ?? '').trim();
+  return t !== '' && t !== '无需' && t !== '未上传' && t !== '—';
+};
+
+// 可搜索单选（所属行业 MCC，与变更页一致）
+function SearchableSelect({ value, options, placeholder, onChange }: { value: string; options: string[]; placeholder?: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('mousedown', h);
+    return () => document.removeEventListener('mousedown', h);
+  }, []);
+  const filt = options.filter((o) => o.toLowerCase().includes(q.toLowerCase()));
+  return (
+    <div ref={ref} className="relative flex-1">
+      <div onClick={() => setOpen(!open)} className="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white cursor-pointer flex items-center justify-between hover:border-primary-400">
+        <span className={value ? 'text-slate-900 truncate' : 'text-slate-400'}>{value || placeholder || '请选择'}</span>
+        <ChevronDown size={12} className="text-slate-400 shrink-0 ml-1.5" />
+      </div>
+      {open && (
+        <div className="absolute z-50 mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-2xl max-h-56 overflow-auto">
+          <div className="p-2 border-b flex items-center gap-2 bg-slate-50">
+            <Search size={13} className="text-slate-400 shrink-0" />
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索行业" className="w-full text-xs bg-transparent outline-none" />
+          </div>
+          <div className="divide-y divide-slate-50">
+            {filt.length ? filt.map((o) => (
+              <div key={o} onClick={() => { onChange(o); setOpen(false); setQ(''); }} className={`px-3 py-1.5 text-xs cursor-pointer hover:bg-slate-50 ${o === value ? 'text-primary-600 font-medium' : 'text-slate-700'}`}>{o}</div>
+            )) : <div className="px-3 py-2 text-xs text-slate-400">无匹配</div>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// 图片卡片（可上传 / 删除 / 预览）；悬浮展示遮罩 + 放大镜预览 / 绿色上传 / 右上角删除
+function ImageCard({ label, value, isUpdated, onUpload, onDelete }: { label: string; value: string; isUpdated?: boolean; onUpload: (e: React.ChangeEvent<HTMLInputElement>) => void; onDelete: () => void }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [preview, setPreview] = useState(false);
+  const src = value && value.startsWith('data:') ? value : (value === '已上传' ? ATTACH_IMG : '');
+  const empty = !src;
+  return (
+    <div className="flex flex-col gap-1.5 w-[130px]">
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-semibold text-slate-600 truncate">{label}</span>
+        {isUpdated && <span className="text-[10px] bg-emerald-100 text-emerald-700 px-1 rounded">已更新</span>}
+      </div>
+      <div className="group relative aspect-[4/3] w-full rounded-xl border border-slate-200 overflow-hidden bg-slate-100">
+        {empty ? (
+          <button type="button" onClick={() => inputRef.current?.click()} className="w-full h-full flex flex-col items-center justify-center text-slate-400 gap-1 hover:bg-slate-50 transition">
+            <Upload size={18} /><span className="text-[10px]">点击上传</span>
+          </button>
+        ) : (
+          <>
+            <img src={src} alt={label} className="w-full h-full object-cover" />
+            {/* 悬浮遮罩：放大镜预览 + 绿色上传 */}
+            <div className="absolute inset-0 bg-black/40 flex items-center justify-center gap-3 opacity-0 group-hover:opacity-100 transition">
+              <button
+                type="button"
+                title="预览"
+                onClick={() => setPreview(true)}
+                className="w-9 h-9 rounded-full bg-white text-slate-600 flex items-center justify-center shadow-lg hover:bg-slate-100 hover:scale-105 transition"
+              >
+                <ZoomIn size={17} />
+              </button>
+              <button
+                type="button"
+                title="上传"
+                onClick={() => inputRef.current?.click()}
+                className="w-9 h-9 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg hover:bg-emerald-600 hover:scale-105 transition"
+              >
+                <Upload size={16} />
+              </button>
+            </div>
+            {/* 右上角删除 */}
+            <button
+              type="button"
+              title="删除"
+              onClick={onDelete}
+              className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-white/90 text-slate-500 flex items-center justify-center shadow opacity-0 group-hover:opacity-100 hover:bg-white hover:text-rose-500 transition"
+            >
+              <X size={13} />
+            </button>
+          </>
+        )}
+        <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={onUpload} />
+      </div>
+      {/* 预览大图（点击遮罩关闭） */}
+      {preview && src && (
+        <div className="fixed inset-0 z-[9999] bg-black/70 flex items-center justify-center p-8 cursor-zoom-out" onClick={() => setPreview(false)}>
+          <img src={src} alt={label} className="max-w-full max-h-full rounded-xl shadow-2xl" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** P02 切换通道发起弹窗（字段/校验/样式与「变更页面」完全一致） */
+export function ChannelSwitchModal({ merchant, ctx, recent, onClose, onConfirmSwitch }: SingleProps) {
+  const targets = CHANNELS.filter((c) => c !== merchant.channel);
+  const initNature = (merchant as Merchant & { merchantNature?: string }).merchantNature || '个体户';
+  const [target, setTarget] = useState(targets[0] || '');
+  const [activity, setActivity] = useState(ACTIVITIES[0]);
+  const [nature] = useState<string>(initNature);
+  const [submitted, setSubmitted] = useState(false);
+  const [showMerchantPrompt, setShowMerchantPrompt] = useState(false);
+  const eligibility = checkChannelSwitchEligibility(merchant, ctx, recent);
+
+  // 复用变更页：目标/原通道字段清单与默认入网信息（渠道+主体类型+结算方式完全一致）
+  const fieldList = getChannelFieldList(target, nature);
+  const origFieldList = getChannelFieldList(merchant.channel, nature);
+  const defaults = getChangeInitValues(merchant);
+  const origDefaults = getChangeInitValues(merchant);
+
+  const attachments = CHANNEL_ATTACHMENTS[target] || GENERIC_ATTACHMENTS;
+
+  // 当前主通道已具备的字段 / 附件 key 集合（用于判断某入网项是否「从当前通道带过来」）
+  const currentAttachKeys = new Set((CHANNEL_ATTACHMENTS[merchant.channel] || GENERIC_ATTACHMENTS).map((a) => a.key));
+  const isCarried = (key: string): boolean =>
+    IMAGE_MATERIALS.some((m) => m.key === key) ||
+    origFieldList.some((f) => f.key === key) ||
+    currentAttachKeys.has(key);
+
+  const fieldMeta: Record<string, FieldDef> = {};
+  fieldList.forEach((f) => { fieldMeta[f.key] = f; });
+  const imageMeta: Record<string, { label: string; required: boolean }> = {};
+  IMAGE_MATERIALS.forEach((m) => { imageMeta[m.key] = { label: m.label, required: !m.optional }; });
+  attachments.forEach((a) => { imageMeta[a.key] = { label: a.label, required: !a.optional && !a.enterpriseRequired }; });
+  // 结算附件型字段（银行卡照片/正面/反面、清算授权书、结算人身份证、手持清算授权书）按附件卡片渲染，需纳入 imageMeta
+  fieldList.forEach((f) => { if (f.type === 'image') imageMeta[f.key] = { label: f.label, required: !!f.required }; });
+  // 从当前通道带过来的信息不做对比；未带过来且为必填 → 标红 ✕ 需补充；其余情况不展示状态
+  const missingStatus = (key: string): boolean => !isCarried(key) && !!((fieldMeta[key] || imageMeta[key])?.required);
+
+  // 切换时不可改字段清单（PR-5 预检判定依据）：
+  // 企业/个体户 → 商户性质、商户所属区域（省市区）、统一社会信用代码、所属行业
+  // 个人       → 另含 法人身份证号码
+  const IMMUTABLE_BASE = ['merchantNature', 'merchantRegion', 'businessLicense', 'category1', 'category2'];
+  const immutableKeys = nature === '个人' ? [...IMMUTABLE_BASE, 'idNumber'] : IMMUTABLE_BASE;
+  const isImmutable = (key: string) => immutableKeys.includes(key);
+
+  // 原通道值（对比基准）：文本取默认值；附件视为已上传
+  const origMap: Record<string, string> = {};
+  origFieldList.forEach((f) => { origMap[f.key] = origDefaults[f.key] ?? ''; });
+  IMAGE_MATERIALS.forEach((m) => { origMap[m.key] = '已上传'; });
+  attachments.forEach((a) => { origMap[a.key] = isCarried(a.key) ? '已上传' : ''; });
+
+  // 初始值：文本取默认值；不可改字段沿用原值；附件视为已上传
+  const buildValues = (): Record<string, string> => {
+    const base: Record<string, string> = {};
+    fieldList.forEach((f) => {
+      if (f.disabled) {
+        // 只读字段：带入原值；未带入（需补充）则空
+        base[f.key] = isCarried(f.key) ? (origDefaults[f.key] ?? defaults[f.key] ?? '') : '';
+      } else if (f.type === 'image') {
+        // 需补充（非原通道带入）的附件字段默认空，不展示「已上传」占位；带入的保留原值
+        base[f.key] = isCarried(f.key) ? (defaults[f.key] ?? '已上传') : '';
+      } else {
+        // 需补充字段（字段值后红色叉号标识）默认空，不展示任何默认值
+        base[f.key] = isCarried(f.key) ? (defaults[f.key] ?? '') : '';
+      }
+    });
+    IMAGE_MATERIALS.forEach((m) => { base[m.key] = '已上传'; });
+    attachments.forEach((a) => { base[a.key] = isCarried(a.key) ? '已上传' : ''; });
+    return base;
+  };
+  const [values, setValues] = useState<Record<string, string>>(buildValues);
+
+  useEffect(() => {
+    setValues(buildValues());
+    setSubmitted(false);
+    setShowMerchantPrompt(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target]);
+
+  // 字段可见性 / 必填判定（复用变更页字段清单；不可改字段只读、不参与必填）
+  const rulesFor = (key: string) => {
+    const meta = fieldMeta[key] || imageMeta[key];
+    const disabled = !!fieldMeta[key]?.disabled;
+    const immutable = isImmutable(key);
+    const required = !!meta?.required && !immutable && !disabled;
+    const origHas = hasValue(origMap[key] ?? '');
+    // 目标通道字段清单（fieldMeta）或附件（imageMeta）中的项默认展示；
+    // 若带 visibleWhen（按账户类型/是否开卡等跨字段条件），仅条件满足时展示。
+    const vw = fieldMeta[key]?.visibleWhen;
+    const visible = !vw || vw(values);
+    const display = !!(fieldMeta[key] || imageMeta[key]) && visible;
+    const type = (fieldMeta[key]?.type) || 'text';
+    return { type, required, display, immutable, disabled, origHas };
+  };
+
+  const currentHas = (key: string) => hasValue(values[key] ?? '');
+
+  const getError = (key: string): string => {
+    const r = rulesFor(key);
+    if (!r.display || r.immutable || r.disabled) return '';
+    const v = values[key] ?? '';
+    if (key === 'idNumber' && submitted && v && !isValidIdCard(v)) return '身份证号格式不正确';
+    if (key === 'contactPhone' && v && !isValidPhone(v)) return '手机号格式不正确';
+    if (key === 'contactEmail' && v && !isValidEmail(v)) return '邮箱格式不正确';
+    if (r.type === 'dateRange') {
+      const { startDate, endDate, isLongTerm } = v ? parseValidityRange(v) : { startDate: '', endDate: '', isLongTerm: false };
+      if (r.required && !startDate) return '请选择开始日期';
+      if (r.required && !isLongTerm && !endDate) return '请选择结束日期';
+      if (startDate && endDate && !isLongTerm && startDate > endDate) return '结束日期不能早于开始日期';
+    }
+    if (submitted && r.required && !currentHas(key)) return '该项为必填项';
+    return '';
+  };
+
+  // 模块分区（字段已按文档 8 大模块标记 module；图片按 imageModule 归类）
+  const sections = MODULE_ORDER.map((mk) => ({
+    key: mk,
+    title: MODULE_TITLE[mk],
+    // 附件型字段（type==='image'）归入 atts（分区第一行），与「身份证正面照」等附件卡片一致展示
+    fields: fieldList.filter((f) => f.module === mk && f.type !== 'image' && rulesFor(f.key).display),
+    atts: mk === 'attach'
+      ? attachments.map((a) => ({ key: a.key, label: a.label, badge: a.optional ? '选填' : a.enterpriseRequired ? '企业必填' : '必填' }))
+      : [
+          ...IMAGE_MATERIALS.filter((m) => imageModule(m.key) === mk && (m.key !== 'handHeldIdCardImg' || ['易生', '国通', '银盛'].includes(target))).map((m) => ({ key: m.key, label: m.label, badge: undefined as string | undefined })),
+          ...fieldList.filter((f) => f.module === mk && f.type === 'image' && rulesFor(f.key).display).map((f) => ({ key: f.key, label: f.label, badge: undefined as string | undefined })),
+        ],
+  })).filter((s) => s.fields.length > 0 || s.atts.length > 0);
+
+  const issueFields = (() => {
+    const list: { sec: string; label: string; key: string }[] = [];
+    sections.forEach((sec) => {
+      const keys = [...sec.fields.map((f) => f.key), ...sec.atts.map((a) => a.key)];
+      keys.forEach((k) => {
+        if (missingStatus(k)) {
+          const label = sec.fields.find((f) => f.key === k)?.label || sec.atts.find((a) => a.key === k)?.label || k;
+          list.push({ sec: sec.title, label, key: k });
+        }
+      });
+    });
+    return list;
+  })();
+  const needCount = issueFields.length;
+  const hasError = issueFields.some((x) => getError(x.key) !== '');
+
+  const handleUpload = (key: string) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => setValues((s) => ({ ...s, [key]: String(reader.result) }));
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+  const handleDeleteImg = (key: string) => () => setValues((s) => ({ ...s, [key]: '未上传' }));
+
+  const renderControl = (f: FieldDef) => {
+    const v = values[f.key] ?? '';
+    const err = getError(f.key);
+    if (isImmutable(f.key) || f.disabled) {
+      return (
+        <input
+          value={v}
+          readOnly
+          disabled
+          title="切换时不可修改"
+          className="w-full px-2 py-1.5 bg-slate-100 border border-slate-200 rounded-lg text-xs text-slate-400 cursor-not-allowed select-none"
+        />
+      );
+    }
+    const base = `w-full px-2 py-1.5 bg-white border rounded-lg text-xs text-slate-900 outline-none focus:ring-2 focus:ring-primary-500/20 ${err ? 'border-rose-400' : 'border-slate-200'}`;
+    if (f.type === 'select') {
+      return (
+        <M3Select
+          value={v}
+          placeholder="请选择"
+          options={(f.options || []).map((o) => ({ value: o, label: o }))}
+          onChange={(val) => setValues((s) => ({ ...s, [f.key]: String(val) }))}
+        />
+      );
+    }
+    if (f.type === 'searchSelect') {
+      return <SearchableSelect value={v} options={INDUSTRY_OPTIONS} placeholder="请选择所属行业" onChange={(val) => setValues((s) => ({ ...s, [f.key]: val }))} />;
+    }
+    if (f.type === 'dateRange') {
+      return <ValidityRangeInput value={v} onChange={(val) => setValues((s) => ({ ...s, [f.key]: val }))} />;
+    }
+    if (f.type === 'regionCascader') {
+      // 仅「注册区域」使用与变更页一致的区域选择面板（整体联想 + 省/市/区三列 + 已选），
+      // 值保持组件原生的「省-市-区」格式（与 getChangeInitValues 初始值一致）；其余级联字段仍用 Cascader
+      if (f.key === 'registeredRegion') {
+        return <RegionSearchSelect value={v} onChange={(val: string) => setValues((s) => ({ ...s, [f.key]: val }))} />;
+      }
+      return (
+        <Cascader
+          options={CHINA_REGION_OPTIONS as any}
+          value={regionToArr(v)}
+          onChange={(val: any) => setValues((s) => ({ ...s, [f.key]: regionToStr(val) }))}
+          placeholder="请选择区域"
+        />
+      );
+    }
+    return <input value={v} onChange={(e) => setValues((s) => ({ ...s, [f.key]: e.target.value }))} placeholder={`请输入${f.label}`} className={base} />;
+  };
+
+  const handleSubmit = () => {
+    setSubmitted(true);
+    if (hasError || needCount > 0) {
+      setShowMerchantPrompt(true);
+      return;
+    }
+    onConfirmSwitch(merchant.id, target, { activity, supplemented: values });
+    onClose();
+  };
+
+  // 单元格渲染（与变更页表格风格一致：140px 灰底标签 + 下边框）
+  const renderFieldCell = (f: FieldDef, full?: boolean) => {
+    return (
+      <>
+        <div className="px-4 py-3 bg-gray-50 text-sm text-gray-600 font-medium border-r border-gray-200 flex items-center gap-1">
+          <span>{f.label}</span>
+        </div>
+        <div className={`px-4 py-2 ${full ? 'col-span-3' : 'border-r border-gray-200'} flex items-center gap-2`}>
+          {renderControl(f)}
+          {getError(f.key) && <span className="text-[11px] text-rose-500 shrink-0">{getError(f.key)}</span>}
+        </div>
+      </>
+    );
+  };
+
+  const renderFieldRows = (fields: FieldDef[]) => {
+    const rows: (FieldDef | FieldDef[])[] = [];
+    let i = 0;
+    while (i < fields.length) {
+      const f = fields[i];
+      if (f.colSpan === 2) { rows.push(f); i++; }
+      else {
+        const next = fields[i + 1];
+        if (next && next.colSpan !== 2) { rows.push([f, next]); i += 2; }
+        else { rows.push([f]); i++; }
+      }
+    }
+    return (
+      <div className="border border-gray-200 rounded-xl shadow-sm bg-white overflow-hidden">
+        {rows.map((row, idx) => {
+          const isLast = idx === rows.length - 1;
+          const borderCls = isLast ? '' : 'border-b border-gray-200';
+          if (Array.isArray(row)) {
+            const [f1, f2] = row;
+            return (
+              <div key={f1.key} className={`grid grid-cols-[140px_1fr_140px_1fr] ${borderCls}`}>
+                {renderFieldCell(f1)}
+                {f2 ? renderFieldCell(f2) : (<><div className="px-4 py-3 bg-gray-50 border-r border-gray-200" /><div className="px-4 py-3" /></>)}
+              </div>
+            );
+          }
+          return (
+            <div key={(row as FieldDef).key} className={`grid grid-cols-[140px_1fr_140px_1fr] ${borderCls}`}>
+              {renderFieldCell(row as FieldDef, true)}
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[100] p-4 backdrop-blur-sm" onClick={onClose}>
+      <div className="bg-white rounded-[28px] shadow-2xl w-full max-w-5xl max-h-[92vh] overflow-hidden flex flex-col" onClick={(e) => e.stopPropagation()}>
+        <div className="px-7 py-5 border-b border-gray-100 flex justify-between items-center bg-gray-50/50 shrink-0">
+          <div className="flex items-center gap-3.5">
+            <span className="w-11 h-11 rounded-2xl bg-primary-50 flex items-center justify-center text-primary-600 shadow-sm shrink-0"><PencilLine size={22} /></span>
+            <div>
+              <div className="flex items-center gap-2.5">
+                <h2 className="text-lg font-bold text-gray-900">切换通道（通道与活动变更）</h2>
+              </div>
+              <div className="text-xs text-gray-500 mt-0.5">商户名称：{merchant.merchantName}</div>
+            </div>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
+        </div>
+
+        <div className="px-7 py-5 space-y-5 text-sm overflow-auto">
+          {/* 当前主通道 / 当前活动（展示，不可编辑）在目标通道 / 变更活动上方 */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-xl bg-slate-50 px-3 py-2">
+              <div className="text-[11px] text-slate-400">当前主通道</div>
+              <div className="font-medium text-slate-800">{merchant.channel}</div>
+            </div>
+            <div className="rounded-xl bg-slate-50 px-3 py-2">
+              <div className="text-[11px] text-slate-400">当前活动</div>
+              <div className="font-medium text-slate-800">{merchant.signupActivity || '无'}</div>
+            </div>
+            <div>
+              <div className="text-xs text-slate-500 mb-1">目标通道</div>
+              <M3Select value={target} options={targets.map((c) => ({ value: c, label: c }))} disabled={!eligibility.ok} onChange={(val) => setTarget(String(val))} />
+            </div>
+            <div>
+              <div className="text-xs text-slate-500 mb-1">变更活动</div>
+              <M3Select value={activity} options={ACTIVITIES.map((a) => ({ value: a, label: a }))} onChange={(val) => setActivity(String(val))} />
+            </div>
+          </div>
+
+          {/* 准入校验不通过时给出提示（通过则不额外提示） */}
+          {!eligibility.ok && (
+            <div className="rounded-xl px-3 py-2 text-xs bg-rose-50 text-rose-600">
+              不可切换：{eligibility.reason}
+            </div>
+          )}
+
+          {/* 新通道入网信息（与原通道对比，校验与变更页一致） */}
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <span className="font-semibold text-slate-700 text-xs">新通道入网信息项</span>
+            </div>
+            <div className="space-y-5">
+              {sections.map((sec) => (
+                <div key={sec.key}>
+                  <div className="mb-3"><SectionTitle title={sec.title} /></div>
+                  {sec.atts.length > 0 && (
+                    <div className={`border border-gray-200 rounded-xl shadow-sm bg-white p-4 ${sec.fields.length > 0 ? 'mb-4' : ''}`}>
+                      <div className="flex flex-wrap gap-4">
+                        {sec.atts.map((m) => (
+                          <div key={m.key} className="space-y-1">
+                            <ImageCard
+                              label={m.badge ? `${m.label}（${m.badge}）` : imageMeta[m.key].required ? `${m.label}（必填）` : m.label}
+                              value={values[m.key] ?? ''}
+                              isUpdated={(values[m.key] ?? '').startsWith('data:')}
+                              onUpload={handleUpload(m.key)}
+                              onDelete={handleDeleteImg(m.key)}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {sec.fields.length > 0 && renderFieldRows(sec.fields)}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 结果汇总 */}
+          {issueFields.length === 0 ? (
+            <div className="rounded-xl bg-emerald-50 text-emerald-700 px-3 py-2 text-xs leading-relaxed">
+              入网信息完整，提交后直接进入预检环节，预检通过经审核后割接生效。
+            </div>
+          ) : (
+            <div className="rounded-xl bg-amber-50 text-amber-700 px-3 py-2 text-xs leading-relaxed">
+              检测到 <strong>{issueFields.length}</strong> 项当前通道未带过来，提交后将触发商户端信息补充提示，由商户在 APP 内补充确认后进入预检。
+            </div>
+          )}
+
+          {/* 商户端信息补充提示（提交后展示） */}
+          {showMerchantPrompt && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 space-y-1.5">
+              <div className="font-semibold">⚠ 已向商户端推送信息补充任务</div>
+              <div>请商户在 APP 内补充确认以下待处理项，补充完成后自动进入预检：</div>
+              <ul className="list-disc pl-5 space-y-0.5">
+                {issueFields.map((x) => (
+                  <li key={x.key}>{x.sec} · {x.label}：{values[x.key] || '—'}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+
+        <div className="px-7 py-4 border-t border-gray-100 flex justify-end gap-3 shrink-0">
+          <button className={`${BTN} ${BTN_GHOST}`} onClick={onClose}>取消</button>
+          <button
+            className={`${BTN} ${BTN_PRIMARY}`}
+            disabled={!eligibility.ok || !target}
+            onClick={handleSubmit}
+          >
+            提交三方审核
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface BatchProps {
+  merchants: Merchant[];
+  ctx: SwitchEligibilityCtx;
+  recent: Set<string>;
+  onClose: () => void;
+  onConfirmBatch: (ids: string[], target: string, activity?: string) => void;
+}
+
+// 批量切换：下列审核/状态的商户不允许切换，列表统一提示文案
+const BATCH_BLOCK_AUDIT = ['待预检', '预检中', '终审中', '终审拒绝'];
+function getBatchBlockReason(m: Merchant): string {
+  if (BATCH_BLOCK_AUDIT.includes(m.auditStatus)) {
+    return `商户当前审核状态是${m.auditStatus}，不允许切换通道`;
+  }
+  if (m.merchantStatus === '已清除') {
+    return '商户当前审核状态是已清除商户，不允许切换通道';
+  }
+  if ((m.transactionStatus || '') === '关停') {
+    return '商户当前审核状态是已关停交易，不允许切换通道';
+  }
+  return '';
+}
+
+/** P08 批量切换通道任务 */
+export function BatchChannelSwitchModal({ merchants, ctx, recent, onClose, onConfirmBatch }: BatchProps) {
+  const targets = CHANNELS;
+  const [target, setTarget] = useState(CHANNELS[0]);
+  const [activity, setActivity] = useState(ACTIVITIES[0]);
+  const rows = merchants.map((m) => ({ m, el: checkChannelSwitchEligibility(m, ctx, recent) }));
+  const eligible = rows.filter((r) => r.el.ok);
+
+  return (
+    <div className={OVERLAY} onClick={onClose}>
+      <div className={CARD} onClick={(e) => e.stopPropagation()}>
+        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+          <h3 className="text-base font-bold text-slate-800">批量切换通道（共 {merchants.length} 户）</h3>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 text-xl leading-none">×</button>
+        </div>
+        <div className="px-6 py-4 space-y-3 text-sm">
+        {/* 当前信息（只读） */}
+        <div className="grid grid-cols-2 gap-4">
+          <div className="rounded-xl bg-slate-50 border border-slate-100 px-4 py-3">
+            <div className="text-xs text-slate-400 mb-1">当前主通道</div>
+            <div className="text-sm font-semibold text-slate-800">{merchants[0]?.channel || '—'}</div>
+          </div>
+          <div className="rounded-xl bg-slate-50 border border-slate-100 px-4 py-3">
+            <div className="text-xs text-slate-400 mb-1">当前活动</div>
+            <div className="text-sm font-semibold text-slate-800">{merchants[0]?.signupActivity || '无'}</div>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <div className="text-slate-500 mb-1.5">目标通道</div>
+            <select
+              value={target}
+              onChange={(e) => setTarget(e.target.value)}
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-primary-500/20"
+            >
+              {targets.map((c) => (<option key={c} value={c}>{c}</option>))}
+            </select>
+          </div>
+          <div>
+            <div className="text-slate-500 mb-1.5">变更活动</div>
+            <M3Select value={activity} options={ACTIVITIES.map((a) => ({ value: a, label: a }))} onChange={(val) => setActivity(String(val))} />
+          </div>
+        </div>
+        <div className="text-xs text-slate-500">可切 {eligible.length} 户 / 不可切 {rows.length - eligible.length} 户：</div>
+          <div className="max-h-64 overflow-auto rounded-xl border border-slate-100 divide-y divide-slate-50">
+            {rows.map(({ m, el }) => {
+              const blockReason = getBatchBlockReason(m) || (el.ok ? '' : el.reason);
+              return (
+              <div key={m.id} className="px-3 py-2 flex items-center justify-between text-xs gap-2">
+                <span className="text-slate-700 truncate">{m.merchantName}</span>
+                {el.ok
+                  ? <span className="text-emerald-600 shrink-0">可切 → {target}</span>
+                  : <span className="text-rose-500 shrink-0 text-right" title={blockReason}>{blockReason}</span>}
+              </div>
+              );
+            })}
+          </div>
+        </div>
+        <div className="px-6 py-4 border-t border-slate-100 flex justify-end gap-3">
+          <button className={`${BTN} ${BTN_GHOST}`} onClick={onClose}>取消</button>
+          <button
+            className={`${BTN} ${BTN_PRIMARY}`}
+            disabled={eligible.length === 0}
+            onClick={() => { onConfirmBatch(eligible.map((r) => r.m.id), target, activity); onClose(); }}
+          >
+            提交（{eligible.length} 户）
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface CsvProps {
+  allMerchants: Merchant[];
+  onClose: () => void;
+  onApply: (ids: string[]) => void;
+}
+
+interface MatchedRow { m: Merchant; target: string }
+interface AbnormalRow { m: Merchant; target: string; reason: string }
+interface UnmatchedRow { key: string; reason: string }
+type ParseResult = {
+  matched: MatchedRow[];
+  abnormal: AbnormalRow[];
+  unmatched: UnmatchedRow[];
+};
+
+// 导入「使用范围」：仅以下审核状态的商户可切换通道
+const CSV_ELIGIBLE_AUDIT = ['待提交', '预检驳回', '终审驳回', '待签约', '审核通过'];
+const CSV_USAGE_SCOPE = '商户审核状态为待提交、预检驳回、终审驳回、待签约、审核通过状态。';
+
+const CARD_WIDE = 'w-full max-w-2xl rounded-2xl bg-white shadow-2xl max-h-[92vh] overflow-auto';
+const IMPORT_STEPS = ['上传与解析', '匹配校验', '确认与覆盖', '完成'];
+
+/** 导入通道切换数据：上传与解析 → 匹配校验 → 确认与覆盖 → 完成 */
+export function CsvSelectModal({ allMerchants, onClose, onApply }: CsvProps) {
+  const [step, setStep] = useState(1);
+  const [fileName, setFileName] = useState('');
+  const [parsing, setParsing] = useState(false);
+  const [matched, setMatched] = useState<MatchedRow[]>([]);
+  const [abnormal, setAbnormal] = useState<AbnormalRow[]>([]);
+  const [unmatched, setUnmatched] = useState<UnmatchedRow[]>([]);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const applyIds = matched.map((r) => r.m.id);
+  const issueCount = abnormal.length + unmatched.length;
+  const hasIssue = issueCount > 0;
+
+  const demoResults = (): ParseResult => {
+    const m0 = allMerchants[0];
+    const m1 = allMerchants[1] || allMerchants[0];
+    const m2 = allMerchants[2] || allMerchants[0];
+    const t0 = m0 ? CHANNELS[(CHANNELS.indexOf(m0.channel) + 1) % CHANNELS.length] : CHANNELS[0];
+    return {
+      matched: m0 ? [{ m: m0, target: t0 }] : [],
+      abnormal: [
+        m1 ? { m: m1, target: '未知渠道XYZ', reason: '未匹配到目标通道' } : null,
+        m2 ? { m: m2, target: t0, reason: '商户当前状态不能切换通道' } : null,
+      ].filter(Boolean) as AbnormalRow[],
+      unmatched: [
+        { key: '示例商户A（统一社会信用代码不一致）', reason: '未匹配到聚合商户号对应的商户' },
+        { key: '示例商户B（系统内无对应商户）', reason: '未匹配到聚合商户号对应的商户' },
+      ],
+    };
+  };
+
+  const finishParse = (r: ParseResult) => {
+    setTimeout(() => {
+      setMatched(r.matched);
+      setAbnormal(r.abnormal);
+      setUnmatched(r.unmatched);
+      setParsing(false);
+      setStep(2);
+    }, 700);
+  };
+
+  /** 按「聚合商户号 + 目标通道 + 审核状态」校验每一行，归类匹配成功/匹配异常/未匹配 */
+  const validateRows = (rawRows: (string | number | null)[][]): ParseResult => {
+    const m: MatchedRow[] = [];
+    const ab: AbnormalRow[] = [];
+    const um: UnmatchedRow[] = [];
+    rawRows.forEach((r) => {
+      const cols = r.map((c) => (c == null ? '' : String(c).trim()));
+      if (cols.every((c) => c === '')) return;
+      const aggToken = cols.find((c) => allMerchants.some((x) => x.aggregatedMerchantId === c || x.id === c));
+      const target = cols.find((c) => CHANNELS.includes(c));
+      const merch = allMerchants.find((x) => aggToken && (x.aggregatedMerchantId === aggToken || x.id === aggToken));
+      if (!merch) {
+        um.push({ key: cols.filter(Boolean).join(' / ') || cols.join(' / '), reason: '未匹配到聚合商户号对应的商户' });
+        return;
+      }
+      if (!target) {
+        ab.push({ m: merch, target: '（未填写目标通道）', reason: '未匹配到目标通道' });
+        return;
+      }
+      if (!CHANNELS.includes(target)) {
+        ab.push({ m: merch, target, reason: '未匹配到目标通道' });
+        return;
+      }
+      if (!CSV_ELIGIBLE_AUDIT.includes(merch.auditStatus)) {
+        ab.push({ m: merch, target, reason: '商户当前状态不能切换通道' });
+        return;
+      }
+      if (target === merch.channel) {
+        ab.push({ m: merch, target, reason: `目标通道「${target}」与当前通道一致，需重新确认目标通道` });
+        return;
+      }
+      m.push({ m: merch, target });
+    });
+    return { matched: m, abnormal: ab, unmatched: um };
+  };
+
+  const handleFile = (f: File) => {
+    setFileName(f.name);
+    setParsing(true);
+    const finish = (rows: (string | number | null)[][]): void => {
+      const r = validateRows(rows);
+      const total = r.matched.length + r.abnormal.length + r.unmatched.length;
+      finishParse(total > 0 ? r : demoResults());
+    };
+    // .xlsx / .xls：用 SheetJS 真实解析
+    if (/\.(xlsx|xls)$/i.test(f.name)) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const wb = XLSX.read(reader.result as ArrayBuffer, { type: 'array' });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(ws, { header: 1, blankrows: false, defval: '' }) as (string | number | null)[][];
+          finish(rows);
+        } catch {
+          finishParse(demoResults());
+        }
+      };
+      reader.onerror = () => finishParse(demoResults());
+      reader.readAsArrayBuffer(f);
+      return;
+    }
+    // .csv：按文本解析
+    const reader = new FileReader();
+    reader.onload = () => {
+      const lines = String(reader.result || '')
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const dataLines = lines[0] && /聚合商户号|商户名称|目标通道/.test(lines[0]) ? lines.slice(1) : lines;
+      const rows = dataLines.map((line) => line.split(/[,，;；\t/]/));
+      finish(rows);
+    };
+    reader.onerror = () => finishParse(demoResults());
+    reader.readAsText(f);
+  };
+
+  const downloadTemplate = () => {
+    const header = ['聚合商户号', '商户名称', '审核状态', '目标通道'];
+    const rows = allMerchants.slice(0, 3).map((m) => [
+      m.aggregatedMerchantId || m.id,
+      m.merchantName,
+      m.auditStatus,
+      CHANNELS[(CHANNELS.indexOf(m.channel) + 1) % CHANNELS.length],
+    ]);
+    const ws = XLSX.utils.aoa_to_sheet([header, ...rows]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '通道切换模板');
+    XLSX.writeFile(wb, '通道切换批量导入模板.xlsx');
+  };
+
+  const exportRows = (name: string, header: string[], rows: string[][]) => {
+    const ws = XLSX.utils.aoa_to_sheet([header, ...rows]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, name);
+    XLSX.writeFile(wb, `${name}.xlsx`);
+  };
+  /** 导出匹配异常商户数据（含原因） */
+  const exportAbnormal = () => exportRows(
+    '匹配异常商户数据',
+    ['聚合商户号', '商户名称', '原因'],
+    abnormal.map(({ m, reason }) => [m.aggregatedMerchantId || m.id, m.merchantName, reason]),
+  );
+
+  return (
+    <div className={OVERLAY} onClick={onClose}>
+      <div className={CARD_WIDE} onClick={(e) => e.stopPropagation()}>
+        {/* 头部 */}
+        <div className="px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <h3 className="text-lg font-bold text-slate-800">导入通道切换数据</h3>
+            <span className="px-2.5 py-0.5 rounded-full bg-primary-50 text-primary-600 text-xs font-medium border border-primary-100">通道切换</span>
+          </div>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 text-xl leading-none">×</button>
+        </div>
+
+        <div className="px-6 pb-2">
+
+          {/* 使用范围（置顶） */}
+          <div className="mt-3 rounded-2xl border border-amber-100 bg-amber-50/60 p-4">
+            <div className="flex items-center gap-2 text-sm font-semibold text-amber-700">
+              <Info size={15} /> 使用范围
+            </div>
+            <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">{CSV_USAGE_SCOPE}</p>
+          </div>
+
+          {/* 下载模板（无单独标题，紧贴使用范围） */}
+          <div className="mt-4">
+            <button
+              onClick={downloadTemplate}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 text-sm text-slate-700 hover:bg-slate-50 active:bg-slate-100 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+            >
+              <FileSpreadsheet size={16} className="text-primary-600" />
+              下载《通道切换批量导入模板.xlsx》
+            </button>
+          </div>
+
+          {/* 步骤条 */}
+          <div className="mt-5 mb-1 flex items-center">
+            {IMPORT_STEPS.map((label, i) => {
+              const n = i + 1;
+              const active = n === step;
+              const done = n < step;
+              return (
+                <React.Fragment key={label}>
+                  {i > 0 && <div className={`flex-1 h-0.5 mx-2 ${done || active ? 'bg-primary-500' : 'bg-slate-200'}`} />}
+                  <div className="flex items-center gap-2">
+                    <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${active || done ? 'bg-primary-600 text-white' : 'bg-slate-200 text-slate-500'}`}>{n}</span>
+                    <span className={`text-sm whitespace-nowrap ${active ? 'text-primary-600 font-semibold' : done ? 'text-slate-700' : 'text-slate-400'}`}>{label}</span>
+                  </div>
+                </React.Fragment>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 步骤内容 */}
+        <div className="px-6 py-6 min-h-[300px]">
+          {step === 1 && (
+            <div className="flex flex-col items-center justify-center py-4">
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                className="hidden"
+                onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ''; }}
+              />
+              <button
+                onClick={() => fileRef.current?.click()}
+                disabled={parsing}
+                className="w-20 h-20 rounded-full bg-primary-50 flex items-center justify-center hover:bg-primary-100 active:scale-95 transition-all disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+                aria-label="上传文件"
+              >
+                <CloudUpload size={36} className="text-primary-600" />
+              </button>
+              <button
+                onClick={() => fileRef.current?.click()}
+                disabled={parsing}
+                className="mt-5 px-8 py-2.5 rounded-full bg-primary-600 text-white text-sm font-medium hover:bg-primary-700 active:scale-[0.98] transition-all disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+              >
+                {parsing ? '解析中…' : '点击上传'}
+              </button>
+              <p className="mt-3 text-xs text-slate-400">支持上传 .xlsx、.xls、.csv 格式表格文件</p>
+              {fileName && <p className="mt-1 text-xs text-slate-500">已选择：{fileName}</p>}
+              <button onClick={onClose} className="mt-6 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700 transition-colors">
+                <ArrowLeft size={14} /> 返回重新选择通道
+              </button>
+            </div>
+          )}
+
+          {step === 2 && (
+            <div className="space-y-5">
+              {/* 统计卡：匹配成功 / 匹配异常 */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-2xl bg-emerald-50/70 border border-emerald-100 py-6 text-center">
+                  <div className="text-3xl font-bold text-emerald-600">{matched.length}</div>
+                  <div className="mt-1.5 text-xs text-slate-500">匹配成功</div>
+                </div>
+                <div className="rounded-2xl bg-rose-50/70 border border-rose-100 py-6 text-center">
+                  <div className="text-3xl font-bold text-rose-500">{abnormal.length}</div>
+                  <div className="mt-1.5 text-xs text-slate-500">匹配异常</div>
+                </div>
+              </div>
+
+              {/* 匹配成功数据 */}
+              <div>
+                <div className="text-sm font-bold text-emerald-600 mb-2">匹配成功数据</div>
+                <div className="mt-3 overflow-hidden rounded-2xl border border-slate-100 shadow-sm">
+                  <table className="min-w-full text-sm">
+                    <thead className="bg-slate-50 text-xs text-slate-500">
+                      <tr>
+                        <th className="px-4 py-2.5 text-left font-medium">聚合商户号</th>
+                        <th className="px-4 py-2.5 text-left font-medium">商户名称</th>
+                        <th className="px-4 py-2.5 text-left font-medium">当前通道</th>
+                        <th className="px-4 py-2.5 text-left font-medium">目标通道</th>
+                        <th className="px-4 py-2.5 text-left font-medium">审核状态</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-50">
+                      {matched.length === 0 ? (
+                        <tr><td colSpan={5} className="px-4 py-4 text-center text-xs text-slate-400">暂无</td></tr>
+                      ) : matched.map(({ m, target }) => (
+                        <tr key={m.id} className="text-slate-700">
+                          <td className="px-4 py-3 font-mono text-xs">{m.aggregatedMerchantId || m.id}</td>
+                          <td className="px-4 py-3">{m.merchantName}</td>
+                          <td className="px-4 py-3 text-xs">{m.channel}</td>
+                          <td className="px-4 py-3 text-xs text-primary-600">{target}</td>
+                          <td className="px-4 py-3 text-xs">{m.auditStatus}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* 匹配异常数据 */}
+              <div>
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="text-sm font-bold text-rose-600">匹配异常数据</div>
+                    <div className="mt-0.5 text-xs text-slate-500">一键导出异常商户数据，用于线下核实处理</div>
+                  </div>
+                  <button onClick={exportAbnormal} className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 shadow-sm transition-all hover:bg-slate-50 hover:ring-2 hover:ring-primary-500/20">
+                    <Download size={14} /> 导出异常商户数据
+                  </button>
+                </div>
+                <div className="mt-3 overflow-hidden rounded-2xl border border-slate-100 shadow-sm">
+                  <table className="min-w-full text-sm">
+                    <thead className="bg-slate-50 text-xs text-slate-500">
+                      <tr>
+                        <th className="px-4 py-2.5 text-left font-medium">聚合商户号</th>
+                        <th className="px-4 py-2.5 text-left font-medium">商户名称</th>
+                        <th className="px-4 py-2.5 text-left font-medium">原因</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-50">
+                      {abnormal.length === 0 ? (
+                        <tr><td colSpan={3} className="px-4 py-4 text-center text-xs text-slate-400">暂无</td></tr>
+                      ) : abnormal.map(({ m, reason }) => (
+                        <tr key={m.id} className="text-slate-700">
+                          <td className="px-4 py-3 font-mono text-xs">{m.aggregatedMerchantId || m.id}</td>
+                          <td className="px-4 py-3">{m.merchantName}</td>
+                          <td className="px-4 py-3 text-xs text-rose-500">{reason}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {matched.length === 0 && abnormal.length === 0 && (
+                <div className="py-2 text-center text-sm text-slate-500">没有可导入的匹配商户，请修正数据后重新导入。</div>
+              )}
+            </div>
+          )}
+
+          {step === 3 && (
+            <div className="space-y-4">
+              <div className="rounded-2xl bg-slate-50 border border-slate-100 p-4">
+                <div className="text-sm font-semibold text-slate-800 mb-2">确认导入清单（{applyIds.length} 户）</div>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  匹配成功 {matched.length} 户将并入列表勾选，可配合「批量切换通道」发起切换。
+                </p>
+              </div>
+              {issueCount > 0 && (
+                <div className="rounded-2xl bg-rose-50/60 border border-rose-100 p-4 text-xs text-rose-600 leading-relaxed">
+                  匹配异常 {abnormal.length} 户、未匹配 {unmatched.length} 户，不纳入本次导入，需线下核实或重新确认目标通道。
+                </div>
+              )}
+            </div>
+          )}
+
+          {step === 4 && (
+            <div className="flex flex-col items-center justify-center py-8">
+              <div className="w-16 h-16 rounded-full bg-emerald-50 flex items-center justify-center">
+                <CheckCircle2 size={32} className="text-emerald-500" />
+              </div>
+              <div className="mt-4 text-base font-semibold text-slate-800">导入完成</div>
+              <p className="mt-1 text-xs text-slate-500">
+                已并入勾选 {applyIds.length} 户{issueCount > 0 ? `，${issueCount} 户异常未纳入（需线下核实）` : ''}。
+              </p>
+              <button className={`${BTN} ${BTN_PRIMARY} mt-6`} onClick={onClose}>完成</button>
+            </div>
+          )}
+        </div>
+
+        {/* 底部步骤按钮 */}
+        {(step === 2 || step === 3) && (
+          <div className="px-6 py-4 border-t border-slate-100 flex justify-between">
+            <button className={`${BTN} ${BTN_GHOST}`} onClick={() => setStep(step - 1)}>上一步</button>
+            {step === 2 ? (
+              <button className={`${BTN} ${BTN_PRIMARY}`} disabled={applyIds.length === 0} onClick={() => setStep(3)}>
+                下一步（{applyIds.length} 户）
+              </button>
+            ) : (
+              <button className={`${BTN} ${BTN_PRIMARY}`} disabled={applyIds.length === 0} onClick={() => { onApply(applyIds); setStep(4); }}>
+                确认导入（{applyIds.length} 户）
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

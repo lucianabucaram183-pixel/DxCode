@@ -4,6 +4,7 @@ import {
   ActivityMerchantItem,
   ActivityMerchantChangeHistory,
   ActivityMerchantPreviewItem,
+  ActivityTagChangePreviewItem,
   BankPolicyItem,
   ActivityTagItem,
   MerchantSubsidyItem,
@@ -24,6 +25,12 @@ interface BankActivityState {
     items: Array<{ thirdPartyMerchantNo: string; channel?: string; registrationStatus: string; registrationRemark?: string }>,
     operator?: string
   ) => { updatedCount: number; mismatchedCount: number; previewList: ActivityMerchantPreviewItem[] };
+  importActivityTags: (
+    items: Array<{ activityName?: string; activityNo?: string; merchantName?: string; thirdPartyMerchantNo: string; channel?: string; activityTag: string }>,
+    operator?: string
+  ) => { updatedCount: number; mismatchedCount: number; previewList: ActivityTagChangePreviewItem[] };
+  // 批量变更活动：对选定商户统一更新报名活动名称/编号
+  batchChangeActivity: (keys: string[], activityName: string, activityNo?: string, operator?: string) => number;
 
   // ─── 2. 银行政策 ───
   policies: BankPolicyItem[];
@@ -1151,6 +1158,105 @@ export const useBankActivityStore = create<BankActivityState>()(
 
         set({ merchants: updatedMerchants });
         return { updatedCount, mismatchedCount, previewList };
+      },
+
+      // 批量变更活动标签：按 三方商户号(+所属通道) 匹配，更新 activityTag/activityName/activityNo
+      importActivityTags: (items, operator = 'admin') => {
+        const now = formatNow();
+        const currentMerchants = get().merchants;
+        let updatedCount = 0;
+        let mismatchedCount = 0;
+        const previewList: ActivityTagChangePreviewItem[] = [];
+
+        const updatedMerchants = [...currentMerchants];
+
+        items.forEach((item, index) => {
+          const no = item.thirdPartyMerchantNo?.trim();
+          if (!no) {
+            mismatchedCount++;
+            previewList.push({
+              key: `tagprev_${index}`,
+              merchantName: item.merchantName || '—',
+              channel: item.channel || '未知通道',
+              thirdPartyMerchantNo: no || '—',
+              oldTag: '—',
+              newTag: item.activityTag || '—',
+              activityName: item.activityName || '—',
+              activityNo: item.activityNo || '—',
+              isMismatch: true,
+              mismatchReason: '三方商户号缺失',
+            });
+            return;
+          }
+
+          const matchedIndex = updatedMerchants.findIndex(
+            (m) =>
+              m.thirdPartyMerchantNo.trim() === no &&
+              (!item.channel || m.channel === item.channel)
+          );
+
+          if (matchedIndex >= 0) {
+            const target = updatedMerchants[matchedIndex];
+            const oldTag = target.activityTag;
+            updatedMerchants[matchedIndex] = {
+              ...target,
+              activityTag: item.activityTag || target.activityTag,
+              activityName: item.activityName || target.activityName,
+              activityNo: item.activityNo || target.activityNo,
+              updateTime: now,
+              operator,
+            };
+            updatedCount++;
+            previewList.push({
+              key: `tagprev_${index}`,
+              merchantName: target.merchantName,
+              channel: target.channel,
+              thirdPartyMerchantNo: target.thirdPartyMerchantNo,
+              oldTag,
+              newTag: item.activityTag || target.activityTag,
+              activityName: item.activityName || target.activityName || '—',
+              activityNo: item.activityNo || target.activityNo || '—',
+              isMismatch: false,
+            });
+          } else {
+            mismatchedCount++;
+            previewList.push({
+              key: `tagprev_${index}`,
+              merchantName: item.merchantName || '—',
+              channel: item.channel || '未知通道',
+              thirdPartyMerchantNo: no,
+              oldTag: '—',
+              newTag: item.activityTag || '—',
+              activityName: item.activityName || '—',
+              activityNo: item.activityNo || '—',
+              isMismatch: true,
+              mismatchReason: '系统中未查找到匹配的第三方商户号及所属通道',
+            });
+          }
+        });
+
+        set({ merchants: updatedMerchants });
+        return { updatedCount, mismatchedCount, previewList };
+      },
+
+      // 批量变更活动：对选定商户统一更新报名活动名称/编号
+      batchChangeActivity: (keys, activityName, activityNo, operator = 'admin') => {
+        const now = formatNow();
+        const keySet = new Set(keys);
+        let updatedCount = 0;
+        const updatedMerchants = get().merchants.map((m) => {
+          if (!keySet.has(m.key)) return m;
+          updatedCount++;
+          return {
+            ...m,
+            activityName: activityName || m.activityName,
+            activityNo: activityNo || m.activityNo || '',
+            updateTime: now,
+            operator,
+          };
+        });
+        set({ merchants: updatedMerchants });
+        return updatedCount;
       },
 
       // ─── 2. 银行政策方法 ───

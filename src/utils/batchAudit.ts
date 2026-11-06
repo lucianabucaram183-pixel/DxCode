@@ -14,6 +14,19 @@ export interface BatchAuditDetailRow {
   reason: string;
 }
 
+/** 批量变更活动申请中的单个商户明细（类型 === '批量变更活动'） */
+export interface BatchActivityChangeDetail {
+  merchantName: string; // 商户名称
+  thirdPartyMerchantNo: string; // 三方商户号
+  region: string; // 所属区域
+  oldActivity: string; // 原活动
+  newActivity: string; // 新活动
+  /** 审核通过后的流转状态：待确认 / 已确认 */
+  merchantConfirm?: string;
+  /** 审核通过后的流转状态：待审核 / 已通过 / 已驳回 */
+  thirdAudit?: string;
+}
+
 /** 由导入弹窗（批量清除商户 / 批量关停）提交的批量审核申请 */
 export interface BatchAuditApplication {
   id: string;
@@ -26,6 +39,8 @@ export interface BatchAuditApplication {
   auditor: string;
   auditTime: string;
   details: BatchAuditDetailRow[];
+  /** 批量变更活动明细（仅 type === '批量变更活动' 时存在） */
+  activityDetails?: BatchActivityChangeDetail[];
 }
 
 interface BatchAuditState {

@@ -29,16 +29,23 @@ interface Props {
 
 type TabKey = 'basic' | 'contract' | 'settlement' | 'subject' | 'rate' | 'attachment';
 
+/** 切换通道弹窗新通道入网信息模块（文档第四章从表分区） */
+export type EnrollModule = 'business' | 'basic' | 'legal' | 'settlement' | 'corporate' | 'rate' | 'attach' | 'extra';
+
 /** 字段配置 */
-interface FieldDef {
+export interface FieldDef {
   key: string;
   label: string;
   disabled?: boolean;
   required?: boolean;
   placeholder?: string;
-  type?: 'text' | 'select' | 'textarea' | 'dateRange' | 'searchSelect' | 'regionCascader';
+  type?: 'text' | 'select' | 'textarea' | 'dateRange' | 'searchSelect' | 'regionCascader' | 'image';
   options?: string[];
   colSpan?: number;
+  /** 所属入网信息模块（切换通道弹窗分组用） */
+  module?: EnrollModule;
+  /** 跨字段条件显隐：传入当前 values，返回 true 时展示（切换通道弹窗按账户类型/是否开卡联动） */
+  visibleWhen?: (values: Record<string, string>) => boolean;
 }
 
 /** 通用/兴业自收单基本信息核心字段 */
@@ -91,16 +98,313 @@ const SETTLEMENT_FIELDS: FieldDef[] = [
   { key: 'idAddress', label: '证件地址', colSpan: 2, disabled: true },
 ];
 
-const IMAGE_MATERIALS = [
+export const IMAGE_MATERIALS = [
   { key: 'businessLicenseImg', label: '营业执照', icon: '📄', gradient: 'from-sky-100 to-blue-200', iconColor: 'text-blue-600' },
   { key: 'storefrontImg', label: '门头照', icon: '🏪', gradient: 'from-emerald-100 to-teal-200', iconColor: 'text-emerald-600' },
   { key: 'cashierImg', label: '收银台照', icon: '🛒', gradient: 'from-amber-100 to-orange-200', iconColor: 'text-amber-600' },
   { key: 'interiorImg', label: '店内环境照', icon: '🪑', gradient: 'from-violet-100 to-purple-200', iconColor: 'text-violet-600' },
   { key: 'idCardFrontImg', label: '身份证正面照', icon: '🪪', gradient: 'from-red-100 to-pink-200', iconColor: 'text-red-600' },
   { key: 'idCardBackImg', label: '身份证反面照', icon: '🪪', gradient: 'from-gray-100 to-slate-200', iconColor: 'text-slate-600' },
+  { key: 'handHeldIdCardImg', label: '手持身份证照片（选填）', icon: '🤳', gradient: 'from-rose-100 to-pink-200', iconColor: 'text-rose-600', optional: true },
   { key: 'policyNoticeImg', label: '手持政策告知书', icon: '📋', gradient: 'from-rose-100 to-pink-200', iconColor: 'text-rose-600', optional: true },
   { key: 'supplementImg', label: '补充资料', icon: '📎', gradient: 'from-slate-100 to-gray-300', iconColor: 'text-slate-600', optional: true },
 ];
+
+/**
+ * 经营信息（文档第四章 4.1 章节）「✓ = 必填并展示，✗ = 不展示」；个人性质无此分区（调用方按 nature 过滤）。
+ * 仅用于「切换通道」新入网场景：字段为必填、可由商户补充，与变更页只读展示相区分。
+ */
+const BUSINESS_INFO_TEMPLATE: FieldDef[] = [
+  { key: 'licenseLegalPerson', label: '营业执照法人姓名' },
+  { key: 'businessLicense', label: '统一社会信用代码' },
+  { key: 'licenseExpiry', label: '营业执照有效期', type: 'dateRange' },
+  { key: 'registeredName', label: '注册名称' },
+  { key: 'category2', label: '主营业务' },
+  { key: 'registeredCapital', label: '注册资本' },
+  { key: 'registeredRegion', label: '注册区域', type: 'regionCascader' },
+  { key: 'registeredAddress', label: '注册地址', colSpan: 2 },
+];
+
+// 各渠道「✓」字段（营业执照图片 businessLicenseImg 作为附件，统一必填，见 IMAGE_MATERIALS）
+const BUSINESS_INFO_REQUIRED: Record<string, string[]> = {
+  易生: ['licenseLegalPerson', 'businessLicense', 'licenseExpiry', 'registeredName', 'category2', 'registeredCapital', 'registeredRegion', 'registeredAddress'],
+  国通: ['licenseLegalPerson', 'businessLicense', 'licenseExpiry', 'registeredName', 'category2', 'registeredCapital', 'registeredAddress'],
+  银盛: ['licenseLegalPerson', 'businessLicense', 'licenseExpiry', 'registeredName', 'category2', 'registeredCapital', 'registeredAddress'],
+  拉卡拉: ['licenseLegalPerson', 'businessLicense', 'licenseExpiry', 'registeredName', 'category2', 'registeredCapital', 'registeredAddress'],
+  平安自收单: ['licenseLegalPerson', 'businessLicense', 'licenseExpiry', 'registeredName', 'registeredCapital', 'registeredAddress'],
+  兴业自收单: ['businessLicense', 'licenseExpiry', 'registeredName', 'registeredAddress'],
+};
+
+function buildBusinessInfoFields(channel: string): FieldDef[] {
+  const requiredKeys = BUSINESS_INFO_REQUIRED[channel] || [];
+  return BUSINESS_INFO_TEMPLATE.filter((f) => requiredKeys.includes(f.key)).map((f) => ({ ...f, required: true }));
+}
+
+/**
+ * 按「渠道 + 商户性质」返回该渠道「从表进件字段」（文档第四章），每项带 module 标记；
+ * 供切换通道弹窗按 8 大模块（经营/基础/法人/结算/对公/费率/附件/附加）分组，字段与文档从表一致。
+ */
+export function getChannelFieldList(channel: string, nature: string): FieldDef[] {
+  const isHuaxiaGT = channel === '华夏自收单-GT';
+  const isYisheng = channel === '易生';
+  const isYinsheng = channel === '银盛';
+  const isGuotong = channel === '国通';
+  const isLakala = channel === '拉卡拉';
+  const isXingye = channel === '兴业自收单';
+  const isPingAn = channel === '平安自收单';
+  const isPersonal = (nature || '').trim() === '个人';
+  const isEnterprise = (nature || '').trim() === '企业';
+  const dedupe = (list: FieldDef[]): FieldDef[] => {
+    const seen = new Set<string>();
+    return list.filter((f) => (seen.has(f.key) ? false : (seen.add(f.key), true)));
+  };
+  const f = (key: string, label: string, extra: Partial<FieldDef> = {}): FieldDef => ({ key, label, ...extra });
+
+  // 华夏自收单-GT 不在六通道文档内，沿用既有专属配置（补充 module 标记）
+  if (isHuaxiaGT) {
+    return dedupe([
+      ...HUAXIA_BUSINESS_FIELDS.map((x) => ({ ...x, module: 'business' as EnrollModule })),
+      ...HUAXIA_BASIC_FIELDS.map((x) => ({ ...x, module: 'basic' as EnrollModule })),
+      ...HUAXIA_LEGAL_FIELDS.map((x) => ({ ...x, module: 'legal' as EnrollModule })),
+      ...HUAXIA_SETTLEMENT_FIELDS.map((x) => ({ ...x, module: 'settlement' as EnrollModule })),
+      ...HUAXIA_RATE_FIELDS.map((x) => ({ ...x, module: 'rate' as EnrollModule })),
+      ...HUAXIA_EXTRA_FIELDS.map((x) => ({ ...x, module: 'extra' as EnrollModule })),
+    ]);
+  }
+
+  // 4.1 经营信息（个人无此分区）
+  const business: FieldDef[] = isPersonal ? [] : buildBusinessInfoFields(channel);
+
+  // 4.2 基础信息
+  const basic: FieldDef[] = [
+    f('merchantName', '商户名称', { required: true, disabled: isPingAn || isXingye }),
+    f('operatingName', '经营名称', { required: true }),
+    f('category1', '所属行业', { type: 'searchSelect', required: true }),
+    f('merchantRegion', '所属区域', { type: 'regionCascader', required: true }),
+    f('actualAddress', '实际经营地址', { colSpan: 2, required: true }),
+  ];
+  if (isEnterprise && (isYisheng || isGuotong || isYinsheng)) basic.push(f('companyScale', '公司规模', { type: 'select', options: ['0-50人', '50-100人', '100以上'], required: true }));
+  if (isGuotong || isYinsheng || isLakala || isPingAn) basic.push(f('contactEmail', '联系邮箱', { required: true }));
+  if (isGuotong && isPersonal) basic.push(f('businessType', '经营类型', { type: 'select', options: ['个人'], required: true }));
+  if (isXingye && nature === '个体户') basic.push(f('businessType', '经营类型', { disabled: true, required: true }));
+  if (isPingAn || isXingye) basic.push(f('category2', '主营业务', { required: true }));
+  if (isPingAn) {
+    basic.push(f('merchantQualification', '商户资质', { type: 'select', options: ['普通商户', '连锁商户', '小微商户'], required: true }));
+    basic.push(f('storeLocation', '门店所在位置', { type: 'select', options: ['门店', '商场专柜', '市场摊位'], required: true }));
+    basic.push(f('businessLand', '营业用地', { type: 'select', options: ['自有', '租赁'], required: true }));
+  }
+
+  // 4.3 法人信息
+  const legal: FieldDef[] = [
+    f('legalPerson', '法人姓名', { required: true }),
+    f('idNumber', '法人身份证号', { required: true, disabled: isPersonal }),
+    f('idCardExpiry', '证件有效期', { type: 'dateRange', required: true }),
+    f('contactPhone', '法人手机号', { required: true }),
+  ];
+
+  // 4.4 结算信息（按账户类型 / 是否开卡 分支）
+  const settlement: FieldDef[] = [];
+  const acctOpts = isXingye ? ['对私法人'] : isPingAn ? ['对公', '对私法人'] : isLakala ? ['对公', '对私法人', '对私非法人'] : ['对公', '对私法人', '对私非法人', '个人对私'];
+  const privateTypes = acctOpts.filter((o) => o !== '对公');
+  const visPrivate = (v: Record<string, string>) => privateTypes.includes(v.accountType);
+  const visPublic = (v: Record<string, string>) => v.accountType === '对公';
+  const visPrivateIllegal = (v: Record<string, string>) => v.accountType === '对私非法人';
+  const visNoOpenCard = (v: Record<string, string>) => v.needOpenCard === '否';
+
+  settlement.push(f('accountType', '账户类型', { type: 'select', options: acctOpts, required: true }));
+  // 兴业：是否需开卡 决定 开户行/账户信息 显隐，并固定所属总行
+  if (isXingye) {
+    settlement.push(f('needOpenCard', '是否需开卡', { type: 'select', options: ['是', '否'], required: true }));
+    settlement.push(f('totalLine', '所属总行', { disabled: true }));
+    settlement.push(f('branchName', '开户支行名称', { required: true, visibleWhen: visNoOpenCard }));
+    settlement.push(f('accountHolderName', '账户名称', { required: true, visibleWhen: visNoOpenCard }));
+    settlement.push(f('accountNumber', '账号', { required: true, visibleWhen: visNoOpenCard }));
+  } else {
+    settlement.push(f('branchName', '开户支行名称', { required: true }));
+    settlement.push(f('accountHolderName', '账户名称', { required: true }));
+    settlement.push(f('accountNumber', '账号', { required: true }));
+  }
+  // 证件号（对私）
+  if (isYisheng || isGuotong || isYinsheng || isLakala) {
+    settlement.push(f('settleIdType', '证件类型', { type: 'select', options: ['身份证', '护照', '其他'], required: true, visibleWhen: visPrivate }));
+    settlement.push(f('settleIdNumber', '证件号', { required: true, visibleWhen: visPrivate }));
+  }
+  // 银行预留手机号
+  if (isYisheng || isGuotong || isYinsheng) settlement.push(f('reservedPhone', '银行预留手机号', { required: true, visibleWhen: visPrivate }));
+  else if (isLakala) settlement.push(f('reservedPhone', '银行预留手机号', { required: true }));
+  else if (isXingye) settlement.push(f('reservedPhone', '银行预留手机号', { required: true, visibleWhen: visNoOpenCard }));
+  // 开户许可证（对公）
+  if (isYisheng || isGuotong || isYinsheng || isLakala || isPingAn || isXingye) {
+    settlement.push(f('openAccountLicense', '开户许可证', { required: true, visibleWhen: visPublic }));
+  }
+  // 银行卡照片 / 正面 / 反面 / 号面（对私）
+  if (isYisheng) settlement.push(f('bankCardPhoto', '银行卡照片', { type: 'image', required: true, visibleWhen: visPrivate }));
+  if (isGuotong || isYinsheng) {
+    settlement.push(f('bankCardFront', '银行卡正面', { type: 'image', required: true, visibleWhen: visPrivate }));
+    settlement.push(f('bankCardBack', '银行卡反面', { type: 'image', required: true, visibleWhen: visPrivate }));
+  }
+  if (isLakala || isPingAn) settlement.push(f('bankCardNumberFace', '银行卡号面', { required: true, visibleWhen: visPrivate }));
+  if (isXingye) settlement.push(f('bankCardNumberFace', '银行卡号面', { type: 'image', required: true, visibleWhen: visNoOpenCard }));
+  // 清算授权书（对私非法人）
+  if (isYisheng || isGuotong || isYinsheng || isLakala) settlement.push(f('clearingAuth', '清算授权书', { type: 'image', required: true, visibleWhen: visPrivateIllegal }));
+  // 手持清算授权书（对私非法人，仅国通/银盛）
+  if (isGuotong || isYinsheng) settlement.push(f('handClearingAuth', '手持清算授权书', { type: 'image', required: true, visibleWhen: visPrivateIllegal }));
+  // 结算人身份证（对私非法人）
+  if (isYisheng || isGuotong || isYinsheng || isLakala) settlement.push(f('settlerIdCard', '结算人身份证', { type: 'image', required: true, visibleWhen: visPrivateIllegal }));
+  // 结算人证件有效期（对私非法人，仅国通/银盛/拉卡拉）
+  if (isGuotong || isYinsheng || isLakala) settlement.push(f('settlerIdValidity', '结算人证件有效期', { required: true, visibleWhen: visPrivateIllegal }));
+  // 开户行所在省市
+  if (isYinsheng || isLakala || isPingAn || isXingye) settlement.push(f('bankProvinceCity', '开户行所在省市', { required: true }));
+
+  // 4.5 对公信息（仅企业性质的易生/国通/银盛有）
+  const corporate: FieldDef[] = [];
+  if (isEnterprise && (isYisheng || isGuotong || isYinsheng)) {
+    corporate.push(f('corpBranchName', '开户支行', { required: true }));
+    corporate.push(f('corpAccountName', '账户名称', { required: true }));
+    corporate.push(f('corpAccountNumber', '账号', { required: true }));
+    if (isYinsheng) {
+      corporate.push(f('openAccountPermit', '开户许可证', { required: true }));
+      corporate.push(f('corpBankRegion', '账户开户行地区', { required: true }));
+    }
+  }
+
+  // 4.6 费率信息（各通道固定值，只读展示）
+  const rate: FieldDef[] = [];
+  // 结算周期选项：易生/国通/银盛/拉卡拉 → D0、D1、T1；平安自收单/兴业自收单 → D1、T1
+  const cycleOpts = isYisheng || isGuotong || isYinsheng || isLakala ? ['D0', 'D1', 'T1'] : isPingAn || isXingye ? ['D1', 'T1'] : ['D0', 'D1', 'T1'];
+  rate.push(f('settlementCycle', '结算周期', { type: 'select', options: cycleOpts, required: true }));
+  rate.push(f('wechatRate', '微信费率', { disabled: true }));
+  rate.push(f('alipayRate', '支付宝费率', { disabled: true }));
+  if (['国通', '银盛', '易生', '拉卡拉'].includes(channel)) {
+    rate.push(f('unionpayDebitUnder1000', '云闪付1000以下借记卡费率', { disabled: true }));
+    rate.push(f('unionpayDebitUnderCap', '云闪付1000以下借记卡封顶', { disabled: true }));
+    rate.push(f('unionpayCreditUnder1000', '云闪付1000以下信用卡费率', { disabled: true }));
+    rate.push(f('unionpayDebitOver1000', '云闪付1000以上借记卡费率', { disabled: true }));
+    rate.push(f('unionpayDebitOverCap', '云闪付1000以上借记卡封顶', { disabled: true }));
+    rate.push(f('unionpayCreditOver1000', '云闪付1000以上信用卡费率', { disabled: true }));
+  } else if (channel === '平安自收单') {
+    rate.push(f('pinganDebitQrRate', '平安借记卡二维码费率', { disabled: true }));
+    rate.push(f('pinganCreditQrRate', '平安贷记卡二维码费率', { disabled: true }));
+    rate.push(f('unionpayDebitQrRate', '云闪付借记卡二维码费率', { disabled: true }));
+    rate.push(f('unionpayCreditQrRate', '云闪付贷记卡费率', { disabled: true }));
+  } else if (channel !== '兴业自收单') {
+    rate.push(f('unionpayRate', '云闪付费率', { disabled: true }));
+  }
+
+  // 4.8 附加信息
+  const extra: FieldDef[] = [];
+  if (isYisheng || isGuotong || isYinsheng || isLakala) {
+    extra.push(f('cooperativeBankBranch', '合作银行支行'));
+    extra.push(f('bankManagerName', '银行客户经理姓名', { required: true }));
+    extra.push(f('bankManagerNo', '银行客户经理工号', { required: true }));
+  }
+  if (isPingAn) extra.push(f('cooperativeBranch', '合作分行', { required: true, disabled: true }));
+
+  const modules: Record<EnrollModule, FieldDef[]> = { business, basic, legal, settlement, corporate, rate, attach: [], extra };
+  const order: EnrollModule[] = ['business', 'basic', 'legal', 'settlement', 'corporate', 'rate', 'attach', 'extra'];
+  const list: FieldDef[] = [];
+  order.forEach((mk) => (modules[mk] || []).forEach((fl) => list.push({ ...fl, module: mk })));
+  return list;
+}
+
+/** 变更页字段初始值（与组件内 useState 初始化逻辑一致），供切换通道弹窗复用生成默认入网信息。 */
+export function getChangeInitValues(merchant: Merchant): Record<string, string> {
+  const init: Record<string, string> = {};
+  init.id = merchant.id || '';
+  init.merchantName = merchant.merchantName || '';
+  init.operatingName = merchant.operatingName || merchant.merchantName || '';
+  init.merchantNature = merchant.channel === '华夏自收单-GT' ? '个体户' : (merchant.merchantNature || '个体户');
+  init.aggregatedMerchantId = merchant.aggregatedMerchantId || '';
+  init.thirdPartyMerchantId = merchant.thirdPartyMerchantId || '';
+  init.salesPersonPhone = merchant.salesPersonPhone || merchant.duoxinbaoAccount || '13800000301';
+  init.auditStatus = merchant.auditStatus || '审核通过';
+  init.networkTime = merchant.onboardingTime || '2026-08-05 09:00:00';
+  init.wechatMerchantId = merchant.wechatMerchantId || '';
+  init.alipayMerchantId = merchant.alipayMerchantId || '';
+  init.channel = merchant.channel || '';
+  init.signupActivity = getMerchantSignupActivity(merchant);
+  init.businessHours = '09:00 - 22:00';
+  init.category1 = merchant.category1 || '5812-餐馆 (餐饮)';
+  init.category2 = merchant.category2 || '综合零售';
+  init.expansionMethod = '自主拓展';
+  init.serviceProviderCode = 'SP2026001';
+  init.businessLicense = merchant.businessLicense || '91440101MA5DEMPL01';
+  init.registeredName = merchant.registeredName || merchant.operatingName || merchant.merchantName || '';
+  init.legalPerson = merchant.legalPerson || merchant.contactPerson || '';
+  init.licenseLegalPerson = merchant.legalPerson || merchant.contactPerson || '';
+  init.registeredAddress = merchant.registeredAddress || merchant.actualAddress || '广东省广州市天河区天河路123号首层';
+  init.merchantRegion = merchant.merchantRegion || '广东省-广州市-天河区';
+  init.actualAddress = merchant.actualAddress || '广东省广州市天河区天河路123号';
+  init.businessType = merchant.businessType || merchant.merchantNature || '个体户';
+  init.merchantPhone = merchant.contactPhone || '';
+  init.licenseExpiry = formatValidityDisplay(merchant.licenseExpiry, '2023-01-01 ~ 长期');
+  init.idCardExpiry = formatValidityDisplay(merchant.idCardExpiry, '2023-01-01 ~ 2043-01-01');
+  init.contactPhone = merchant.contactPhone || '13800000301';
+  init.registeredCapital = '100万元';
+  init.companyScale = merchant.companyScale || '0-50人';
+  init.contactEmail = (merchant as any).contactEmail || 'merchant@dxcl.com';
+  init.settlementType = merchant.settlementType || 'T1';
+  init.idNumber = merchant.idNumber || '410101199001011234';
+  init.bankRemark = '华夏自收单-GT商户进件专审备注信息';
+  init.accountType = merchant.accountType || '对私法人';
+  init.branchName = merchant.branchName || '华夏银行洛阳分行营业部';
+  init.accountHolderName = merchant.accountHolderName || merchant.legalPerson || merchant.contactPerson || '';
+  init.accountNumber = merchant.accountNumber || '6217003800001234567';
+  init.reservedPhone = merchant.reservedPhone || merchant.contactPhone || '13800000301';
+  init.settlementCycle = 'T1';
+  init.wechatRate = '0.38%';
+  init.alipayRate = '0.38%';
+  init.unionpayDebitUnder1000 = '0.38%';
+  init.unionpayCreditUnder1000 = '0.38%';
+  init.unionpayDebitOver1000 = '0.46%';
+  init.unionpayCreditOver1000 = '0.60%';
+  init.unionpayDebitUnderCap = '20元';
+  init.unionpayDebitOverCap = '20元';
+  init.pinganDebitQrRate = '0.46%';
+  init.pinganCreditQrRate = '0.6%';
+  init.unionpayDebitQrRate = '0.46%';
+  init.unionpayCreditQrRate = '0.6%';
+  init.bankName = merchant.bankName || '华夏银行';
+  init.unionPayCode = merchant.unionPayCode || '304100000001';
+  init.branchRegion = merchant.branchRegion || '河南省-洛阳市-洛龙区';
+  init.idType = merchant.idType || '身份证';
+  init.idAddress = merchant.idAddress || merchant.actualAddress || '';
+  init.registeredRegion = (merchant as any).registeredRegion || merchant.merchantRegion || '广东省-广州市-天河区';
+  init.cooperativeBankBranch = (merchant as any).cooperativeBankBranch || '中国银行广州天河支行';
+  init.bankManagerName = (merchant as any).bankManagerName || '李经理';
+  init.bankManagerNo = (merchant as any).bankManagerNo || 'BM2026001';
+  // 结算信息（4.4）字段
+  init.settleIdType = merchant.idType || '身份证';
+  init.settleIdNumber = merchant.idNumber || '410101199001011234';
+  init.bankProvinceCity = (merchant as any).bankProvinceCity || '广东省-广州市';
+  init.totalLine = '兴业银行';
+  init.needOpenCard = '否';
+  init.openAccountLicense = 'J1234567890';
+  init.bankCardPhoto = '已上传';
+  init.bankCardFront = '已上传';
+  init.bankCardBack = '已上传';
+  init.bankCardNumberFace = '已上传';
+  init.clearingAuth = '已上传';
+  init.handClearingAuth = '已上传';
+  init.settlerIdCard = '已上传';
+  init.settlerIdValidity = '2023-01-01 ~ 2043-01-01';
+  // 对公信息（4.5）新增字段
+  init.corpBranchName = (merchant as any).corpBranchName || '中国银行广州天河支行';
+  init.corpAccountName = (merchant as any).corpAccountName || merchant.legalPerson || '某企业';
+  init.corpAccountNumber = (merchant as any).corpAccountNumber || '6222021001001234567';
+  init.openAccountPermit = (merchant as any).openAccountPermit || '已上传';
+  init.corpBankRegion = (merchant as any).corpBankRegion || '广东省-广州市';
+  // 费率信息（4.6）新增字段
+  init.debitCap = '20 元';
+  init.pinganQrRate = '借记 0.38% / 贷记 0.6%';
+  init.unionpayRate = '分 1000 上/下';
+  // 基础信息（4.2）平安专属
+  init.merchantQualification = (merchant as any).merchantQualification || '普通商户';
+  init.storeLocation = (merchant as any).storeLocation || '门店';
+  init.businessLand = (merchant as any).businessLand || '租赁';
+  init.cooperativeBranch = (merchant as any).cooperativeBranch || '平安银行郑州分行';
+  return init;
+}
 
 // ==================== 华夏自收单-GT 专属模块字段配置 ====================
 // 模块一：经营信息（主体信息子模块 - 全部可编辑）
@@ -453,6 +757,86 @@ const XINGYE_ATTACHMENTS = [
   { key: 'policyNoticeImg', label: '手持政策告知书', optional: true },
   { key: 'supplement1Img', label: '补充材料', optional: true },
 ];
+
+/** 切换通道弹窗「附件信息」按通道展示的附件清单（名称 / 必填 对齐需求文档） */
+export interface AttachmentItem {
+  key: string;
+  label: string;
+  optional?: boolean;
+  enterpriseRequired?: boolean;
+}
+
+export const CHANNEL_ATTACHMENTS: Record<string, AttachmentItem[]> = {
+  '银盛': [
+    { key: 'storefrontImg', label: '门头照' },
+    { key: 'interiorImg', label: '店内环境照' },
+    { key: 'cashierImg', label: '收银台照' },
+    { key: 'businessConfirmImg', label: '业务确认书' },
+    { key: 'surveyMaterial1Img', label: '尽调材料一', optional: true },
+    { key: 'surveyMaterial2Img', label: '尽调材料二', optional: true },
+    { key: 'policyNoticeImg', label: '手持告知书/政策告知书' },
+    { key: 'specialLicenseImg', label: '特殊行业许可证', optional: true },
+    { key: 'rentalContractImg', label: '租赁合同', optional: true },
+    { key: 'clearingAuthImg', label: '持清算授权书', optional: true },
+    { key: 'supplement1Img', label: '补充资料一', optional: true },
+    { key: 'supplement2Img', label: '补充资料二', optional: true },
+    { key: 'supplement3Img', label: '补充资料三', optional: true },
+  ],
+  '易生': [
+    { key: 'storefrontImg', label: '门头照' },
+    { key: 'interiorImg', label: '店内环境照' },
+    { key: 'cashierImg', label: '收银台照' },
+    { key: 'doorPlateImg', label: '门牌号', enterpriseRequired: true },
+    { key: 'businessConfirmImg', label: '业务确认书' },
+    { key: 'surveyMaterial1Img', label: '尽调材料一', optional: true },
+    { key: 'surveyMaterial2Img', label: '尽调材料二', optional: true },
+    { key: 'specialLicenseImg', label: '特殊行业许可证', optional: true },
+    { key: 'clearingAuthImg', label: '持清算授权书', optional: true },
+  ],
+  '拉卡拉': [
+    { key: 'storefrontImg', label: '门头照' },
+    { key: 'interiorImg', label: '店内环境照' },
+    { key: 'cashierImg', label: '收银台照' },
+    { key: 'businessConfirmImg', label: '业务确认书' },
+    { key: 'surveyMaterial1Img', label: '尽调材料一', optional: true },
+    { key: 'surveyMaterial2Img', label: '尽调材料二', optional: true },
+    { key: 'surveyMaterial3Img', label: '尽调材料三', optional: true },
+    { key: 'surveyMaterial4Img', label: '尽调材料四', optional: true },
+    { key: 'policyNoticeImg', label: '手持告知书/政策告知书', optional: true },
+  ],
+  '国通': [
+    { key: 'storefrontImg', label: '门头照' },
+    { key: 'interiorImg', label: '店内环境照' },
+    { key: 'cashierImg', label: '收银台照' },
+    { key: 'doorPlateImg', label: '门牌号', optional: true },
+    { key: 'businessConfirmImg', label: '业务确认书' },
+    { key: 'surveyMaterial1Img', label: '尽调材料一', optional: true },
+    { key: 'surveyMaterial2Img', label: '尽调材料二', optional: true },
+    { key: 'surveyMaterial3Img', label: '尽调材料三', optional: true },
+    { key: 'policyNoticeImg', label: '手持告知书/政策告知书' },
+    { key: 'specialLicenseImg', label: '特殊行业许可证', optional: true },
+    { key: 'clearingAuthImg', label: '持清算授权书', optional: true },
+    { key: 'settlerCashierImg', label: '结算人站收银台照', optional: true },
+    { key: 'settlerStorefrontImg', label: '结算人站门头照', optional: true },
+  ],
+  '平安自收单': [
+    { key: 'storefrontImg', label: '门头照' },
+    { key: 'interiorImg1', label: '店内环境照一' },
+    { key: 'interiorImg2', label: '店内环境照二', optional: true },
+    { key: 'interiorImg3', label: '店内环境照三', optional: true },
+    { key: 'cashierImg', label: '收银台照' },
+    { key: 'policyNoticeImg', label: '手持告知书/政策告知书' },
+    { key: 'rentalContract1Img', label: '租赁合同一', optional: true },
+    { key: 'rentalContract2Img', label: '租赁合同二', optional: true },
+  ],
+  '兴业自收单': [
+    { key: 'storefrontImg', label: '门头照' },
+    { key: 'interiorImg', label: '店内环境照' },
+    { key: 'cashierImg', label: '收银台照' },
+    { key: 'policyNoticeImg', label: '手持告知书/政策告知书', optional: true },
+    { key: 'supplement1Img', label: '补充材料', optional: true },
+  ],
+};
 
 // ==================== 选项常量数据 ====================
 // MCC 行业数据（对应MCC，支持搜索）
@@ -932,7 +1316,7 @@ function EditableImageCard({
  * - 上方：单个联想输入框，输入省/市/区任意一级关键字（如「金水区」）即可联想出完整三级路径
  * - 下方（点击编辑框展开）：整体联想输入框 + 省 / 市 / 区 三列逐级选择面板
  */
-function RegionSearchSelect({ value, onChange }: { value: string; onChange: (val: string) => void }) {
+export function RegionSearchSelect({ value, onChange }: { value: string; onChange: (val: string) => void }) {
   const [isOpen, setIsOpen] = useState(false);
   const [draft, setDraft] = useState(value || '');
   /** 面板内「整体联想」输入关键字 */
@@ -1379,7 +1763,7 @@ function ValidityPickerModal({
  * 有效期单输入框：一个输入框展示「yyyy-mm-dd ~ yyyy-mm-dd」或「yyyy-mm-dd ~ 长期」，
  * 「长期」仅在弹出框中提供，点击输入框/日历图标弹出有效期选择弹窗。
  */
-function ValidityRangeInput({ value, onChange }: { value: string; onChange: (val: string) => void }) {
+export function ValidityRangeInput({ value, onChange }: { value: string; onChange: (val: string) => void }) {
   const parsed = parseValidityRange(value);
   const [open, setOpen] = useState(false);
 

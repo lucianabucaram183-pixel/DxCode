@@ -16,5 +16,6 @@ export function getMerchantSignupActivity(merchant: { id?: string; signupActivit
   if (merchant.signupActivity) return merchant.signupActivity;
   const idx = parseInt(merchant.id ?? '', 10);
   if (Number.isNaN(idx)) return '';
-  return BANK_ACTIVITIES[idx % BANK_ACTIVITIES.length];
+  // 报名活动模拟兜底值
+  return '新用户活动';
 }

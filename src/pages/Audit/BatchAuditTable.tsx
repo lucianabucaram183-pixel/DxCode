@@ -1,10 +1,11 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { Search, RotateCcw, X, Download } from 'lucide-react';
+import { Search, RotateCcw, X, Download, AlertTriangle } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import M3Select from '../../components/ui/M3Select';
 import Pagination from '../../components/ui/Pagination';
-import { useBatchAuditStore, type BatchAuditApplication } from '../../utils/batchAudit';
+import { useBatchAuditStore, type BatchAuditApplication, type BatchActivityChangeDetail } from '../../utils/batchAudit';
+import { useBankActivityStore } from '../../store/useBankActivityStore';
 import { useClearRecordsStore, nextClearRecordId, type ClearRecord } from '../../utils/clearRecords';
 import { appendStatusUpdateRecord, applyMerchantOverrides } from '../../utils/merchantStorage';
 import { getMerchantDevices } from '../../utils/merchantDevices';
@@ -107,7 +108,42 @@ const SAMPLE_ROWS: BatchAuditRow[] = [
     auditor: '—',
     auditTime: '—',
   },
+  {
+    id: '000004',
+    type: '批量变更活动',
+    count: 3,
+    channel: '—',
+    applicant: '王芳',
+    applyTime: '2026-10-24 13:20:10',
+    auditStatus: '待审核',
+    auditor: '—',
+    auditTime: '—',
+  },
+  {
+    id: '000008',
+    type: '批量变更活动',
+    count: 2,
+    channel: '易生',
+    applicant: '张伟',
+    applyTime: '2026-10-27 09:40:55',
+    auditStatus: '待审核',
+    auditor: '—',
+    auditTime: '—',
+  },
 ];
+
+/** 批量变更活动申请的示例商户明细（key 为申请序号） */
+const SAMPLE_ACTIVITY_DETAILS: Record<string, BatchActivityChangeDetail[]> = {
+  '000004': [
+    { merchantName: '郑州市金水区优鲜生活超市', thirdPartyMerchantNo: '850000041', region: '河南省 / 郑州市', oldActivity: '新客立减活动', newActivity: '刷卡返现活动' },
+    { merchantName: '洛阳市牡丹花坊', thirdPartyMerchantNo: '850000042', region: '河南省 / 洛阳市', oldActivity: '新客立减活动', newActivity: '消费满减活动' },
+    { merchantName: '开封市鼓楼区便民便利店', thirdPartyMerchantNo: '850000043', region: '河南省 / 开封市', oldActivity: '无活动', newActivity: '新客立减活动' },
+  ],
+  '000008': [
+    { merchantName: '易生D1测试商户A', thirdPartyMerchantNo: '800000308', region: '广东省 / 广州市', oldActivity: '消费满减活动', newActivity: '新客立减活动' },
+    { merchantName: '易生D1测试商户B', thirdPartyMerchantNo: '800000309', region: '广东省 / 广州市', oldActivity: '消费满减活动', newActivity: '新客立减活动' },
+  ],
+};
 
 /** 将共享 store 的批量审核申请转换为表格行 */
 function appRow(app: BatchAuditApplication): BatchAuditRow {
@@ -158,8 +194,11 @@ const DETAIL_MAP: Record<string, MerchantDetailRow[]> = {
   ],
 };
 
+/** 通用明细列定义（key 为明细对象字段名） */
+interface ColumnDef { key: string; title: string; mono?: boolean; }
+
 /** 按申请类型返回明细表列定义 */
-function getDetailColumns(type: string): { key: keyof MerchantDetailRow; title: string; mono?: boolean }[] {
+function getDetailColumns(type: string): ColumnDef[] {
   if (type === '批量清除商户') {
     return [
       { key: 'merchantName', title: '商户名称' },
@@ -178,21 +217,49 @@ function getDetailColumns(type: string): { key: keyof MerchantDetailRow; title: 
   ];
 }
 
+/** 批量变更活动明细列定义（商户名称 / 三方商户号 / 所属区域 / 原活动 / 新活动） */
+const ACTIVITY_DETAIL_COLUMNS: ColumnDef[] = [
+  { key: 'merchantName', title: '商户名称' },
+  { key: 'thirdPartyMerchantNo', title: '三方商户号', mono: true },
+  { key: 'region', title: '所属区域' },
+  { key: 'oldActivity', title: '原活动' },
+  { key: 'newActivity', title: '新活动' },
+];
+
+/** 审核通过后在「新活动」后追加的流转状态列 */
+const ACTIVITY_APPROVED_COLUMNS: ColumnDef[] = [
+  { key: 'merchantConfirm', title: '商户确认' },
+  { key: 'thirdAudit', title: '三方审核' },
+];
+
 const STATUS_STYLES: Record<string, string> = {
   待审核: 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
   审核通过: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
   审核驳回: 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300',
 };
 
+/** 审核通过后流转状态徽标样式（商户确认 / 三方审核） */
+const FLOW_STATUS_STYLES: Record<string, string> = {
+  待确认: 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
+  已确认: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
+  待审核: 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
+  已通过: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
+  已驳回: 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300',
+};
+
 const TYPE_STYLES: Record<string, string> = {
   批量清除商户: 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300',
   批量关停: 'bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300',
+  批量变更活动: 'bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300',
+  批量切换通道: 'bg-cyan-50 text-cyan-700 dark:bg-cyan-950/40 dark:text-cyan-300',
 };
 
 const TYPE_OPTIONS = [
   { value: '全部', label: '全部' },
   { value: '批量清除商户', label: '批量清除商户' },
   { value: '批量关停', label: '批量关停' },
+  { value: '批量变更活动', label: '批量变更活动' },
+  { value: '批量切换通道', label: '批量切换通道' },
 ];
 
 const AUDIT_STATUS_OPTIONS = [
@@ -317,6 +384,13 @@ function applyApprovedApplication(app: BatchAuditApplication) {
         changes: [{ field: '交易状态', oldValue: '开启', newValue: '关停' }],
       });
     });
+  } else if (app.type === '批量变更活动' && app.activityDetails) {
+    // 批量变更活动：按三方商户号匹配活动商户库，落地新活动
+    const ba = useBankActivityStore.getState();
+    app.activityDetails.forEach((d) => {
+      const target = ba.merchants.find((m) => m.thirdPartyMerchantNo === d.thirdPartyMerchantNo);
+      if (target) ba.batchChangeActivity([target.key], d.newActivity);
+    });
   }
 }
 
@@ -356,6 +430,8 @@ export default function BatchAuditTable() {
   /** 弹窗模式：audit = 审核操作，detail = 查看详情（只读） */
   const [modalMode, setModalMode] = useState<'audit' | 'detail'>('audit');
   const [rejectReason, setRejectReason] = useState('');
+  /** 各申请单的整单驳回原因（审核驳回时记录，详情页展示） */
+  const [rejectReasonMap, setRejectReasonMap] = useState<Record<string, string>>({});
   const [detailPage, setDetailPage] = useState(1);
 
   const rejectValid = rejectReason.replace(/\s/g, '').length >= 5;
@@ -394,16 +470,19 @@ export default function BatchAuditTable() {
   /** 导出当前申请的全部商户明细（不受分页限制） */
   const handleExportDetails = () => {
     if (!modalRow) return;
-    // 组织架构三列：插入到「所属业务员姓名」列之后（无该列时放在「申请原因」之前）
-    const orgCols: { key: keyof MerchantDetailRow; title: string }[] = [
-      { key: 'branchOffice', title: '所属分公司' },
-      { key: 'opsCenter', title: '所属运营中心' },
-      { key: 'teamName', title: '所属团队' },
-    ];
-    const salesIdx = detailColumns.findIndex((c) => c.key === 'salesPerson');
-    const reasonIdx = detailColumns.findIndex((c) => c.key === 'reason');
-    const insertAt = salesIdx >= 0 ? salesIdx + 1 : reasonIdx >= 0 ? reasonIdx : detailColumns.length;
-    const exportCols = [...detailColumns.slice(0, insertAt), ...orgCols, ...detailColumns.slice(insertAt)];
+    let exportCols = detailColumns;
+    // 非活动变更类：在「所属业务员姓名」列后插入组织架构三列
+    if (!isActivity) {
+      const orgCols: ColumnDef[] = [
+        { key: 'branchOffice', title: '所属分公司' },
+        { key: 'opsCenter', title: '所属运营中心' },
+        { key: 'teamName', title: '所属团队' },
+      ];
+      const salesIdx = detailColumns.findIndex((c) => c.key === 'salesPerson');
+      const reasonIdx = detailColumns.findIndex((c) => c.key === 'reason');
+      const insertAt = salesIdx >= 0 ? salesIdx + 1 : reasonIdx >= 0 ? reasonIdx : detailColumns.length;
+      exportCols = [...detailColumns.slice(0, insertAt), ...orgCols, ...detailColumns.slice(insertAt)];
+    }
     // 明细列（商户级）+ 申请单级字段（每行相同）
     const headers = [
       ...exportCols.map((c) => c.title),
@@ -413,7 +492,7 @@ export default function BatchAuditTable() {
       '审核人',
       '审核时间',
     ];
-    const rows = detailRows.map((m) => [
+    const rows = allDetailRows.map((m) => [
       ...exportCols.map((c) => (m[c.key] as string) || '—'),
       modalRow.applicant,
       modalRow.applyTime,
@@ -454,6 +533,10 @@ export default function BatchAuditTable() {
         }
       }
     }
+    if (result === '审核驳回') {
+      // 记录整单驳回原因，供详情页展示
+      setRejectReasonMap((prev) => ({ ...prev, [modalRow.id]: rejectReason.trim() }));
+    }
     setRows((prev) =>
       prev.map((r) =>
         r.id === modalRow.id
@@ -472,9 +555,44 @@ export default function BatchAuditTable() {
     }),
     [addedApplications],
   );
+
+  /** 批量变更活动的商户明细（示例 + 提交申请） */
+  const activityDetailMap = useMemo(
+    () => ({
+      ...SAMPLE_ACTIVITY_DETAILS,
+      ...Object.fromEntries(addedApplications.map((a) => [a.id, a.activityDetails || []])),
+    }),
+    [addedApplications],
+  );
+
+  const isActivity = !!modalRow && modalRow.type === '批量变更活动';
+  /** 活动类详情：驳回时追加驳回原因列，通过后追加商户确认 / 三方审核列 */
+  const isRejected = !!modalRow && modalRow.auditStatus === '审核驳回';
+  const isApproved = !!modalRow && modalRow.auditStatus === '审核通过';
+  const orderRejectReason = (modalRow && rejectReasonMap[modalRow.id]) || '';
+  const activityRows = modalRow ? (activityDetailMap[modalRow.id] || []) : [];
   const detailRows = modalRow ? detailMap[modalRow.id] || [] : [];
-  const detailColumns = modalRow ? getDetailColumns(modalRow.type) : [];
-  const pagedDetailRows = detailRows.slice((detailPage - 1) * DETAIL_PAGE_SIZE, detailPage * DETAIL_PAGE_SIZE);
+  const detailColumns = modalRow
+    ? isActivity
+      ? [
+          ...ACTIVITY_DETAIL_COLUMNS,
+          ...(isApproved ? ACTIVITY_APPROVED_COLUMNS : []),
+        ]
+      : getDetailColumns(modalRow.type)
+    : [];
+  /** 统一后的明细行（按当前申请类型取商户明细或活动变更明细，并补充状态字段） */
+  const allDetailRows: Array<Record<string, string>> = (
+    (isActivity ? activityRows : detailRows) as Array<Record<string, string>>
+  ).map((r) => {
+    if (!isActivity) return r;
+    const row = { ...r };
+    if (isApproved) {
+      row.merchantConfirm = row.merchantConfirm || '待确认';
+      row.thirdAudit = row.thirdAudit || '待审核';
+    }
+    return row;
+  });
+  const pagedDetailRows = allDetailRows.slice((detailPage - 1) * DETAIL_PAGE_SIZE, detailPage * DETAIL_PAGE_SIZE);
 
   return (
     <div className="space-y-4">
@@ -688,7 +806,13 @@ export default function BatchAuditTable() {
                     <tr key={i} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40 transition-colors">
                       {detailColumns.map((c) => (
                         <Td key={c.key} className={c.mono ? 'font-mono' : ''}>
-                          {(m[c.key] as string) || '—'}
+                          {c.key === 'merchantConfirm' || c.key === 'thirdAudit' ? (
+                            <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${FLOW_STATUS_STYLES[m[c.key] as string] || 'bg-slate-100 text-slate-500'}`}>
+                              {(m[c.key] as string) || '—'}
+                            </span>
+                          ) : (
+                            (m[c.key] as string) || '—'
+                          )}
                         </Td>
                       ))}
                     </tr>
@@ -696,7 +820,7 @@ export default function BatchAuditTable() {
                 </tbody>
               </table>
               <Pagination
-                totalItems={detailRows.length}
+                totalItems={allDetailRows.length}
                 pageSize={DETAIL_PAGE_SIZE}
                 currentPage={detailPage}
                 onPageChange={setDetailPage}
@@ -704,6 +828,19 @@ export default function BatchAuditTable() {
                 compact
               />
             </div>
+
+            {/* 整单驳回原因（批量变更活动详情 + 审核驳回时展示） */}
+            {modalMode === 'detail' && isActivity && isRejected && (
+              <div className="mx-7 mb-3 rounded-xl border border-rose-200 bg-rose-50 dark:border-rose-900/50 dark:bg-rose-950/30 px-4 py-3">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-rose-600 dark:text-rose-400">
+                  <AlertTriangle size={14} className="shrink-0" />
+                  整单驳回原因
+                </div>
+                <p className="mt-1.5 pl-5 text-xs leading-relaxed text-rose-600/90 dark:text-rose-400/90">
+                  {orderRejectReason || '—'}
+                </p>
+              </div>
+            )}
 
             {/* 详情模式：底部展示审核状态 / 审核人 / 审核时间，右侧提供明细导出 */}
             {modalMode === 'detail' && (

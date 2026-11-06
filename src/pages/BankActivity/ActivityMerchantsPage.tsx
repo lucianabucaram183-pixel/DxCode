@@ -1,7 +1,9 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { useBankActivityStore } from '../../store/useBankActivityStore';
+import { useBatchAuditStore, nextBatchAuditId, type BatchAuditApplication, type BatchActivityChangeDetail } from '../../utils/batchAudit';
+import { formatNow } from '../../utils/merchantStorage';
 import { usePermission } from '../../hooks/usePermission';
-import { ActivityMerchantItem, ActivityMerchantPreviewItem } from '../../types/bankActivity';
+import { ActivityMerchantItem, ActivityMerchantPreviewItem, ActivityTagChangePreviewItem } from '../../types/bankActivity';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
 import MultiSelect from '../../components/ui/MultiSelect';
@@ -24,6 +26,7 @@ import {
   Send,
   Building2,
   FileSpreadsheet,
+  Layers,
 } from 'lucide-react';
 
 // 省市区三级级联数据源
@@ -201,6 +204,8 @@ export default function ActivityMerchantsPage() {
     applyMerchantRegistration,
     cancelMerchantRegistration,
     importMerchantStatuses,
+    importActivityTags,
+    batchChangeActivity,
   } = useBankActivityStore();
 
   const { hasButton, hasField, formatFieldValue, currentUser, currentUserAccount } = usePermission();
@@ -241,6 +246,19 @@ export default function ActivityMerchantsPage() {
   const [isImportPreviewModalOpen, setIsImportPreviewModalOpen] = useState(false);
   const [importPreviewList, setImportPreviewList] = useState<ActivityMerchantPreviewItem[]>([]);
   const [importStats, setImportStats] = useState<{ updated: number; mismatched: number } | null>(null);
+
+  // ─── 列表行选择状态（复选框） ───
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+
+  // ─── 批量变更活动弹窗状态 ───
+  const [isBatchActivityModalOpen, setBatchActivityModalOpen] = useState(false);
+  const [newActivity, setNewActivity] = useState('');
+
+  // ─── 批量变更活动标签弹窗状态 ───
+  const [isBatchTagModalOpen, setBatchTagModalOpen] = useState(false);
+  const [batchTagPreviewList, setBatchTagPreviewList] = useState<ActivityTagChangePreviewItem[]>([]);
+  const [batchTagStats, setBatchTagStats] = useState<{ updated: number; mismatched: number } | null>(null);
+  const tagFileInputRef = useRef<HTMLInputElement | null>(null);
 
   // ─── 弹窗状态 ───
   // 1.8 截图 1: 查看商户详情弹窗
@@ -429,6 +447,32 @@ export default function ActivityMerchantsPage() {
     return filteredMerchants.slice(start, start + pageSize);
   }, [filteredMerchants, currentPage, pageSize]);
 
+  // ─── 批量变更活动：选中商户派生数据与勾选逻辑 ───
+  const selectedMerchants = merchants.filter((m) => selectedIds.has(m.key));
+  const activityOptions = Array.from(
+    new Set<string>([
+      '新客立减活动', '刷卡返现活动', '消费满减活动', '无活动',
+      ...merchants.map((m) => m.activityName).filter((n): n is string => !!n),
+    ]),
+  );
+  const pageKeys = paginatedMerchants.map((m) => m.key);
+  const allPageSelected = pageKeys.length > 0 && pageKeys.every((k) => selectedIds.has(k));
+  const toggleOne = (key: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key); else next.add(key);
+      return next;
+    });
+  };
+  const togglePage = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allPageSelected) pageKeys.forEach((k) => next.delete(k));
+      else pageKeys.forEach((k) => next.add(k));
+      return next;
+    });
+  };
+
   // 重置筛选
   const handleResetFilters = () => {
     setMerchantNameFilter('');
@@ -553,7 +597,7 @@ export default function ActivityMerchantsPage() {
         setImportPreviewList(result.previewList);
         setImportStats({ updated: result.updatedCount, mismatched: result.mismatchedCount });
         setIsImportPreviewModalOpen(true);
-        showToast(`导入完成：成功匹配并更新 ${result.updatedCount} 条，未匹配 ${result.mismatchedCount} 条`, 'info');
+        showToast(`导入完成：成功匹配并提交审核 ${result.updatedCount} 条，未匹配 ${result.mismatchedCount} 条`, 'info');
       } catch (err) {
         showToast('解析 Excel 文件失败，请检查文件格式！', 'error');
       } finally {
@@ -561,6 +605,98 @@ export default function ActivityMerchantsPage() {
       }
     };
     reader.readAsBinaryString(file);
+  };
+
+  // ─── 批量变更活动标签：下载报名模板 ───
+  const handleDownloadTagTemplate = () => {
+    const templateData = [
+      {
+        '活动名称': '新客立减活动',
+        '活动编号': 'ACT2026-001',
+        '商户名称': '郑州市金水区优鲜生活超市',
+        '三方商户号': '848100294819001',
+        '所属通道': '国通',
+        '活动标签': '新客立减',
+      },
+      {
+        '活动名称': '刷卡返现活动',
+        '活动编号': 'ACT2026-002',
+        '商户名称': '洛阳老城区味美餐饮店',
+        '三方商户号': '822300192847102',
+        '所属通道': '易生',
+        '活动标签': '刷卡返现',
+      },
+    ];
+    const ws = XLSX.utils.json_to_sheet(templateData);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '批量报名模板');
+    XLSX.writeFile(wb, '批量变更活动标签-报名模板.xlsx');
+    showToast('已成功下载「批量变更活动标签-报名模板.xlsx」！', 'success');
+  };
+
+  // ─── 批量变更活动标签：上传 Excel 并预检 ───
+  const handleTagFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      try {
+        const data = evt.target?.result;
+        const workbook = XLSX.read(data, { type: 'binary' });
+        const sheetName = workbook.SheetNames[0];
+        const sheet = workbook.Sheets[sheetName];
+        const rows: any[] = XLSX.utils.sheet_to_json(sheet);
+
+        if (rows.length === 0) {
+          showToast('Excel 文件中未读取到数据！', 'error');
+          return;
+        }
+
+        const items = rows.map((r) => ({
+          activityName: String(r['活动名称'] || '').trim(),
+          activityNo: String(r['活动编号'] || '').trim(),
+          merchantName: String(r['商户名称'] || '').trim(),
+          thirdPartyMerchantNo: String(r['三方商户号'] || r['商户号'] || '').trim(),
+          channel: String(r['所属通道'] || r['通道'] || '').trim(),
+          activityTag: String(r['活动标签'] || r['变更后活动标签'] || '').trim(),
+        }));
+
+        const result = importActivityTags(items, currentUserAccount);
+        setBatchTagPreviewList(result.previewList);
+        setBatchTagStats({ updated: result.updatedCount, mismatched: result.mismatchedCount });
+        showToast(`导入完成：成功匹配并提交审核 ${result.updatedCount} 条，未匹配 ${result.mismatchedCount} 条`, 'info');
+      } catch (err) {
+        showToast('解析 Excel 文件失败，请检查文件格式！', 'error');
+      } finally {
+        if (tagFileInputRef.current) tagFileInputRef.current.value = '';
+      }
+    };
+    reader.readAsBinaryString(file);
+  };
+
+  // ─── 批量变更活动标签：导出预检明细（更新明细 + 校验结果） ───
+  const handleExportTagPreview = () => {
+    if (batchTagPreviewList.length === 0) {
+      showToast('暂无可导出的明细，请先上传 Excel！', 'info');
+      return;
+    }
+    const exportRows = batchTagPreviewList.map((row) => ({
+      '三方商户号': row.thirdPartyMerchantNo,
+      '所属通道': row.channel,
+      '商户名称': row.merchantName,
+      '原活动标签': row.oldTag,
+      '新活动标签': row.newTag,
+      '活动名称': row.activityName,
+      '活动编号': row.activityNo,
+      '校验结果': row.isMismatch ? '未匹配' : '已成功匹配并提交审核',
+      '失败原因': row.mismatchReason || '',
+    }));
+    const ws = XLSX.utils.json_to_sheet(exportRows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '批量变更活动标签明细');
+    XLSX.writeFile(wb, '批量变更活动标签-明细导出.xlsx');
+    showToast(`已成功导出 ${exportRows.length} 条更新明细！`, 'success');
   };
 
   // ─── 导出 Excel（含字段脱敏支持） ───
@@ -938,6 +1074,15 @@ export default function ActivityMerchantsPage() {
             className="hidden"
           />
 
+          {/* 隐藏的批量变更活动标签 Excel 选择器 */}
+          <input
+            type="file"
+            ref={tagFileInputRef}
+            onChange={handleTagFileUpload}
+            accept=".xlsx,.xls,.csv"
+            className="hidden"
+          />
+
           {/* 下载导入模板按钮 */}
           <button
             type="button"
@@ -956,6 +1101,31 @@ export default function ActivityMerchantsPage() {
           >
             <Upload size={14} />
             报名结果导入
+          </button>
+
+          {/* 批量变更活动标签按钮 */}
+          <button
+            type="button"
+            onClick={() => setBatchTagModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-violet-50 hover:bg-violet-100 dark:bg-violet-950 dark:hover:bg-violet-900 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+          >
+            <Sparkles size={14} />
+            导入变更活动标签
+          </button>
+
+          {/* 批量变更活动按钮（选中后可用） */}
+          <button
+            type="button"
+            onClick={() => { setNewActivity(''); setBatchActivityModalOpen(true); }}
+            disabled={selectedIds.size === 0}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors border cursor-pointer ${
+              selectedIds.size === 0
+                ? 'bg-slate-100 dark:bg-zinc-800 text-slate-400 dark:text-zinc-500 border-slate-200 dark:border-zinc-700 cursor-not-allowed'
+                : 'bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950 dark:hover:bg-emerald-900 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+            }`}
+          >
+            <Layers size={14} />
+            批量变更活动{selectedIds.size > 0 ? `（${selectedIds.size}）` : ''}
           </button>
 
           {/* 导出商户列表 */}
@@ -980,6 +1150,14 @@ export default function ActivityMerchantsPage() {
           <table className="w-full text-left whitespace-nowrap">
             <thead className="bg-slate-50 dark:bg-zinc-800/60 text-slate-500 dark:text-zinc-400 font-semibold border-b border-slate-200/80 dark:border-zinc-800">
               <tr>
+                <th className="p-3 text-center w-10">
+                  <input
+                    type="checkbox"
+                    checked={allPageSelected}
+                    onChange={togglePage}
+                    className="w-4 h-4 accent-primary-600 cursor-pointer"
+                  />
+                </th>
                 <th className="p-3 text-center w-12 font-mono">序号</th>
                 {/* 1 */}
                 <th className="p-3">商户名称</th>
@@ -1040,6 +1218,14 @@ export default function ActivityMerchantsPage() {
 
                   return (
                     <tr key={m.key} className="hover:bg-slate-50/60 dark:hover:bg-zinc-800/30">
+                      <td className="p-3 text-center">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.has(m.key)}
+                          onChange={() => toggleOne(m.key)}
+                          className="w-4 h-4 accent-primary-600 cursor-pointer"
+                        />
+                      </td>
                       <td className="p-3 text-center text-slate-400 font-mono">
                         {(currentPage - 1) * pageSize + idx + 1}
                       </td>
@@ -1180,7 +1366,7 @@ export default function ActivityMerchantsPage() {
                 })
               ) : (
                 <tr>
-                  <td colSpan={24} className="p-12 text-center text-slate-400 italic">
+                  <td colSpan={25} className="p-12 text-center text-slate-400 italic">
                     暂无匹配的活动商户数据
                   </td>
                 </tr>
@@ -1229,7 +1415,7 @@ export default function ActivityMerchantsPage() {
             {importStats && (
               <div className="flex items-center gap-4 bg-slate-50 dark:bg-zinc-800/50 p-3 rounded-xl border border-slate-100 dark:border-zinc-700/50">
                 <div className="text-emerald-600 font-bold">
-                  ✓ 成功匹配并更新: {importStats.updated} 条
+                  ✓ 成功匹配并提交审核: {importStats.updated} 条
                 </div>
                 <div className="text-rose-600 font-bold">
                   ✕ 未查找到匹配商户: {importStats.mismatched} 条
@@ -1269,7 +1455,7 @@ export default function ActivityMerchantsPage() {
                         ) : (
                           <span className="text-emerald-600 font-bold flex items-center gap-1">
                             <CheckCircle size={12} />
-                            已成功匹配并更新
+                            已成功匹配并提交审核
                           </span>
                         )}
                       </td>
@@ -1286,6 +1472,247 @@ export default function ActivityMerchantsPage() {
                 className="px-5 py-1.5 bg-primary-500 hover:bg-primary-600 text-white rounded-xl font-semibold shadow-xs cursor-pointer"
               >
                 确认完成
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ────────────────────────────────────────────────────────────────────────── */}
+      {/* 批量变更活动标签弹窗（模板下载 + 上传） */}
+      {/* ────────────────────────────────────────────────────────────────────────── */}
+      {isBatchTagModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-2xl max-w-4xl w-full p-6 space-y-4 text-xs max-h-[88vh] flex flex-col">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-zinc-800">
+              <div className="flex items-center gap-2">
+                <Sparkles size={18} className="text-violet-500" />
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">批量变更活动标签</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBatchTagModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 cursor-pointer p-1"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="text-slate-500 dark:text-zinc-400 leading-relaxed">
+              1）先下载「批量报名模板」，按列填写 <strong className="text-slate-700 dark:text-zinc-200">活动名称 / 活动编号 / 商户名称 / 三方商户号 / 所属通道 / 活动标签</strong>；
+              2）上传填写好的 Excel，系统将按「三方商户号 + 所属通道」匹配并更新活动标签。
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleDownloadTagTemplate}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <FileSpreadsheet size={14} className="text-emerald-600" />
+                下载报名模板
+              </button>
+              <button
+                type="button"
+                onClick={() => tagFileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-violet-50 hover:bg-violet-100 dark:bg-violet-950 dark:hover:bg-violet-900 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <Upload size={14} />
+                上传 Excel 批量变更
+              </button>
+            </div>
+
+            {batchTagStats && (
+              <div className="flex items-center gap-4 bg-slate-50 dark:bg-zinc-800/50 p-3 rounded-xl border border-slate-100 dark:border-zinc-700/50">
+                <div className="text-emerald-600 font-bold">
+                  ✓ 成功匹配并提交审核: {batchTagStats.updated} 条
+                </div>
+                <div className="text-rose-600 font-bold">
+                  ✕ 未查找到匹配商户: {batchTagStats.mismatched} 条
+                </div>
+              </div>
+            )}
+
+            {batchTagPreviewList.length > 0 && (
+              <div className="flex-1 overflow-y-auto border border-slate-200 dark:border-zinc-800 rounded-xl overflow-hidden">
+                <table className="w-full text-left">
+                  <thead className="bg-slate-50 dark:bg-zinc-800/60 text-slate-600 dark:text-zinc-300 font-semibold border-b border-slate-200 dark:border-zinc-700">
+                    <tr>
+                      <th className="p-3">三方商户号</th>
+                      <th className="p-3">所属通道</th>
+                      <th className="p-3">商户名称</th>
+                      <th className="p-3 text-center">原活动标签 → 新活动标签</th>
+                      <th className="p-3">活动名称 / 编号</th>
+                      <th className="p-3">校验结果</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-zinc-800 text-[11px]">
+                    {batchTagPreviewList.map((row) => (
+                      <tr
+                        key={row.key}
+                        className={row.isMismatch ? 'bg-rose-50/40 dark:bg-rose-950/20' : ''}
+                      >
+                        <td className="p-3 font-mono">{row.thirdPartyMerchantNo}</td>
+                        <td className="p-3">{row.channel}</td>
+                        <td className="p-3 font-semibold">{row.merchantName}</td>
+                        <td className="p-3 text-center">
+                          <span className="text-slate-400 line-through">{row.oldTag}</span>
+                          <span className="text-slate-400 mx-1">→</span>
+                          <span className="text-violet-600 dark:text-violet-400 font-semibold">{row.newTag}</span>
+                        </td>
+                        <td className="p-3 text-slate-500">{row.activityName} / {row.activityNo}</td>
+                        <td className="p-3">
+                          {row.isMismatch ? (
+                            <span className="text-rose-500 font-bold flex items-center gap-1">
+                              <AlertCircle size={12} />
+                              {row.mismatchReason}
+                            </span>
+                          ) : (
+                            <span className="text-emerald-600 font-bold flex items-center gap-1">
+                              <CheckCircle size={12} />
+                              已成功匹配并提交审核
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100 dark:border-zinc-800">
+              {batchTagPreviewList.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleExportTagPreview}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  <Download size={14} className="text-emerald-600" />
+                  导出明细
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setBatchTagModalOpen(false)}
+                className="px-5 py-1.5 bg-primary-500 hover:bg-primary-600 text-white rounded-xl font-semibold shadow-xs cursor-pointer"
+              >
+                确认完成
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ────────────────────────────────────────────────────────────────────────── */}
+      {/* 批量变更活动弹窗（选中多条记录 → 统一变更活动） */}
+      {/* ────────────────────────────────────────────────────────────────────────── */}
+      {isBatchActivityModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-2xl max-w-4xl w-full p-6 space-y-4 text-xs max-h-[88vh] flex flex-col">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-zinc-800">
+              <div className="flex items-center gap-2">
+                <Layers size={18} className="text-emerald-500" />
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">批量变更活动</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBatchActivityModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 cursor-pointer p-1"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="text-slate-500 dark:text-zinc-400 leading-relaxed">
+              已选中 <span className="font-bold text-emerald-600">{selectedMerchants.length}</span> 条商户记录，统一将「新活动」应用到以下商户（可点击表头或行内查看原活动）。
+            </div>
+
+            {/* 新活动选择 */}
+            <div className="flex items-center gap-3 bg-slate-50 dark:bg-zinc-800/50 p-3 rounded-xl border border-slate-100 dark:border-zinc-700/50">
+              <span className="text-slate-600 dark:text-zinc-300 font-semibold shrink-0">新活动</span>
+              <select
+                value={newActivity}
+                onChange={(e) => setNewActivity(e.target.value)}
+                className="flex-1 px-3 py-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs outline-none focus:ring-2 focus:ring-primary-500/20 cursor-pointer"
+              >
+                <option value="">请选择新活动…</option>
+                {activityOptions.map((a) => (
+                  <option key={a} value={a}>{a}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* 明细表：商户名称 / 三方商户号 / 原活动 / 新活动 */}
+            <div className="flex-1 overflow-y-auto border border-slate-200 dark:border-zinc-800 rounded-xl overflow-hidden">
+              <table className="w-full text-left">
+                <thead className="bg-slate-50 dark:bg-zinc-800/60 text-slate-600 dark:text-zinc-300 font-semibold border-b border-slate-200 dark:border-zinc-700">
+                  <tr>
+                    <th className="p-3">商户名称</th>
+                    <th className="p-3 font-mono">三方商户号</th>
+                    <th className="p-3">原活动</th>
+                    <th className="p-3 text-center">新活动</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-zinc-800 text-[11px]">
+                  {selectedMerchants.map((m) => (
+                    <tr key={m.key}>
+                      <td className="p-3 font-semibold text-slate-800 dark:text-zinc-100">{m.merchantName}</td>
+                      <td className="p-3 font-mono text-slate-600 dark:text-zinc-300">{m.thirdPartyMerchantNo}</td>
+                      <td className="p-3 text-slate-500 dark:text-zinc-400">{m.activityName || '—'}</td>
+                      <td className="p-3 text-center">
+                        <span className="inline-block px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-medium">
+                          {newActivity || '—'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex justify-end gap-3 pt-2 border-t border-slate-100 dark:border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setBatchActivityModalOpen(false)}
+                className="px-5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 rounded-xl font-semibold transition-colors cursor-pointer"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                disabled={!newActivity}
+                onClick={() => {
+                  const count = batchChangeActivity(Array.from(selectedIds), newActivity);
+                  showToast(`已批量将 ${count} 条商户的活动变更为「${newActivity}」`, 'success');
+                  // 同步生成一条「批量审核表」记录，供风控/运营审核
+                  const activityDetails: BatchActivityChangeDetail[] = selectedMerchants.map((m) => ({
+                    merchantName: m.merchantName,
+                    thirdPartyMerchantNo: m.thirdPartyMerchantNo,
+                    region: (m.merchantRegion || []).join(' / ') || '—',
+                    oldActivity: m.activityName || '—',
+                    newActivity,
+                  }));
+                  const app: BatchAuditApplication = {
+                    id: nextBatchAuditId(),
+                    type: '批量变更活动',
+                    count,
+                    channel: '—',
+                    applicant: currentUserAccount || 'admin',
+                    applyTime: formatNow(),
+                    auditStatus: '待审核',
+                    auditor: '—',
+                    auditTime: '—',
+                    details: [],
+                    activityDetails,
+                  };
+                  useBatchAuditStore.getState().appendApplication(app);
+                  setSelectedIds(new Set());
+                  setBatchActivityModalOpen(false);
+                }}
+                className="px-5 py-1.5 bg-primary-500 hover:bg-primary-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl font-semibold shadow-xs cursor-pointer"
+              >
+                确认变更
               </button>
             </div>
           </div>

@@ -17,6 +17,8 @@ import MerchantOperationLog from './pages/Merchant/MerchantOperationLog';
 import MerchantInfoChangeReview from './pages/Merchant/MerchantInfoChangeReview';
 import MerchantClearRecords from './pages/Merchant/MerchantClearRecords';
 import MerchantXingyeAnomalyPage from './pages/Merchant/MerchantXingyeAnomalyPage';
+import MerchantPreCheck from './pages/Merchant/MerchantPreCheck';
+import ChannelSwitchMerchants from './pages/Merchant/ChannelSwitchMerchants';
 import BatchAuditTable from './pages/Audit/BatchAuditTable';
 import DepositModeConfig from './pages/Deposit/DepositModeConfig';
 import ChannelAccess from './pages/Deposit/ChannelAccess';
@@ -111,6 +113,8 @@ export default function App() {
           <Route path="merchant">
             <Route index element={<Navigate to="list" replace />} />
             <Route path="list" element={<MerchantList />} />
+            <Route path="pre-check" element={<MerchantPreCheck />} />
+            <Route path="channel-switch" element={<ChannelSwitchMerchants />} />
             <Route path="xingye-anomaly" element={<MerchantXingyeAnomalyPage />} />
             <Route path="operation-log" element={<MerchantOperationLog />} />
             <Route path="initial-review" element={<Placeholder />} />
