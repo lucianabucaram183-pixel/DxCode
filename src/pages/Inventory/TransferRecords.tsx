@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import * as XLSX from 'xlsx';
 import { useInventoryStore, TransferRecordItem, DeviceType } from '../../store/useInventoryStore';
+import { HARDWARE_TYPE_CATALOG } from '../../constants/hardwareTypes';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
 import M3Select from '../../components/ui/M3Select';
@@ -52,13 +53,7 @@ const DEVICE_TYPES: DeviceType[] = [
   '碰码牌'
 ];
 
-const HARDWARE_TYPES = [
-  '无线热敏云打印机',
-  'AI 智能蓝牙枪型扫码器',
-  'AI 智能云开电子钱箱',
-  '商用双向高清客显副屏',
-  '全自动条码重力电子秤',
-];
+const HARDWARE_TYPES = [...HARDWARE_TYPE_CATALOG];
 
 export interface TransferDetailRow {
   id: string;

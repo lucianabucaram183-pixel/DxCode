@@ -24,6 +24,8 @@ interface BatchAuditRow {
   auditStatus: string;
   auditor: string;
   auditTime: string;
+  /** 驳回原因（仅「审核驳回」时有值，详情弹窗展示） */
+  rejectReason?: string;
 }
 
 /** 批量申请中的单个商户明细 */
@@ -74,6 +76,7 @@ const SAMPLE_ROWS: BatchAuditRow[] = [
     auditStatus: '审核驳回',
     auditor: '王芳',
     auditTime: '2026-10-25 17:30:55',
+    rejectReason: '所附商户资料与工商备案信息不一致，且缺少有效佐证材料，不符合批量清除条件，请补充材料后重新提交。',
   },
   {
     id: '000005',
@@ -157,6 +160,7 @@ function appRow(app: BatchAuditApplication): BatchAuditRow {
     auditStatus: app.auditStatus,
     auditor: app.auditor,
     auditTime: app.auditTime,
+    rejectReason: app.rejectReason,
   };
 }
 
@@ -491,6 +495,7 @@ export default function BatchAuditTable() {
       '审核状态',
       '审核人',
       '审核时间',
+      '驳回原因',
     ];
     const rows = allDetailRows.map((m) => [
       ...exportCols.map((c) => (m[c.key] as string) || '—'),
@@ -499,6 +504,7 @@ export default function BatchAuditTable() {
       modalRow.auditStatus,
       modalRow.auditor,
       modalRow.auditTime,
+      modalRow.rejectReason || '—',
     ]);
     const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
     const wb = XLSX.utils.book_new();
@@ -540,10 +546,24 @@ export default function BatchAuditTable() {
     setRows((prev) =>
       prev.map((r) =>
         r.id === modalRow.id
-          ? { ...r, auditStatus: result, auditor: 'admin', auditTime: nowStr() }
+          ? {
+              ...r,
+              auditStatus: result,
+              auditor: 'admin',
+              auditTime: nowStr(),
+              // 驳回原因仅在「审核驳回」时留存，审核通过时清空
+              rejectReason: result === '审核驳回' ? rejectReason.trim() : undefined,
+            }
           : r,
       ),
     );
+    // 同步回写会话内存中的申请（导入弹窗提交的申请），保证列表与详情口径一致
+    useBatchAuditStore.getState().updateAudit(modalRow.id, {
+      auditStatus: result,
+      auditor: 'admin',
+      auditTime: nowStr(),
+      rejectReason: result === '审核驳回' ? rejectReason.trim() : undefined,
+    });
     closeModal();
   };
 
@@ -571,6 +591,14 @@ export default function BatchAuditTable() {
   const isApproved = !!modalRow && modalRow.auditStatus === '审核通过';
   const orderRejectReason = (modalRow && rejectReasonMap[modalRow.id]) || '';
   const activityRows = modalRow ? (activityDetailMap[modalRow.id] || []) : [];
+
+  /**
+   * 驳回原因：优先取行内记录（审核时写入），
+   * 回退到种子数据中的驳回原因，避免旧状态/旧数据下展示为空。
+   */
+  const modalRejectReason = modalRow
+    ? modalRow.rejectReason ?? SAMPLE_ROWS.find((r) => r.id === modalRow.id)?.rejectReason
+    : undefined;
   const detailRows = modalRow ? detailMap[modalRow.id] || [] : [];
   const detailColumns = modalRow
     ? isActivity
@@ -848,6 +876,15 @@ export default function BatchAuditTable() {
                 <div><span className="text-slate-400">审核状态：</span><span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLES[modalRow.auditStatus] || 'bg-slate-100 text-slate-500'}`}>{modalRow.auditStatus}</span></div>
                 <div><span className="text-slate-400">审核人：</span><span className="text-slate-800 dark:text-zinc-200 font-semibold">{modalRow.auditor}</span></div>
                 <div><span className="text-slate-400">审核时间：</span><span className="text-slate-800 dark:text-zinc-200 font-semibold tabular-nums">{modalRow.auditTime}</span></div>
+                {/* 驳回时展示驳回原因 */}
+                {modalRow.auditStatus === '审核驳回' && (
+                  <div className="w-full flex items-start gap-1 pt-1">
+                    <span className="text-slate-400 shrink-0">驳回原因：</span>
+                    <span className="text-rose-600 dark:text-rose-300 font-medium leading-relaxed break-words">
+                      {modalRejectReason || '—'}
+                    </span>
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={handleExportDetails}

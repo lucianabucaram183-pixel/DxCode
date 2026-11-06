@@ -1,9 +1,11 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as XLSX from 'xlsx';
+import JSZip from 'jszip';
 import { useInventoryStore, HardwareListItem, HardwareUsageStatus } from '../../store/useInventoryStore';
 import { useProductArchiveStore } from '../../store/useProductArchiveStore';
 import { useOrgStore } from '../../store/useOrgStore';
+import { HARDWARE_TYPE_CATALOG } from '../../constants/hardwareTypes';
 import Pagination from '../../components/ui/Pagination';
 import M3Select from '../../components/ui/M3Select';
 import {
@@ -61,6 +63,8 @@ export interface PendingTransferItem {
   id: string;
   transferType: '下拨' | '回拨';
   hardwareType: string;
+  /** 导入时填写的硬件类型编号（技术制定），导入来源展示用 */
+  hardwareCode?: string;
   receiver: string;
   startSn: string;
   endSn: string;
@@ -70,13 +74,13 @@ export interface PendingTransferItem {
   source: 'manual' | 'import';
 }
 
-/** 划拨类型编号映射（模板中使用特殊编号表示） */
+/** 划拨类型编号映射（编号由技术部门制定，模板中只允许填写编号，不可写文字） */
 const TRANSFER_TYPE_CODES: Record<string, '下拨' | '回拨'> = {
-  H01: '下拨',
-  H02: '回拨',
+  '01': '下拨',
+  '02': '回拨',
 };
 
-/** 各团队对应集团负责人的账号（接收团队账号使用该编号表示，演示数据） */
+/** 各团队对应集团负责人的账号（接收团队账号 = 集团负责人的多鑫创联完整账号，演示数据） */
 const TEAM_LEADER_ACCOUNTS: Record<string, string> = {
   华南先锋团队: 'A13800138001',
   华东雷霆团队: 'G13800138013',
@@ -84,6 +88,78 @@ const TEAM_LEADER_ACCOUNTS: Record<string, string> = {
   北方战友团队: 'K13800138031',
   西南领航团队: 'K13800138032',
   西北开拓团队: 'K13800138033',
+};
+
+/** 给指定名称的 Sheet 注入 wrapText 自动换行样式（SheetJS 社区版自身不写样式，故生成后用 JSZip 后处理） */
+const applyGuideWrap = async (uint8: Uint8Array | ArrayBuffer, guideSheetName: string): Promise<Blob> => {
+  const zip = await JSZip.loadAsync(uint8);
+  // 1) 在 styles.xml 的 cellXfs 中追加一个带 wrapText 的 xf
+  const stylesFile = zip.file('xl/styles.xml');
+  let wrapXfIndex = 1;
+  if (stylesFile) {
+    let styles = await stylesFile.async('string');
+    const m = styles.match(/<cellXfs count="(\d+)">([\s\S]*?)<\/cellXfs>/);
+    if (m) {
+      wrapXfIndex = parseInt(m[1], 10);
+      const newXf =
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>';
+      styles = styles.replace(m[0], `<cellXfs count="${wrapXfIndex + 1}">${m[2]}${newXf}</cellXfs>`);
+      zip.file('xl/styles.xml', styles);
+    }
+  }
+  // 2) 找到「划拨说明」Sheet 对应 worksheet，给所有单元格加 s="wrapXfIndex"
+  const wbXml = await zip.file('xl/workbook.xml')!.async('string');
+  const nameMatch = new RegExp(`<sheet name="${guideSheetName}"[^>]*r:id="([^"]+)"`).exec(wbXml);
+  if (nameMatch) {
+    const rid = nameMatch[1];
+    const relsXml = await zip.file('xl/_rels/workbook.xml.rels')!.async('string');
+    const relMatch = new RegExp(`<Relationship[^>]*Id="${rid}"[^>]*Target="([^"]+)"`).exec(relsXml);
+    if (relMatch) {
+      let target = relMatch[1];
+      target = target.startsWith('/') ? target.replace(/^\//, '') : `xl/${target}`;
+      const sheetFile = zip.file(target);
+      if (sheetFile) {
+        let sheetXml = await sheetFile.async('string');
+        sheetXml = sheetXml.replace(/<c r="([^"]+)"([^>]*)>/g, (_mm, ref, attrs) =>
+          /s="/.test(attrs) ? `<c r="${ref}"${attrs}>` : `<c r="${ref}"${attrs} s="${wrapXfIndex}">`
+        );
+        zip.file(target, sheetXml);
+      }
+    }
+  }
+  return await zip.generateAsync({ type: 'blob' });
+};
+
+/** 各团队集团负责人姓名（待提交划拨清单「接收人」列展示） */
+const TEAM_LEADER_NAMES: Record<string, string> = {
+  华南先锋团队: '张伟',
+  华东雷霆团队: '李国强',
+  华中精英团队: '陈志远',
+  北方战友团队: '王建国',
+  西南领航团队: '刘晓峰',
+  西北开拓团队: '马永康',
+};
+
+/** 估算字符串显示宽度（中文/全角字符按 2 计），用于说明文本按列宽手动换行 */
+const calcGuideTextWidth = (s: string) =>
+  Array.from(s).reduce((w, ch) => w + (ch.charCodeAt(0) > 255 ? 2 : 1), 0);
+
+/** 按显示宽度在单元格内插入换行符（\n），配合 wrapText 样式在 Excel/WPS 中实现单格内换行 */
+const wrapGuideText = (text: string, maxWidth = 60): string => {
+  if (calcGuideTextWidth(text) <= maxWidth) return text;
+  const lines: string[] = [];
+  let cur = '';
+  for (const ch of text) {
+    const chW = ch.charCodeAt(0) > 255 ? 2 : 1;
+    if (calcGuideTextWidth(cur) + chW > maxWidth) {
+      lines.push(cur);
+      cur = ch;
+    } else {
+      cur += ch;
+    }
+  }
+  if (cur) lines.push(cur);
+  return lines.join('\n');
 };
 
 /** 导入异常数据行（展示该行填写内容 + 异常原因） */
@@ -204,22 +280,24 @@ export default function HardwareList() {
   const { teamMembers: orgTeamMembers } = useOrgStore();
 
   /** 硬件名称 → 产品型号（待提交划拨清单按模板口径展示编号字段） */
-  const hardwareNameToModel = useMemo(
-    () => new Map(products.filter((p) => p.type === 'hardware').map((p) => [p.name, p.model])),
-    [products]
+  const hardwareNameToModel = useMemo(() => {
+    const map = new Map(products.filter((p) => p.type === 'hardware').map((p) => [p.name, p.model]));
+    // 硬件类型清单中的「云打印机」对应产品档案中的无线热敏云打印机（型号口径）
+    const cloudPrinter = products.find((p) => p.type === 'hardware' && p.name.includes('云打印机'));
+    if (cloudPrinter) map.set('云打印机', cloudPrinter.model);
+    return map;
+  }, [products]);
+
+  /** 全量硬件类型目录：与硬件类型清单一致（编号由技术部门制定，演示以 01/02… 代替） */
+  const hardwareCatalogNames = useMemo(() => [...HARDWARE_TYPE_CATALOG], []);
+
+  /** 硬件类型编号 → 硬件名称（编号由技术部门制定，演示以 01/02… 代替，与导入模板口径一致） */
+  const hardwareCodeToName = useMemo(
+    () => new Map(hardwareCatalogNames.map((name, i) => [String(i + 1).padStart(2, '0'), name])),
+    [hardwareCatalogNames]
   );
 
-  const hardwareTypeOptions = useMemo(() => {
-    const archiveHardwares = products.filter((p) => p.type === 'hardware').map((p) => p.name);
-    const presets = [
-      '无线热敏云打印机',
-      'AI 智能蓝牙枪型扫码器',
-      'AI 智能云开电子钱箱',
-      '商用双向高清客显副屏',
-      '全自动条码重力电子秤',
-    ];
-    return Array.from(new Set([...archiveHardwares, ...presets]));
-  }, [products]);
+  const hardwareTypeOptions = hardwareCatalogNames;
 
   // Toast State
   const [toastMsg, setToastMsg] = useState<{ text: string; type: 'success' | 'info' | 'error' } | null>(null);
@@ -430,43 +508,78 @@ export default function HardwareList() {
   };
 
   // ──── 划拨模板下载与表格解析导入 ────
-  const handleDownloadTransferTemplate = () => {
+  const handleDownloadTransferTemplate = async () => {
     const headers = ['划拨类型', '硬件产品型号', '接收团队账号', '起始SN', '结束SN'];
-    // 示例数据：一行演示下拨（H01）、一行演示回拨（H02）；
-    // 硬件产品型号取「产品档案」中对应硬件的产品型号，接收团队账号取该集团负责人的账号
-    const hwProducts = products.filter((p) => p.type === 'hardware');
-    const modelA = hwProducts[0]?.model || 'XP-58II-WIFI';
-    const modelB = hwProducts[1]?.model || modelA;
+    // 硬件类型编号（技术制定，演示中以 01/02… 代替，括号注明由技术部门制定）
     const accA = TEAM_LEADER_ACCOUNTS['华南先锋团队'];
     const accB = TEAM_LEADER_ACCOUNTS['华东雷霆团队'];
+    // 模拟数据：下拨号段、回拨号段、单台划拨（起始SN = 结束SN）
     const sampleRows = [
-      ['H01', modelA, accA, 'SN-HW-77001', 'SN-HW-77010'],
-      ['H02', modelB, accB, 'SN-HW-99001', 'SN-HW-99005'],
+      ['01', '01', accA, 'SN-HW-77001', 'SN-HW-77010'],
+      ['02', '02', accB, 'SN-HW-99001', 'SN-HW-99005'],
+      ['01', '01', accA, 'SN-HW-77101', 'SN-HW-77101'],
     ];
 
-    const aoa: (string | number)[][] = [
-      ['硬件批量划拨导入模板填写说明'],
-      ['1. 划拨类型使用编号填写：H01=下拨（下发给团队），H02=回拨（回收至总库存）。'],
-      ['2. 硬件产品型号：填写「产品档案」中对应硬件的产品型号（如 XP-58II-WIFI）或产品名称均可。'],
-      ['3. 接收团队账号：填写该集团负责人的账号（如 A13800138001），请勿填写团队名称。'],
-      ['4. 起始SN / 结束SN：按号段填写，划拨数量 = 结束SN序号 - 起始SN序号 + 1；起始与结束SN前缀须一致；请勿修改表头名称与所在行位置，表头固定位于第 6 行。'],
-      ['5. 填写须可识别：划拨类型须为 H01/H02（或下拨/回拨），型号须为「产品档案」中的型号或名称，账号须为「接收团队账号」栏提示的负责人账号；无法识别的字段将作为异常数据列出，不进入待划拨清单。'],
-      headers,
-      ...sampleRows,
-    ];
-
-    const ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws['!cols'] = [
+    // ── Sheet1：划拨数据（仅表头 + 模拟数据，系统仅解析此 Sheet）──
+    const wsData = XLSX.utils.aoa_to_sheet([headers, ...sampleRows]);
+    wsData['!cols'] = [
       { wch: 12 }, // 划拨类型
       { wch: 24 }, // 硬件产品型号
-      { wch: 20 }, // 接收团队账号
+      { wch: 22 }, // 接收团队账号
       { wch: 18 }, // 起始SN
       { wch: 18 }, // 结束SN
     ];
+
+    // ── Sheet2：划拨说明（面向实际划拨操作人，系统解析时不处理该 Sheet）──
+    const guideRowsRaw: (string | number)[][] = [
+      ['硬件批量划拨导入模板填写说明'],
+      [''],
+      ['一、划拨类型填写格式'],
+      ['下拨时填写：（编号由技术人员制定）'],
+      ['回拨时填写：（编号由技术人员制定）'],
+      [''],
+      ['二、硬件产品型号'],
+      ...hardwareCatalogNames.map((n) => [`${n}：（编号由技术人员制定）`]),
+      [''],
+      ['三、接收团队账号'],
+      ['填写接收团队负责人的多鑫创联完整账号。'],
+      ['注意：请检查不是填写手机号，复制粘贴时注意检查特殊符号和空格。'],
+      [''],
+      ['四、起始SN / 结束SN'],
+      ['单台划拨：起始SN与结束SN填写相同值，即为单台划拨；起始SN未填写、结束SN未填写、二者均未填写的行均判定为异常数据。'],
+      ['号段划拨：划拨数量 = 结束SN序号 - 起始SN序号 + 1；起始与结束SN前缀须一致。'],
+      ['注意：复制粘贴时注意检查特殊符号和空格。'],
+      [''],
+      ['五、最多可划拨数量'],
+      ['单行号段一次最多可划拨 5000 台，超出上限的行判定为异常数据，不进入待划拨清单。'],
+      [''],
+      ['其他注意事项'],
+      ['无法识别的字段将作为异常数据列出，不进入待划拨清单；请勿修改「划拨数据」Sheet 的表头名称与位置。'],
+      ['库存校验：划拨前请先在「库存管理 - 硬件列表」中核对设备归属与使用状态，仅「未使用」状态的设备可划拨；SN 须在当前归属团队名下（回拨时须在接收团队名下），且 SN 数量不得超过该团队对应硬件的可用库存数量，否则判定为异常数据。'],
+    ];
+    // 长说明在单个单元格内软换行（用 \n 断开），配合下方注入的 wrapText 样式在 Excel/WPS 中单格内换行显示
+    const guideRows: (string | number)[][] = guideRowsRaw.map((r) => [
+      r[0] ? wrapGuideText(String(r[0])) : '',
+    ]);
+    const wsGuide = XLSX.utils.aoa_to_sheet(guideRows);
+    wsGuide['!cols'] = [{ wch: 92 }];
+
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, '批量划拨导入模板');
-    XLSX.writeFile(wb, `硬件批量划拨导入模板_${new Date().toISOString().slice(0, 10)}.xlsx`);
-    showToast('已成功下载【硬件批量划拨标准模板.xlsx】！', 'success');
+    XLSX.utils.book_append_sheet(wb, wsData, '划拨数据');
+    XLSX.utils.book_append_sheet(wb, wsGuide, '划拨说明');
+
+    // SheetJS 社区版不写 wrapText 样式，生成后用 JSZip 给「划拨说明」Sheet 注入自动换行
+    const out = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+    const blob = await applyGuideWrap(out, '划拨说明');
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `硬件批量划拨导入模板_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('已成功下载【硬件批量划拨标准模板.xlsx】（含「划拨数据」与「划拨说明」两个 Sheet）！', 'success');
   };
 
   const handleImportTransferFile = (file: File) => {
@@ -480,7 +593,8 @@ export default function HardwareList() {
       try {
         const bstr = evt.target?.result;
         const wb = XLSX.read(bstr, { type: 'binary' });
-        const wsName = wb.SheetNames[0];
+        // 模板含「划拨数据」与「划拨说明」两个 Sheet，说明 Sheet 仅供阅读，解析时跳过
+        const wsName = wb.SheetNames.find((n) => !n.includes('说明')) || wb.SheetNames[0];
         const ws = wb.Sheets[wsName];
         const data = XLSX.utils.sheet_to_json<any>(ws, { header: 1 });
 
@@ -523,15 +637,9 @@ export default function HardwareList() {
         const currentLoginUser = localStorage.getItem('user_name') || '系统操作员';
         const currentSystemTime = new Date().toLocaleString();
 
-        // 编号解析辅助：型号/名称 → 硬件名称；集团负责人账号 → 团队（合并组织成员真实账号）
-        const hwProducts = products.filter((p) => p.type === 'hardware');
-        const modelToName = new Map<string, string>();
-        const validModelOrName = new Set<string>();
-        hwProducts.forEach((p) => {
-          modelToName.set(p.model.trim(), p.name);
-          validModelOrName.add(p.model.trim());
-          validModelOrName.add(p.name.trim());
-        });
+        // 编号解析辅助：硬件类型编号 → 硬件名称（全量目录，与模板说明口径一致）；
+        // 集团负责人多鑫创联账号 → 团队（合并组织成员真实账号）
+        const modelCodeToName = hardwareCodeToName;
         const accountToTeam = new Map<string, string>();
         orgTeamMembers.forEach((m) => {
           if (m.account) accountToTeam.set(m.account.trim(), m.orgName);
@@ -583,12 +691,12 @@ export default function HardwareList() {
           }
 
           const rawType = cleanCell(row[headerMap['transferType'] ?? 0]);
-          const tType: '下拨' | '回拨' =
-            TRANSFER_TYPE_CODES[rawType.toUpperCase()] || (rawType.includes('回') ? '回拨' : '下拨');
+          // 划拨类型仅支持技术制定编号（01/02…），填写「下拨/回拨」等文字判为无法识别
+          const tType = TRANSFER_TYPE_CODES[rawType.toUpperCase()];
           const rawModel = cleanCell(row[headerMap['hardwareType'] ?? 1]);
           const rawReceiver = cleanCell(row[headerMap['receiver'] ?? 2]);
           const startSn = cleanCell(row[headerMap['startSn'] ?? 3]);
-          const endSn = cleanCell(row[headerMap['endSn'] ?? 4]) || startSn;
+          const endSn = cleanCell(row[headerMap['endSn'] ?? 4]);
 
           const rowNo = headerIdx + rIdx + 2;
           const errBase = {
@@ -600,12 +708,28 @@ export default function HardwareList() {
             endSn,
           };
 
-          // 校验 0：必填字段缺失
+          // 校验 0：起始SN / 结束SN 缺失（分三种情况提示：起始未填、结束未填、均未填）
+          if (!startSn && !endSn) {
+            errorRows.push({
+              id: `HW-ERR-${Date.now()}-${rIdx}`,
+              ...errBase,
+              reason: '起始SN与结束SN均未填写，判定为异常数据，未加入清单',
+            });
+            return;
+          }
           if (!startSn) {
             errorRows.push({
               id: `HW-ERR-${Date.now()}-${rIdx}`,
               ...errBase,
-              reason: '起始SN等必填字段缺失，该行无效，未加入清单',
+              reason: '起始SN未填写，判定为异常数据，未加入清单',
+            });
+            return;
+          }
+          if (!endSn) {
+            errorRows.push({
+              id: `HW-ERR-${Date.now()}-${rIdx}`,
+              ...errBase,
+              reason: '结束SN未填写，判定为异常数据，未加入清单',
             });
             return;
           }
@@ -622,12 +746,12 @@ export default function HardwareList() {
             }
           }
 
-          // 校验 0.5：填写内容无法识别（格式错误 / 编号、型号、账号无法识别）
+          // 校验 0.5：填写内容无法识别（编号 / 账号无法识别）
           const invalidFields: string[] = [];
-          if (rawType && !TRANSFER_TYPE_CODES[rawType.toUpperCase()] && !rawType.includes('下') && !rawType.includes('回')) {
+          if (!TRANSFER_TYPE_CODES[rawType.toUpperCase()]) {
             invalidFields.push('划拨类型');
           }
-          if (rawModel && !validModelOrName.has(rawModel)) {
+          if (rawModel && !modelCodeToName.has(rawModel)) {
             invalidFields.push('硬件产品型号');
           }
           if (rawReceiver && !accountToTeam.has(rawReceiver)) {
@@ -697,7 +821,7 @@ export default function HardwareList() {
           snList.forEach((sn) => seenSn.add(sn));
 
           // 校验 3：数量大于归属团队可用库存
-          const hwName = modelToName.get(rawModel) || rawModel;
+          const hwName = modelCodeToName.get(rawModel) || rawModel;
           const available = stock.available.get(hwName) || 0;
           if (count > available) {
             errorRows.push({
@@ -712,6 +836,7 @@ export default function HardwareList() {
             id: `HW-IMP-${Date.now()}-${rIdx}`,
             transferType: tType,
             hardwareType: hwName,
+            hardwareCode: rawModel,
             receiver: receiverTeam,
             startSn,
             endSn,
@@ -778,7 +903,8 @@ export default function HardwareList() {
       {
         id: `HW-IMP-DEMO-1`,
         transferType: '下拨',
-        hardwareType: 'AI 智能蓝牙枪型扫码器',
+        hardwareType: '云打印机',
+        hardwareCode: '01',
         receiver: '华南先锋团队',
         startSn: 'SN-HW-77001',
         endSn: 'SN-HW-77003',
@@ -790,7 +916,8 @@ export default function HardwareList() {
       {
         id: `HW-IMP-DEMO-2`,
         transferType: '回拨',
-        hardwareType: '4G 无线云音响播报盒',
+        hardwareType: '抖音点餐桌码',
+        hardwareCode: '02',
         receiver: '华东雷霆团队',
         startSn: 'SN-HW-88001',
         endSn: 'SN-HW-88002',
@@ -813,16 +940,20 @@ export default function HardwareList() {
     });
 
     const errorRows: TransferImportErrorRow[] = [
-      // 字段缺失（起始SN未填写）
-      baseErr(4, 'H01', 'XP-58II-WIFI', 'A13800138001', '', '', '起始SN等必填字段缺失，该行无效，未加入清单'),
+      // 异常0-1：起始SN未填写
+      baseErr(4, '01', '01', 'A13800138001', '', 'SN-HW-77105', '起始SN未填写，判定为异常数据，未加入清单'),
+      // 异常0-2：结束SN未填写
+      baseErr(5, '01', '01', 'A13800138001', 'SN-HW-77106', '', '结束SN未填写，判定为异常数据，未加入清单'),
+      // 异常0-3：起始SN与结束SN均未填写
+      baseErr(6, '01', '01', 'A13800138001', '', '', '起始SN与结束SN均未填写，判定为异常数据，未加入清单'),
       // 异常1：SN 不在自己名下
-      baseErr(5, 'H01', 'XP-58II-WIFI', 'A13800138001', 'SN-HW-99999', 'SN-HW-99999', 'SN对应的硬件不在该账号下，不可划拨'),
+      baseErr(7, '01', '01', 'A13800138001', 'SN-HW-99999', 'SN-HW-99999', 'SN对应的硬件不在该账号下，不可划拨'),
       // 异常2：表中出现重复 SN（与第 1 条有效数据的 SN-HW-77001 重复）
-      baseErr(6, 'H01', 'XP-58II-WIFI', 'A13800138001', 'SN-HW-77001', 'SN-HW-77001', '表中出现重复的SN，请检查后重新导入'),
+      baseErr(8, '01', '01', 'A13800138001', 'SN-HW-77001', 'SN-HW-77001', '表中出现重复的SN，请检查后重新导入'),
       // 异常3：SN 数量大于库存数量（号段 77010~77020 共 11 台）
-      baseErr(7, 'H01', 'XP-58II-WIFI', 'A13800138001', 'SN-HW-77010', 'SN-HW-77020', '表中的SN数量大于库存数量，无法划拨'),
-      // 异常4：填写错误无法识别（划拨类型编号不存在、型号/账号均填了无法识别的值，保持与其他行一致的编码样式）
-      baseErr(8, 'H09', 'XP-9900-UNKNOWN', 'X13800000099', 'SN-HW-77101', 'SN-HW-77102', '划拨类型、硬件产品型号、接收团队账号填写不符合规范，识别失败'),
+      baseErr(9, '01', '01', 'A13800138001', 'SN-HW-77010', 'SN-HW-77020', '表中的SN数量大于库存数量，无法划拨'),
+      // 异常4：填写错误无法识别（划拨类型编号不存在、型号编号/账号均填了无法识别的值，保持与其他行一致的编码样式）
+      baseErr(10, '09', '99', 'X13800000099', 'SN-HW-77101', 'SN-HW-77102', '划拨类型、硬件产品型号、接收团队账号填写不符合规范，识别失败'),
     ];
 
     setPendingTransfers((prev) => [...prev, ...importedItems]);
@@ -831,7 +962,7 @@ export default function HardwareList() {
     setPendingPage(1);
     setTransferTab('import');
     showToast(
-      `演示数据已载入：2 笔有效划拨记录 + 5 笔异常（字段缺失/不在名下/重复SN/数量超限/填写不规范），可直接预览导入结果`,
+      `演示数据已载入：2 笔有效划拨记录 + 7 笔异常（起始SN未填/结束SN未填/SN均未填/不在名下/重复SN/数量超限/填写不规范），可直接预览导入结果`,
       'success'
     );
   };
@@ -990,7 +1121,7 @@ export default function HardwareList() {
     setImportFailRecords([
       {
         hardwareSn: 'SN-HW-ERR01',
-        hardwareType: 'AI 智能蓝牙枪型扫码器',
+        hardwareType: '云打印机',
         failReason: '硬件 SN 格式非法或重复存在',
       },
     ]);
@@ -1536,11 +1667,15 @@ export default function HardwareList() {
                   <div className="space-y-1 px-4 pb-3 pt-1.5 text-xs leading-relaxed text-slate-700 dark:text-zinc-300 border-t border-emerald-100/60 dark:border-emerald-900/20">
                     <p>
                       <span className="font-semibold text-slate-800 dark:text-zinc-200">填写：</span>
-                      划拨类型（H01=下拨、H02=回拨）、硬件产品型号（取「产品档案」的产品型号）、接收团队账号（集团负责人账号）、起始SN；选填结束SN，划拨数量 = 结束SN序号 − 起始SN序号 + 1。
+                      导入表格需要按照要求填写划拨类型、硬件产品型号、接收团队账号、起始SN和结束SN，具体填写规则见下载模版中第二个sheet「划拨说明」。
+                    </p>
+                    <p>
+                      <span className="font-semibold text-slate-800 dark:text-zinc-200">模板结构：</span>
+                      下载模板含 2 个 Sheet——第一个sheet为「划拨数据」，为示例数据；第二个sheet为「划拨说明」，为填写说明，请务必阅读并按照规则填写。
                     </p>
                     <p>
                       <span className="font-semibold text-slate-800 dark:text-zinc-200">异常数据：</span>
-                      缺必填、填写不符合规范无法识别、SN 不在自己名下、表中 SN 重复、数量超库存的行不会加入清单，原因见下方异常数据区。
+                      缺必填、填写不符合规范无法识别、SN 不在自己名下、表中 SN 重复、数量超库存等。
                     </p>
                   </div>
                 )}
@@ -1786,7 +1921,13 @@ export default function HardwareList() {
                                   );
                                 })()}
                               </td>
-                              <td className="px-3 py-2.5 font-mono text-slate-700 dark:text-zinc-300">{err.hardwareModel || '—'}</td>
+                              <td className="px-3 py-2.5 font-mono text-slate-700 dark:text-zinc-300">
+                                {err.hardwareModel
+                                  ? hardwareCodeToName.has(err.hardwareModel)
+                                    ? `${err.hardwareModel}（具体编号由技术制定）`
+                                    : err.hardwareModel
+                                  : '—'}
+                              </td>
                               <td className="px-3 py-2.5 font-mono text-slate-700 dark:text-zinc-300">{err.receiver || '—'}</td>
                               <td className="px-3 py-2.5 font-mono text-slate-500 dark:text-zinc-400">{err.startSn || '—'}</td>
                               <td className="px-3 py-2.5 font-mono text-slate-500 dark:text-zinc-400">{err.endSn || '—'}</td>
@@ -1849,8 +1990,10 @@ export default function HardwareList() {
                       <tr>
                         <th className="px-3 py-2.5">划拨类型</th>
                         <th className="px-3 py-2.5">硬件产品型号</th>
+                        <th className="px-3 py-2.5">产品名称</th>
                         <th className="px-3 py-2.5">接收团队账号</th>
                         <th className="px-3 py-2.5">团队名称</th>
+                        <th className="px-3 py-2.5">接收人</th>
                         <th className="px-3 py-2.5 font-mono">SN范围</th>
                         <th className="px-3 py-2.5 font-mono text-center">数量</th>
                         <th className="px-3 py-2.5">划拨人</th>
@@ -1864,7 +2007,7 @@ export default function HardwareList() {
                         <tr key={item.id} className="hover:bg-emerald-100/40 dark:hover:bg-emerald-950/30">
                           <td className="p-2.5">
                             <span
-                              title={item.transferType === '下拨' ? 'H01' : 'H02'}
+                              title={item.transferType === '下拨' ? '01' : '02'}
                               className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${
                                 item.transferType === '下拨'
                                   ? 'bg-blue-500/10 text-blue-600 border border-blue-500/20'
@@ -1875,12 +2018,22 @@ export default function HardwareList() {
                             </span>
                           </td>
                           <td className="p-2.5 font-mono font-bold text-slate-800 dark:text-zinc-200">
-                            {hardwareNameToModel.get(item.hardwareType) || item.hardwareType}
+                            {item.hardwareCode
+                              ? `${item.hardwareCode}（具体编号由技术制定）`
+                              : hardwareNameToModel.get(item.hardwareType) || item.hardwareType}
                           </td>
+                          <td className="p-2.5 font-medium text-slate-700 dark:text-zinc-300">{item.hardwareType}</td>
                           <td className="p-2.5 font-mono font-medium text-slate-700 dark:text-zinc-300">
                             {TEAM_LEADER_ACCOUNTS[item.receiver] || item.receiver}
                           </td>
-                          <td className="p-2.5 font-medium text-slate-700 dark:text-zinc-300">{item.receiver}</td>
+                          <td className="p-2.5 font-medium text-slate-700 dark:text-zinc-300">
+                            {/* 回拨为回收至总库存，无接收团队，以「—」展示 */}
+                            {item.transferType === '回拨' ? '—' : item.receiver}
+                          </td>
+                          <td className="p-2.5 font-medium text-slate-700 dark:text-zinc-300">
+                            {/* 回拨由操作人收回，接收人显示为划拨人 */}
+                            {item.transferType === '回拨' ? item.operator : TEAM_LEADER_NAMES[item.receiver] || '—'}
+                          </td>
                           <td className="p-2.5 font-mono text-[10px] text-slate-500 dark:text-zinc-400">
                             {item.startSn} ~ {item.endSn}
                           </td>

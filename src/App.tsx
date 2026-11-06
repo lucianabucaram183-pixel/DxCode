@@ -20,6 +20,8 @@ import MerchantXingyeAnomalyPage from './pages/Merchant/MerchantXingyeAnomalyPag
 import MerchantPreCheck from './pages/Merchant/MerchantPreCheck';
 import ChannelSwitchMerchants from './pages/Merchant/ChannelSwitchMerchants';
 import BatchAuditTable from './pages/Audit/BatchAuditTable';
+import MerchantPreCheckPage from './pages/Audit/MerchantPreCheckPage';
+import PreCheckReviewPage from './pages/Audit/PreCheckReviewPage';
 import DepositModeConfig from './pages/Deposit/DepositModeConfig';
 import ChannelAccess from './pages/Deposit/ChannelAccess';
 import MerchantManagement from './pages/Deposit/MerchantManagement';
@@ -63,6 +65,7 @@ import DeviceDepositRecordsPage from './pages/Inventory/DeviceDepositRecordsPage
 import { useAuthStore } from './store/useAuthStore';
 import TeamManagement from './pages/TeamManagement/TeamManagement';
 import MemberOperationLog from './pages/MemberOperationLog';
+import TransferAudit from './pages/TeamManagement/TransferAudit';
 import ActivityMerchantsPage from './pages/BankActivity/ActivityMerchantsPage';
 import BankPoliciesPage from './pages/BankActivity/BankPoliciesPage';
 import BankPolicyDetailPage from './pages/BankActivity/BankPolicyDetailPage';
@@ -117,13 +120,16 @@ export default function App() {
             <Route path="channel-switch" element={<ChannelSwitchMerchants />} />
             <Route path="xingye-anomaly" element={<MerchantXingyeAnomalyPage />} />
             <Route path="operation-log" element={<MerchantOperationLog />} />
-            <Route path="initial-review" element={<Placeholder />} />
+            <Route path="initial-review" element={<MerchantPreCheckPage />} />
+            <Route path="initial-review/review/:id" element={<PreCheckReviewPage />} />
             <Route path="review-records" element={<Placeholder />} />
             <Route path="clear-records" element={<MerchantClearRecords />} />
             <Route path="info-change-review" element={<MerchantInfoChangeReview />} />
           </Route>
           {/* 审核管理：批量审核表 */}
           <Route path="audit/batch-review-records" element={<BatchAuditTable />} />
+          <Route path="audit/merchant-precheck" element={<MerchantPreCheckPage />} />
+          <Route path="audit/merchant-precheck/review/:id" element={<PreCheckReviewPage />} />
           <Route path="report" element={<DataCockpit />} />
           <Route path="channel" element={<Placeholder />} />
           <Route path="ops/deposit">
@@ -167,6 +173,7 @@ export default function App() {
           <Route path="team">
             <Route index element={<TeamManagement />} />
             <Route path="member-log" element={<MemberOperationLog />} />
+            <Route path="transfer-audit" element={<TransferAudit />} />
           </Route>
           <Route path="finance" element={<Navigate to="refund-service" replace />} />
           <Route path="finance/refund-service" element={<ServiceRefundAudit />} />
