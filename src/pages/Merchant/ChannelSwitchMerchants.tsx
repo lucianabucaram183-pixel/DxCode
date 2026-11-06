@@ -44,14 +44,6 @@ function FilterItem({ label, children }: { label: string; children: React.ReactN
 const TH_CLS = 'px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap';
 const TD_CLS = 'px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center';
 
-/** 通道变更状态徽标 */
-const CHG_STATUS_STYLES: Record<string, string> = {
-  无: 'bg-slate-100 text-slate-500',
-  待审核: 'bg-amber-50 text-amber-700',
-  待商户确认: 'bg-blue-50 text-blue-700',
-  割接中: 'bg-purple-50 text-purple-700',
-};
-
 const AUDIT_STATUS_OPTIONS = [
   { value: '全部', label: '全部' },
   { value: '待预检', label: '待预检' },
@@ -280,7 +272,7 @@ export default function ChannelSwitchMerchants() {
       auditStatus: switchStartAudit(target),
       channelSwitchResubmitted: false,
     } : m));
-    saveMerchantOverride({ id, channelChangeStatus: '待审核', targetChannel: target, channelChangeStep: `切换中·${target}`, channelChangeSubmitter: operator, channelChangeSubmitTime: submitTime, auditStatus: switchStartAudit(target), channelSwitchResubmitted: false });
+    saveMerchantOverride({ id, channelChangeStatus: '待审核', targetChannel: target, channelChangeStep: `切换中·${target}`, channelChangeSubmitter: operator, channelChangeSubmitterRole: 'sales', channelChangeSubmitTime: submitTime, auditStatus: switchStartAudit(target), channelSwitchResubmitted: false });
     setRecentSwitchIds((prev) => new Set(prev).add(id));
     showToast(`已发起「${target}」通道切换（演示）`);
     // 商户端确认完成后生成预检数据（演示：发起切换即视为商户端确认完成）
@@ -310,7 +302,7 @@ export default function ChannelSwitchMerchants() {
       auditStatus: switchStartAudit(target),
       channelSwitchResubmitted: false,
     } : m));
-    ids.forEach((id) => saveMerchantOverride({ id, channelChangeStatus: '待审核', targetChannel: target, channelChangeStep: `切换中·${target}`, channelChangeSubmitter: operator, channelChangeSubmitTime: submitTime, auditStatus: switchStartAudit(target), channelSwitchResubmitted: false }));
+    ids.forEach((id) => saveMerchantOverride({ id, channelChangeStatus: '待审核', targetChannel: target, channelChangeStep: `切换中·${target}`, channelChangeSubmitter: operator, channelChangeSubmitterRole: 'sales', channelChangeSubmitTime: submitTime, auditStatus: switchStartAudit(target), channelSwitchResubmitted: false }));
     setRecentSwitchIds((prev) => { const n = new Set(prev); ids.forEach((i) => n.add(i)); return n; });
     showToast(`已批量发起 ${ids.length} 户「${target}」通道切换（活动：${activity || '无'}）（演示）`);
 
@@ -342,11 +334,11 @@ export default function ChannelSwitchMerchants() {
 
   // —— 导出当前筛选结果 ——
   const handleExport = () => {
-    const header = ['聚合商户号', '商户名称', '商户性质', '商户类型', '哆鑫宝账号', '业务员', '业务员账号', '所属团队', '目标通道', '三方商户号', '报名活动', '审核状态', '通道变更状态'];
+    const header = ['聚合商户号', '商户名称', '商户性质', '商户类型', '哆鑫宝账号', '业务员', '业务员账号', '所属团队', '目标通道', '三方商户号', '报名活动', '审核状态'];
     const rows = filteredData.map((m) => [
       m.aggregatedMerchantId, m.merchantName, m.merchantNature, m.merchantType || '', m.accountType,
       m.duoxinbaoAccount, m.salesPerson || '', m.salesPersonAccount || '', m.teamName || '',
-      m.targetChannel || m.channel, m.thirdPartyMerchantId || '', m.signupActivity || '', m.channelChangeStatus || '无',
+      m.targetChannel || m.channel, m.thirdPartyMerchantId || '', m.signupActivity || '',
     ]);
     const csv = '\uFEFF' + [header, ...rows].map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
@@ -482,7 +474,6 @@ export default function ChannelSwitchMerchants() {
                 <th className={`w-24 ${TH_CLS}`}>目标通道</th>
                 <th className={`w-28 ${TH_CLS}`}>报名活动</th>
                 <th className={`w-24 ${TH_CLS}`}>审核状态</th>
-                <th className={`w-32 ${TH_CLS}`}>通道变更状态</th>
                 <th className={`w-24 ${TH_CLS}`}>提交人</th>
                 <th className={`w-36 ${TH_CLS}`}>提交时间</th>
                 <th className="w-28 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider sticky right-0 bg-[#f8faff] shadow-[-2px_0_4px_rgba(0,0,0,0.02)] whitespace-nowrap">操作</th>
@@ -495,7 +486,6 @@ export default function ChannelSwitchMerchants() {
                 </tr>
               ) : (
                 paginatedData.map((m) => {
-                  const chg = m.channelChangeStatus || '无';
                   return (
                     <tr key={m.id} className="transition-colors hover:bg-blue-50/30">
                       <td className="px-2 py-4 text-center border-r border-gray-50">
@@ -515,11 +505,6 @@ export default function ChannelSwitchMerchants() {
                       <td className={TD_CLS}>{m.targetChannel || m.channel}</td>
                       <td className={TD_CLS}>{m.signupActivity || '无'}</td>
                       <td className={`${TD_CLS} ${REJECT_STATUSES.includes(m.auditStatus) ? 'text-rose-600' : ''}`}>{m.auditStatus}</td>
-                      <td className={TD_CLS}>
-                        <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-semibold ${CHG_STATUS_STYLES[chg] || 'bg-slate-100 text-slate-500'}`}>
-                          {chg === '无' ? '无' : `切换中·${chg}`}
-                        </span>
-                      </td>
                       <td className={TD_CLS}>{m.channelChangeSubmitter || '-'}</td>
                       <td className={`${TD_CLS} font-mono`}>{m.channelChangeSubmitTime || '-'}</td>
                       <td className="px-3 py-3 text-center whitespace-nowrap sticky right-0 bg-white shadow-[-2px_0_4px_rgba(0,0,0,0.02)]">

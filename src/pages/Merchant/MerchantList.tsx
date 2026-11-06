@@ -226,6 +226,14 @@ export interface Merchant {
   channelChangeStatus?: '无' | '待审核' | '待商户确认' | '割接中';
   /** 是否为「需手工提交走测试流程」的通道切换演示商户（提交前不在切换通道商户页展示） */
   channelSwitchDemo?: boolean;
+  /** 通道切换资料补充提交人角色：merchant=商户自行补充；sales=展业人员代补充（默认） */
+  channelChangeSubmitterRole?: 'merchant' | 'sales';
+  /** 资料补充提交人姓名（补充资料动作的提交人，独立于切换通道记录提交人） */
+  supplementSubmitter?: string;
+  /** 资料补充提交人角色：merchant=商户自行补充；sales=展业人员补充 */
+  supplementSubmitterRole?: 'merchant' | 'sales';
+  /** 资料补充提交时间 */
+  supplementSubmitTime?: string;
   /** 目标通道（切换中）：切换完成后成为主通道 */
   targetChannel?: string;
   /** 切换中当前环节文案（如「待团队客服审核」），仅切换中展示 */
@@ -888,7 +896,7 @@ export default function MerchantList() {
       channelSwitchResubmitted: false,
     } : m));
     // 持久化切换状态，供「切换通道商户」页经 applyMerchantOverrides 读取
-    saveMerchantOverride({ id, channelChangeStatus: '待审核', targetChannel: target, channelChangeStep: `切换中·${target}`, channelChangeSubmitter: operator, channelChangeSubmitTime: submitTime, auditStatus: switchStartAudit(target) });
+    saveMerchantOverride({ id, channelChangeStatus: '待审核', targetChannel: target, channelChangeStep: `切换中·${target}`, channelChangeSubmitter: operator, channelChangeSubmitterRole: 'sales', channelChangeSubmitTime: submitTime, auditStatus: switchStartAudit(target) });
     // 广播事件，通知「切换通道商户」页（若已挂载）重新读取 override
     window.dispatchEvent(new CustomEvent(CHANNEL_SWITCH_CHANGED_EVENT));
     setRecentSwitchIds((prev) => new Set(prev).add(id));
@@ -911,7 +919,7 @@ export default function MerchantList() {
       channelSwitchResubmitted: false,
     } : m));
     // 持久化切换状态，供「切换通道商户」页经 applyMerchantOverrides 读取
-    ids.forEach((id) => saveMerchantOverride({ id, channelChangeStatus: '待审核', targetChannel: target, channelChangeStep: `切换中·${target}`, channelChangeSubmitter: operator, channelChangeSubmitTime: submitTime, auditStatus: switchStartAudit(target) }));
+    ids.forEach((id) => saveMerchantOverride({ id, channelChangeStatus: '待审核', targetChannel: target, channelChangeStep: `切换中·${target}`, channelChangeSubmitter: operator, channelChangeSubmitterRole: 'sales', channelChangeSubmitTime: submitTime, auditStatus: switchStartAudit(target) }));
     // 广播事件，通知「切换通道商户」页（若已挂载）重新读取 override
     window.dispatchEvent(new CustomEvent(CHANNEL_SWITCH_CHANGED_EVENT));
     setRecentSwitchIds((prev) => { const n = new Set(prev); ids.forEach((i) => n.add(i)); return n; });

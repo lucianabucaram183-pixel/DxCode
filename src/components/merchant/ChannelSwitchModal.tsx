@@ -7,6 +7,7 @@ import { isValidIdCard, isValidPhone, isValidEmail, parseValidityRange, Validity
 import { CHINA_REGION_OPTIONS } from '../../constants/chinaRegions';
 import Cascader from '../../components/ui/Cascader';
 import M3Select from '../../components/ui/M3Select';
+import { saveMerchantOverride, CHANNEL_SWITCH_CHANGED_EVENT } from '../../utils/merchantStorage';
 
 /** 可选目标通道全集 */
 export const CHANNELS = ['易生', '国通', '银盛', '拉卡拉', '兴业自收单', '平安自收单'];
@@ -210,6 +211,28 @@ export function ChannelSwitchModal({ merchant, ctx, recent, onClose, onConfirmSw
   const [activity, setActivity] = useState(ACTIVITIES[0]);
   const [nature] = useState<string>(initNature);
   const [submitted, setSubmitted] = useState(false);
+  // 资料补充提交信息（独立于切换通道记录的提交人/提交时间）
+  const [supplement, setSupplement] = useState<{ name?: string; role?: 'merchant' | 'sales'; time?: string }>(() => ({
+    name: merchant.supplementSubmitter,
+    role: merchant.supplementSubmitterRole,
+    time: merchant.supplementSubmitTime,
+  }));
+  /** 模拟资料补充：自动填充提交人（商户本人）与提交时间，并持久化 */
+  const handleMockSupplement = () => {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const d = new Date();
+    const time = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    const next = { name: merchant.merchantName, role: 'merchant' as const, time };
+    setSupplement(next);
+    saveMerchantOverride({
+      id: merchant.id,
+      supplementSubmitter: next.name,
+      supplementSubmitterRole: next.role,
+      supplementSubmitTime: time,
+      auditStatus: '终审中',
+    });
+    window.dispatchEvent(new CustomEvent(CHANNEL_SWITCH_CHANGED_EVENT));
+  };
   const eligibility = isRO ? { ok: false, reason: '' } : checkChannelSwitchEligibility(merchant, ctx as SwitchEligibilityCtx, recent as Set<string>);
   const supportErr = isRO ? null : checkTargetChannelSupport(target, merchant);
 
@@ -468,7 +491,7 @@ export function ChannelSwitchModal({ merchant, ctx, recent, onClose, onConfirmSw
             <span className="w-11 h-11 rounded-2xl bg-primary-50 flex items-center justify-center text-primary-600 shadow-sm shrink-0"><PencilLine size={22} /></span>
             <div>
               <div className="flex items-center gap-2.5">
-                <h2 className="text-lg font-bold text-gray-900">切换通道（通道与活动变更）</h2>
+                <h2 className="text-lg font-bold text-gray-900">{isRO ? '切换通道详情' : '切换通道（通道与活动变更）'}</h2>
               </div>
               <div className="text-xs text-gray-500 mt-0.5">商户名称：{merchant.merchantName}</div>
             </div>
@@ -561,11 +584,7 @@ export function ChannelSwitchModal({ merchant, ctx, recent, onClose, onConfirmSw
           </div>
 
           {/* 结果汇总 */}
-          {issueFields.length === 0 ? (
-            <div className="rounded-xl bg-emerald-50 text-emerald-700 px-3 py-2 text-xs leading-relaxed">
-              入网信息完整，提交后直接进入预检环节，预检通过经审核后割接生效。
-            </div>
-          ) : (
+          {issueFields.length > 0 && (
             <div className="rounded-xl bg-amber-50 text-amber-700 px-3 py-2 text-xs leading-relaxed">
               检测到 <strong>{issueFields.length}</strong> 项当前通道未带过来，提交后将触发商户端信息补充提示，由商户在 APP 内补充确认后进入预检。
             </div>
@@ -577,13 +596,22 @@ export function ChannelSwitchModal({ merchant, ctx, recent, onClose, onConfirmSw
             </div>
           )}
 
-          {/* 资料补充提交信息（只读详情：展示业务提交人与提交时间） */}
+          {/* 资料补充（只读详情：展示补充资料的提交人与提交时间，独立于切换通道记录提交人） */}
           {isRO && (
             <div className="rounded-xl border border-primary-200 bg-primary-50/50 p-4 text-xs">
-              <div className="font-semibold text-primary-700 mb-2">资料补充提交信息</div>
+              <div className="font-semibold text-primary-700 mb-2">资料补充</div>
               <div className="grid grid-cols-2 gap-3">
-                <div><span className="text-gray-500">业务提交人：</span><span className="text-gray-800">{merchant.channelChangeSubmitter || '—'}</span></div>
-                <div><span className="text-gray-500">提交时间：</span><span className="text-gray-800 font-mono">{merchant.channelChangeSubmitTime || '—'}</span></div>
+                <div>
+                  <span className="text-gray-500">提交人：</span>
+                  <span className="text-gray-800">
+                    {supplement?.role === 'merchant'
+                      ? `商户${supplement.name || merchant.merchantName}`
+                      : supplement?.role === 'sales'
+                      ? `业务${supplement.name || '—'}`
+                      : '—'}
+                  </span>
+                </div>
+                <div><span className="text-gray-500">提交时间：</span><span className="text-gray-800 font-mono">{supplement?.time || '—'}</span></div>
               </div>
             </div>
           )}
@@ -591,7 +619,16 @@ export function ChannelSwitchModal({ merchant, ctx, recent, onClose, onConfirmSw
 
         <div className="px-7 py-4 border-t border-gray-100 flex justify-end gap-3 shrink-0">
           {isRO ? (
-            <button className={`${BTN} ${BTN_PRIMARY}`} onClick={onClose}>关 闭</button>
+            <>
+              <button
+                type="button"
+                onClick={handleMockSupplement}
+                className="mr-auto text-rose-500 hover:text-rose-600 text-sm font-semibold cursor-pointer transition-colors"
+              >
+                模拟资料补充
+              </button>
+              <button className={`${BTN} ${BTN_PRIMARY}`} onClick={onClose}>关 闭</button>
+            </>
           ) : (
             <>
               <button className={`${BTN} ${BTN_GHOST}`} onClick={onClose}>取消</button>
