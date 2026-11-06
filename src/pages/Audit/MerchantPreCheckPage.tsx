@@ -10,7 +10,6 @@ import {
   PreCheckStatus,
   MerchantStatus,
   EntryType,
-  PreCheckDeviceType,
   PreCheckChannel,
   QuickTimeRange,
   MerchantPreCheckItem,
@@ -21,18 +20,6 @@ const MERCHANT_STATUS_OPTIONS: MerchantStatus[] = ['全部', '正常', '已清�
 const ENTRY_TYPE_OPTIONS: EntryType[] = ['全部', '正常入网', '切换通道'];
 const QUICK_TIME_OPTIONS: QuickTimeRange[] = ['本日', '本周', '本月', '本年'];
 
-const DEVICE_TYPE_OPTIONS: PreCheckDeviceType[] = [
-  '全部',
-  '哆鑫宝碰码牌',
-  '18码牌',
-  '碰一下云音箱',
-  '插件',
-  '碰一下',
-  '扫码王',
-  '纯码牌',
-  '华智融云音响',
-  '无设备',
-];
 
 const CHANNEL_OPTIONS: PreCheckChannel[] = [
   '全部',
@@ -258,19 +245,6 @@ export default function MerchantPreCheckPage() {
 
         {/* 第二行筛选 */}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 items-center">
-          {/* 设备类型 */}
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-medium text-slate-700 dark:text-zinc-300 shrink-0 w-16 text-right">
-              设备类型:
-            </label>
-            <div className="w-full">
-              <M3Select
-                value={filters.deviceType}
-                onChange={val => updateFilter('deviceType', val as PreCheckDeviceType)}
-                options={DEVICE_TYPE_OPTIONS.map(opt => ({ label: opt, value: opt }))}
-              />
-            </div>
-          </div>
 
           {/* 入网通道 (原所属通道更名) */}
           <div className="flex items-center gap-2">
@@ -349,8 +323,6 @@ export default function MerchantPreCheckPage() {
                 <th className="px-1.5 py-3 font-semibold text-center whitespace-nowrap">联系人</th>
                 <th className="px-2 py-3 font-semibold text-center whitespace-nowrap">联系电话</th>
                 <th className="px-2 py-3 font-semibold text-center whitespace-nowrap">提交时间</th>
-                <th className="px-2 py-3 font-semibold text-center whitespace-nowrap">设备类型</th>
-                <th className="px-2 py-3 font-semibold text-center whitespace-nowrap">码牌ID</th>
                 <th className="px-2 py-3 font-semibold text-center whitespace-nowrap">报名银行活动</th>
                 <th className="px-1.5 py-3 font-semibold text-center whitespace-nowrap">商户状态</th>
                 <th className="px-1.5 py-3 font-semibold text-center whitespace-nowrap">预检状态</th>
@@ -362,7 +334,7 @@ export default function MerchantPreCheckPage() {
             <tbody className="divide-y divide-slate-100 dark:divide-zinc-800 text-slate-800 dark:text-zinc-200">
               {records.length === 0 ? (
                 <tr>
-                  <td colSpan={13} className="text-center py-14 text-slate-400 dark:text-zinc-500">
+                  <td colSpan={11} className="text-center py-14 text-slate-400 dark:text-zinc-500">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <AlertCircle className="w-6 h-6 text-slate-300 dark:text-zinc-600" />
                       <span>暂未匹配到符合条件的商户预检记录</span>
@@ -398,16 +370,6 @@ export default function MerchantPreCheckPage() {
                     {/* 5. 提交时间 */}
                     <td className="px-2 py-2.5 text-center font-mono text-[11px] text-slate-600 dark:text-zinc-400 whitespace-nowrap">
                       {row.submitTime}
-                    </td>
-
-                    {/* 6. 设备类型 */}
-                    <td className="px-2 py-2.5 text-center text-slate-700 dark:text-zinc-300 whitespace-nowrap">
-                      {row.deviceType}
-                    </td>
-
-                    {/* 7. 码牌ID */}
-                    <td className="px-2 py-2.5 text-center font-mono text-slate-600 dark:text-zinc-400 whitespace-nowrap">
-                      {row.qrCodeId || '—'}
                     </td>
 
                     {/* 8. 报名银行活动 */}

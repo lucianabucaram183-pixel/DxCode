@@ -990,38 +990,17 @@ export const PreCheckReviewPage: React.FC = () => {
 
           {/* 审核卡片 (截图 1:1) */}
           <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-sm overflow-hidden">
-            {/* 橙色顶栏：左侧通道名称与入网方式，右侧报名活动名称 */}
+            {/* 橙色顶栏：左侧通道名称，右侧报名活动名称 */}
             <div className="bg-[#f95700] px-4 py-2.5 text-white flex items-center justify-between shadow-2xs">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="font-bold text-xs tracking-wide">
-                  {record.channel}通道
-                </span>
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white/20 text-white border border-white/30 backdrop-blur-xs shrink-0">
-                  {record.entryType || '正常入网'}
-                </span>
-              </div>
+              <span className="font-bold text-xs tracking-wide">
+                {record.channel}通道
+              </span>
               <span className="text-xs text-white/95 font-medium shrink-0">
                 {record.bankActivity || '测试平安合作分行'}
               </span>
             </div>
 
             <div className="p-4 space-y-3.5 text-xs">
-              {/* 入网方式状态提示 */}
-              <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-100 dark:border-zinc-800">
-                <span className="text-slate-500 dark:text-zinc-400 font-medium">
-                  入网方式：
-                </span>
-                <span
-                  className={`px-2.5 py-0.5 rounded-lg text-xs font-semibold ${
-                    record.entryType === '正常入网'
-                      ? 'bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-900/40 dark:text-blue-300 dark:border-blue-800'
-                      : 'bg-purple-50 text-purple-700 border border-purple-200 dark:bg-purple-900/40 dark:text-purple-300 dark:border-purple-800'
-                  }`}
-                >
-                  {record.entryType || '正常入网'}
-                </span>
-              </div>
-
               {/* 快捷驳回原因标签组 (两行流式对齐截图：第1行4个，第2行4个) */}
               <div className="flex flex-wrap gap-1.5">
                 {quickTags.map(tag => {
