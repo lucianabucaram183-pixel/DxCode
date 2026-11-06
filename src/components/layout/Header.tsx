@@ -72,6 +72,16 @@ function getBreadcrumbPath(currentPath: string): { name: string; path?: string }
     ];
   }
 
+  // ─── 商户预检详情（预检详情）子路由面包屑 ───
+  if (currentPath.includes('/merchant-precheck/review/') || currentPath.includes('/initial-review/review/')) {
+    return [
+      { name: '首页', path: '/' },
+      { name: '审核管理', path: '/audit/merchant-precheck' },
+      { name: '商户预检', path: '/audit/merchant-precheck' },
+      { name: '预检详情' },
+    ];
+  }
+
   return [{ name: '首页', path: '/' }, { name: '当前页面' }];
 }
 

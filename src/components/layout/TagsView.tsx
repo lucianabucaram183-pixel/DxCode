@@ -18,7 +18,8 @@ const routeNames: Record<string, string> = {
   '/merchant/list': '商户列表',
   '/merchant/xingye-anomaly': '兴业异常商户表',
   '/merchant/operation-log': '商户资料变更记录',
-  '/merchant/initial-review': '商户初审',
+  '/merchant/initial-review': '商户预检',
+  '/audit/merchant-precheck': '商户预检',
   '/merchant/review-records': '审核记录',
   '/merchant/clear-records': '清除商户表',
   '/merchant/info-change-review': '商户资料变更审核',
@@ -119,6 +120,8 @@ export default function TagsView() {
       name = '政策详情';
     } else if (location.pathname.startsWith('/bank-activity/policies/edit/')) {
       name = location.pathname.endsWith('/new') ? '新增银行政策' : '编辑银行政策';
+    } else if (location.pathname.includes('/merchant-precheck/review/') || location.pathname.includes('/initial-review/review/')) {
+      name = '预检详情';
     }
 
     addVisitedView({ path: location.pathname, name });

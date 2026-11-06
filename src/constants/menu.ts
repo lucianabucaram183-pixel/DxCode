@@ -84,7 +84,7 @@ export const menuItems: MenuItem[] = [
     name: '审核管理', 
     icon: ClipboardCheck,
     children: [
-      { path: '/merchant/initial-review', name: '商户初审', icon: UserCheck },
+      { path: '/merchant/initial-review', name: '商户预检', icon: UserCheck },
       { path: '/merchant/review-records', name: '审核记录', icon: ClipboardList },
       { path: '/merchant/info-change-review', name: '商户资料变更审核', icon: FileEdit },
       { path: '/audit/batch-review-records', name: '批量审核表', icon: ListChecks },
