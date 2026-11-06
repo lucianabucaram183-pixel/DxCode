@@ -30,12 +30,15 @@ export function checkChannelSwitchEligibility(
 ): { ok: boolean; reason?: string } {
   if (m.merchantStatus !== '正常') return { ok: false, reason: `商户状态为「${m.merchantStatus}」，不可切换` };
   if ((m.transactionStatus || '关停') !== '开启') return { ok: false, reason: `交易状态为「${m.transactionStatus || '关停'}」，需先开启交易` };
-  if (m.auditStatus !== '审核通过') return { ok: false, reason: `当前审核状态为「${m.auditStatus}」，不可发起通道切换` };
+  if (!SWITCH_ALLOWED_AUDIT.includes(m.auditStatus)) return { ok: false, reason: `当前审核状态为「${m.auditStatus}」，不可发起通道切换` };
   if (m.channelChangeStatus && m.channelChangeStatus !== '无') return { ok: false, reason: `该商户通道变更进行中（${m.channelChangeStatus}），不可重复发起` };
   if (recent.has(m.id)) return { ok: false, reason: '24 小时内已发起过通道切换，请稍后再试' };
   if (!ctx.isAdmin && m.owner && m.owner !== ctx.ownerName) return { ok: false, reason: `仅归属人（${m.owner}）可发起切换` };
   return { ok: true };
 }
+
+/** 可发起通道切换的审核状态：待提交(未提交)/预检驳回/终审驳回/待签约 */
+export const SWITCH_ALLOWED_AUDIT = ['待提交', '未提交', '预检驳回', '终审驳回', '待签约'];
 
 const OVERLAY = 'fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4';
 const CARD = 'w-full max-w-lg rounded-2xl bg-white shadow-2xl max-h-[90vh] overflow-auto';

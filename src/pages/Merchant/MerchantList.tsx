@@ -18,7 +18,7 @@ import MerchantResetPasswordModal from '../../components/merchant/MerchantResetP
 import { useAuthStore } from '../../store/useAuthStore';
 import { ChannelSwitchModal, BatchChannelSwitchModal, CsvSelectModal, checkChannelSwitchEligibility, type SwitchEligibilityCtx } from '../../components/merchant/ChannelSwitchModal';
 import { useBatchAuditStore, nextBatchAuditId, type BatchAuditApplication } from '../../utils/batchAudit';
-import { useMerchantPreCheckStore, nowPreCheckTime, type MerchantPreCheckRecord } from '../../utils/merchantPreCheck';
+import { appendChannelSwitchPreCheck } from '../../utils/merchantPreCheckStorage';
 import { usePermission } from '../../hooks/usePermission';
 import { useClearRecordsStore } from '../../utils/clearRecords';
 import { appendStatusUpdateRecord, applyMerchantOverrides, saveMerchantOverride, formatNow, readStatusUpdateRecords, hasPendingChange, hasPendingSettlementApplication, CHANNEL_SWITCH_CHANGED_EVENT } from '../../utils/merchantStorage';
@@ -246,22 +246,6 @@ export interface Merchant {
   owner?: string;
 }
 
-/** 商户端确认完成 → 生成一条商户预检记录（预检状态初始为「待预检」） */
-export const buildPreCheckRecord = (m: Merchant): MerchantPreCheckRecord => ({
-  id: m.id,
-  merchantName: m.merchantName,
-  contactPerson: m.contactPerson,
-  contactPhone: m.contactPhone,
-  submitTime: nowPreCheckTime(),
-  deviceType: m.deviceTypes?.length ? m.deviceTypes.join('、') : (m.deviceInfo || '—'),
-  thirdPartyMerchantId: m.thirdPartyMerchantId || '—',
-  signupActivity: m.signupActivity || '无',
-  merchantStatus: m.merchantStatus,
-  preCheckStatus: '待预检',
-  channel: m.channel,
-  preCheckType: '通道变更',
-});
-
 export const MOCK_MERCHANTS: Merchant[] = [
   // 易生 — 不需要开卡（结算信息只显示一行）
   { id: '1', createTime: '2026-05-27 10:00:00', merchantName: '北京恒通商贸有限公司', merchantAbbr: 'S1', merchantType: '企业', operatingName: '经营1', contactPerson: '人1', contactPhone: '13900000001', aggregatedMerchantId: '8392017564839201', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13900000001', channel: '易生', auditStatus: '未提交', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人1' },
@@ -439,12 +423,12 @@ export const MOCK_MERCHANTS: Merchant[] = [
   { id: '907', createTime: '2026-10-23 10:00:00', merchantName: '18费率通道小微商户', merchantAbbr: 'S907', merchantType: '个人', operatingName: '18费率通道小微经营部', contactPerson: '张十八', contactPhone: '13700000907', aggregatedMerchantId: '9182736451918907', merchantNature: '个人', accountType: '对私法人', duoxinbaoAccount: '13700000907', salesPersonPhone: '13700000907', channel: '18费率通道', auditStatus: '审核通过', thirdPartyMerchantId: '800000907', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-04 10:30:00', wechatPush: '绑定', legalPerson: '张十八', settlementType: 'T1' },
   { id: '908', createTime: '2026-10-23 10:01:00', merchantName: '18费率通道普通商户', merchantAbbr: 'S908', merchantType: '企业', operatingName: '18费率通道普通经营部', contactPerson: '李十八', contactPhone: '13700000908', aggregatedMerchantId: '9182736451918908', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13700000908', salesPersonPhone: '13700000908', channel: '18费率通道', auditStatus: '审核通过', thirdPartyMerchantId: '800000908', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-04 10:35:00', wechatPush: '绑定', legalPerson: '李十八', settlementType: 'T1' },
   // ===== [TEST-DATA] 通道切换演示商户：审核通过 + 正常 + 交易开启；仅出现在主列表，需手工提交切换后才进入「切换通道商户」页（channelSwitchDemo 标记，提交前不自动展示）=====
-  { id: '8001', createTime: '2026-06-10 10:00:00', merchantName: '通道切换-易生测试商户A', merchantAbbr: 'SCS01', merchantType: '企业', operatingName: '通道切换易生A', contactPerson: '人8001', contactPhone: '13900008001', aggregatedMerchantId: '8392017564838001', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13900008001', channel: '易生', auditStatus: '审核通过', thirdPartyMerchantId: '800008001', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:30:00', wechatPush: '绑定', legalPerson: '人8001', channelSwitchDemo: true },
-  { id: '8002', createTime: '2026-06-10 10:01:00', merchantName: '通道切换-乐刷测试商户B', merchantAbbr: 'SCS02', merchantType: '企业', operatingName: '通道切换乐刷B', contactPerson: '人8002', contactPhone: '13800008002', aggregatedMerchantId: '5728491036288002', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13800008002', channel: '乐刷', auditStatus: '审核通过', thirdPartyMerchantId: '800008002', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:31:00', wechatPush: '绑定', legalPerson: '人8002', channelSwitchDemo: true },
-  { id: '8003', createTime: '2026-06-10 10:02:00', merchantName: '通道切换-国通测试商户C', merchantAbbr: 'SCS03', merchantType: '企业', operatingName: '通道切换国通C', contactPerson: '人8003', contactPhone: '13500008003', aggregatedMerchantId: '9182736453918003', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500008003', channel: '国通', auditStatus: '审核通过', thirdPartyMerchantId: '800008003', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:32:00', wechatPush: '绑定', legalPerson: '人8003', channelSwitchDemo: true },
-  { id: '8004', createTime: '2026-06-10 10:03:00', merchantName: '通道切换-银盛测试商户D', merchantAbbr: 'SCS04', merchantType: '企业', operatingName: '通道切换银盛D', contactPerson: '人8004', contactPhone: '13600008004', aggregatedMerchantId: '9182736452918004', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13600008004', channel: '银盛', auditStatus: '审核通过', thirdPartyMerchantId: '800008004', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:33:00', wechatPush: '绑定', legalPerson: '人8004', channelSwitchDemo: true },
-  { id: '8005', createTime: '2026-06-10 10:04:00', merchantName: '通道切换-拉卡拉测试商户E', merchantAbbr: 'SCS05', merchantType: '企业', operatingName: '通道切换拉卡拉E', contactPerson: '人8005', contactPhone: '13200008005', aggregatedMerchantId: '8374609756918005', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13200008005', channel: '拉卡拉', auditStatus: '审核通过', thirdPartyMerchantId: '800008005', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:34:00', wechatPush: '绑定', legalPerson: '人8005', channelSwitchDemo: true },
-  { id: '8006', createTime: '2026-06-10 10:05:00', merchantName: '通道切换-中投测试商户F', merchantAbbr: 'SCS06', merchantType: '企业', operatingName: '通道切换中投F', contactPerson: '人8006', contactPhone: '13300008006', aggregatedMerchantId: '1928374655198006', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13300008006', channel: '中投', auditStatus: '审核通过', thirdPartyMerchantId: '800008006', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:35:00', wechatPush: '绑定', legalPerson: '人8006', channelSwitchDemo: true },
+  { id: '8001', createTime: '2026-06-10 10:00:00', merchantName: '通道切换-易生测试商户A', merchantAbbr: 'SCS01', merchantType: '企业', operatingName: '通道切换易生A', contactPerson: '人8001', contactPhone: '13900008001', aggregatedMerchantId: '8392017564838001', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13900008001', channel: '易生', auditStatus: '未提交', thirdPartyMerchantId: '800008001', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:30:00', wechatPush: '绑定', legalPerson: '人8001', channelSwitchDemo: true },
+  { id: '8002', createTime: '2026-06-10 10:01:00', merchantName: '通道切换-乐刷测试商户B', merchantAbbr: 'SCS02', merchantType: '企业', operatingName: '通道切换乐刷B', contactPerson: '人8002', contactPhone: '13800008002', aggregatedMerchantId: '5728491036288002', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13800008002', channel: '乐刷', auditStatus: '未提交', thirdPartyMerchantId: '800008002', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:31:00', wechatPush: '绑定', legalPerson: '人8002', channelSwitchDemo: true },
+  { id: '8003', createTime: '2026-06-10 10:02:00', merchantName: '通道切换-国通测试商户C', merchantAbbr: 'SCS03', merchantType: '企业', operatingName: '通道切换国通C', contactPerson: '人8003', contactPhone: '13500008003', aggregatedMerchantId: '9182736453918003', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500008003', channel: '国通', auditStatus: '未提交', thirdPartyMerchantId: '800008003', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:32:00', wechatPush: '绑定', legalPerson: '人8003', channelSwitchDemo: true },
+  { id: '8004', createTime: '2026-06-10 10:03:00', merchantName: '通道切换-银盛测试商户D', merchantAbbr: 'SCS04', merchantType: '企业', operatingName: '通道切换银盛D', contactPerson: '人8004', contactPhone: '13600008004', aggregatedMerchantId: '9182736452918004', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13600008004', channel: '银盛', auditStatus: '未提交', thirdPartyMerchantId: '800008004', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:33:00', wechatPush: '绑定', legalPerson: '人8004', channelSwitchDemo: true },
+  { id: '8005', createTime: '2026-06-10 10:04:00', merchantName: '通道切换-拉卡拉测试商户E', merchantAbbr: 'SCS05', merchantType: '企业', operatingName: '通道切换拉卡拉E', contactPerson: '人8005', contactPhone: '13200008005', aggregatedMerchantId: '8374609756918005', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13200008005', channel: '拉卡拉', auditStatus: '未提交', thirdPartyMerchantId: '800008005', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:34:00', wechatPush: '绑定', legalPerson: '人8005', channelSwitchDemo: true },
+  { id: '8006', createTime: '2026-06-10 10:05:00', merchantName: '通道切换-中投测试商户F', merchantAbbr: 'SCS06', merchantType: '企业', operatingName: '通道切换中投F', contactPerson: '人8006', contactPhone: '13300008006', aggregatedMerchantId: '1928374655198006', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13300008006', channel: '中投', auditStatus: '未提交', thirdPartyMerchantId: '800008006', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:35:00', wechatPush: '绑定', legalPerson: '人8006', channelSwitchDemo: true },
 ];
 
 /** 城市 -> 省份/区域 映射（用于商户基本信息变更弹窗的地址类字段填充） */
@@ -901,9 +885,9 @@ export default function MerchantList() {
     window.dispatchEvent(new CustomEvent(CHANNEL_SWITCH_CHANGED_EVENT));
     setRecentSwitchIds((prev) => new Set(prev).add(id));
     showToast(`已发起「${target}」通道切换（演示）`, 'success');
-    // 商户端确认完成后生成预检数据（演示：发起切换即视为商户端确认完成）
+    // 商户端确认完成后生成预检数据（演示：发起切换即视为商户端确认完成）→ 进入审核管理—商户预检
     const switchedMerchant = merchants.find((m) => m.id === id);
-    if (switchedMerchant) useMerchantPreCheckStore.getState().appendRecords([buildPreCheckRecord(switchedMerchant)]);
+    if (switchedMerchant) appendChannelSwitchPreCheck(switchedMerchant, target);
   };
   const handleConfirmBatch = (ids: string[], target: string, activity?: string) => {
     const submitTime = formatNow();
@@ -927,6 +911,8 @@ export default function MerchantList() {
 
     // 提交成功后，在「审核管理-批量审核表」追加一条批量切换通道申请记录
     const switched = merchants.filter((m) => ids.includes(m.id));
+    // 同时生成「审核管理—商户预检」记录（切换通道类型，待预检）
+    switched.forEach((m) => appendChannelSwitchPreCheck(m, target));
     const d = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
     const applyTime = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
@@ -948,8 +934,6 @@ export default function MerchantList() {
       })),
     };
     useBatchAuditStore.getState().appendApplication(app);
-    // 商户端确认完成后生成预检数据（演示：批量发起即视为商户端确认完成）
-    useMerchantPreCheckStore.getState().appendRecords(switched.map(buildPreCheckRecord));
   };
   const handleCsvApply = (ids: string[]) => {
     setSelectedIds((prev) => { const n = new Set(prev); ids.forEach((i) => n.add(i)); return n; });

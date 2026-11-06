@@ -8,14 +8,15 @@ import {
   ChannelSwitchModal,
   BatchChannelSwitchModal,
   checkTargetChannelSupport,
+  SWITCH_ALLOWED_AUDIT,
   type SwitchEligibilityCtx,
 } from '../../components/merchant/ChannelSwitchModal';
 import ChannelSwitchDetailModal from '../../components/merchant/ChannelSwitchDetailModal';
-import { buildAllMerchants, buildPreCheckRecord, ModifyPhoneModal, type Merchant } from './MerchantList';
-import { useMerchantPreCheckStore } from '../../utils/merchantPreCheck';
+import { buildAllMerchants, ModifyPhoneModal, type Merchant } from './MerchantList';
 import { useBatchAuditStore, nextBatchAuditId, type BatchAuditApplication } from '../../utils/batchAudit';
 import { useAuthStore } from '../../store/useAuthStore';
 import { saveMerchantOverride, CHANNEL_SWITCH_CHANGED_EVENT } from '../../utils/merchantStorage';
+import { appendChannelSwitchPreCheck } from '../../utils/merchantPreCheckStorage';
 
 const inputCls =
   'w-full min-w-0 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all font-medium placeholder:text-slate-400 placeholder:font-normal';
@@ -67,12 +68,11 @@ const bySubmitTimeDesc = (a: Merchant, b: Merchant): number => {
   return tb.localeCompare(ta);
 };
 /** 本页不展示、仅保留在商户列表的审核阶段（这些阶段不可发起切换） */
-const EXCLUDED_AUDIT_STATUSES = ['未提交', '待预检', '预检中', '预检驳回'];
-/** 切换通道商户页数据源：复用 buildAllMerchants + 本页过滤（剔除不可切换阶段 & 未提交的演示商户） */
+/** 切换通道商户页数据源：复用 buildAllMerchants + 本页过滤（仅展示可发起切换的商户 & 未提交的演示商户） */
 const buildChannelSwitchMerchants = () =>
   buildAllMerchants().filter(
     (m) =>
-      !EXCLUDED_AUDIT_STATUSES.includes(m.auditStatus.trim()) &&
+      SWITCH_ALLOWED_AUDIT.includes(m.auditStatus.trim()) &&
       // 「需手工提交」的通道切换演示商户：提交前（尚无通道变更状态）不在本页展示，提交后随 override 出现
       !(m.channelSwitchDemo && (!m.channelChangeStatus || m.channelChangeStatus === '无')),
   );
@@ -275,9 +275,9 @@ export default function ChannelSwitchMerchants() {
     saveMerchantOverride({ id, channelChangeStatus: '待审核', targetChannel: target, channelChangeStep: `切换中·${target}`, channelChangeSubmitter: operator, channelChangeSubmitterRole: 'sales', channelChangeSubmitTime: submitTime, auditStatus: switchStartAudit(target), channelSwitchResubmitted: false });
     setRecentSwitchIds((prev) => new Set(prev).add(id));
     showToast(`已发起「${target}」通道切换（演示）`);
-    // 商户端确认完成后生成预检数据（演示：发起切换即视为商户端确认完成）
+    // 商户端确认完成后生成预检数据（演示：发起切换即视为商户端确认完成）→ 进入审核管理—商户预检
     const switchedMerchant = merchants.find((m) => m.id === id);
-    if (switchedMerchant) useMerchantPreCheckStore.getState().appendRecords([buildPreCheckRecord(switchedMerchant)]);
+    if (switchedMerchant) appendChannelSwitchPreCheck(switchedMerchant, target);
   };
 
   // —— 发起切换（批量）——
@@ -308,6 +308,8 @@ export default function ChannelSwitchMerchants() {
 
     // 提交成功后，在「审核管理-批量审核表」追加一条批量切换通道申请记录
     const switched = merchants.filter((m) => ids.includes(m.id));
+    // 同时生成「审核管理—商户预检」记录（切换通道类型，待预检）
+    switched.forEach((m) => appendChannelSwitchPreCheck(m, target));
     const d = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
     const app: BatchAuditApplication = {
@@ -328,8 +330,8 @@ export default function ChannelSwitchMerchants() {
       })),
     };
     useBatchAuditStore.getState().appendApplication(app);
-    // 商户端确认完成后生成预检数据（演示：批量发起即视为商户端确认完成）
-    useMerchantPreCheckStore.getState().appendRecords(switched.map(buildPreCheckRecord));
+    // 商户端确认完成后生成预检数据（演示：批量发起即视为商户端确认完成）→ 进入审核管理—商户预检
+    switched.forEach((m) => appendChannelSwitchPreCheck(m, target));
   };
 
   // —— 导出当前筛选结果 ——

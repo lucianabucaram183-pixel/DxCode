@@ -541,6 +541,33 @@ export const savePreCheckRecords = (records: MerchantPreCheckItem[]): void => {
   }
 };
 
+/**
+ * 通道切换提交后，生成一条「切换通道」类型的商户预检记录，进入审核管理—商户预检。
+ * 演示环境：发起通道切换即视为商户端确认完成，预检状态置为「待预检」。
+ */
+export const appendChannelSwitchPreCheck = (
+  m: { id: string; aggregatedMerchantId?: string; merchantName: string; contactPerson?: string; contactPhone?: string; signupActivity?: string },
+  target: string,
+): void => {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  const submitTime = `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  const item = createPreCheckItem({
+    id: `MPC-${m.id}`,
+    merchantId: m.aggregatedMerchantId || m.id,
+    merchantName: m.merchantName,
+    contactPerson: m.contactPerson || '—',
+    contactPhone: m.contactPhone || '—',
+    submitTime,
+    entryType: '切换通道',
+    deviceType: '扫码盒子',
+    channel: target,
+    preCheckStatus: '待预检',
+    bankActivity: m.signupActivity || '—',
+  });
+  savePreCheckRecords([item, ...getPreCheckRecords()]);
+};
+
 export const resetPreCheckRecords = (): MerchantPreCheckItem[] => {
   savePreCheckRecords(INITIAL_PRECHECK_RECORDS);
   return INITIAL_PRECHECK_RECORDS;
