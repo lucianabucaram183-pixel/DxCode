@@ -39,8 +39,13 @@ import LockedCustomerStatistics from './pages/DataAnalysis/LockedCustomerStatist
 import DeviceActivationData from './pages/DataAnalysis/DeviceActivationData';
 import DeviceAchievementData from './pages/DataAnalysis/DeviceAchievementData';
 import DepositCashbackRecord from './pages/DataAnalysis/DepositCashbackRecord';
+import MonthlyActivationTarget from './pages/DataAnalysis/MonthlyActivationTarget';
+import MerchantTransactionStats from './pages/DataAnalysis/MerchantTransactionStats';
+import AggregateSalesmanReward from './pages/DataAnalysis/AggregateSalesmanReward';
+import MerchantCashbackStats from './pages/DataAnalysis/MerchantCashbackStats';
 import AggregateRewardPage from './pages/Finance/AggregateRewardPage';
 import AggregateWithdrawAudit from './pages/Finance/AggregateWithdrawAudit';
+import TeamAdvance from './pages/Finance/TeamAdvance';
 import ServiceRefundAudit from './pages/Finance/ServiceRefundAudit';
 import AppRefundAudit from './pages/Finance/AppRefundAudit';
 import ProductInvoiceManagement from './pages/Finance/ProductInvoiceManagement';
@@ -58,6 +63,7 @@ import DeviceDepositRecordsPage from './pages/Inventory/DeviceDepositRecordsPage
 import { useAuthStore } from './store/useAuthStore';
 import TeamManagement from './pages/TeamManagement/TeamManagement';
 import MemberOperationLog from './pages/MemberOperationLog';
+import TransferAudit from './pages/TeamManagement/TransferAudit';
 import ActivityMerchantsPage from './pages/BankActivity/ActivityMerchantsPage';
 import BankPoliciesPage from './pages/BankActivity/BankPoliciesPage';
 import BankPolicyDetailPage from './pages/BankActivity/BankPolicyDetailPage';
@@ -163,6 +169,7 @@ export default function App() {
           <Route path="team">
             <Route index element={<TeamManagement />} />
             <Route path="member-log" element={<MemberOperationLog />} />
+            <Route path="transfer-audit" element={<TransferAudit />} />
           </Route>
           <Route path="finance" element={<Navigate to="refund-service" replace />} />
           <Route path="finance/refund-service" element={<ServiceRefundAudit />} />
@@ -170,6 +177,7 @@ export default function App() {
           <Route path="finance/product-invoice" element={<ProductInvoiceManagement />} />
           <Route path="finance/aggregate-reward" element={<AggregateRewardPage />} />
           <Route path="finance/aggregate-withdraw-audit" element={<AggregateWithdrawAudit />} />
+          <Route path="finance/team-advance" element={<TeamAdvance />} />
 
           <Route path="inventory">
             <Route index element={<Navigate to="devices" replace />} />
@@ -222,6 +230,10 @@ export default function App() {
             <Route path="device-activation" element={<DeviceActivationData />} />
             <Route path="device-achievement" element={<DeviceAchievementData />} />
             <Route path="deposit-cashback" element={<DepositCashbackRecord />} />
+            <Route path="monthly-activation" element={<MonthlyActivationTarget />} />
+            <Route path="merchant-transaction-stats" element={<MerchantTransactionStats />} />
+            <Route path="aggregate-salesman-reward" element={<AggregateSalesmanReward />} />
+            <Route path="cashback-stats" element={<MerchantCashbackStats />} />
           </Route>
           
           <Route path="app-manage">

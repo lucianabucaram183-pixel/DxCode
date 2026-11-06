@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import { buildDemoTransferAuditRecords } from '../utils/transferAuditDemo';
 
 export interface Organization {
   id: string;
@@ -92,6 +94,14 @@ interface OrgState {
   addOperationLogs: (logs: Omit<OperationLogEntry, 'id' | 'time' | 'operator'>[]) => void;
   /** 批量转移成员：单次 setState 内完成成员/商户/组织统计更新 */
   batchTransferMembers: (params: BatchTransferParams) => void;
+  /** 转移审核记录列表 */
+  transferAudits: TransferAuditRecord[];
+  /** 批量新增转移审核记录（申请提交时调用） */
+  addTransferAudits: (records: TransferAuditRecord[]) => void;
+  /** 审核通过：记录状态并执行转移落库（成员/商户/统计/日志） */
+  approveTransferAudit: (id: string, auditor: string) => void;
+  /** 审核驳回：仅记录状态与原因，成员留在原机构 */
+  rejectTransferAudit: (id: string, auditor: string, remark: string) => void;
 }
 
 /** 批量转移参数（字段口径与单人 handleTransferSuccess 保持一致） */
@@ -116,6 +126,48 @@ export interface BatchTransferLogItem {
   memberName: string;
   summary: string;
   detail: { label: string; value: string }[];
+}
+
+export type TransferAuditStatus = '待审核' | '审核通过' | '审核驳回';
+
+/** 批量转移审核记录（申请制：提交生成待审核，审核通过后转移才真正生效） */
+export interface TransferAuditRecord {
+  id: string;
+  /** 被转移成员账号 */
+  account: string;
+  memberName: string;
+  /** 联系人（电话） */
+  phone: string;
+  sourceOrgId: string;
+  /** 机构名称（转移前所属机构） */
+  sourceOrgName: string;
+  sourceOrgLevel: string;
+  /** 推荐方名称 */
+  recommender: string;
+  branchOffice: string;
+  opsCenter: string;
+  parentGroup: string;
+  /** 总入网数 */
+  merchantCount: number;
+  /** 总销客数 */
+  lockCount: number;
+  /** 录入源 */
+  entrySource: string;
+  /** 申请人（提交操作人） */
+  applicant: string;
+  submitTime: string;
+  status: TransferAuditStatus;
+  auditor: string;
+  /** 审核时间（待审核时为 '—'） */
+  auditTime: string;
+  /** 备注（驳回原因等） */
+  remark: string;
+  /** 审核人所属机构 id（用于审核页面按账号过滤） */
+  approverOrgId: string;
+  /** 目标机构名称（详情展示） */
+  targetOrgName: string;
+  /** 审核通过后落库使用的转移参数（含单成员 id 与其名下商户） */
+  applyParams: BatchTransferParams;
 }
 
 const initialOrganizations: Organization[] = [
@@ -536,7 +588,9 @@ const initialOperationLogs: OperationLogEntry[] = [
   },
 ];
 
-export const useOrgStore = create<OrgState>((set, get) => ({
+export const useOrgStore = create<OrgState>()(
+  persist(
+    (set, get) => ({
   organizations: initialOrganizations,
   teamMembers: decoratedTeamMembers,
   merchants: initialMerchants,
@@ -684,4 +738,109 @@ export const useOrgStore = create<OrgState>((set, get) => ({
       };
     });
   },
-}));
+
+  transferAudits: buildDemoTransferAuditRecords(),
+
+  addTransferAudits: (records) => {
+    if (records.length === 0) return;
+    set((state) => ({ transferAudits: [...records, ...state.transferAudits] }));
+  },
+
+  approveTransferAudit: (id, auditor) => {
+    const record = get().transferAudits.find((r) => r.id === id);
+    if (!record || record.status !== '待审核') return;
+
+    // 先基于转移前状态组装操作日志（原属团队信息需在落库前快照）
+    const memberMap = new Map<string, TeamMember>(
+      get().teamMembers.map((m) => [m.id, m] as [string, TeamMember])
+    );
+    const memberId = record.applyParams.memberIds[0];
+    const member = memberMap.get(memberId);
+    const logs: Omit<OperationLogEntry, 'id' | 'time' | 'operator'>[] = [];
+    if (member) {
+      logs.push({
+        type: 'transfer',
+        summary: `批量转移（审核通过）：从${member.orgName} 至 ${record.targetOrgName}`,
+        scene: 'member',
+        memberId: member.id,
+        detail: [
+          { label: '原属团队', value: member.orgName },
+          { label: '目标团队', value: record.targetOrgName },
+          { label: '批量转移方式', value: '表格导入批量转移（上级审核通过）' },
+          { label: '生效日期', value: record.applyParams.effectiveDate },
+          { label: '审核人', value: auditor },
+        ],
+      });
+    }
+
+    // 执行转移落库（成员归属 / 商户跟随 / 组织统计），再写日志与审核状态
+    get().batchTransferMembers(record.applyParams);
+    if (logs.length > 0) get().addOperationLogs(logs);
+
+    set((state) => ({
+      transferAudits: state.transferAudits.map((r) =>
+        r.id === id
+          ? {
+              ...r,
+              status: '审核通过' as TransferAuditStatus,
+              auditor,
+              auditTime: new Date().toISOString().replace('T', ' ').slice(0, 19),
+              remark: r.remark || '审核通过，转移已生效',
+            }
+          : r
+      ),
+    }));
+  },
+
+  rejectTransferAudit: (id, auditor, remark) => {
+    set((state) => ({
+      transferAudits: state.transferAudits.map((r) =>
+        r.id === id && r.status === '待审核'
+          ? {
+              ...r,
+              status: '审核驳回' as TransferAuditStatus,
+              auditor,
+              auditTime: new Date().toISOString().replace('T', ' ').slice(0, 19),
+              remark: remark || '审核驳回，成员留在原机构',
+            }
+          : r
+      ),
+    }));
+  },
+    }),
+    {
+      // v2：清理旧版演示/残留数据（含历史提交的待审核申请），审核页初始仅保留已办结记录
+      name: 'dxcl_org_storage_v2',
+      // 仅持久化业务数据（动作函数不入库）
+      partialize: (state) => ({
+        organizations: state.organizations,
+        teamMembers: state.teamMembers,
+        merchants: state.merchants,
+        operationLogs: state.operationLogs,
+        transferAudits: state.transferAudits,
+      }),
+      /**
+       * 合并策略：存量数据优先（保留用户提交申请、审核落库后的结果），
+       * 初始种子数据仅用于补齐存量中缺失的项，避免重复。
+       */
+      merge: (persistedState: any, currentState: any) => {
+        const saved = persistedState || {};
+        const mergeById = <T extends { id: string }>(seed: T[], savedList: T[] | undefined): T[] => {
+          if (!savedList || savedList.length === 0) return seed;
+          const savedIds = new Set(savedList.map((x) => x.id));
+          const missingSeed = seed.filter((x) => !savedIds.has(x.id));
+          return [...savedList, ...missingSeed];
+        };
+        return {
+          ...currentState,
+          ...saved,
+          organizations: mergeById(currentState.organizations, saved.organizations),
+          teamMembers: mergeById(currentState.teamMembers, saved.teamMembers),
+          merchants: mergeById(currentState.merchants, saved.merchants),
+          operationLogs: mergeById(currentState.operationLogs, saved.operationLogs),
+          transferAudits: mergeById(currentState.transferAudits, saved.transferAudits),
+        };
+      },
+    }
+  )
+);

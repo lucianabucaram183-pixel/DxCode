@@ -4,8 +4,35 @@ export type PayMethodOption = '微信' | '支付宝' | '云闪付';
 export type PayStatusOption = '待支付' | '支付成功' | '取消支付' | '已退款';
 export type AuditStatusOption = '待审核' | '审核通过' | '审核驳回';
 export type RefundStatusOption = '未退款' | '退款失败' | '已退款';
-export type RefundMethodOption = '线上原路退款' | '线下对私转账' | '线上退款' | '线下退款';
-export type RefundTypeOption = '平台退款' | '团队垫付' | '常规退款';
+export type RefundMethodOption = '线上原路退回' | '线下多鑫转账' | '线下团队转账' | '个人已垫付';
+export type RefundTypeOption = '多鑫退款' | '团队退款' | '常规退款';
+/** 提交主体：本次退款由谁发起（枚举值：展业人员 / 团队客服 / 多鑫客服） */
+export type RefundSourceOption = '展业人员' | '团队客服' | '多鑫客服';
+/** 审核客服：处理本次退款审核的客服归属（团队客服 / 多鑫客服） */
+export type AuditAgentOption = '团队客服' | '多鑫客服';
+/** 商户审核状态（入网审核流程） */
+export type MerchantAuditStatusOption = '待预检' | '预检中' | '预检驳回' | '待签约' | '终审中' | '终审驳回' | '审核通过' | '未提交';
+
+/** 审批节点状态 */
+export type RefundApprovalStatus = '已提交' | '已通过' | '已驳回' | '待审核' | '进行中';
+
+/** 单条审批节点（用于多级审批时间轴） */
+export interface RefundApprovalNode {
+  /** 节点名称：申请提交 / 团队负责人初审 / 财务复核 / 财务终审 … */
+  title: string;
+  /** 操作人 */
+  operator: string;
+  /** 操作时间（空串表示尚未发生 / 待处理） */
+  time: string;
+  /** 节点状态 */
+  status: RefundApprovalStatus;
+  /** 审批意见（可选） */
+  opinion?: string;
+  /** 上传的附件 / 支付回单名称（如团队客服审核需上传支付回单） */
+  attachmentName?: string;
+  /** 附件 / 支付回单预览地址 */
+  attachmentUrl?: string;
+}
 
 export interface DeviceDepositRecordItem {
   id: string; // 内部唯一标识 (如: DDR-20260801-001)
@@ -51,11 +78,27 @@ export interface DeviceDepositRecordItem {
   contactPhone?: string; // 联系电话
 
   // ─── 新增：团队垫付与退款类型 ───
-  refundType?: RefundTypeOption; // 退款类型 ('常规退款' | '团队垫付')
+  refundType?: RefundTypeOption; // 退款类型 ('常规退款' | '团队退款')
   advanceTeamName?: string; // 垫付团队名称
   advanceAmount?: number; // 垫付金额
   advanceVoucher?: string; // 垫付凭证图片URL/名称
   advanceReason?: string; // 垫付原因
+  advancePayeeName?: string; // 团队垫付收款户名
+  advanceBankCard?: string; // 团队垫付银行卡号
+  advanceBankName?: string; // 团队垫付开户行
+
+  // ─── 多级审批链路（时间轴展示）───
+  approvalChain?: RefundApprovalNode[]; // 审批节点：申请提交 → 团队初审 → 财务复核 → 财务终审 ……
+
+  // ─── 新增：退款订单号 / 提交主体 / 更新时间 / 入网信息 ───
+  refundOrderNo?: string; // 退款订单号
+  refundSource?: RefundSourceOption; // 提交主体（退款）：展业人员 / 团队客服 / 多鑫客服
+  auditAgent?: AuditAgentOption; // 审核客服：团队客服 / 多鑫客服
+  /** 更新时间：首次申请时=申请时间；审核驳回后再次提交时=最新提交时间 */
+  refundUpdateTime?: string;
+  submitSubject?: RefundSourceOption; // 提交主体（设备押金记录）：展业人员 / 团队客服 / 多鑫客服
+  entryTime?: string; // 入网时间 (YYYY-MM-DD HH:mm:ss)
+  merchantAuditStatus?: MerchantAuditStatusOption; // 商户审核状态
 }
 
 export interface DepositStatisticsGroup {

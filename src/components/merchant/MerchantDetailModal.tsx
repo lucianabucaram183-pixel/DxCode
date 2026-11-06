@@ -85,7 +85,8 @@ const WatermarkedImage: React.FC<WatermarkedImageProps> = ({ src, name, onPrevie
 export default function MerchantDetailModal({ merchant, onClose }: { merchant: Merchant, onClose: () => void }) {
   const [activeTab, setActiveTab] = useState('subject');
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
-  const isGuotong = merchant.channel === '国通';
+  // 「18费率通道」详情页展示与国通保持一致
+  const isGuotong = merchant.channel === '国通' || merchant.channel === '18费率通道';
   const isYisheng = merchant.channel === '易生' || merchant.channel === '易生特殊费率';
   const isHuaxiaGT = merchant.channel === '华夏自收单-GT';
   const isPingAn = merchant.channel === '平安自收单';

@@ -7,10 +7,12 @@ interface BatchTransferUploadStepProps {
   onDownloadTemplate: () => void;
   /** 载入演示数据（仅供原型演示） */
   onLoadDemo: () => void;
+  /** 是否显示演示按钮（仅演示账号可见） */
+  showDemo?: boolean;
 }
 
 /** 步骤 1：下载模板 + 上传 Excel（MD3 风格） */
-const BatchTransferUploadStep: React.FC<BatchTransferUploadStepProps> = ({ fileName, onFile, onDownloadTemplate, onLoadDemo }) => {
+const BatchTransferUploadStep: React.FC<BatchTransferUploadStepProps> = ({ fileName, onFile, onDownloadTemplate, onLoadDemo, showDemo }) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = React.useState(false);
 
@@ -40,7 +42,7 @@ const BatchTransferUploadStep: React.FC<BatchTransferUploadStepProps> = ({ fileN
           <FileSpreadsheet size={16} className="text-primary-600 dark:text-primary-400 mt-0.5 shrink-0" />
           <div className="space-y-1 text-[11px] leading-relaxed text-primary-900/80 dark:text-primary-200/80">
             <p className="font-bold text-[12px] text-primary-800 dark:text-primary-200">导入前请务必阅读</p>
-            <p>1. 表格需填写「姓名」「账号」「现所属机构」三列，姓名与账号缺失任意一列该行将无法匹配成员。</p>
+            <p>1. 表格需填写「姓名昵称」「账号」「现直属上级」三列，姓名与账号缺失任意一列该行将无法匹配成员。</p>
             <p>2. 仅业务员的直属上级（当前操作人）可转移其业务员，且只能转移给同一集团下的机构。</p>
             <p>3. 转移生效后名下全部资源（商户、库存、业绩等）同步转移；无需填写转移原因。</p>
           </div>
@@ -77,18 +79,20 @@ const BatchTransferUploadStep: React.FC<BatchTransferUploadStepProps> = ({ fileN
         </div>
         <p className="mt-3 text-sm font-bold text-slate-800 dark:text-zinc-100">点击上传 Excel，或将文件拖拽到此处</p>
         <p className="mt-1 text-[11px] text-slate-400 dark:text-zinc-500">支持 .xlsx / .xls 格式，单次不超过 200 行</p>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onLoadDemo();
-          }}
-          title="仅供演示：无需准备文件，直接载入一批示例数据体验校验与转移流程"
-          className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 text-xs font-bold shadow-xs hover:bg-amber-100 dark:hover:bg-amber-950/50 transition-colors cursor-pointer"
-        >
-          <Sparkles size={13} />
-          载入演示数据
-        </button>
+        {showDemo && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onLoadDemo();
+            }}
+            title="仅供演示：无需准备文件，直接载入一批示例数据体验校验与转移流程"
+            className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 text-xs font-bold shadow-xs hover:bg-amber-100 dark:hover:bg-amber-950/50 transition-colors cursor-pointer"
+          >
+            <Sparkles size={13} />
+            载入演示数据
+          </button>
+        )}
       </div>
 
       {fileName && (

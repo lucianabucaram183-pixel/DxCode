@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { HARDWARE_TYPE_CATALOG, BIND_CODE_HARDWARE_TYPES } from '../constants/hardwareTypes';
 
 export type DeviceType =
   | '碰一下云音箱'
@@ -71,7 +72,7 @@ export interface HardwareListItem {
   inboundDate: string; // 入库日期
   outboundDate: string; // 出库日期
   deviceSn: string; // 设备SN / 硬件SN
-  /** 硬件绑定码（6 位数字+小写字母混合，仅「哆鑫宝-大趋云打印机」有值） */
+  /** 硬件绑定码（6 位数字+小写字母混合，仅「云打印机」有值） */
   bindCode?: string;
   hardwareType: string; // 硬件类型 / 硬件名称
   operator: string; // 操作人
@@ -164,6 +165,8 @@ interface InventoryState {
   addBatchTransfer: (record: (Omit<TransferRecordItem, 'id' | 'transferTime'> & { id?: string; transferTime?: string }) | TransferRecordItem[]) => void;
   addSoftwareItems: (newItems: SoftwareListItem[]) => void;
   addHardwareItems: (newItems: HardwareListItem[]) => void;
+  /** 划拨生效：按设备 SN 批量更新归属团队与使用状态（下拨改归属、回拨回收至总库存） */
+  applyHardwareTransfer: (updates: { deviceSn: string; teamName: string; usageStatus: HardwareUsageStatus }[]) => void;
   addBindRecords: (items: Omit<BindRecordItem, 'id' | 'actionTime'>[]) => void;
 }
 
@@ -290,14 +293,7 @@ export function generateHardwareBindCode(seed: number): string {
 
 const generateMockHardwareItems = (): HardwareListItem[] => {
   const list: HardwareListItem[] = [];
-  const hardwareTypes = [
-    '无线热敏云打印机',
-    'AI 智能蓝牙枪型扫码器',
-    'AI 智能云开电子钱箱',
-    '商用双向高清客显副屏',
-    '全自动条码重力电子秤',
-    '哆鑫宝-大趋云打印机'
-  ];
+  const hardwareTypes = [...HARDWARE_TYPE_CATALOG];
 
   for (let i = 1; i <= 35; i++) {
     const pad = i.toString().padStart(4, '0');
@@ -310,7 +306,7 @@ const generateMockHardwareItems = (): HardwareListItem[] => {
       inboundDate: `2026-07-${((i % 28) + 1).toString().padStart(2, '0')}`,
       outboundDate: isBound ? `2026-07-${((i % 28) + 2).toString().padStart(2, '0')}` : '—',
       deviceSn: `SN-HW-${77000 + i}`,
-      bindCode: hwType === '哆鑫宝-大趋云打印机' ? generateHardwareBindCode(77000 + i) : undefined,
+      bindCode: BIND_CODE_HARDWARE_TYPES.includes(hwType) ? generateHardwareBindCode(77000 + i) : undefined,
       hardwareType: hwType,
       operator: i % 2 === 0 ? '张管理员' : '李管理员',
       teamName: teams[i % teams.length],
@@ -374,13 +370,7 @@ const generateMockTransferRecords = (): TransferRecordItem[] => {
     { name: '多鑫创联CRM私域领航版', code: 'SOFT-PROD-88509' },
     { name: '象过河仓储物流扫码系统', code: 'SOFT-PROD-88612' },
   ];
-  const hardwarePresets = [
-    '无线热敏云打印机',
-    'AI 智能蓝牙枪型扫码器',
-    'AI 智能云开电子钱箱',
-    '商用双向高清客显副屏',
-    '全自动条码重力电子秤'
-  ];
+  const hardwarePresets = [...HARDWARE_TYPE_CATALOG];
 
   for (let i = 1; i <= 35; i++) {
     const pad = i.toString().padStart(3, '0');
@@ -441,13 +431,7 @@ const generateMockTransferRecords = (): TransferRecordItem[] => {
 
 const generateMockBindRecords = (): BindRecordItem[] => {
   const list: BindRecordItem[] = [];
-  const bindHardwareTypes = [
-    '无线热敏云打印机',
-    'AI 智能蓝牙枪型扫码器',
-    'AI 智能云开电子钱箱',
-    '商用双向高清客显副屏',
-    '全自动条码重力电子秤'
-  ];
+  const bindHardwareTypes = [...HARDWARE_TYPE_CATALOG];
   const bindDeviceTypes: DeviceType[] = [
     '碰一下云音箱',
     '华智融云音响',
@@ -585,6 +569,17 @@ export const useInventoryStore = create<InventoryState>((set) => ({
   addHardwareItems: (newItems) => {
     set((state) => ({
       hardwareInventoryList: [...newItems, ...state.hardwareInventoryList],
+    }));
+  },
+
+  applyHardwareTransfer: (updates) => {
+    if (!updates.length) return;
+    const bySn = new Map(updates.map((u) => [u.deviceSn, u]));
+    set((state) => ({
+      hardwareInventoryList: state.hardwareInventoryList.map((h) => {
+        const u = bySn.get(h.deviceSn);
+        return u ? { ...h, teamName: u.teamName, usageStatus: u.usageStatus } : h;
+      }),
     }));
   },
 

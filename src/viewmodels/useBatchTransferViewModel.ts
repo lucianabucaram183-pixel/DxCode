@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import dayjs from 'dayjs';
-import type { Organization, TeamMember, Merchant } from '../store/useOrgStore';
+import type { Organization, TeamMember, Merchant, TransferAuditRecord } from '../store/useOrgStore';
 import {
   parseTransferWorkbook,
   validateTransferRows,
@@ -89,8 +89,8 @@ export interface UseBatchTransferViewModel {
   handleNext: () => void;
   /** 返回上一步 */
   handlePrev: () => void;
-  /** 提交（由页面注入落库动作） */
-  submit: (apply: (params: SubmitParams) => void) => void;
+  /** 提交（由页面注入落库动作；需上级审核时另注入审核记录提交动作） */
+  submit: (apply: (params: SubmitParams) => void, submitForAudit?: (records: TransferAuditRecord[]) => void) => void;
   /** 提交结果 */
   result: BatchTransferSubmitResult | null;
   /** 重置全部状态 */
@@ -210,6 +210,22 @@ export function useBatchTransferViewModel(
     return map[level] || '上级审核人';
   }, [needsApproval, operatorOrgFull, organizations]);
 
+  /** 审核人所属机构 id：取操作人机构的直属上级（团队→分公司、分公司→运营中心、运营中心→集团） */
+  const approverOrgId = useMemo(() => {
+    if (!needsApproval || !operatorOrgFull) return '';
+    const level = operatorOrgFull.orgLevel;
+    const parentName =
+      level === '团队'
+        ? operatorOrgFull.parentCompany
+        : level === '分公司'
+        ? operatorOrgFull.parentCenter
+        : level === '运营中心'
+        ? operatorOrgFull.parentGroup
+        : '';
+    if (!parentName || parentName === '—') return '';
+    return organizations.find((o) => o.orgName === parentName)?.id || '';
+  }, [needsApproval, operatorOrgFull, organizations]);
+
   /** 转移名单成员的商户合计（资源同步转移） */
   const totalMerchantCount = useMemo(
     () => transferable.reduce((sum, r) => sum + r.merchantCount, 0),
@@ -297,7 +313,7 @@ export function useBatchTransferViewModel(
   }, [step]);
 
   const submit = useCallback(
-    (apply: (params: SubmitParams) => void) => {
+    (apply: (params: SubmitParams) => void, submitForAudit?: (records: TransferAuditRecord[]) => void) => {
       if (!targetOrg || getFormBlockReason()) return;
 
       const transferringNames = new Set(transferable.map((r) => r.member.name));
@@ -318,7 +334,47 @@ export function useBatchTransferViewModel(
         operator: currentUserName,
       };
 
-      apply(params);
+      if (needsApproval && submitForAudit) {
+        // 申请制：逐成员生成待审核记录，审核通过后才由审核人执行转移落库
+        const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
+        const stamp = Date.now().toString().slice(-8);
+        const records: TransferAuditRecord[] = transferable.map((row, idx) => {
+          const member = row.member;
+          const memberMerchants = scopedMerchants.filter((mc) => mc.salesmanName === member.name);
+          return {
+            id: `TRF${stamp}${String(idx).padStart(2, '0')}`,
+            account: member.account || row.account,
+            memberName: member.name,
+            phone: member.phone || '—',
+            sourceOrgId: member.orgId,
+            sourceOrgName: member.orgName,
+            sourceOrgLevel: operatorOrgFull?.orgLevel || '',
+            recommender: '—',
+            branchOffice: member.parentCompany,
+            opsCenter: member.parentCenter,
+            parentGroup: member.parentGroup,
+            merchantCount: memberMerchants.length,
+            lockCount: member.lockCount || 0,
+            entrySource: '多鑫管理平台',
+            applicant: currentUserName,
+            submitTime: now,
+            status: '待审核',
+            auditor: '—',
+            auditTime: '—',
+            remark: '',
+            approverOrgId,
+            targetOrgName: targetOrg.orgName,
+            applyParams: {
+              ...params,
+              memberIds: [member.id],
+              followMerchantIds: memberMerchants.map((mc) => mc.id),
+            },
+          };
+        });
+        submitForAudit(records);
+      } else {
+        apply(params);
+      }
 
       setResult({
         successCount: transferable.length,
@@ -345,6 +401,8 @@ export function useBatchTransferViewModel(
       sourceOrgName,
       needsApproval,
       approvalText,
+      approverOrgId,
+      operatorOrgFull,
     ]
   );
 

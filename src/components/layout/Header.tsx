@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { useLayoutStore } from '../../store/useLayoutStore';
 import { useAuthStore } from '../../store/useAuthStore';
-import { Menu, Bell, LogOut, User, Megaphone, Sun, Moon, Palette, Check, ChevronRight } from 'lucide-react';
+import { Menu, Bell, LogOut, User, Megaphone, Sun, Moon, Palette, Check, ChevronRight, Users } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { menuItems, MenuItem } from '../../constants/menu';
+import { DEMO_ACCOUNTS } from '../../constants/demoAccounts';
 
 const COLOR_OPTIONS = [
   { id: 'blue', name: '经典蓝', bgClass: 'bg-blue-500' },
@@ -88,16 +89,31 @@ function getBreadcrumbPath(currentPath: string): { name: string; path?: string }
 export default function Header() {
   const toggleSidebar = useLayoutStore((state) => state.toggleSidebar);
   const { themeMode, toggleThemeMode, primaryColor, setPrimaryColor } = useLayoutStore();
-  const { user, logout } = useAuthStore();
+  const { user, logout, switchUser } = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();
   const [showColorPicker, setShowColorPicker] = useState(false);
+  const [showAccountSwitcher, setShowAccountSwitcher] = useState(false);
 
   const breadcrumbs = getBreadcrumbPath(location.pathname);
 
   const handleLogout = () => {
     logout();
     navigate('/login');
+  };
+
+  /**
+   * 切换账号（不刷新页面）：
+   * 仅替换登录身份，已提交/已审核的业务数据全部保留在内存与本地存储中，
+   * 可直接在同一页面继续查看与审核。
+   */
+  const handleSwitchAccount = (account: (typeof DEMO_ACCOUNTS)[number]) => {
+    switchUser({
+      username: account.account,
+      role: account.role,
+      ...(account.orgId ? { orgId: account.orgId, orgName: account.orgName, orgLevel: account.orgLevel } : {}),
+    });
+    setShowAccountSwitcher(false);
   };
 
   return (
@@ -222,6 +238,54 @@ export default function Header() {
           <span className="text-sm font-medium text-gray-700 dark:text-zinc-300 hidden sm:block">
             {user?.username || '管理员'}
           </span>
+
+          {/* ─── 切换账号（不刷新页面，保留已提交的数据）─── */}
+          <div className="relative">
+            <button
+              onClick={() => setShowAccountSwitcher(!showAccountSwitcher)}
+              className="flex items-center space-x-1 p-2 rounded-md text-gray-500 dark:text-zinc-400 hover:bg-primary-50 dark:hover:bg-primary-950/30 hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
+              title="切换账号（不刷新页面，已提交的数据保留）"
+            >
+              <Users size={16} />
+              <span className="text-xs font-medium hidden lg:block">切换账号</span>
+            </button>
+
+            {showAccountSwitcher && (
+              <>
+                <div className="fixed inset-0 z-40 bg-transparent" onClick={() => setShowAccountSwitcher(false)} />
+                <div className="absolute right-0 mt-3 w-72 bg-white dark:bg-zinc-900 border border-slate-100 dark:border-zinc-800 rounded-2xl shadow-xl p-2.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+                  <p className="text-[11px] font-bold text-gray-400 dark:text-zinc-500 px-2 py-1.5 uppercase tracking-wide">
+                    切换账号（无需刷新，数据保留）
+                  </p>
+                  <div className="space-y-0.5">
+                    {DEMO_ACCOUNTS.map((acc) => {
+                      const isCurrent = (user?.username || '').toLowerCase() === acc.account.toLowerCase();
+                      return (
+                        <button
+                          key={acc.account}
+                          onClick={() => handleSwitchAccount(acc)}
+                          className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl transition-colors text-left ${
+                            isCurrent
+                              ? 'bg-primary-50 dark:bg-primary-950/30'
+                              : 'hover:bg-gray-50 dark:hover:bg-zinc-800'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-gray-700 dark:text-zinc-200 truncate">
+                              {acc.account}
+                              <span className="ml-2 font-medium text-gray-400 dark:text-zinc-500">{acc.role}</span>
+                            </p>
+                            <p className="text-[11px] text-gray-400 dark:text-zinc-500 truncate mt-0.5">{acc.desc}</p>
+                          </div>
+                          {isCurrent && <Check size={13} className="text-primary-500 stroke-[3] shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
         </div>
 
         <button

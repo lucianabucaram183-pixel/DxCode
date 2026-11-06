@@ -2112,6 +2112,8 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
               <div><span className="text-slate-500">商户名称：</span>{rewardDetailModalItem.merchantName}</div>
               <div><span className="text-slate-500">经营名称：</span>{rewardDetailModalItem.merchantBizName || '—'}</div>
               <div><span className="text-slate-500">聚合商户号：</span>{rewardDetailModalItem.merchantNo || '—'}</div>
+              <div><span className="text-slate-500">商户区域：</span>{rewardDetailModalItem.merchantRegion || '—'}</div>
+              <div><span className="text-slate-500">商户联系方式：</span>{contactPhoneDisplay(rewardDetailModalItem.merchantContact)}</div>
               <div><span className="text-slate-500">业务员姓名：</span>{rewardDetailModalItem.salesmanName}</div>
               <div><span className="text-slate-500">业务员账号：</span>{rewardDetailModalItem.salesmanAccount || '—'}</div>
               <div><span className="text-slate-500">所属分公司：</span>{rewardDetailModalItem.branchName || '—'}</div>
@@ -2242,8 +2244,6 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
                     <div><span className="text-slate-400 dark:text-zinc-500">三方订单号：</span><span className="text-slate-700 dark:text-zinc-300">{activeDetailRecord.thirdPartyOrderNo || '—'}</span></div>
                     <div><span className="text-slate-400 dark:text-zinc-500">支付渠道：</span><span className="font-sans text-slate-700 dark:text-zinc-300">{activeDetailRecord.payChannel || '国通'}</span></div>
                     <div><span className="text-slate-400 dark:text-zinc-500">支付方式：</span><span className="font-sans text-slate-700 dark:text-zinc-300">{activeDetailRecord.payMethod || '微信'}</span></div>
-                    <div><span className="text-slate-400 dark:text-zinc-500">商户区域：</span><span className="font-sans text-slate-700 dark:text-zinc-300">{activeDetailRecord.merchantRegion || '—'}</span></div>
-                    <div><span className="text-slate-400 dark:text-zinc-500">商户联系方式：</span><span className="font-sans text-slate-700 dark:text-zinc-300">{contactPhoneDisplay(activeDetailRecord.merchantContact)}</span></div>
                     <div><span className="text-slate-400 dark:text-zinc-500">支付状态：</span><span className="font-sans text-emerald-600 dark:text-emerald-400 font-semibold">{activeDetailRecord.payStatus || '支付成功'}</span></div>
                     <div><span className="text-slate-400 dark:text-zinc-500">开票状态：</span><span className="font-sans text-slate-700 dark:text-zinc-300">{activeDetailRecord.invoiceStatus || '未开票'}</span></div>
                     <div><span className="text-slate-400 dark:text-zinc-500">支付时间：</span><span className="text-slate-700 dark:text-zinc-300">{activeDetailRecord.paymentTime || activeDetailRecord.activationTime}</span></div>

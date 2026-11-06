@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { message } from 'antd';
 import { X, Users, Check, Download } from 'lucide-react';
-import type { Organization, TeamMember, Merchant } from '../../../../store/useOrgStore';
+import type { Organization, TeamMember, Merchant, TransferAuditRecord } from '../../../../store/useOrgStore';
 import { useBatchTransferViewModel, type SubmitParams, type OperatorOrgInfo } from '../../../../viewmodels/useBatchTransferViewModel';
 import { downloadTransferTemplate } from '../../../../utils/teamTransferImport';
 import BatchTransferUploadStep from './batchTransfer/BatchTransferUploadStep';
@@ -21,8 +21,12 @@ export interface BatchTransferDialogProps {
   currentUserOrg: OperatorOrgInfo | null;
   /** 当前选中的组织名称（作为弹窗副标题） */
   currentOrgName?: string;
-  /** 落库动作：由页面注入（store.batchTransferMembers + addOperationLogs） */
+  /** 落库动作：由页面注入（store.batchTransferMembers + addOperationLogs）；集团角色操作免审时使用 */
   onApply: (params: SubmitParams) => void;
+  /** 提交审核动作：由页面注入（store.addTransferAudits）；需上级审核时使用 */
+  onSubmitAudit?: (records: TransferAuditRecord[]) => void;
+  /** 是否显示「载入演示数据」按钮（仅演示账号显示） */
+  showDemo?: boolean;
   /** 注入演示成员（仅演示用），返回注入后的成员列表 */
   ensureDemoMembers?: (members: TeamMember[], merchants: Merchant[]) => TeamMember[];
   onClose: () => void;
@@ -36,7 +40,20 @@ const STEPS: { key: 'upload' | 'verify' | 'confirm'; label: string }[] = [
 
 /** 批量转移弹窗（MD3）：上传 → 校验与设置 → 确认 → 结果 */
 const BatchTransferDialog: React.FC<BatchTransferDialogProps> = (props) => {
-  const { open, members, merchants, organizations, currentUserName, currentUserOrg, currentOrgName, onApply, ensureDemoMembers, onClose } = props;
+  const {
+    open,
+    members,
+    merchants,
+    organizations,
+    currentUserName,
+    currentUserOrg,
+    currentOrgName,
+    onApply,
+    onSubmitAudit,
+    showDemo,
+    ensureDemoMembers,
+    onClose,
+  } = props;
   const vm = useBatchTransferViewModel(members, merchants, organizations, currentUserName, currentUserOrg, ensureDemoMembers);
 
   useEffect(() => {
@@ -51,11 +68,15 @@ const BatchTransferDialog: React.FC<BatchTransferDialogProps> = (props) => {
   const nextKey = STEPS[Math.min(stepIndex + 1, STEPS.length - 1)].key;
   const blockReason = vm.getStepBlockReason(nextKey);
 
-  /** 确认提交：落库后收起弹窗并 toast 提示 */
+  /** 确认提交：免审直接落库 / 需审则生成待审核记录，然后收起弹窗并提示 */
   const handleSubmit = () => {
-    vm.submit(onApply);
+    vm.submit(onApply, onSubmitAudit);
     onClose();
-    message.success('已申请批量转移，审核通过后归属机构发生变化');
+    message.success(
+      vm.needsApproval
+        ? '已提交批量转移申请，待上级（转移审核）审核通过后归属机构发生变化'
+        : '批量转移已生效，成员归属机构发生变化'
+    );
   };
 
   return (
@@ -119,6 +140,7 @@ const BatchTransferDialog: React.FC<BatchTransferDialogProps> = (props) => {
               onFile={vm.handleFileChange}
               onDownloadTemplate={downloadTransferTemplate}
               onLoadDemo={vm.loadDemoData}
+              showDemo={showDemo}
             />
           )}
           {vm.step === 'verify' && (
