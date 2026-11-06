@@ -1,22 +1,35 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Search, RefreshCw, ArrowRight, Download, Info, X, Maximize2 } from 'lucide-react';
+import { Search, RefreshCw, ArrowRight, Download, Info, X, Maximize2, ChevronDown } from 'lucide-react';
 import M3Select from '../../components/ui/M3Select';
 import Pagination from '../../components/ui/Pagination';
 import {
   CHANNELS,
   ChannelSwitchModal,
   BatchChannelSwitchModal,
-  checkChannelSwitchEligibility,
+  checkTargetChannelSupport,
   type SwitchEligibilityCtx,
 } from '../../components/merchant/ChannelSwitchModal';
-import { buildAllMerchants, buildPreCheckRecord, type Merchant } from './MerchantList';
+import ChannelSwitchDetailModal from '../../components/merchant/ChannelSwitchDetailModal';
+import { buildAllMerchants, buildPreCheckRecord, ModifyPhoneModal, type Merchant } from './MerchantList';
 import { useMerchantPreCheckStore } from '../../utils/merchantPreCheck';
 import { useBatchAuditStore, nextBatchAuditId, type BatchAuditApplication } from '../../utils/batchAudit';
 import { useAuthStore } from '../../store/useAuthStore';
+import { saveMerchantOverride, CHANNEL_SWITCH_CHANGED_EVENT } from '../../utils/merchantStorage';
 
 const inputCls =
   'w-full min-w-0 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all font-medium placeholder:text-slate-400 placeholder:font-normal';
+
+/** 当前时间格式化（YYYY-MM-DD HH:mm:ss），用于切换通道提交时间 */
+const formatNow = () => {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+};
+
+/** 切换通道提交生成数据的起始审核状态：国通/银盛/兴业从终审中开始，其余（易生/平安/拉卡拉等）从待签约开始 */
+const switchStartAudit = (target: string): string =>
+  ['国通', '银盛', '兴业'].includes(target) ? '终审中' : '待签约';
 
 /** 筛选字段容器（与商户列表页一致） */
 function FilterItem({ label, children }: { label: string; children: React.ReactNode }) {
@@ -52,17 +65,31 @@ const AUDIT_STATUS_OPTIONS = [
 
 /** 存在驳回原因可查看的审核状态 */
 const REJECT_STATUSES = ['预检驳回', '终审驳回', '终审拒绝'];
+/** 切换通道商户按提交时间倒序：有提交时间的在前（最新在前），无提交时间的排在末尾 */
+const bySubmitTimeDesc = (a: Merchant, b: Merchant): number => {
+  const ta = a.channelChangeSubmitTime || '';
+  const tb = b.channelChangeSubmitTime || '';
+  if (ta === tb) return 0;
+  if (!ta) return 1;
+  if (!tb) return -1;
+  return tb.localeCompare(ta);
+};
+/** 本页不展示、仅保留在商户列表的审核阶段（这些阶段不可发起切换） */
+const EXCLUDED_AUDIT_STATUSES = ['未提交', '待预检', '预检中', '预检驳回'];
+/** 切换通道商户页数据源：复用 buildAllMerchants + 本页过滤（剔除不可切换阶段 & 未提交的演示商户） */
+const buildChannelSwitchMerchants = () =>
+  buildAllMerchants().filter(
+    (m) =>
+      !EXCLUDED_AUDIT_STATUSES.includes(m.auditStatus.trim()) &&
+      // 「需手工提交」的通道切换演示商户：提交前（尚无通道变更状态）不在本页展示，提交后随 override 出现
+      !(m.channelSwitchDemo && (!m.channelChangeStatus || m.channelChangeStatus === '无')),
+  );
+/** 是否展示「驳回原因」按钮：驳回类状态，或终审中经补件重提进入 */
+const showRejectReason = (m: Merchant): boolean =>
+  REJECT_STATUSES.includes(m.auditStatus) || (m.auditStatus === '终审中' && !!m.channelSwitchResubmitted);
 
 /** 驳回原因模拟数据（与列表审核状态 / 所属通道保持一致，不前后矛盾） */
 const REJECT_REASON_TEXT = '入网资料提交失败：注册地址与经营地址后8位字符不相等时,租赁合同影像不能为空';
-
-const CHG_STATUS_OPTIONS = [
-  { value: '全部', label: '全部' },
-  { value: '无', label: '无' },
-  { value: '待审核', label: '切换中·待审核' },
-  { value: '待商户确认', label: '切换中·待商户确认' },
-  { value: '割接中', label: '切换中·割接中' },
-];
 
 /** P10 切换通道商户：展示可发起通道切换的商户，支持单户 / 批量发起切换 */
 export default function ChannelSwitchMerchants() {
@@ -71,12 +98,42 @@ export default function ChannelSwitchMerchants() {
   const operator = useAuthStore((s) => s.user?.username) ?? '系统管理员';
   const switchCtx: SwitchEligibilityCtx = { isAdmin, ownerName: operator };
 
-  // 商户数据与商户列表同源（含覆盖与切换演示字段），不持久化
-  const buildMerchants = buildAllMerchants;
-  const [merchants, setMerchants] = useState<Merchant[]>(buildMerchants);
+  // 商户数据与商户列表同源（含覆盖与切换演示字段），不持久化。
+  // 本页聚焦「已入网可切换」商户，剔除「未提交 / 待预检 / 预检中 / 预检驳回」阶段（这些阶段不可发起切换，仅在商户列表保留用于其他演示）。
+  const [merchants, setMerchants] = useState<Merchant[]>(buildChannelSwitchMerchants);
   const [recentSwitchIds, setRecentSwitchIds] = useState<Set<string>>(new Set());
+
+  // 自动重新读取：页面重新聚焦 / 标签页可见 / 路由返回 / 商户列表提交切换后，均重新构建列表，
+  // 以同步「商户列表」写入 localStorage 的 override（applyMerchantOverrides 读取同一份）
+  useEffect(() => {
+    const refresh = () => setMerchants(buildChannelSwitchMerchants());
+    const onVisibility = () => { if (document.visibilityState === 'visible') refresh(); };
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener(CHANNEL_SWITCH_CHANGED_EVENT, refresh);
+    return () => {
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener(CHANNEL_SWITCH_CHANGED_EVENT, refresh);
+    };
+  }, []);
   const [switchModal, setSwitchModal] = useState<Merchant | null>(null);
   const [rejectModal, setRejectModal] = useState<Merchant | null>(null);
+  const [detailSwitchMerchant, setDetailSwitchMerchant] = useState<Merchant | null>(null);
+  const [modifyPhoneMerchant, setModifyPhoneMerchant] = useState<Merchant | null>(null);
+  const [signLinkModal, setSignLinkModal] = useState<Merchant | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
+  const moreMenuItems = (m: Merchant): { label: string; onClick: () => void }[] => {
+    if (m.auditStatus === '待签约') {
+      return [
+        { label: '查询签约链接', onClick: () => setSignLinkModal(m) },
+        { label: '签约状态更新', onClick: () => showToast('签约状态已更新（演示）') },
+        { label: '修改签约手机号', onClick: () => setModifyPhoneMerchant(m) },
+      ];
+    }
+    return [];
+  };
   const [batchSwitchOpen, setBatchSwitchOpen] = useState(false);
   const [channelTip, setChannelTip] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -88,7 +145,6 @@ export default function ChannelSwitchMerchants() {
   const [fSales, setFSales] = useState('');
   const [fChannel, setFChannel] = useState('全部');
   const [fAuditStatus, setFAuditStatus] = useState('全部');
-  const [fChgStatus, setFChgStatus] = useState('全部');
   const [fTeam, setFTeam] = useState('全部');
 
   // —— 分页 / 提示 ——
@@ -99,6 +155,68 @@ export default function ChannelSwitchMerchants() {
     setToastMsg({ text, type });
     setTimeout(() => setToastMsg(null), 3000);
   };
+
+  /** 「更多」下拉菜单定位（与商户列表一致：右对齐，下方空间不足时向上弹出） */
+  const getMenuPortalStyle = (el: HTMLElement) => {
+    const rect = el.getBoundingClientRect();
+    const menuWidth = 192;
+    const margin = 6;
+    const padding = 12;
+    const vh = window.innerHeight;
+    const vw = window.innerWidth;
+
+    let left = rect.right - menuWidth;
+    if (left < padding) left = padding;
+    if (left + menuWidth > vw - padding) left = vw - menuWidth - padding;
+
+    const spaceBelow = vh - rect.bottom - margin - padding;
+    const spaceAbove = rect.top - margin - padding;
+
+    // Position above if space below is tight (less than 300px) and above has more space
+    const showAbove = spaceBelow < 300 && spaceAbove > spaceBelow;
+
+    if (showAbove) {
+      return {
+        position: 'fixed' as const,
+        bottom: `${vh - rect.top + margin}px`,
+        left: `${left}px`,
+        maxHeight: `${Math.max(180, spaceAbove)}px`,
+      };
+    } else {
+      return {
+        position: 'fixed' as const,
+        top: `${rect.bottom + margin}px`,
+        left: `${left}px`,
+        maxHeight: `${Math.max(180, spaceBelow)}px`,
+      };
+    }
+  };
+
+  /** 点击菜单外部 / 滚动 / 缩放时关闭「更多」菜单 */
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as HTMLElement;
+      if (target.closest('[data-portal-trigger]') || target.closest('[data-portal-menu]')) {
+        return;
+      }
+      setOpenMenuId(null);
+    };
+    const handleScrollOrResize = (event: Event) => {
+      const target = event.target as HTMLElement;
+      if (target && target.closest && target.closest('[data-portal-menu]')) {
+        return;
+      }
+      setOpenMenuId(null);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('scroll', handleScrollOrResize, true);
+    window.addEventListener('resize', handleScrollOrResize);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('scroll', handleScrollOrResize, true);
+      window.removeEventListener('resize', handleScrollOrResize);
+    };
+  }, []);
 
   const teamOptions = useMemo(() => {
     const set = new Set(merchants.map((m) => m.teamName).filter(Boolean) as string[]);
@@ -114,22 +232,21 @@ export default function ChannelSwitchMerchants() {
       const hit = (m.salesPerson || '').toLowerCase().includes(kw) || (m.salesPersonAccount || '').toLowerCase().includes(kw);
       if (!hit) return false;
     }
-    if (fChannel !== '全部' && m.channel !== fChannel) return false;
+    if (fChannel !== '全部' && (m.targetChannel || m.channel) !== fChannel) return false;
     if (fAuditStatus !== '全部' && m.auditStatus !== fAuditStatus) return false;
-    if (fChgStatus !== '全部' && (m.channelChangeStatus || '无') !== fChgStatus) return false;
     if (fTeam !== '全部' && m.teamName !== fTeam) return false;
     return true;
-  }), [merchants, fName, fAggId, fDuoxinbao, fSales, fChannel, fAuditStatus, fChgStatus, fTeam]);
+  }).sort(bySubmitTimeDesc), [merchants, fName, fAggId, fDuoxinbao, fSales, fChannel, fAuditStatus, fTeam]);
 
   const paginatedData = filteredData.slice((page - 1) * pageSize, page * pageSize);
 
   // 筛选结果变化时清空勾选并回到第一页
   useEffect(() => { setSelectedIds(new Set()); }, [filteredData]);
-  useEffect(() => { setPage(1); }, [fName, fAggId, fDuoxinbao, fSales, fChannel, fAuditStatus, fChgStatus, fTeam, filteredData]);
+  useEffect(() => { setPage(1); }, [fName, fAggId, fDuoxinbao, fSales, fChannel, fAuditStatus, fTeam, filteredData]);
 
   const handleReset = () => {
     setFName(''); setFAggId(''); setFDuoxinbao(''); setFSales('');
-    setFChannel('全部'); setFAuditStatus('全部'); setFChgStatus('全部');
+    setFChannel('全部'); setFAuditStatus('全部');
     setFTeam('全部');
   };
 
@@ -147,13 +264,23 @@ export default function ChannelSwitchMerchants() {
 
   // —— 发起切换（单户）——
   const handleConfirmSwitch = (id: string, target: string) => {
+    const m = merchants.find((x) => x.id === id);
+    const err = m ? checkTargetChannelSupport(target, m) : null;
+    if (err) { showToast(err, 'error'); return; }
+    const submitTime = formatNow();
     setMerchants((prev) => prev.map((m) => m.id === id ? {
       ...m,
+      channel: target,
       channelChangeStatus: '待审核',
       targetChannel: target,
       channelChangeStep: `切换中·${target}`,
       enrolledChannelCount: (m.enrolledChannelCount ?? 1) + 1,
+      channelChangeSubmitter: operator,
+      channelChangeSubmitTime: submitTime,
+      auditStatus: switchStartAudit(target),
+      channelSwitchResubmitted: false,
     } : m));
+    saveMerchantOverride({ id, channelChangeStatus: '待审核', targetChannel: target, channelChangeStep: `切换中·${target}`, channelChangeSubmitter: operator, channelChangeSubmitTime: submitTime, auditStatus: switchStartAudit(target), channelSwitchResubmitted: false });
     setRecentSwitchIds((prev) => new Set(prev).add(id));
     showToast(`已发起「${target}」通道切换（演示）`);
     // 商户端确认完成后生成预检数据（演示：发起切换即视为商户端确认完成）
@@ -163,13 +290,27 @@ export default function ChannelSwitchMerchants() {
 
   // —— 发起切换（批量）——
   const handleConfirmBatch = (ids: string[], target: string, activity?: string) => {
+    const blocked = ids
+      .map((id) => merchants.find((x) => x.id === id))
+      .filter((m): m is Merchant => !!m && !!checkTargetChannelSupport(target, m));
+    if (blocked.length > 0) {
+      showToast(`以下商户目标通道不支持其进件类型，已拦截：${blocked.map((m) => m.merchantName).join('、')}`, 'error');
+      return;
+    }
+    const submitTime = formatNow();
     setMerchants((prev) => prev.map((m) => ids.includes(m.id) ? {
       ...m,
+      channel: target,
       channelChangeStatus: '待审核',
       targetChannel: target,
       channelChangeStep: `切换中·${target}`,
       enrolledChannelCount: (m.enrolledChannelCount ?? 1) + 1,
+      channelChangeSubmitter: operator,
+      channelChangeSubmitTime: submitTime,
+      auditStatus: switchStartAudit(target),
+      channelSwitchResubmitted: false,
     } : m));
+    ids.forEach((id) => saveMerchantOverride({ id, channelChangeStatus: '待审核', targetChannel: target, channelChangeStep: `切换中·${target}`, channelChangeSubmitter: operator, channelChangeSubmitTime: submitTime, auditStatus: switchStartAudit(target), channelSwitchResubmitted: false }));
     setRecentSwitchIds((prev) => { const n = new Set(prev); ids.forEach((i) => n.add(i)); return n; });
     showToast(`已批量发起 ${ids.length} 户「${target}」通道切换（活动：${activity || '无'}）（演示）`);
 
@@ -201,11 +342,11 @@ export default function ChannelSwitchMerchants() {
 
   // —— 导出当前筛选结果 ——
   const handleExport = () => {
-    const header = ['聚合商户号', '商户名称', '商户性质', '商户类型', '哆鑫宝账号', '业务员', '业务员账号', '所属团队', '主通道', '三方商户号', '报名活动', '审核状态', '通道变更状态'];
+    const header = ['聚合商户号', '商户名称', '商户性质', '商户类型', '哆鑫宝账号', '业务员', '业务员账号', '所属团队', '目标通道', '三方商户号', '报名活动', '审核状态', '通道变更状态'];
     const rows = filteredData.map((m) => [
       m.aggregatedMerchantId, m.merchantName, m.merchantNature, m.merchantType || '', m.accountType,
       m.duoxinbaoAccount, m.salesPerson || '', m.salesPersonAccount || '', m.teamName || '',
-      m.channel, m.thirdPartyMerchantId || '', m.signupActivity || '', m.channelChangeStatus || '无',
+      m.targetChannel || m.channel, m.thirdPartyMerchantId || '', m.signupActivity || '', m.channelChangeStatus || '无',
     ]);
     const csv = '\uFEFF' + [header, ...rows].map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
@@ -228,17 +369,14 @@ export default function ChannelSwitchMerchants() {
           <FilterItem label="聚合商户号">
             <input className={inputCls} placeholder="请输入聚合商户号" value={fAggId} onChange={(e) => setFAggId(e.target.value)} />
           </FilterItem>
-          <FilterItem label="主通道">
-            <M3Select value={fChannel} onChange={(v) => setFChannel((v as string) || '全部')} options={[{ value: '全部', label: '全部' }, ...CHANNELS.map((c) => ({ value: c, label: c }))]} placeholder="选择主通道" searchable={false} />
+          <FilterItem label="目标通道">
+            <M3Select value={fChannel} onChange={(v) => setFChannel((v as string) || '全部')} options={[{ value: '全部', label: '全部' }, ...CHANNELS.map((c) => ({ value: c, label: c }))]} placeholder="选择目标通道" searchable={false} />
           </FilterItem>
           <FilterItem label="审核状态">
             <M3Select value={fAuditStatus} onChange={(v) => setFAuditStatus((v as string) || '全部')} options={AUDIT_STATUS_OPTIONS} placeholder="选择审核状态" searchable={false} />
           </FilterItem>
           <FilterItem label="哆鑫宝账号">
             <input className={inputCls} placeholder="请输入哆鑫宝主号" value={fDuoxinbao} onChange={(e) => setFDuoxinbao(e.target.value)} />
-          </FilterItem>
-          <FilterItem label="通道变更状态">
-            <M3Select value={fChgStatus} onChange={(v) => setFChgStatus((v as string) || '全部')} options={CHG_STATUS_OPTIONS} placeholder="选择通道变更状态" searchable={false} />
           </FilterItem>
           <FilterItem label="业务员信息">
             <input className={inputCls} placeholder="请输入账号/姓名" value={fSales} onChange={(e) => setFSales(e.target.value)} />
@@ -251,6 +389,7 @@ export default function ChannelSwitchMerchants() {
         <div className="flex items-center gap-3 mt-4">
           <button
             type="button"
+            onClick={() => setMerchants(buildChannelSwitchMerchants())}
             className="px-6 py-2.5 bg-primary-500 hover:bg-primary-600 active:scale-[0.98] text-white rounded-xl text-xs font-semibold flex items-center shadow-xs transition-all cursor-pointer"
           >
             <Search size={14} className="mr-1.5" /> 查询
@@ -337,15 +476,15 @@ export default function ChannelSwitchMerchants() {
                 <th className={`w-44 ${TH_CLS}`}>聚合商户号</th>
                 <th className={`w-56 ${TH_CLS}`}>商户名称</th>
                 <th className={`w-20 ${TH_CLS}`}>商户性质</th>
-                <th className={`w-20 ${TH_CLS}`}>商户类型</th>
                 <th className={`w-32 ${TH_CLS}`}>哆鑫宝账号</th>
                 <th className={`w-44 ${TH_CLS}`}>业务员信息</th>
                 <th className={`w-24 ${TH_CLS}`}>所属团队</th>
-                <th className={`w-24 ${TH_CLS}`}>主通道</th>
-                <th className={`w-44 ${TH_CLS}`}>三方商户号</th>
+                <th className={`w-24 ${TH_CLS}`}>目标通道</th>
                 <th className={`w-28 ${TH_CLS}`}>报名活动</th>
                 <th className={`w-24 ${TH_CLS}`}>审核状态</th>
                 <th className={`w-32 ${TH_CLS}`}>通道变更状态</th>
+                <th className={`w-24 ${TH_CLS}`}>提交人</th>
+                <th className={`w-36 ${TH_CLS}`}>提交时间</th>
                 <th className="w-28 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider sticky right-0 bg-[#f8faff] shadow-[-2px_0_4px_rgba(0,0,0,0.02)] whitespace-nowrap">操作</th>
               </tr>
             </thead>
@@ -356,7 +495,6 @@ export default function ChannelSwitchMerchants() {
                 </tr>
               ) : (
                 paginatedData.map((m) => {
-                  const el = checkChannelSwitchEligibility(m, switchCtx, recentSwitchIds);
                   const chg = m.channelChangeStatus || '无';
                   return (
                     <tr key={m.id} className="transition-colors hover:bg-blue-50/30">
@@ -371,12 +509,10 @@ export default function ChannelSwitchMerchants() {
                       <td className={`${TD_CLS} font-mono`}>{m.aggregatedMerchantId}</td>
                       <td className={TD_CLS}>{m.merchantName}</td>
                       <td className={TD_CLS}>{m.merchantNature}</td>
-                      <td className={TD_CLS}>{m.merchantType || '-'}</td>
                       <td className={`${TD_CLS} font-mono`}>{m.duoxinbaoAccount}</td>
                       <td className={TD_CLS}>{m.salesPerson || '-'}（{m.salesPersonAccount || '-'}）</td>
                       <td className={TD_CLS}>{m.teamName || '-'}</td>
-                      <td className={TD_CLS}>{m.channel}</td>
-                      <td className={`${TD_CLS} font-mono`}>{m.thirdPartyMerchantId || '-'}</td>
+                      <td className={TD_CLS}>{m.targetChannel || m.channel}</td>
                       <td className={TD_CLS}>{m.signupActivity || '无'}</td>
                       <td className={`${TD_CLS} ${REJECT_STATUSES.includes(m.auditStatus) ? 'text-rose-600' : ''}`}>{m.auditStatus}</td>
                       <td className={TD_CLS}>
@@ -384,25 +520,59 @@ export default function ChannelSwitchMerchants() {
                           {chg === '无' ? '无' : `切换中·${chg}`}
                         </span>
                       </td>
+                      <td className={TD_CLS}>{m.channelChangeSubmitter || '-'}</td>
+                      <td className={`${TD_CLS} font-mono`}>{m.channelChangeSubmitTime || '-'}</td>
                       <td className="px-3 py-3 text-center whitespace-nowrap sticky right-0 bg-white shadow-[-2px_0_4px_rgba(0,0,0,0.02)]">
-                        <div className="flex flex-col items-center gap-1.5">
-                          <button
-                            type="button"
-                            disabled={!el.ok}
-                            title={el.ok ? '发起通道切换' : el.reason}
-                            onClick={() => setSwitchModal(m)}
-                            className="text-primary-600 hover:text-primary-700 text-xs font-semibold transition-colors cursor-pointer disabled:text-slate-300 disabled:cursor-not-allowed"
-                          >
-                            切换通道
-                          </button>
-                          {REJECT_STATUSES.includes(m.auditStatus) && (
+                        <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-primary-600 text-xs font-semibold">
+                          <button type="button" onClick={() => setDetailSwitchMerchant(m)} className="hover:text-primary-900 transition-colors cursor-pointer">详情</button>
+                          {showRejectReason(m) && (
+                            <button type="button" onClick={() => setRejectModal(m)} className="hover:text-primary-900 transition-colors cursor-pointer">驳回原因</button>
+                          )}
+                          {m.channel === '拉卡拉' && (
                             <button
                               type="button"
-                              onClick={() => setRejectModal(m)}
-                              className="text-primary-600 hover:text-primary-700 text-xs font-semibold transition-colors cursor-pointer"
+                              onClick={() => showToast(`已向拉卡拉发起审核状态查询【${m.merchantName}】：当前审核状态「${m.auditStatus}」（演示）`, 'success')}
+                              className="hover:text-primary-900 transition-colors cursor-pointer"
                             >
-                              驳回原因
+                              审核状态查询
                             </button>
+                          )}
+                          {moreMenuItems(m).length > 0 && (
+                            <div className="relative">
+                              <button
+                                type="button"
+                                data-portal-trigger="true"
+                                onClick={(e) => {
+                                  setAnchorEl(e.currentTarget);
+                                  setOpenMenuId(openMenuId === m.id ? null : m.id);
+                                }}
+                                className="flex items-center hover:text-primary-900 transition-colors cursor-pointer"
+                              >
+                                更多 <ChevronDown size={14} className="ml-0.5" />
+                              </button>
+
+                              {openMenuId === m.id && anchorEl && createPortal(
+                                <div
+                                  data-portal-menu="true"
+                                  style={getMenuPortalStyle(anchorEl)}
+                                  className="w-48 bg-white border border-gray-200 rounded-xl shadow-2xl z-[9999] py-1 text-center overflow-y-auto overscroll-contain divide-y divide-gray-100 animate-in fade-in zoom-in-95 duration-100"
+                                >
+                                  <div className="flex flex-col">
+                                    {moreMenuItems(m).map((it) => (
+                                      <button
+                                        key={it.label}
+                                        type="button"
+                                        onClick={() => { it.onClick(); setOpenMenuId(null); }}
+                                        className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left cursor-pointer"
+                                      >
+                                        {it.label}
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>,
+                                document.body
+                              )}
+                            </div>
                           )}
                         </div>
                       </td>
@@ -501,6 +671,48 @@ export default function ChannelSwitchMerchants() {
           {toastMsg.text}
         </div>,
         document.body,
+      )}
+
+      {/* 切换通道商户详情（只读） */}
+      {detailSwitchMerchant && (
+        <ChannelSwitchDetailModal merchant={detailSwitchMerchant} onClose={() => setDetailSwitchMerchant(null)} />
+      )}
+
+      {/* 修改签约手机号（复用主列表弹窗） */}
+      {modifyPhoneMerchant && (
+        <ModifyPhoneModal merchant={modifyPhoneMerchant} onClose={() => setModifyPhoneMerchant(null)} />
+      )}
+
+      {/* 查询签约链接 */}
+      {signLinkModal && (
+        <div className="fixed inset-0 z-[100] bg-black/40 flex items-center justify-center p-4" onClick={() => setSignLinkModal(null)}>
+          <div className="bg-white rounded-lg shadow-2xl w-full max-w-md flex flex-col animate-in zoom-in-95 duration-150" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-100">
+              <span className="text-sm font-bold text-gray-900">查询签约链接</span>
+              <X size={17} className="cursor-pointer hover:text-gray-600 transition-colors" onClick={() => setSignLinkModal(null)} />
+            </div>
+            <div className="px-5 py-5 space-y-4 text-xs">
+              <div className="flex items-center gap-6">
+                <span className="w-16 shrink-0 text-gray-500">商户名称</span>
+                <span className="text-gray-800">{signLinkModal.merchantName}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="w-16 shrink-0 text-gray-500">签约链接</span>
+                <span className="text-gray-800 break-all flex-1">https://www.duoxinchuanglian.com/sign/{signLinkModal.aggregatedMerchantId}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => { navigator.clipboard.writeText(`https://www.duoxinchuanglian.com/sign/${signLinkModal.aggregatedMerchantId}`); showToast('已复制签约链接'); }}
+                className="px-3 py-1.5 rounded-md border border-slate-300 text-slate-600 text-xs font-semibold hover:bg-slate-50 transition-all cursor-pointer"
+              >
+                复制链接
+              </button>
+            </div>
+            <div className="px-5 py-3.5 border-t border-gray-100 flex justify-end gap-3">
+              <button type="button" onClick={() => setSignLinkModal(null)} className="px-5 py-1.5 rounded-md border border-slate-300 text-slate-600 text-xs font-semibold hover:bg-slate-50 transition-all cursor-pointer">关 闭</button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

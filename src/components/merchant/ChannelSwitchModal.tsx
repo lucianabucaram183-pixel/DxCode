@@ -29,7 +29,7 @@ export function checkChannelSwitchEligibility(
 ): { ok: boolean; reason?: string } {
   if (m.merchantStatus !== '正常') return { ok: false, reason: `商户状态为「${m.merchantStatus}」，不可切换` };
   if ((m.transactionStatus || '关停') !== '开启') return { ok: false, reason: `交易状态为「${m.transactionStatus || '关停'}」，需先开启交易` };
-  if (m.auditStatus !== '审核通过' && m.auditStatus !== '终审驳回') return { ok: false, reason: `当前审核状态为「${m.auditStatus}」，不可发起通道切换` };
+  if (m.auditStatus !== '审核通过') return { ok: false, reason: `当前审核状态为「${m.auditStatus}」，不可发起通道切换` };
   if (m.channelChangeStatus && m.channelChangeStatus !== '无') return { ok: false, reason: `该商户通道变更进行中（${m.channelChangeStatus}），不可重复发起` };
   if (recent.has(m.id)) return { ok: false, reason: '24 小时内已发起过通道切换，请稍后再试' };
   if (!ctx.isAdmin && m.owner && m.owner !== ctx.ownerName) return { ok: false, reason: `仅归属人（${m.owner}）可发起切换` };
@@ -44,14 +44,16 @@ const BTN_GHOST = 'bg-slate-100 text-slate-600 hover:bg-slate-200';
 
 interface SingleProps {
   merchant: Merchant;
-  ctx: SwitchEligibilityCtx;
-  recent: Set<string>;
+  ctx?: SwitchEligibilityCtx;
+  recent?: Set<string>;
   onClose: () => void;
-  onConfirmSwitch: (
+  onConfirmSwitch?: (
     id: string,
     target: string,
     extra?: { activity?: string; supplemented?: Record<string, string> },
   ) => void;
+  /** 只读模式：用于切换通道商户列表「详情」（与发起页 UI 完全一致，含附件） */
+  readOnly?: boolean;
 }
 
 // ─── 入网信息项 schema（与变更页一致：全字段可编辑、必填按通道*标识、有效期/区域/行业/图片/身份证/手机号校验） ───
@@ -200,15 +202,16 @@ function ImageCard({ label, value, isUpdated, onUpload, onDelete }: { label: str
 }
 
 /** P02 切换通道发起弹窗（字段/校验/样式与「变更页面」完全一致） */
-export function ChannelSwitchModal({ merchant, ctx, recent, onClose, onConfirmSwitch }: SingleProps) {
+export function ChannelSwitchModal({ merchant, ctx, recent, onClose, onConfirmSwitch, readOnly }: SingleProps) {
+  const isRO = !!readOnly;
   const targets = CHANNELS.filter((c) => c !== merchant.channel);
   const initNature = (merchant as Merchant & { merchantNature?: string }).merchantNature || '个体户';
-  const [target, setTarget] = useState(targets[0] || '');
+  const [target, setTarget] = useState<string>(isRO ? merchant.channel : (targets.find((c) => !checkTargetChannelSupport(c, merchant)) || targets[0] || ''));
   const [activity, setActivity] = useState(ACTIVITIES[0]);
   const [nature] = useState<string>(initNature);
   const [submitted, setSubmitted] = useState(false);
-  const [showMerchantPrompt, setShowMerchantPrompt] = useState(false);
-  const eligibility = checkChannelSwitchEligibility(merchant, ctx, recent);
+  const eligibility = isRO ? { ok: false, reason: '' } : checkChannelSwitchEligibility(merchant, ctx as SwitchEligibilityCtx, recent as Set<string>);
+  const supportErr = isRO ? null : checkTargetChannelSupport(target, merchant);
 
   // 复用变更页：目标/原通道字段清单与默认入网信息（渠道+主体类型+结算方式完全一致）
   const fieldList = getChannelFieldList(target, nature);
@@ -272,7 +275,6 @@ export function ChannelSwitchModal({ merchant, ctx, recent, onClose, onConfirmSw
   useEffect(() => {
     setValues(buildValues());
     setSubmitted(false);
-    setShowMerchantPrompt(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target]);
 
@@ -338,8 +340,6 @@ export function ChannelSwitchModal({ merchant, ctx, recent, onClose, onConfirmSw
     });
     return list;
   })();
-  const needCount = issueFields.length;
-  const hasError = issueFields.some((x) => getError(x.key) !== '');
 
   const handleUpload = (key: string) => (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -354,6 +354,9 @@ export function ChannelSwitchModal({ merchant, ctx, recent, onClose, onConfirmSw
   const renderControl = (f: FieldDef) => {
     const v = values[f.key] ?? '';
     const err = getError(f.key);
+    if (isRO) {
+      return <input value={v} readOnly disabled className="w-full px-2 py-1.5 bg-slate-100 border border-slate-200 rounded-lg text-xs text-slate-400 cursor-not-allowed select-none" />;
+    }
     if (isImmutable(f.key) || f.disabled) {
       return (
         <input
@@ -402,11 +405,7 @@ export function ChannelSwitchModal({ merchant, ctx, recent, onClose, onConfirmSw
 
   const handleSubmit = () => {
     setSubmitted(true);
-    if (hasError || needCount > 0) {
-      setShowMerchantPrompt(true);
-      return;
-    }
-    onConfirmSwitch(merchant.id, target, { activity, supplemented: values });
+    onConfirmSwitch?.(merchant.id, target, { activity, supplemented: values });
     onClose();
   };
 
@@ -488,18 +487,41 @@ export function ChannelSwitchModal({ merchant, ctx, recent, onClose, onConfirmSw
               <div className="text-[11px] text-slate-400">当前活动</div>
               <div className="font-medium text-slate-800">{merchant.signupActivity || '无'}</div>
             </div>
-            <div>
-              <div className="text-xs text-slate-500 mb-1">目标通道</div>
-              <M3Select value={target} options={targets.map((c) => ({ value: c, label: c }))} disabled={!eligibility.ok} onChange={(val) => setTarget(String(val))} />
-            </div>
-            <div>
-              <div className="text-xs text-slate-500 mb-1">变更活动</div>
-              <M3Select value={activity} options={ACTIVITIES.map((a) => ({ value: a, label: a }))} onChange={(val) => setActivity(String(val))} />
-            </div>
+            {isRO ? (
+              <div className="rounded-xl bg-slate-50 px-3 py-2">
+                <div className="text-[11px] text-slate-400">目标通道</div>
+                <div className="font-medium text-slate-800">{merchant.channel}</div>
+              </div>
+            ) : (
+              <div>
+                <div className="text-xs text-slate-500 mb-1">目标通道</div>
+                <M3Select
+                  value={target}
+                  options={targets.map((c) => {
+                    if (isRO) return { value: c, label: c };
+                    const reason = checkTargetChannelSupport(c, merchant);
+                    return { value: c, label: c, disabled: !!reason, disabledTip: reason ?? undefined };
+                  })}
+                  disabled={!eligibility.ok}
+                  onChange={(val) => setTarget(String(val))}
+                />
+              </div>
+            )}
+            {isRO ? (
+              <div className="rounded-xl bg-slate-50 px-3 py-2">
+                <div className="text-[11px] text-slate-400">变更活动</div>
+                <div className="font-medium text-slate-800">{merchant.signupActivity || '无'}</div>
+              </div>
+            ) : (
+              <div>
+                <div className="text-xs text-slate-500 mb-1">变更活动</div>
+                <M3Select value={activity} options={ACTIVITIES.map((a) => ({ value: a, label: a }))} onChange={(val) => setActivity(String(val))} />
+              </div>
+            )}
           </div>
 
-          {/* 准入校验不通过时给出提示（通过则不额外提示） */}
-          {!eligibility.ok && (
+          {/* 准入校验不通过时给出提示（通过则不额外提示；只读详情不展示） */}
+          {!isRO && !eligibility.ok && (
             <div className="rounded-xl px-3 py-2 text-xs bg-rose-50 text-rose-600">
               不可切换：{eligibility.reason}
             </div>
@@ -525,6 +547,7 @@ export function ChannelSwitchModal({ merchant, ctx, recent, onClose, onConfirmSw
                               isUpdated={(values[m.key] ?? '').startsWith('data:')}
                               onUpload={handleUpload(m.key)}
                               onDelete={handleDeleteImg(m.key)}
+                              readOnly={isRO}
                             />
                           </div>
                         ))}
@@ -548,29 +571,39 @@ export function ChannelSwitchModal({ merchant, ctx, recent, onClose, onConfirmSw
             </div>
           )}
 
-          {/* 商户端信息补充提示（提交后展示） */}
-          {showMerchantPrompt && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 space-y-1.5">
-              <div className="font-semibold">⚠ 已向商户端推送信息补充任务</div>
-              <div>请商户在 APP 内补充确认以下待处理项，补充完成后自动进入预检：</div>
-              <ul className="list-disc pl-5 space-y-0.5">
-                {issueFields.map((x) => (
-                  <li key={x.key}>{x.sec} · {x.label}：{values[x.key] || '—'}</li>
-                ))}
-              </ul>
+          {supportErr && (
+            <div className="rounded-xl bg-rose-50 text-rose-700 px-3 py-2 text-xs leading-relaxed">
+              {supportErr}
+            </div>
+          )}
+
+          {/* 资料补充提交信息（只读详情：展示业务提交人与提交时间） */}
+          {isRO && (
+            <div className="rounded-xl border border-primary-200 bg-primary-50/50 p-4 text-xs">
+              <div className="font-semibold text-primary-700 mb-2">资料补充提交信息</div>
+              <div className="grid grid-cols-2 gap-3">
+                <div><span className="text-gray-500">业务提交人：</span><span className="text-gray-800">{merchant.channelChangeSubmitter || '—'}</span></div>
+                <div><span className="text-gray-500">提交时间：</span><span className="text-gray-800 font-mono">{merchant.channelChangeSubmitTime || '—'}</span></div>
+              </div>
             </div>
           )}
         </div>
 
         <div className="px-7 py-4 border-t border-gray-100 flex justify-end gap-3 shrink-0">
-          <button className={`${BTN} ${BTN_GHOST}`} onClick={onClose}>取消</button>
-          <button
-            className={`${BTN} ${BTN_PRIMARY}`}
-            disabled={!eligibility.ok || !target}
-            onClick={handleSubmit}
-          >
-            提交三方审核
-          </button>
+          {isRO ? (
+            <button className={`${BTN} ${BTN_PRIMARY}`} onClick={onClose}>关 闭</button>
+          ) : (
+            <>
+              <button className={`${BTN} ${BTN_GHOST}`} onClick={onClose}>取消</button>
+              <button
+                className={`${BTN} ${BTN_PRIMARY}`}
+                disabled={!eligibility.ok || !target || !!supportErr}
+                onClick={handleSubmit}
+              >
+                提交
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>
@@ -600,13 +633,43 @@ function getBatchBlockReason(m: Merchant): string {
   return '';
 }
 
+/**
+ * 目标通道对商户进件类型的限制（切换通道拦截）：
+ * - 拉卡拉 / 平安自收单 / 兴业自收单 不支持「个人」进件
+ * - 平安自收单 / 兴业自收单 仅支持「个体户」（企业也不支持）
+ * 返回拦截原因文案；支持则返回 null。
+ * 注：系统中这两家通道取值为「平安自收单 / 兴业自收单」，此处同时兼容口语「平安 / 兴业」。
+ */
+export function checkTargetChannelSupport(
+  target: string,
+  merchant: { merchantType?: string; merchantNature?: string },
+): string | null {
+  const BLOCK_PERSONAL = ['拉卡拉', '平安自收单', '平安', '兴业自收单', '兴业'];
+  const INDIVIDUAL_ONLY = ['平安自收单', '平安', '兴业自收单', '兴业'];
+  const type = (merchant.merchantType || merchant.merchantNature || '').trim();
+  const isPersonal = type === '个人';
+  const isIndividual = type === '个体户';
+  if (BLOCK_PERSONAL.includes(target) && isPersonal) {
+    return `${target}不支持个人进件，无法切换至该通道`;
+  }
+  if (INDIVIDUAL_ONLY.includes(target) && !isIndividual) {
+    return `${target}仅支持个体户商户，无法切换至该通道`;
+  }
+  return null;
+}
+
 /** P08 批量切换通道任务 */
 export function BatchChannelSwitchModal({ merchants, ctx, recent, onClose, onConfirmBatch }: BatchProps) {
   const targets = CHANNELS;
   const [target, setTarget] = useState(CHANNELS[0]);
   const [activity, setActivity] = useState(ACTIVITIES[0]);
-  const rows = merchants.map((m) => ({ m, el: checkChannelSwitchEligibility(m, ctx, recent) }));
-  const eligible = rows.filter((r) => r.el.ok);
+  const rows = merchants.map((m) => {
+    const el = checkChannelSwitchEligibility(m, ctx, recent);
+    const supportErr = checkTargetChannelSupport(target, m);
+    const blockReason = getBatchBlockReason(m) || (el.ok ? '' : el.reason) || supportErr || '';
+    return { m, el, supportErr, blockReason };
+  });
+  const eligible = rows.filter((r) => !r.blockReason);
 
   return (
     <div className={OVERLAY} onClick={onClose}>
@@ -635,7 +698,14 @@ export function BatchChannelSwitchModal({ merchants, ctx, recent, onClose, onCon
               onChange={(e) => setTarget(e.target.value)}
               className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-primary-500/20"
             >
-              {targets.map((c) => (<option key={c} value={c}>{c}</option>))}
+              {targets.map((c) => {
+                const blocked = merchants.some((m) => !!checkTargetChannelSupport(c, m));
+                return (
+                  <option key={c} value={c} disabled={blocked}>
+                    {c}{blocked ? '（当前商户不支持）' : ''}
+                  </option>
+                );
+              })}
             </select>
           </div>
           <div>
@@ -645,17 +715,14 @@ export function BatchChannelSwitchModal({ merchants, ctx, recent, onClose, onCon
         </div>
         <div className="text-xs text-slate-500">可切 {eligible.length} 户 / 不可切 {rows.length - eligible.length} 户：</div>
           <div className="max-h-64 overflow-auto rounded-xl border border-slate-100 divide-y divide-slate-50">
-            {rows.map(({ m, el }) => {
-              const blockReason = getBatchBlockReason(m) || (el.ok ? '' : el.reason);
-              return (
+            {rows.map(({ m, blockReason }) => (
               <div key={m.id} className="px-3 py-2 flex items-center justify-between text-xs gap-2">
                 <span className="text-slate-700 truncate">{m.merchantName}</span>
-                {el.ok
+                {!blockReason
                   ? <span className="text-emerald-600 shrink-0">可切 → {target}</span>
                   : <span className="text-rose-500 shrink-0 text-right" title={blockReason}>{blockReason}</span>}
               </div>
-              );
-            })}
+            ))}
           </div>
         </div>
         <div className="px-6 py-4 border-t border-slate-100 flex justify-end gap-3">

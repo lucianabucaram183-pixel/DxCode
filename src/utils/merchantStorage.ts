@@ -412,6 +412,9 @@ export function applyMerchantOverrides<T extends { id: string }>(merchants: T[])
   }
 }
 
+/** 通道切换提交后广播的事件名，用于通知「切换通道商户」页重新读取 override */
+export const CHANNEL_SWITCH_CHANGED_EVENT = 'merchant-channel-switch-changed';
+
 // ===== 商户资料变更审核：变更基础信息记录 =====
 
 /** 变更前后单项明细（变更基础信息） */

@@ -21,7 +21,7 @@ import { useBatchAuditStore, nextBatchAuditId, type BatchAuditApplication } from
 import { useMerchantPreCheckStore, nowPreCheckTime, type MerchantPreCheckRecord } from '../../utils/merchantPreCheck';
 import { usePermission } from '../../hooks/usePermission';
 import { useClearRecordsStore } from '../../utils/clearRecords';
-import { appendStatusUpdateRecord, applyMerchantOverrides, saveMerchantOverride, formatNow, readStatusUpdateRecords, hasPendingChange, hasPendingSettlementApplication } from '../../utils/merchantStorage';
+import { appendStatusUpdateRecord, applyMerchantOverrides, saveMerchantOverride, formatNow, readStatusUpdateRecords, hasPendingChange, hasPendingSettlementApplication, CHANNEL_SWITCH_CHANGED_EVENT } from '../../utils/merchantStorage';
 import type { MerchantDevice } from '../../utils/merchantDevices';
 import { getMerchantSignupActivity } from '../../utils/merchantActivity';
 import RuleInfoModal from '../../components/ui/RuleInfoModal';
@@ -166,7 +166,17 @@ export interface Merchant {
   salesPerson?: string;
   salesPersonAccount?: string;
   teamName?: string;
+  /** 所属运营中心（团队组织层级：集团 -> 运营中心 -> 分公司） */
+  operatingCenter?: string;
+  /** 所属分公司 */
+  branchCompany?: string;
   signupActivity?: string; // 报名活动
+  /** 切换通道提交人（发起切换通道时的操作人） */
+  channelChangeSubmitter?: string;
+  /** 切换通道提交时间 */
+  channelChangeSubmitTime?: string;
+  /** 切换通道是否经「终审驳回→补件」再次进入终审中（用于控制终审中是否展示驳回原因） */
+  channelSwitchResubmitted?: boolean;
   deviceInfo?: string; // 设备信息
   qrCodeId?: string; // 二维码ID / 设备SN
   deviceTypes?: string[]; // 设备类型列表（支持多设备，用于商户列表筛选）
@@ -214,6 +224,8 @@ export interface Merchant {
   // ===== 支付通道切换（生产环境界面改造）扩展字段 =====
   /** 通道变更状态：无 / 待审核 / 待商户确认 / 割接中 */
   channelChangeStatus?: '无' | '待审核' | '待商户确认' | '割接中';
+  /** 是否为「需手工提交走测试流程」的通道切换演示商户（提交前不在切换通道商户页展示） */
+  channelSwitchDemo?: boolean;
   /** 目标通道（切换中）：切换完成后成为主通道 */
   targetChannel?: string;
   /** 切换中当前环节文案（如「待团队客服审核」），仅切换中展示 */
@@ -253,7 +265,7 @@ export const MOCK_MERCHANTS: Merchant[] = [
   { id: '7', createTime: '2026-05-27 10:06:00', merchantName: '成都锦城餐饮管理有限公司', merchantAbbr: 'S7', merchantType: '个人', operatingName: '经营7', contactPerson: '人7', contactPhone: '13900000007', aggregatedMerchantId: '9182736459182736', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13900000007', channel: '易生', auditStatus: '终审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人7' },
   // 乐刷
   { id: '8', createTime: '2026-05-27 10:07:00', merchantName: '武汉光谷信息技术有限公司', merchantAbbr: 'S8', merchantType: '企业', operatingName: '经营8', contactPerson: '人8', contactPhone: '13800000008', aggregatedMerchantId: '5647382915647382', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13800000008', channel: '乐刷', auditStatus: '终审拒绝', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人8' },
-  { id: '9', createTime: '2026-05-27 10:08:00', merchantName: '西安大唐文化旅游有限公司', merchantAbbr: 'S9', merchantType: '企业', operatingName: '经营9', contactPerson: '人9', contactPhone: '13800000009', aggregatedMerchantId: '8374609756097560', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13800000009', channel: '乐刷', auditStatus: '审核通过', thirdPartyMerchantId: '800000009', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-28 10:09:00', wechatPush: '绑定', legalPerson: '人9', rateType: 'flexible' },
+  { id: '9', createTime: '2026-05-27 10:08:00', merchantName: '西安大唐文化旅游有限公司', merchantAbbr: 'S9', merchantType: '企业', operatingName: '经营9', contactPerson: '人9', contactPhone: '13800000009', aggregatedMerchantId: '8374609756097560', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13800000009', channel: '乐刷', auditStatus: '审核通过', thirdPartyMerchantId: '800000009', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-28 10:09:00', wechatPush: '绑定', legalPerson: '人9' },
   { id: '10', createTime: '2026-05-27 10:09:00', merchantName: '重庆山城建设工程有限公司', merchantAbbr: 'S10', merchantType: '企业', operatingName: '经营10', contactPerson: '人10', contactPhone: '13800000010', aggregatedMerchantId: '1928374651928374', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13800000010', channel: '乐刷', auditStatus: '未提交', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人10' },
   { id: '11', createTime: '2026-05-27 10:10:00', merchantName: '天津渤海金融服务有限公司', merchantAbbr: 'S11', merchantType: '个体户', operatingName: '经营11', contactPerson: '人11', contactPhone: '13800000011', aggregatedMerchantId: '6574839206574839', merchantNature: '个体户', accountType: '对公', duoxinbaoAccount: '13800000011', channel: '乐刷', auditStatus: '待预检', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人11' },
   { id: '12', createTime: '2026-05-27 10:11:00', merchantName: '苏州园林设计研究院', merchantAbbr: 'S12', merchantType: '个体户', operatingName: '经营12', contactPerson: '人12', contactPhone: '13800000012', aggregatedMerchantId: '3849201756093849', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13800000012', channel: '乐刷', auditStatus: '预检中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人12' },
@@ -263,7 +275,7 @@ export const MOCK_MERCHANTS: Merchant[] = [
   { id: '15', createTime: '2026-05-28 10:00:00', merchantName: '长沙湘江智能制造有限公司', merchantAbbr: 'S15', merchantType: '企业', operatingName: '经营15', contactPerson: '人15', contactPhone: '13700000015', aggregatedMerchantId: '9182736450918273', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13700000015', channel: '富友', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人15' },
   { id: '16', createTime: '2026-05-28 10:01:00', merchantName: '郑州中原农业科技发展有限公司', merchantAbbr: 'S16', merchantType: '企业', operatingName: '经营16', contactPerson: '人16', contactPhone: '13700000016', aggregatedMerchantId: '8374609751837460', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13700000016', channel: '富友', auditStatus: '终审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人16' },
   { id: '17', createTime: '2026-05-28 10:02:00', merchantName: '济南齐鲁医药连锁有限公司', merchantAbbr: 'S17', merchantType: '企业', operatingName: '经营17', contactPerson: '人17', contactPhone: '13700000017', aggregatedMerchantId: '1928374650192837', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13700000017', channel: '富友', auditStatus: '终审拒绝', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '关停', onboardingTime: '', wechatPush: '绑定', legalPerson: '人17' },
-  { id: '18', createTime: '2026-05-28 10:03:00', merchantName: '沈阳东北重工机械有限公司', merchantAbbr: 'S18', merchantType: '个体户', operatingName: '经营18', contactPerson: '人18', contactPhone: '13700000018', aggregatedMerchantId: '6574839201657483', merchantNature: '个体户', accountType: '对公', duoxinbaoAccount: '13700000018', channel: '富友', auditStatus: '审核通过', thirdPartyMerchantId: '800000018', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-28 10:09:00', wechatPush: '绑定', legalPerson: '人18', rateType: 'flexible', deviceTypes: [] },
+  { id: '18', createTime: '2026-05-28 10:03:00', merchantName: '沈阳东北重工机械有限公司', merchantAbbr: 'S18', merchantType: '个体户', operatingName: '经营18', contactPerson: '人18', contactPhone: '13700000018', aggregatedMerchantId: '6574839201657483', merchantNature: '个体户', accountType: '对公', duoxinbaoAccount: '13700000018', channel: '富友', auditStatus: '审核通过', thirdPartyMerchantId: '800000018', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-28 10:09:00', wechatPush: '绑定', legalPerson: '人18', deviceTypes: [] },
   { id: '19', createTime: '2026-05-28 10:04:00', merchantName: '大连港湾国际贸易有限公司', merchantAbbr: 'S19', merchantType: '个体户', operatingName: '经营19', contactPerson: '人19', contactPhone: '13700000019', aggregatedMerchantId: '3849201756384920', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13700000019', channel: '富友', auditStatus: '未提交', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人19' },
   { id: '20', createTime: '2026-05-28 10:05:00', merchantName: '哈尔滨冰雪旅游开发公司', merchantAbbr: 'S20', merchantType: '个体户', operatingName: '经营20', contactPerson: '人20', contactPhone: '13700000020', aggregatedMerchantId: '7260918374726091', merchantNature: '个体户', accountType: '对私非法人', duoxinbaoAccount: '13700000020', channel: '富友', auditStatus: '待预检', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人20' },
   { id: '21', createTime: '2026-05-28 10:06:00', merchantName: '长春一汽零部件供应公司', merchantAbbr: 'S21', merchantType: '个人', operatingName: '经营21', contactPerson: '人21', contactPhone: '13700000021', aggregatedMerchantId: '5647382912564738', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13700000021', channel: '富友', auditStatus: '预检中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人21' },
@@ -283,14 +295,6 @@ export const MOCK_MERCHANTS: Merchant[] = [
   { id: '33', createTime: '2026-05-29 10:04:00', merchantName: '海口南海渔业开发有限公司', merchantAbbr: 'S33', merchantType: '个体户', operatingName: '经营33', contactPerson: '人33', contactPhone: '13500000033', aggregatedMerchantId: '3849201758384920', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13500000033', channel: '国通', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人33' },
   { id: '34', createTime: '2026-05-29 10:05:00', merchantName: '福州闽江航运有限公司', merchantAbbr: 'S34', merchantType: '个体户', operatingName: '经营34', contactPerson: '人34', contactPhone: '13500000034', aggregatedMerchantId: '7260918376726091', merchantNature: '个体户', accountType: '对私非法人', duoxinbaoAccount: '13500000034', channel: '国通', auditStatus: '终审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人34' },
   { id: '35', createTime: '2026-05-29 10:06:00', merchantName: '南昌赣江物流有限公司', merchantAbbr: 'S35', merchantType: '个人', operatingName: '经营35', contactPerson: '人35', contactPhone: '13500000035', aggregatedMerchantId: '5647382914564738', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13500000035', channel: '国通', auditStatus: '终审拒绝', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '关停', onboardingTime: '', wechatPush: '绑定', legalPerson: '人35' },
-  // 易生特殊费率
-  { id: '36', createTime: '2026-05-29 10:07:00', merchantName: '合肥江淮汽车制造公司', merchantAbbr: 'S36', merchantType: '企业', operatingName: '经营36', contactPerson: '人36', contactPhone: '13400000036', aggregatedMerchantId: '9182736454918273', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13400000036', channel: '易生特殊费率', auditStatus: '审核通过', thirdPartyMerchantId: '800000036', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-30 10:09:00', wechatPush: '绑定', legalPerson: '人36', rateType: 'flexible' },
-  { id: '37', createTime: '2026-05-29 10:08:00', merchantName: '无锡太湖精密仪器公司', merchantAbbr: 'S37', merchantType: '企业', operatingName: '经营37', contactPerson: '人37', contactPhone: '13400000037', aggregatedMerchantId: '8374609754837460', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13400000037', channel: '易生特殊费率', auditStatus: '未提交', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人37' },
-  { id: '38', createTime: '2026-05-29 10:09:00', merchantName: '宁波舟山港口服务公司', merchantAbbr: 'S38', merchantType: '企业', operatingName: '经营38', contactPerson: '人38', contactPhone: '13400000038', aggregatedMerchantId: '1928374654192837', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13400000038', channel: '易生特殊费率', auditStatus: '待预检', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人38' },
-  { id: '39', createTime: '2026-05-29 10:10:00', merchantName: '温州瓯江外贸公司', merchantAbbr: 'S39', merchantType: '个体户', operatingName: '经营39', contactPerson: '人39', contactPhone: '13400000039', aggregatedMerchantId: '6574839204657483', merchantNature: '个体户', accountType: '对公', duoxinbaoAccount: '13400000039', channel: '易生特殊费率', auditStatus: '预检中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人39' },
-  { id: '40', createTime: '2026-05-29 10:11:00', merchantName: '嘉兴南湖红色旅游公司', merchantAbbr: 'S40', merchantType: '个体户', operatingName: '经营40', contactPerson: '人40', contactPhone: '13400000040', aggregatedMerchantId: '3849201759384920', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13400000040', channel: '易生特殊费率', auditStatus: '预检驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人40' },
-  { id: '41', createTime: '2026-05-29 10:12:00', merchantName: '绍兴黄酒文化推广公司', merchantAbbr: 'S41', merchantType: '个体户', operatingName: '经营41', contactPerson: '人41', contactPhone: '13400000041', aggregatedMerchantId: '7260918377726091', merchantNature: '个体户', accountType: '对私非法人', duoxinbaoAccount: '13400000041', channel: '易生特殊费率', auditStatus: '待签约', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人41' },
-  { id: '42', createTime: '2026-05-29 10:13:00', merchantName: '金华义乌小商品批发公司', merchantAbbr: 'S42', merchantType: '个人', operatingName: '经营42', contactPerson: '人42', contactPhone: '13400000042', aggregatedMerchantId: '5647382915564738', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13400000042', channel: '易生特殊费率', auditStatus: '终审中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人42' },
   // 中投
   { id: '43', createTime: '2026-05-30 10:00:00', merchantName: '台州沿海渔业公司', merchantAbbr: 'S43', merchantType: '企业', operatingName: '经营43', contactPerson: '人43', contactPhone: '13300000043', aggregatedMerchantId: '9182736455918273', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13300000043', channel: '中投', auditStatus: '终审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人43' },
   { id: '44', createTime: '2026-05-30 10:01:00', merchantName: '湖州丝绸纺织公司', merchantAbbr: 'S44', merchantType: '企业', operatingName: '经营44', contactPerson: '人44', contactPhone: '13300000044', aggregatedMerchantId: '8374609755837460', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13300000044', channel: '中投', auditStatus: '终审拒绝', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '关停', onboardingTime: '', wechatPush: '绑定', legalPerson: '人44' },
@@ -426,6 +430,13 @@ export const MOCK_MERCHANTS: Merchant[] = [
   // ===== [TEST-DATA] 18费率通道专项数据（详情页展示与国通一致）=====
   { id: '907', createTime: '2026-10-23 10:00:00', merchantName: '18费率通道小微商户', merchantAbbr: 'S907', merchantType: '个人', operatingName: '18费率通道小微经营部', contactPerson: '张十八', contactPhone: '13700000907', aggregatedMerchantId: '9182736451918907', merchantNature: '个人', accountType: '对私法人', duoxinbaoAccount: '13700000907', salesPersonPhone: '13700000907', channel: '18费率通道', auditStatus: '审核通过', thirdPartyMerchantId: '800000907', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-04 10:30:00', wechatPush: '绑定', legalPerson: '张十八', settlementType: 'T1' },
   { id: '908', createTime: '2026-10-23 10:01:00', merchantName: '18费率通道普通商户', merchantAbbr: 'S908', merchantType: '企业', operatingName: '18费率通道普通经营部', contactPerson: '李十八', contactPhone: '13700000908', aggregatedMerchantId: '9182736451918908', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13700000908', salesPersonPhone: '13700000908', channel: '18费率通道', auditStatus: '审核通过', thirdPartyMerchantId: '800000908', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-04 10:35:00', wechatPush: '绑定', legalPerson: '李十八', settlementType: 'T1' },
+  // ===== [TEST-DATA] 通道切换演示商户：审核通过 + 正常 + 交易开启；仅出现在主列表，需手工提交切换后才进入「切换通道商户」页（channelSwitchDemo 标记，提交前不自动展示）=====
+  { id: '8001', createTime: '2026-06-10 10:00:00', merchantName: '通道切换-易生测试商户A', merchantAbbr: 'SCS01', merchantType: '企业', operatingName: '通道切换易生A', contactPerson: '人8001', contactPhone: '13900008001', aggregatedMerchantId: '8392017564838001', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13900008001', channel: '易生', auditStatus: '审核通过', thirdPartyMerchantId: '800008001', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:30:00', wechatPush: '绑定', legalPerson: '人8001', channelSwitchDemo: true },
+  { id: '8002', createTime: '2026-06-10 10:01:00', merchantName: '通道切换-乐刷测试商户B', merchantAbbr: 'SCS02', merchantType: '企业', operatingName: '通道切换乐刷B', contactPerson: '人8002', contactPhone: '13800008002', aggregatedMerchantId: '5728491036288002', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13800008002', channel: '乐刷', auditStatus: '审核通过', thirdPartyMerchantId: '800008002', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:31:00', wechatPush: '绑定', legalPerson: '人8002', channelSwitchDemo: true },
+  { id: '8003', createTime: '2026-06-10 10:02:00', merchantName: '通道切换-国通测试商户C', merchantAbbr: 'SCS03', merchantType: '企业', operatingName: '通道切换国通C', contactPerson: '人8003', contactPhone: '13500008003', aggregatedMerchantId: '9182736453918003', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500008003', channel: '国通', auditStatus: '审核通过', thirdPartyMerchantId: '800008003', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:32:00', wechatPush: '绑定', legalPerson: '人8003', channelSwitchDemo: true },
+  { id: '8004', createTime: '2026-06-10 10:03:00', merchantName: '通道切换-银盛测试商户D', merchantAbbr: 'SCS04', merchantType: '企业', operatingName: '通道切换银盛D', contactPerson: '人8004', contactPhone: '13600008004', aggregatedMerchantId: '9182736452918004', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13600008004', channel: '银盛', auditStatus: '审核通过', thirdPartyMerchantId: '800008004', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:33:00', wechatPush: '绑定', legalPerson: '人8004', channelSwitchDemo: true },
+  { id: '8005', createTime: '2026-06-10 10:04:00', merchantName: '通道切换-拉卡拉测试商户E', merchantAbbr: 'SCS05', merchantType: '企业', operatingName: '通道切换拉卡拉E', contactPerson: '人8005', contactPhone: '13200008005', aggregatedMerchantId: '8374609756918005', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13200008005', channel: '拉卡拉', auditStatus: '审核通过', thirdPartyMerchantId: '800008005', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:34:00', wechatPush: '绑定', legalPerson: '人8005', channelSwitchDemo: true },
+  { id: '8006', createTime: '2026-06-10 10:05:00', merchantName: '通道切换-中投测试商户F', merchantAbbr: 'SCS06', merchantType: '企业', operatingName: '通道切换中投F', contactPerson: '人8006', contactPhone: '13300008006', aggregatedMerchantId: '1928374655198006', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13300008006', channel: '中投', auditStatus: '审核通过', thirdPartyMerchantId: '800008006', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:35:00', wechatPush: '绑定', legalPerson: '人8006', channelSwitchDemo: true },
 ];
 
 /** 城市 -> 省份/区域 映射（用于商户基本信息变更弹窗的地址类字段填充） */
@@ -664,9 +675,26 @@ const CHANNEL_OPTIONS = [
 ];
 
 
+// 为模拟数据补充「所属运营中心 / 所属分公司」（按索引轮转），便于体验列表新增字段
+const OPERATION_CENTERS = ['华北运营中心', '华东运营中心', '华南运营中心', '华中运营中心'];
+const BRANCH_COMPANIES = ['北京分公司', '上海分公司', '广州分公司', '深圳分公司'];
+MOCK_MERCHANTS.forEach((m, i) => {
+  if (m.operatingCenter == null) m.operatingCenter = OPERATION_CENTERS[i % OPERATION_CENTERS.length];
+  if (m.branchCompany == null) m.branchCompany = BRANCH_COMPANIES[i % BRANCH_COMPANIES.length];
+});
+
 const TEAM_OPTIONS = [
   { value: '全部', label: '全部' },
   ...[...new Set(MOCK_MERCHANTS.map((_, i) => `团队${Math.floor(i / 6) + 1}`))].map(t => ({ value: t, label: t })),
+];
+
+const OPERATION_CENTER_OPTIONS = [
+  { value: '全部', label: '全部' },
+  ...[...new Set(MOCK_MERCHANTS.map((m) => m.operatingCenter).filter(Boolean) as string[])].map((t) => ({ value: t, label: t })),
+];
+const BRANCH_COMPANY_OPTIONS = [
+  { value: '全部', label: '全部' },
+  ...[...new Set(MOCK_MERCHANTS.map((m) => m.branchCompany).filter(Boolean) as string[])].map((t) => ({ value: t, label: t })),
 ];
 
 const MERCHANT_STATUS_OPTIONS = [
@@ -716,7 +744,7 @@ const DEVICE_TYPE_FILTER_OPTIONS = [
 
 const DEVICE_TYPE_VALUES = DEVICE_TYPE_FILTER_OPTIONS.slice(1).map(o => o.value);
 
-function ModifyPhoneModal({ merchant, onClose }: { merchant: Merchant, onClose: () => void }) {
+export function ModifyPhoneModal({ merchant, onClose }: { merchant: Merchant, onClose: () => void }) {
   const [newPhone, setNewPhone] = useState('');
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState<'idle' | 'changing' | 'changed' | 'refreshing' | 'refreshed'>('idle');
@@ -832,6 +860,8 @@ export default function MerchantList() {
     merchantType: ['全部'],
     salesPerson: '',
     teamName: ['全部'],
+    operatingCenter: ['全部'],
+    branchCompany: ['全部'],
     settlementType: '全部',
     deviceType: '全部',
     channelChangeStatus: '全部',
@@ -839,17 +869,28 @@ export default function MerchantList() {
     enrolledChannelCountMax: '',
   });
 
+  // 切换通道提交后的起始审核状态：国通/银盛/兴业从终审中开始，其余（易生/平安/拉卡拉等）从待签约开始（与切换通道商户页一致）
+  const switchStartAudit = (target: string): string =>
+    ['国通', '银盛', '兴业'].includes(target) ? '终审中' : '待签约';
+
   // —— 支付通道切换：发起 / 批量 / CSV 圈选 处理器 ——
   const handleConfirmSwitch = (id: string, target: string) => {
+    const submitTime = formatNow();
     setMerchants((prev) => prev.map((m) => m.id === id ? {
       ...m,
       channelChangeStatus: '待审核',
       targetChannel: target,
       channelChangeStep: `切换中·${target}`,
       enrolledChannelCount: (m.enrolledChannelCount ?? 1) + 1,
+      channelChangeSubmitter: operator,
+      channelChangeSubmitTime: submitTime,
+      auditStatus: switchStartAudit(target),
+      channelSwitchResubmitted: false,
     } : m));
     // 持久化切换状态，供「切换通道商户」页经 applyMerchantOverrides 读取
-    saveMerchantOverride({ id, channelChangeStatus: '待审核', targetChannel: target, channelChangeStep: `切换中·${target}` });
+    saveMerchantOverride({ id, channelChangeStatus: '待审核', targetChannel: target, channelChangeStep: `切换中·${target}`, channelChangeSubmitter: operator, channelChangeSubmitTime: submitTime, auditStatus: switchStartAudit(target) });
+    // 广播事件，通知「切换通道商户」页（若已挂载）重新读取 override
+    window.dispatchEvent(new CustomEvent(CHANNEL_SWITCH_CHANGED_EVENT));
     setRecentSwitchIds((prev) => new Set(prev).add(id));
     showToast(`已发起「${target}」通道切换（演示）`, 'success');
     // 商户端确认完成后生成预检数据（演示：发起切换即视为商户端确认完成）
@@ -857,15 +898,22 @@ export default function MerchantList() {
     if (switchedMerchant) useMerchantPreCheckStore.getState().appendRecords([buildPreCheckRecord(switchedMerchant)]);
   };
   const handleConfirmBatch = (ids: string[], target: string, activity?: string) => {
+    const submitTime = formatNow();
     setMerchants((prev) => prev.map((m) => ids.includes(m.id) ? {
       ...m,
       channelChangeStatus: '待审核',
       targetChannel: target,
       channelChangeStep: `切换中·${target}`,
       enrolledChannelCount: (m.enrolledChannelCount ?? 1) + 1,
+      channelChangeSubmitter: operator,
+      channelChangeSubmitTime: submitTime,
+      auditStatus: switchStartAudit(target),
+      channelSwitchResubmitted: false,
     } : m));
     // 持久化切换状态，供「切换通道商户」页经 applyMerchantOverrides 读取
-    ids.forEach((id) => saveMerchantOverride({ id, channelChangeStatus: '待审核', targetChannel: target, channelChangeStep: `切换中·${target}` }));
+    ids.forEach((id) => saveMerchantOverride({ id, channelChangeStatus: '待审核', targetChannel: target, channelChangeStep: `切换中·${target}`, channelChangeSubmitter: operator, channelChangeSubmitTime: submitTime, auditStatus: switchStartAudit(target) }));
+    // 广播事件，通知「切换通道商户」页（若已挂载）重新读取 override
+    window.dispatchEvent(new CustomEvent(CHANNEL_SWITCH_CHANGED_EVENT));
     setRecentSwitchIds((prev) => { const n = new Set(prev); ids.forEach((i) => n.add(i)); return n; });
     showToast(`已批量发起 ${ids.length} 户「${target}」通道切换（活动：${activity || '无'}）（演示）`, 'success');
 
@@ -1008,7 +1056,10 @@ export default function MerchantList() {
   const [updatingThirdPartyId, setUpdatingThirdPartyId] = useState<string | null>(null);
   const [updatingThirdPartyInfoId, setUpdatingThirdPartyInfoId] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const { hasButton } = usePermission();
+  const { hasButton, currentUser, maskValue } = usePermission();
+  // 团队角色（集团 / 运营中心 / 分公司）商户列表：不展示联系电话、哆鑫宝账号脱敏
+  const TEAM_ROLES = ['集团', '运营中心', '分公司'];
+  const isTeamRole = currentUser.roles.some((r) => TEAM_ROLES.includes(r));
 
   const handleSaveSubMerchantIds = (
     target: Merchant,
@@ -1304,6 +1355,8 @@ export default function MerchantList() {
       merchantType: ['全部'],
       salesPerson: '',
       teamName: ['全部'],
+      operatingCenter: ['全部'],
+      branchCompany: ['全部'],
       settlementType: '全部',
       deviceType: '全部',
       });
@@ -1339,6 +1392,8 @@ export default function MerchantList() {
       
       if (filters.salesPerson && !item.salesPerson?.includes(filters.salesPerson) && !item.duoxinbaoAccount.includes(filters.salesPerson)) return false;
       if (filters.teamName.length > 0 && !filters.teamName.includes('全部') && !filters.teamName.includes(item.teamName || '')) return false;
+      if (filters.operatingCenter.length > 0 && !filters.operatingCenter.includes('全部') && !filters.operatingCenter.includes(item.operatingCenter || '')) return false;
+      if (filters.branchCompany.length > 0 && !filters.branchCompany.includes('全部') && !filters.branchCompany.includes(item.branchCompany || '')) return false;
       
       const channelFilter = Array.isArray(filters.channel) ? filters.channel : [filters.channel];
       if (channelFilter.length > 0 && !channelFilter.includes('全部')) {
@@ -1922,6 +1977,32 @@ export default function MerchantList() {
           </div>
 
           <div className="flex items-center gap-2">
+            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">所属运营中心:</label>
+            <div className="flex-1 min-w-0">
+              <MultiSelect
+                options={OPERATION_CENTER_OPTIONS}
+                value={filters.operatingCenter}
+                onChange={(values) => handleMultiFilterChange('operatingCenter', values)}
+                placeholder="选择所属运营中心"
+                searchable={true}
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">所属分公司:</label>
+            <div className="flex-1 min-w-0">
+              <MultiSelect
+                options={BRANCH_COMPANY_OPTIONS}
+                value={filters.branchCompany}
+                onChange={(values) => handleMultiFilterChange('branchCompany', values)}
+                placeholder="选择所属分公司"
+                searchable={true}
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
             <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">结算周期:</label>
             <div className="flex-1 min-w-0">
               <M3Select 
@@ -2170,7 +2251,7 @@ export default function MerchantList() {
                 <th className="w-64 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">商户名称</th>
                 <th className="w-64 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">经营名称</th>
                 <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">联系人</th>
-                <th className="w-32 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">联系电话</th>
+                {!isTeamRole && (<th className="w-32 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">联系电话</th>)}
                 <th className="w-48 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">聚合商户号</th>
                 <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">商户性质</th>
                 <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">商户类型</th>
@@ -2178,6 +2259,8 @@ export default function MerchantList() {
                 <th className="w-32 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">哆鑫宝账号</th>
                 <th className="w-40 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">业务员信息</th>
                 <th className="w-28 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">所属团队</th>
+                <th className="w-32 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">所属运营中心</th>
+                <th className="w-32 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">所属分公司</th>
                 <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">主通道</th>
                 <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">结算周期</th>
                 <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">审核状态</th>
@@ -2206,14 +2289,16 @@ export default function MerchantList() {
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.merchantName}</td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.operatingName}</td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.contactPerson}</td>
-                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.contactPhone}</td>
+                    {!isTeamRole && (<td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.contactPhone}</td>)}
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.aggregatedMerchantId}</td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.merchantNature}</td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.merchantType || '-'}</td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.accountType}</td>
-                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.duoxinbaoAccount}</td>
-                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.salesPerson || '-'}（{item.duoxinbaoAccount}）</td>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{isTeamRole ? maskValue('duoxinbaoAccount', item.duoxinbaoAccount) : item.duoxinbaoAccount}</td>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.salesPerson || '-'}（{isTeamRole ? maskValue('duoxinbaoAccount', item.duoxinbaoAccount) : item.duoxinbaoAccount}）</td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.teamName || '-'}</td>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.operatingCenter || '-'}</td>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.branchCompany || '-'}</td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.channel}</td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-center border-r border-gray-50">
                       <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
