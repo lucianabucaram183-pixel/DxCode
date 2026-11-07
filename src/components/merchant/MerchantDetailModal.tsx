@@ -303,7 +303,7 @@ const ChangeRecordsModal: React.FC<{ merchant: Merchant; onClose: () => void }> 
                 <div>审核人：{r.auditor}</div>
                 {r.fail && <div className="col-span-2 text-rose-600">失败原因：{r.fail}</div>}
               </div>
-              {r.diff && (
+              {r.diff && r.type !== '通道切换' && (
                 <>
                   <button onClick={() => setExpanded(expanded === r.no ? null : r.no)} className="mt-2 text-xs text-primary-600 hover:underline">
                     {expanded === r.no ? '收起字段差异' : '展开字段差异'}
@@ -410,13 +410,13 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
       return (
         <div className="space-y-6">
           <div>
-            <div className="mb-3"><SectionTitle title="结算信息（按账户类型分支）" /></div>
+            <div className="mb-3"><SectionTitle title="结算信息" /></div>
             <Card>
               <EnrollModuleView moduleKey="settlement" channel={channel} nature={nature} values={values} onPreview={setPreviewSrc} />
             </Card>
           </div>
           <div>
-            <div className="mb-3"><SectionTitle title="对公信息（企业对私结算额外区块）" /></div>
+            <div className="mb-3"><SectionTitle title="对公信息" /></div>
             <Card>
               <EnrollModuleView moduleKey="corporate" channel={channel} nature={nature} values={values} onPreview={setPreviewSrc} />
             </Card>

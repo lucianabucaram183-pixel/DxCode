@@ -2,6 +2,8 @@
  * 商户操作记录与修改数据持久化工具函数
  */
 
+import { useBankActivityStore } from '../store/useBankActivityStore';
+
 export interface StatusUpdateChange {
   field: string;
   oldValue: string;
@@ -414,6 +416,58 @@ export function applyMerchantOverrides<T extends { id: string }>(merchants: T[])
 
 /** 通道切换提交后广播的事件名，用于通知「切换通道商户」页重新读取 override */
 export const CHANNEL_SWITCH_CHANGED_EVENT = 'merchant-channel-switch-changed';
+
+/** 撤销某商户的切换通道 override（驳回时调用） */
+export const removeMerchantOverride = (id: string): void => {
+  try {
+    const raw = localStorage.getItem(MERCHANT_OVERRIDES_KEY);
+    if (!raw) return;
+    const overrides: Record<string, Record<string, unknown>> = JSON.parse(raw);
+    if (!overrides[id]) return;
+    delete overrides[id];
+    localStorage.setItem(MERCHANT_OVERRIDES_KEY, JSON.stringify(overrides));
+  } catch (e) {
+    console.error('Failed to remove merchant override from localStorage', e);
+  }
+};
+
+/**
+ * 通道切换审核通过后真正落地：
+ * - 写回商户 override（通道改为目标通道，切换状态置为「无/完成」）
+ * - 联动更新活动商户（活动标签=切换时选择活动，报名状态=未报名）
+ * - 广播事件通知「切换通道商户」页刷新
+ */
+export const completeChannelSwitch = (
+  merchantId: string,
+  target: string,
+  opts: { thirdPartyMerchantNo?: string; activity?: string; auditor?: string },
+): void => {
+  const now = formatNow();
+  saveMerchantOverride({
+    id: merchantId,
+    channel: target,
+    channelChangeStatus: '无',
+    targetChannel: target,
+    channelChangeSubmitter: opts.auditor,
+    channelChangeSubmitTime: now,
+  });
+  if (opts.thirdPartyMerchantNo && opts.activity) {
+    try {
+      const ba = useBankActivityStore.getState();
+      const am = ba.merchants.find((x) => x.thirdPartyMerchantNo === opts.thirdPartyMerchantNo);
+      if (am) {
+        ba.updateMerchant(am.key, {
+          activityTag: opts.activity,
+          activityName: opts.activity,
+          registrationStatus: '未报名',
+        }, opts.auditor);
+      }
+    } catch (e) {
+      console.error('completeChannelSwitch: failed to update activity merchant', e);
+    }
+  }
+  window.dispatchEvent(new CustomEvent(CHANNEL_SWITCH_CHANGED_EVENT));
+};
 
 // ===== 商户资料变更审核：变更基础信息记录 =====
 

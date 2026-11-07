@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Search, RefreshCw, ChevronLeft, ChevronRight, ChevronDown, MoreHorizontal, AlertCircle, CheckCircle2, Info, ArrowRight, XCircle, X, Save, PencilLine } from 'lucide-react';
+import { Search, RefreshCw, ChevronLeft, ChevronRight, ChevronDown, MoreHorizontal, AlertCircle, CheckCircle2, Info, ArrowRight, XCircle, X, Save, PencilLine, UserPlus } from 'lucide-react';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import MultiSelect from '../../components/ui/MultiSelect';
 import M3Select from '../../components/ui/M3Select';
@@ -18,9 +18,10 @@ import MerchantResetPasswordModal from '../../components/merchant/MerchantResetP
 import { useAuthStore } from '../../store/useAuthStore';
 import { ChannelSwitchModal, BatchChannelSwitchModal, CsvSelectModal, checkChannelSwitchEligibility, type SwitchEligibilityCtx } from '../../components/merchant/ChannelSwitchModal';
 import { useBatchAuditStore, nextBatchAuditId, type BatchAuditApplication } from '../../utils/batchAudit';
-import { appendChannelSwitchPreCheck } from '../../utils/merchantPreCheckStorage';
+import { routeChannelSwitchSubmit } from '../../utils/channelSwitchSubmit';
 import { usePermission } from '../../hooks/usePermission';
 import { useClearRecordsStore } from '../../utils/clearRecords';
+import { useOrgStore } from '../../store/useOrgStore';
 import { appendStatusUpdateRecord, applyMerchantOverrides, saveMerchantOverride, formatNow, readStatusUpdateRecords, hasPendingChange, hasPendingSettlementApplication, CHANNEL_SWITCH_CHANGED_EVENT } from '../../utils/merchantStorage';
 import type { MerchantDevice } from '../../utils/merchantDevices';
 import { getMerchantSignupActivity } from '../../utils/merchantActivity';
@@ -224,6 +225,8 @@ export interface Merchant {
   // ===== 支付通道切换（生产环境界面改造）扩展字段 =====
   /** 通道变更状态：无 / 待审核 / 待商户确认 / 割接中 */
   channelChangeStatus?: '无' | '待审核' | '待商户确认' | '割接中';
+  /** 通道切换消息通知对象：展业端 / 商户端 */
+  notifyTarget?: '展业端' | '商户端';
   /** 是否为「需手工提交走测试流程」的通道切换演示商户（提交前不在切换通道商户页展示） */
   channelSwitchDemo?: boolean;
   /** 通道切换资料补充提交人角色：merchant=商户自行补充；sales=展业人员代补充（默认） */
@@ -423,12 +426,12 @@ export const MOCK_MERCHANTS: Merchant[] = [
   { id: '907', createTime: '2026-10-23 10:00:00', merchantName: '18费率通道小微商户', merchantAbbr: 'S907', merchantType: '个人', operatingName: '18费率通道小微经营部', contactPerson: '张十八', contactPhone: '13700000907', aggregatedMerchantId: '9182736451918907', merchantNature: '个人', accountType: '对私法人', duoxinbaoAccount: '13700000907', salesPersonPhone: '13700000907', channel: '18费率通道', auditStatus: '审核通过', thirdPartyMerchantId: '800000907', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-04 10:30:00', wechatPush: '绑定', legalPerson: '张十八', settlementType: 'T1' },
   { id: '908', createTime: '2026-10-23 10:01:00', merchantName: '18费率通道普通商户', merchantAbbr: 'S908', merchantType: '企业', operatingName: '18费率通道普通经营部', contactPerson: '李十八', contactPhone: '13700000908', aggregatedMerchantId: '9182736451918908', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13700000908', salesPersonPhone: '13700000908', channel: '18费率通道', auditStatus: '审核通过', thirdPartyMerchantId: '800000908', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-04 10:35:00', wechatPush: '绑定', legalPerson: '李十八', settlementType: 'T1' },
   // ===== [TEST-DATA] 通道切换演示商户：审核通过 + 正常 + 交易开启；仅出现在主列表，需手工提交切换后才进入「切换通道商户」页（channelSwitchDemo 标记，提交前不自动展示）=====
-  { id: '8001', createTime: '2026-06-10 10:00:00', merchantName: '通道切换-易生测试商户A', merchantAbbr: 'SCS01', merchantType: '企业', operatingName: '通道切换易生A', contactPerson: '人8001', contactPhone: '13900008001', aggregatedMerchantId: '8392017564838001', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13900008001', channel: '易生', auditStatus: '未提交', thirdPartyMerchantId: '800008001', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:30:00', wechatPush: '绑定', legalPerson: '人8001', channelSwitchDemo: true },
-  { id: '8002', createTime: '2026-06-10 10:01:00', merchantName: '通道切换-乐刷测试商户B', merchantAbbr: 'SCS02', merchantType: '企业', operatingName: '通道切换乐刷B', contactPerson: '人8002', contactPhone: '13800008002', aggregatedMerchantId: '5728491036288002', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13800008002', channel: '乐刷', auditStatus: '未提交', thirdPartyMerchantId: '800008002', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:31:00', wechatPush: '绑定', legalPerson: '人8002', channelSwitchDemo: true },
-  { id: '8003', createTime: '2026-06-10 10:02:00', merchantName: '通道切换-国通测试商户C', merchantAbbr: 'SCS03', merchantType: '企业', operatingName: '通道切换国通C', contactPerson: '人8003', contactPhone: '13500008003', aggregatedMerchantId: '9182736453918003', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500008003', channel: '国通', auditStatus: '未提交', thirdPartyMerchantId: '800008003', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:32:00', wechatPush: '绑定', legalPerson: '人8003', channelSwitchDemo: true },
-  { id: '8004', createTime: '2026-06-10 10:03:00', merchantName: '通道切换-银盛测试商户D', merchantAbbr: 'SCS04', merchantType: '企业', operatingName: '通道切换银盛D', contactPerson: '人8004', contactPhone: '13600008004', aggregatedMerchantId: '9182736452918004', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13600008004', channel: '银盛', auditStatus: '未提交', thirdPartyMerchantId: '800008004', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:33:00', wechatPush: '绑定', legalPerson: '人8004', channelSwitchDemo: true },
-  { id: '8005', createTime: '2026-06-10 10:04:00', merchantName: '通道切换-拉卡拉测试商户E', merchantAbbr: 'SCS05', merchantType: '企业', operatingName: '通道切换拉卡拉E', contactPerson: '人8005', contactPhone: '13200008005', aggregatedMerchantId: '8374609756918005', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13200008005', channel: '拉卡拉', auditStatus: '未提交', thirdPartyMerchantId: '800008005', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:34:00', wechatPush: '绑定', legalPerson: '人8005', channelSwitchDemo: true },
-  { id: '8006', createTime: '2026-06-10 10:05:00', merchantName: '通道切换-中投测试商户F', merchantAbbr: 'SCS06', merchantType: '企业', operatingName: '通道切换中投F', contactPerson: '人8006', contactPhone: '13300008006', aggregatedMerchantId: '1928374655198006', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13300008006', channel: '中投', auditStatus: '未提交', thirdPartyMerchantId: '800008006', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:35:00', wechatPush: '绑定', legalPerson: '人8006', channelSwitchDemo: true },
+  { id: '8001', createTime: '2026-06-10 10:00:00', merchantName: '通道切换-易生测试商户A', merchantAbbr: 'SCS01', merchantType: '企业', operatingName: '通道切换易生A', contactPerson: '人8001', contactPhone: '13900008001', aggregatedMerchantId: '8392017564838001', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13900008001', channel: '易生', auditStatus: '审核通过', thirdPartyMerchantId: '800008001', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:30:00', wechatPush: '绑定', legalPerson: '人8001', channelSwitchDemo: true },
+  { id: '8002', createTime: '2026-06-10 10:01:00', merchantName: '通道切换-乐刷测试商户B', merchantAbbr: 'SCS02', merchantType: '企业', operatingName: '通道切换乐刷B', contactPerson: '人8002', contactPhone: '13800008002', aggregatedMerchantId: '5728491036288002', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13800008002', channel: '乐刷', auditStatus: '审核通过', thirdPartyMerchantId: '800008002', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:31:00', wechatPush: '绑定', legalPerson: '人8002', channelSwitchDemo: true },
+  { id: '8003', createTime: '2026-06-10 10:02:00', merchantName: '通道切换-国通测试商户C', merchantAbbr: 'SCS03', merchantType: '企业', operatingName: '通道切换国通C', contactPerson: '人8003', contactPhone: '13500008003', aggregatedMerchantId: '9182736453918003', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500008003', channel: '国通', auditStatus: '审核通过', thirdPartyMerchantId: '800008003', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:32:00', wechatPush: '绑定', legalPerson: '人8003', channelSwitchDemo: true },
+  { id: '8004', createTime: '2026-06-10 10:03:00', merchantName: '通道切换-银盛测试商户D', merchantAbbr: 'SCS04', merchantType: '企业', operatingName: '通道切换银盛D', contactPerson: '人8004', contactPhone: '13600008004', aggregatedMerchantId: '9182736452918004', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13600008004', channel: '银盛', auditStatus: '审核通过', thirdPartyMerchantId: '800008004', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:33:00', wechatPush: '绑定', legalPerson: '人8004', channelSwitchDemo: true },
+  { id: '8005', createTime: '2026-06-10 10:04:00', merchantName: '通道切换-拉卡拉测试商户E', merchantAbbr: 'SCS05', merchantType: '企业', operatingName: '通道切换拉卡拉E', contactPerson: '人8005', contactPhone: '13200008005', aggregatedMerchantId: '8374609756918005', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13200008005', channel: '拉卡拉', auditStatus: '审核通过', thirdPartyMerchantId: '800008005', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:34:00', wechatPush: '绑定', legalPerson: '人8005', channelSwitchDemo: true },
+  { id: '8006', createTime: '2026-06-10 10:05:00', merchantName: '通道切换-中投测试商户F', merchantAbbr: 'SCS06', merchantType: '企业', operatingName: '通道切换中投F', contactPerson: '人8006', contactPhone: '13300008006', aggregatedMerchantId: '1928374655198006', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13300008006', channel: '中投', auditStatus: '审核通过', thirdPartyMerchantId: '800008006', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:35:00', wechatPush: '绑定', legalPerson: '人8006', channelSwitchDemo: true },
 ];
 
 /** 城市 -> 省份/区域 映射（用于商户基本信息变更弹窗的地址类字段填充） */
@@ -719,22 +722,7 @@ function defaultSettlementType(_channel: string | undefined, index: number): Set
   return pool[index % pool.length];
 }
 
-const DEVICE_TYPE_FILTER_OPTIONS = [
-  { value: '全部', label: '全部' },
-  { value: '哆鑫宝碰码牌', label: '哆鑫宝碰码牌' },
-  { value: '华智融云打印机', label: '华智融云打印机' },
-  { value: '哆鑫宝-大趋打印机', label: '哆鑫宝-大趋打印机' },
-  { value: '18码牌', label: '18码牌' },
-  { value: '碰一下云音箱', label: '碰一下云音箱' },
-  { value: '插件', label: '插件' },
-  { value: '碰一下', label: '碰一下' },
-  { value: '扫码王', label: '扫码王' },
-  { value: '纯码牌', label: '纯码牌' },
-  { value: '华智融云音箱', label: '华智融云音箱' },
-  { value: '无设备', label: '无设备' },
-];
-
-const DEVICE_TYPE_VALUES = DEVICE_TYPE_FILTER_OPTIONS.slice(1).map(o => o.value);
+const DEVICE_TYPE_VALUES = ['哆鑫宝碰码牌', '华智融云打印机', '哆鑫宝-大趋打印机', '18码牌', '碰一下云音箱', '插件', '碰一下', '扫码王', '纯码牌', '华智融云音箱', '无设备'];
 
 export function ModifyPhoneModal({ merchant, onClose }: { merchant: Merchant, onClose: () => void }) {
   const [newPhone, setNewPhone] = useState('');
@@ -847,6 +835,8 @@ export default function MerchantList() {
     createDateEnd: '',
     onboardingDateStart: '',
     onboardingDateEnd: '',
+    firstEntryDateStart: '',
+    firstEntryDateEnd: '',
     duoxinbaoAccount: '',
     channel: ['全部'],
     merchantType: ['全部'],
@@ -855,70 +845,75 @@ export default function MerchantList() {
     operatingCenter: ['全部'],
     branchCompany: ['全部'],
     settlementType: '全部',
-    deviceType: '全部',
+    region: '全部',
     channelChangeStatus: '全部',
     enrolledChannelCountMin: '',
     enrolledChannelCountMax: '',
   });
 
   // 切换通道提交后的起始审核状态：国通/银盛/兴业从终审中开始，其余（易生/平安/拉卡拉等）从待签约开始（与切换通道商户页一致）
-  const switchStartAudit = (target: string): string =>
-    ['国通', '银盛', '兴业'].includes(target) ? '终审中' : '待签约';
-
   // —— 支付通道切换：发起 / 批量 / CSV 圈选 处理器 ——
-  const handleConfirmSwitch = (id: string, target: string) => {
+  const handleConfirmSwitch = (id: string, target: string, opts?: { activity?: string; notify?: '展业端' | '商户端' }) => {
     const submitTime = formatNow();
-    setMerchants((prev) => prev.map((m) => m.id === id ? {
-      ...m,
-      channelChangeStatus: '待审核',
-      targetChannel: target,
-      channelChangeStep: `切换中·${target}`,
-      enrolledChannelCount: (m.enrolledChannelCount ?? 1) + 1,
-      channelChangeSubmitter: operator,
-      channelChangeSubmitTime: submitTime,
-      auditStatus: switchStartAudit(target),
-      channelSwitchResubmitted: false,
-    } : m));
-    // 持久化切换状态，供「切换通道商户」页经 applyMerchantOverrides 读取
-    saveMerchantOverride({ id, channelChangeStatus: '待审核', targetChannel: target, channelChangeStep: `切换中·${target}`, channelChangeSubmitter: operator, channelChangeSubmitterRole: 'sales', channelChangeSubmitTime: submitTime, auditStatus: switchStartAudit(target) });
+    const m = merchants.find((x) => x.id === id);
+    if (m) {
+      // 本地即时反映「待审核」状态（不提前改通道，等待审核通过后由 override 落地）
+      setMerchants((prev) => prev.map((x) => x.id === id ? {
+        ...x,
+        channelChangeStatus: '待审核',
+        targetChannel: target,
+        channelChangeStep: `切换中·${target}`,
+        channelChangeSubmitter: operator,
+        channelChangeSubmitTime: submitTime,
+        notifyTarget: opts?.notify,
+      } : x));
+      // 统一落库：写入切换通道商户 override + 生成商户预检记录（含所选活动）
+      routeChannelSwitchSubmit({ ...m, thirdPartyMerchantNo: m.thirdPartyMerchantId }, target, operator, submitTime, opts?.activity);
+    }
     // 广播事件，通知「切换通道商户」页（若已挂载）重新读取 override
     window.dispatchEvent(new CustomEvent(CHANNEL_SWITCH_CHANGED_EVENT));
     setRecentSwitchIds((prev) => new Set(prev).add(id));
     showToast(`已发起「${target}」通道切换（演示）`, 'success');
-    // 商户端确认完成后生成预检数据（演示：发起切换即视为商户端确认完成）→ 进入审核管理—商户预检
-    const switchedMerchant = merchants.find((m) => m.id === id);
-    if (switchedMerchant) appendChannelSwitchPreCheck(switchedMerchant, target);
   };
-  const handleConfirmBatch = (ids: string[], target: string, activity?: string) => {
+  const handleConfirmBatch = (ids: string[], target: string, activity?: string, notify?: '展业端' | '商户端') => {
+    // 适用范围：仅「审核通过」的商户可发起通道切换
+    const selected = merchants.filter((m) => ids.includes(m.id));
+    const eligible = selected.filter((m) => m.auditStatus === '审核通过');
+    const ineligible = selected.filter((m) => m.auditStatus !== '审核通过');
+    if (eligible.length === 0) {
+      showToast('仅「审核通过」的商户可发起通道切换，所选商户均不符合', 'error');
+      return;
+    }
+    if (ineligible.length > 0) {
+      showToast(`已忽略非「审核通过」商户 ${ineligible.length} 户：${ineligible.map((m) => m.merchantName).join('、')}`, 'success');
+    }
     const submitTime = formatNow();
-    setMerchants((prev) => prev.map((m) => ids.includes(m.id) ? {
+    const switched = eligible;
+    // 本地即时反映「待审核」状态（不提前改通道，等待审核通过后由 override 落地）
+    setMerchants((prev) => prev.map((m) => (ids.includes(m.id)) ? {
       ...m,
       channelChangeStatus: '待审核',
       targetChannel: target,
       channelChangeStep: `切换中·${target}`,
-      enrolledChannelCount: (m.enrolledChannelCount ?? 1) + 1,
       channelChangeSubmitter: operator,
       channelChangeSubmitTime: submitTime,
-      auditStatus: switchStartAudit(target),
-      channelSwitchResubmitted: false,
+      notifyTarget: notify,
     } : m));
-    // 持久化切换状态，供「切换通道商户」页经 applyMerchantOverrides 读取
-    ids.forEach((id) => saveMerchantOverride({ id, channelChangeStatus: '待审核', targetChannel: target, channelChangeStep: `切换中·${target}`, channelChangeSubmitter: operator, channelChangeSubmitterRole: 'sales', channelChangeSubmitTime: submitTime, auditStatus: switchStartAudit(target) }));
+    // 按审核状态路由落库：审核通过→切换通道商户；其余→商户初审
+    switched.forEach((m) => routeChannelSwitchSubmit({ ...m, thirdPartyMerchantNo: m.thirdPartyMerchantId }, target, operator, submitTime, activity));
     // 广播事件，通知「切换通道商户」页（若已挂载）重新读取 override
     window.dispatchEvent(new CustomEvent(CHANNEL_SWITCH_CHANGED_EVENT));
-    setRecentSwitchIds((prev) => { const n = new Set(prev); ids.forEach((i) => n.add(i)); return n; });
+    setRecentSwitchIds((prev) => { const n = new Set(prev); eligible.forEach((m) => n.add(m.id)); return n; });
     showToast(`已批量发起 ${ids.length} 户「${target}」通道切换（活动：${activity || '无'}）（演示）`, 'success');
 
     // 提交成功后，在「审核管理-批量审核表」追加一条批量切换通道申请记录
-    const switched = merchants.filter((m) => ids.includes(m.id));
-    // 同时生成「审核管理—商户预检」记录（切换通道类型，待预检）
-    switched.forEach((m) => appendChannelSwitchPreCheck(m, target));
     const d = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
     const applyTime = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
     const app: BatchAuditApplication = {
       id: nextBatchAuditId(),
       type: '批量切换通道',
+      activity: activity || undefined,
       count: switched.length,
       channel: target,
       applicant: operator,
@@ -979,6 +974,26 @@ export default function MerchantList() {
 
   // 批量变更结算周期：选中的商户
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  // 分配商户：在职人员接收列表 + 弹窗状态
+  const teamMembers = useOrgStore((s) => s.teamMembers);
+  const [assignOpen, setAssignOpen] = useState(false);
+  const [assignReceiver, setAssignReceiver] = useState<string>('');
+  const assignableReceivers = useMemo(
+    () => teamMembers.filter((m) => m.status === '在职' && m.accountStatus === '正常'),
+    [teamMembers],
+  );
+  const handleAssignMerchants = () => {
+    if (!assignReceiver) { showToast('请选择业务接收人', 'error'); return; }
+    const receiver = teamMembers.find((m) => m.id === assignReceiver);
+    if (!receiver) return;
+    const ids = [...selectedIds];
+    setMerchants((prev) => prev.map((m) => (ids.includes(m.id)
+      ? { ...m, salesPerson: receiver.name, salesPersonAccount: receiver.account, teamName: receiver.orgName }
+      : m)));
+    setAssignOpen(false);
+    setAssignReceiver('');
+    showToast(`已将 ${ids.length} 家商户分配给 ${receiver.name}（${receiver.account}）`, 'success');
+  };
   // 勾选变化后清除跨通道提示
   useEffect(() => { setChannelTip(null); }, [selectedIds]);
   const toggleSelect = (id: string) =>
@@ -1409,16 +1424,14 @@ export default function MerchantList() {
       if (filters.createDateEnd && item.createTime > filters.createDateEnd) return false;
       if (filters.onboardingDateStart && item.onboardingTime < filters.onboardingDateStart) return false;
       if (filters.onboardingDateEnd && item.onboardingTime > filters.onboardingDateEnd) return false;
+      if (filters.firstEntryDateStart && (!item.firstEntryTime || item.firstEntryTime < filters.firstEntryDateStart)) return false;
+      if (filters.firstEntryDateEnd && (!item.firstEntryTime || item.firstEntryTime > filters.firstEntryDateEnd + ' 23:59:59')) return false;
 
       if (filters.settlementType !== '全部' && item.settlementType !== filters.settlementType) return false;
 
-      if (filters.deviceType !== '全部') {
-        const itemDeviceTypes = item.deviceTypes || [];
-        if (filters.deviceType === '无设备') {
-          if (itemDeviceTypes.length > 0) return false;
-        } else if (!itemDeviceTypes.includes(filters.deviceType)) {
-          return false;
-        }
+      if (filters.region !== '全部') {
+        const province = (item.merchantRegion || '').split('-')[0];
+        if (province !== filters.region) return false;
       }
 
       return true;
@@ -1438,6 +1451,19 @@ export default function MerchantList() {
     setToastMsg({ text, type, center });
     setTimeout(() => setToastMsg(null), center ? 2000 : 3000);
   };
+
+  /** 所属区域筛选项：从商户数据中按省去重生成 */
+  const regionOptions = useMemo(() => {
+    const set = new Set<string>();
+    merchants.forEach((m) => {
+      const province = (m.merchantRegion || '').split('-')[0];
+      if (province) set.add(province);
+    });
+    return [
+      { value: '全部', label: '全部' },
+      ...Array.from(set).sort().map((r) => ({ value: r, label: r })),
+    ];
+  }, [merchants]);
 
   /** 已申请清除、等待审核中的商户标识（名称 / 聚合商户号），用于「清除商户」重复申请拦截 */
   const addedClearRecords = useClearRecordsStore((s) => s.addedRecords);
@@ -1541,6 +1567,41 @@ export default function MerchantList() {
     });
     setRowAuditModal(null);
     showToast(`商户「${target.merchantName}」的审核状态已由「终审中」修改为「终审驳回」。`, 'success');
+  };
+
+  /** 终止切通道：正在流程中的商户，将通道变更状态复位为「无」，使其可再次发起切换 */
+  const handleTerminateChannelSwitch = (item: Merchant) => {
+    setOpenMenuId(null);
+    const prevStatus = item.channelChangeStatus || '—';
+    const record = { time: nowStr(), content: `通道切换终止，变更状态由「${prevStatus}」恢复为「无」`, operator };
+    setMerchants((prev) => prev.map((m) => (m.id === item.id ? {
+      ...m,
+      channelChangeStatus: '无',
+      targetChannel: '',
+      channelChangeStep: '',
+      channelChangeSubmitTime: '',
+      auditRecords: [...(m.auditRecords ?? []), record],
+    } : m)));
+    appendStatusUpdateRecord({
+      id: Date.now().toString(),
+      merchantId: item.aggregatedMerchantId,
+      merchantName: item.merchantName,
+      operatingName: item.operatingName,
+      merchantNature: item.merchantNature,
+      contactPerson: item.contactPerson,
+      contactPhone: item.contactPhone,
+      aggregatedMerchantId: item.aggregatedMerchantId,
+      channel: item.channel,
+      operationType: '终止切通道',
+      operator,
+      operationTime: nowStr(),
+      auditStatus: item.auditStatus,
+      merchantStatus: item.merchantStatus,
+      changes: [
+        { field: '通道变更状态', oldValue: prevStatus, newValue: '无' },
+      ],
+    });
+    showToast(`商户「${item.merchantName}」通道切换已终止，可重新发起切换。`, 'success');
   };
 
   /** 终止入网：终审中商户直接终止入网，审核状态置为「终止入网」并记录进商户资料变更记录 */
@@ -1865,13 +1926,26 @@ export default function MerchantList() {
           </div>
 
           <div className="flex items-center gap-2 lg:col-span-1">
-            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">入网时间:</label>
+            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">主通道入网时间:</label>
             <div className="flex-1 min-w-0">
               <DateRangePicker 
                 startDate={filters.onboardingDateStart}
                 endDate={filters.onboardingDateEnd}
                 onChange={(start, end) => {
                   setFilters(prev => ({ ...prev, onboardingDateStart: start, onboardingDateEnd: end }));
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 lg:col-span-1">
+            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">首次入网时间:</label>
+            <div className="flex-1 min-w-0">
+              <DateRangePicker 
+                startDate={filters.firstEntryDateStart}
+                endDate={filters.firstEntryDateEnd}
+                onChange={(start, end) => {
+                  setFilters(prev => ({ ...prev, firstEntryDateStart: start, firstEntryDateEnd: end }));
                 }}
               />
             </div>
@@ -1889,13 +1963,13 @@ export default function MerchantList() {
           </div>
 
           <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">设备类型:</label>
+            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">所属区域:</label>
             <div className="flex-1 min-w-0">
-              <M3Select 
-                value={filters.deviceType}
-                onChange={(val) => handleFilterChange('deviceType', val)}
-                options={DEVICE_TYPE_FILTER_OPTIONS}
-                placeholder="选择设备类型"
+              <M3Select
+                value={filters.region}
+                onChange={(val) => handleFilterChange('region', val)}
+                options={regionOptions}
+                placeholder="选择所属区域"
                 searchable={false}
               />
             </div>
@@ -2163,6 +2237,30 @@ export default function MerchantList() {
               )}
             </div>
 
+            {/* 分配商户：icon + tooltip */}
+            <div className="group relative inline-flex">
+              <button
+                onClick={() => {
+                  if (selectedIds.size === 0) { showToast('请先勾选要分配的商户', 'error'); return; }
+                  setAssignReceiver('');
+                  setAssignOpen(true);
+                }}
+                disabled={selectedIds.size === 0}
+                className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white/0 text-slate-700 transition-all duration-150 hover:bg-slate-500/10 active:bg-slate-500/15 active:scale-[0.96] focus:outline-none focus:ring-2 focus:ring-slate-300 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                aria-label="分配商户"
+              >
+                <UserPlus size={18} />
+                {selectedIds.size > 0 && (
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-500 px-1 text-[10px] font-bold text-white shadow-sm">
+                    {selectedIds.size > 99 ? '99+' : selectedIds.size}
+                  </span>
+                )}
+              </button>
+              <span className="absolute top-full left-1/2 mt-2 -translate-x-1/2 px-2 py-1 rounded bg-gray-800 text-white text-xs whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
+                分配商户
+              </span>
+            </div>
+
             {/* 导入通道切换数据：icon + tooltip */}
             <div className="group relative inline-flex">
               <button
@@ -2259,6 +2357,7 @@ export default function MerchantList() {
                 <th className="w-52 min-w-[210px] px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">三方商户号</th>
                 <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">交易状态</th>
                 <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">商户状态</th>
+                <th className="w-40 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">主通道入网时间</th>
                 <th className="w-40 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">首次入网时间</th>
                 <th className="w-40 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">通道变更状态</th>
                 <th className="w-32 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider sticky right-0 bg-[#f8faff] shadow-[-2px_0_4px_rgba(0,0,0,0.02)] whitespace-nowrap">操作</th>
@@ -2345,6 +2444,7 @@ export default function MerchantList() {
                       </span>
                     </td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs border-r border-gray-50 text-gray-600 text-center">{item.merchantStatus}</td>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-500 border-r border-gray-50 text-center">{item.onboardingTime || '-'}</td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-500 border-r border-gray-50 text-center">{item.firstEntryTime || '-'}</td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">
                       {item.channelChangeStatus === '无' ? (
@@ -2405,14 +2505,24 @@ export default function MerchantList() {
                                 {(() => {
                                   const el = checkChannelSwitchEligibility(item, switchCtx, recentSwitchIds);
                                   return (
-                                    <button
-                                      disabled={!el.ok}
-                                      title={el.ok ? '发起通道切换' : `不可切换：${el.reason}`}
-                                      onClick={() => { setSwitchModal(item); setOpenMenuId(null); }}
-                                      className="w-full px-4 py-2 text-sm text-left cursor-pointer hover:bg-gray-50 text-primary-600 disabled:opacity-40 disabled:cursor-not-allowed"
-                                    >
-                                      切换通道
-                                    </button>
+                                    <>
+                                      <button
+                                        disabled={!el.ok}
+                                        title={el.ok ? '发起通道切换' : `不可切换：${el.reason}`}
+                                        onClick={() => { setSwitchModal(item); setOpenMenuId(null); }}
+                                        className="w-full px-4 py-2 text-sm text-left cursor-pointer hover:bg-gray-50 text-primary-600 disabled:opacity-40 disabled:cursor-not-allowed"
+                                      >
+                                        切换通道
+                                      </button>
+                                      {item.channelChangeStatus && item.channelChangeStatus !== '无' && (
+                                        <button
+                                          onClick={() => handleTerminateChannelSwitch(item)}
+                                          className="w-full px-4 py-2 text-sm text-left cursor-pointer hover:bg-gray-50 text-amber-600"
+                                        >
+                                          终止切通道
+                                        </button>
+                                      )}
+                                    </>
                                   );
                                 })()}
                                 <button
@@ -3124,6 +3234,66 @@ export default function MerchantList() {
                   }`}
                 >
                   确认修改
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 分配商户弹窗 */}
+        {assignOpen && (
+          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[100] p-4 animate-in fade-in duration-200">
+            <div className="bg-white rounded-[28px] shadow-2xl w-[520px] max-w-full border border-gray-100 animate-in zoom-in-95 duration-200">
+              <div className="flex items-center justify-between px-7 py-3.5 border-b border-gray-100">
+                <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                  <UserPlus size={18} className="text-blue-600" /> 分配商户
+                </h3>
+                <button
+                  onClick={() => setAssignOpen(false)}
+                  className="w-9 h-9 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-400 hover:text-gray-600 transition-colors"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              <div className="px-7 py-5 space-y-4">
+                <div className="bg-slate-50 rounded-2xl p-4 border border-slate-100 text-sm text-gray-700">
+                  已选商户：<span className="font-bold text-blue-600">{selectedIds.size}</span> 家
+                </div>
+
+                <div>
+                  <div className="text-sm mb-2 text-gray-700 font-medium">业务接收人（仅显示在职人员）</div>
+                  <M3Select
+                    value={assignReceiver}
+                    onChange={(v) => setAssignReceiver(v as string)}
+                    options={assignableReceivers.map((m) => ({ value: m.id, label: `${m.name}（${m.account}）· ${m.orgName}` }))}
+                    placeholder="请选择业务接收人"
+                    searchable={false}
+                  />
+                  {assignableReceivers.length === 0 && (
+                    <p className="text-xs text-amber-600 mt-2">当前没有可用的在职人员</p>
+                  )}
+                  <p className="text-xs text-gray-400 mt-2">分配后，所选商户的业务员将更新为接收人，团队归属同步更新为接收人所属团队。</p>
+                </div>
+              </div>
+
+              <div className="px-7 py-4 border-t border-gray-100 flex justify-end gap-3 font-medium">
+                <button
+                  onClick={() => setAssignOpen(false)}
+                  className="px-6 py-2.5 rounded-full border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-semibold transition-all shadow-sm"
+                >
+                  取消
+                </button>
+                <button
+                  onClick={handleAssignMerchants}
+                  disabled={!assignReceiver}
+                  className={`px-6 py-2.5 rounded-full text-sm font-semibold shadow-md transition-all active:scale-[0.97] ${
+                    assignReceiver
+                      ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-blue-600/20'
+                      : 'bg-gray-200 text-gray-400 cursor-not-allowed shadow-none'
+                  }`}
+                >
+                  确认分配
                 </button>
               </div>
             </div>

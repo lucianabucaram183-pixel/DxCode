@@ -1,4 +1,5 @@
 import { MerchantPreCheckItem } from '../types/merchantPreCheck';
+import { completeChannelSwitch, removeMerchantOverride, CHANNEL_SWITCH_CHANGED_EVENT } from './merchantStorage';
 
 const STORAGE_KEY = 'dxcl_merchant_precheck_records_v5';
 
@@ -546,8 +547,9 @@ export const savePreCheckRecords = (records: MerchantPreCheckItem[]): void => {
  * 演示环境：发起通道切换即视为商户端确认完成，预检状态置为「待预检」。
  */
 export const appendChannelSwitchPreCheck = (
-  m: { id: string; aggregatedMerchantId?: string; merchantName: string; contactPerson?: string; contactPhone?: string; signupActivity?: string },
+  m: { id: string; aggregatedMerchantId?: string; merchantName: string; contactPerson?: string; contactPhone?: string; signupActivity?: string; thirdPartyMerchantNo?: string },
   target: string,
+  activity?: string,
 ): void => {
   const d = new Date();
   const p = (n: number) => String(n).padStart(2, '0');
@@ -563,7 +565,9 @@ export const appendChannelSwitchPreCheck = (
     deviceType: '扫码盒子',
     channel: target,
     preCheckStatus: '待预检',
-    bankActivity: m.signupActivity || '—',
+    bankActivity: activity || m.signupActivity || '—',
+    systemMerchantId: m.id,
+    thirdPartyMerchantNo: m.thirdPartyMerchantNo,
   });
   savePreCheckRecords([item, ...getPreCheckRecords()]);
 };
@@ -597,6 +601,13 @@ export const approvePreCheck = (id: string, auditor = '平台管理员'): Mercha
 
   records[index] = updated;
   savePreCheckRecords(records);
+  if (updated.entryType === '切换通道' && updated.systemMerchantId) {
+    completeChannelSwitch(updated.systemMerchantId, updated.channel, {
+      thirdPartyMerchantNo: updated.thirdPartyMerchantNo,
+      activity: updated.bankActivity,
+      auditor: updated.auditor || auditor,
+    });
+  }
   return updated;
 };
 
@@ -628,5 +639,9 @@ export const rejectPreCheck = (id: string, reason: string, auditor = '平台管�
 
   records[index] = updated;
   savePreCheckRecords(records);
+  if (updated.entryType === '切换通道' && updated.systemMerchantId) {
+    removeMerchantOverride(updated.systemMerchantId);
+    window.dispatchEvent(new CustomEvent(CHANNEL_SWITCH_CHANGED_EVENT));
+  }
   return updated;
 };

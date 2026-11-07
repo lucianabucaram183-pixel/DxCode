@@ -27,7 +27,12 @@ import {
   Building2,
   FileSpreadsheet,
   Layers,
+  Info,
+  CloudUpload,
 } from 'lucide-react';
+
+/** 批量变更活动标签弹窗步骤条 */
+const TAG_MODAL_STEPS = ['上传与解析', '匹配校验', '确认与覆盖', '完成'];
 
 // 省市区三级级联数据源
 const REGION_OPTIONS: CascaderOption[] = [
@@ -183,6 +188,7 @@ const STATUS_OPTIONS = [
   { value: '报名成功', label: '报名成功' },
   { value: '报名失败', label: '报名失败' },
   { value: '推送失败', label: '推送失败' },
+  { value: '活动已终止', label: '活动已终止' },
 ];
 
 // 所属团队多选项
@@ -206,6 +212,7 @@ export default function ActivityMerchantsPage() {
     importMerchantStatuses,
     importActivityTags,
     batchChangeActivity,
+    batchTerminateActivity,
   } = useBankActivityStore();
 
   const { hasButton, hasField, formatFieldValue, currentUser, currentUserAccount } = usePermission();
@@ -253,6 +260,9 @@ export default function ActivityMerchantsPage() {
   // ─── 批量变更活动弹窗状态 ───
   const [isBatchActivityModalOpen, setBatchActivityModalOpen] = useState(false);
   const [newActivity, setNewActivity] = useState('');
+
+  // ─── 批量终止活动弹窗状态 ───
+  const [isBatchTerminateOpen, setBatchTerminateOpen] = useState(false);
 
   // ─── 批量变更活动标签弹窗状态 ───
   const [isBatchTagModalOpen, setBatchTagModalOpen] = useState(false);
@@ -449,6 +459,8 @@ export default function ActivityMerchantsPage() {
 
   // ─── 批量变更活动：选中商户派生数据与勾选逻辑 ───
   const selectedMerchants = merchants.filter((m) => selectedIds.has(m.key));
+  // 本次「批量终止活动」仅针对报名状态为「报名成功」的商户
+  const terminateList = selectedMerchants.filter((m) => m.registrationStatus === '报名成功');
   const activityOptions = Array.from(
     new Set<string>([
       '新客立减活动', '刷卡返现活动', '消费满减活动', '无活动',
@@ -770,6 +782,13 @@ export default function ActivityMerchantsPage() {
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
             <AlertCircle size={11} />
             推送失败
+          </span>
+        );
+      case '活动已终止':
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-200 text-slate-600 dark:bg-zinc-700 dark:text-zinc-300 border border-slate-300 dark:border-zinc-600">
+            <XCircle size={11} />
+            活动已终止
           </span>
         );
       default:
@@ -1128,6 +1147,21 @@ export default function ActivityMerchantsPage() {
             批量变更活动{selectedIds.size > 0 ? `（${selectedIds.size}）` : ''}
           </button>
 
+          {/* 批量终止活动按钮（选中后可用，仅对报名成功商户生效） */}
+          <button
+            type="button"
+            onClick={() => setBatchTerminateOpen(true)}
+            disabled={selectedIds.size === 0}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors border cursor-pointer ${
+              selectedIds.size === 0
+                ? 'bg-slate-100 dark:bg-zinc-800 text-slate-400 dark:text-zinc-500 border-slate-200 dark:border-zinc-700 cursor-not-allowed'
+                : 'bg-rose-50 hover:bg-rose-100 dark:bg-rose-950 dark:hover:bg-rose-900 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+            }`}
+          >
+            <XCircle size={14} />
+            批量终止活动{selectedIds.size > 0 ? `（${selectedIds.size}）` : ''}
+          </button>
+
           {/* 导出商户列表 */}
           {hasButton('btn:bank-act:merchant:export') && (
             <button
@@ -1478,20 +1512,18 @@ export default function ActivityMerchantsPage() {
         </div>
       )}
 
-      {/* ────────────────────────────────────────────────────────────────────────── */}
-      {/* 批量变更活动标签弹窗（模板下载 + 上传） */}
-      {/* ────────────────────────────────────────────────────────────────────────── */}
-      {isBatchTagModalOpen && (
+      {/* 批量终止活动弹窗（仅对报名成功的选中商户终止活动参与） */}
+      {isBatchTerminateOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 animate-in fade-in duration-150">
           <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-2xl max-w-4xl w-full p-6 space-y-4 text-xs max-h-[88vh] flex flex-col">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-zinc-800">
               <div className="flex items-center gap-2">
-                <Sparkles size={18} className="text-violet-500" />
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">批量变更活动标签</h3>
+                <XCircle size={18} className="text-rose-500" />
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">批量终止活动</h3>
               </div>
               <button
                 type="button"
-                onClick={() => setBatchTagModalOpen(false)}
+                onClick={() => setBatchTerminateOpen(false)}
                 className="text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 cursor-pointer p-1"
               >
                 <X size={18} />
@@ -1499,31 +1531,155 @@ export default function ActivityMerchantsPage() {
             </div>
 
             <div className="text-slate-500 dark:text-zinc-400 leading-relaxed">
-              1）先下载「批量报名模板」，按列填写 <strong className="text-slate-700 dark:text-zinc-200">活动名称 / 活动编号 / 商户名称 / 三方商户号 / 所属通道 / 活动标签</strong>；
-              2）上传填写好的 Excel，系统将按「三方商户号 + 所属通道」匹配并更新活动标签。
+              已选中 <span className="font-bold text-slate-700 dark:text-zinc-200">{selectedMerchants.length}</span> 条商户记录，其中报名状态为「报名成功」的
+              <span className="font-bold text-rose-600"> {terminateList.length} </span>条将终止其活动参与（状态置为「活动已终止」）；其余非报名成功记录不处理。
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex-1 overflow-y-auto border border-slate-200 dark:border-zinc-800 rounded-xl overflow-hidden">
+              <table className="w-full text-left">
+                <thead className="bg-slate-50 dark:bg-zinc-800/60 text-slate-600 dark:text-zinc-300 font-semibold border-b border-slate-200 dark:border-zinc-700">
+                  <tr>
+                    <th className="p-3">商户名称</th>
+                    <th className="p-3 font-mono">三方商户号</th>
+                    <th className="p-3">报名状态</th>
+                    <th className="p-3 text-center">本次操作</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-zinc-800 text-[11px]">
+                  {selectedMerchants.map((m) => {
+                    const willTerminate = m.registrationStatus === '报名成功';
+                    return (
+                      <tr key={m.key}>
+                        <td className="p-3 font-semibold text-slate-800 dark:text-zinc-100">{m.merchantName}</td>
+                        <td className="p-3 font-mono text-slate-600 dark:text-zinc-300">{m.thirdPartyMerchantNo}</td>
+                        <td className="p-3">{renderStatusBadge(m.registrationStatus)}</td>
+                        <td className="p-3 text-center">
+                          {willTerminate ? (
+                            <span className="inline-block px-2 py-0.5 rounded bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300 border border-rose-200 dark:border-rose-800 font-medium">终止活动</span>
+                          ) : (
+                            <span className="inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-400 dark:bg-zinc-800 dark:text-zinc-500 border border-slate-200 dark:border-zinc-700">不处理</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex justify-end gap-3 pt-2 border-t border-slate-100 dark:border-zinc-800">
               <button
                 type="button"
-                onClick={handleDownloadTagTemplate}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                onClick={() => setBatchTerminateOpen(false)}
+                className="px-5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 rounded-xl font-semibold transition-colors cursor-pointer"
               >
-                <FileSpreadsheet size={14} className="text-emerald-600" />
-                下载报名模板
+                取消
               </button>
               <button
                 type="button"
-                onClick={() => tagFileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-violet-50 hover:bg-violet-100 dark:bg-violet-950 dark:hover:bg-violet-900 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                disabled={terminateList.length === 0}
+                onClick={() => {
+                  const count = batchTerminateActivity(Array.from(selectedIds), currentUserAccount);
+                  showToast(`已批量终止 ${count} 条报名成功商户的活动`, 'success');
+                  setSelectedIds(new Set());
+                  setBatchTerminateOpen(false);
+                }}
+                className="px-5 py-1.5 bg-rose-500 hover:bg-rose-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl font-semibold shadow-xs cursor-pointer"
               >
-                <Upload size={14} />
-                上传 Excel 批量变更
+                确认终止{terminateList.length > 0 ? `（${terminateList.length}）` : ''}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ────────────────────────────────────────────────────────────────────────── */}
+      {/* 批量变更活动标签弹窗（模板下载 + 上传） */}
+      {/* ────────────────────────────────────────────────────────────────────────── */}
+      {isBatchTagModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-2xl max-w-2xl w-full max-h-[92vh] overflow-auto text-xs">
+            {/* 头部 */}
+            <div className="px-6 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white">批量变更活动标签</h3>
+                <span className="px-2.5 py-0.5 rounded-full bg-primary-50 text-primary-600 text-xs font-medium border border-primary-100">活动标签</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBatchTagModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 cursor-pointer p-1 text-xl leading-none"
+              >
+                ×
               </button>
             </div>
 
-            {batchTagStats && (
-              <div className="flex items-center gap-4 bg-slate-50 dark:bg-zinc-800/50 p-3 rounded-xl border border-slate-100 dark:border-zinc-700/50">
+            <div className="px-6 pb-2">
+              {/* 使用范围（置顶） */}
+              <div className="rounded-2xl border border-amber-100 bg-amber-50/60 p-4">
+                <div className="flex items-center gap-2 text-sm font-semibold text-amber-700">
+                  <Info size={15} /> 使用范围
+                </div>
+                <p className="mt-1.5 text-slate-600 dark:text-zinc-400 leading-relaxed">
+                  1）先下载「批量报名模板」，按列填写 <strong className="text-slate-700 dark:text-zinc-200">活动名称 / 活动编号 / 商户名称 / 三方商户号 / 所属通道 / 活动标签</strong>；
+                  2）上传填写好的 Excel，系统将按「三方商户号 + 所属通道」匹配并更新活动标签。
+                </p>
+              </div>
+
+              {/* 下载模板（无单独标题，紧贴使用范围） */}
+              <div className="mt-4">
+                <button
+                  type="button"
+                  onClick={handleDownloadTagTemplate}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-sm text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-800 active:bg-slate-100 transition-colors cursor-pointer"
+                >
+                  <FileSpreadsheet size={16} className="text-primary-600" />
+                  下载报名模板
+                </button>
+              </div>
+
+              {/* 步骤条 */}
+              <div className="mt-5 mb-1 flex items-center">
+                {(() => {
+                  const tagStep = batchTagPreviewList.length > 0 ? 3 : 1;
+                  return TAG_MODAL_STEPS.map((label, i) => {
+                    const n = i + 1;
+                    const active = n === tagStep;
+                    const done = n < tagStep;
+                    return (
+                      <React.Fragment key={label}>
+                        {i > 0 && <div className={`flex-1 h-0.5 mx-2 ${done || active ? 'bg-primary-500' : 'bg-slate-200 dark:bg-zinc-700'}`} />}
+                        <div className="flex items-center gap-2">
+                          <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${active || done ? 'bg-primary-600 text-white' : 'bg-slate-200 dark:bg-zinc-700 text-slate-500 dark:text-zinc-400'}`}>{n}</span>
+                          <span className={`text-sm whitespace-nowrap ${active ? 'text-primary-600 font-semibold' : done ? 'text-slate-700 dark:text-zinc-300' : 'text-slate-400 dark:text-zinc-500'}`}>{label}</span>
+                        </div>
+                      </React.Fragment>
+                    );
+                  });
+                })()}
+              </div>
+            </div>
+
+            {/* 步骤内容 */}
+            <div className="px-6 py-6 min-h-[280px] flex flex-col">
+              {batchTagPreviewList.length === 0 ? (
+                <div className="m-auto flex flex-col items-center justify-center py-6">
+                  <div className="w-20 h-20 rounded-full bg-primary-50 dark:bg-primary-950/40 flex items-center justify-center mb-5">
+                    <CloudUpload size={36} className="text-primary-500" />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => tagFileInputRef.current?.click()}
+                    className="px-8 py-2.5 bg-primary-600 hover:bg-primary-700 active:scale-[0.98] text-white rounded-full text-sm font-semibold shadow-md shadow-primary-600/20 transition-all cursor-pointer"
+                  >
+                    点击上传
+                  </button>
+                  <p className="mt-3 text-slate-400">支持上传 .xlsx、.xls、.csv 格式表格文件</p>
+                </div>
+              ) : (
+                <>
+                {batchTagStats && (
+                  <div className="flex items-center gap-4 bg-slate-50 dark:bg-zinc-800/50 p-3 rounded-xl border border-slate-100 dark:border-zinc-700/50">
                 <div className="text-emerald-600 font-bold">
                   ✓ 成功匹配并提交审核: {batchTagStats.updated} 条
                 </div>
@@ -1580,8 +1736,24 @@ export default function ActivityMerchantsPage() {
                 </table>
               </div>
             )}
+                </>
+              )}
+            </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100 dark:border-zinc-800">
+            {/* 返回重新上传 */}
+            {batchTagPreviewList.length > 0 && (
+              <div className="px-6 pb-3 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => { setBatchTagPreviewList([]); setBatchTagStats(null); if (tagFileInputRef.current) tagFileInputRef.current.value = ''; }}
+                  className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-zinc-300 transition-colors cursor-pointer"
+                >
+                  ← 返回重新上传
+                </button>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2.5 px-6 pb-5">
               {batchTagPreviewList.length > 0 && (
                 <button
                   type="button"

@@ -31,6 +31,8 @@ interface BankActivityState {
   ) => { updatedCount: number; mismatchedCount: number; previewList: ActivityTagChangePreviewItem[] };
   // 批量变更活动：对选定商户统一更新报名活动名称/编号
   batchChangeActivity: (keys: string[], activityName: string, activityNo?: string, operator?: string) => number;
+  // 批量终止活动：仅对「报名成功」的商户终止其活动参与（状态置为「活动已终止」），返回实际终止条数
+  batchTerminateActivity: (keys: string[], operator?: string) => number;
 
   // ─── 2. 银行政策 ───
   policies: BankPolicyItem[];
@@ -283,6 +285,68 @@ const INITIAL_MERCHANTS: ActivityMerchantItem[] = [
     updateTime: '2026-08-16 17:10:00',
     bankManagerName: '赵俊杰',
     bankManagerId: 'CDRCB2039',
+  },
+  {
+    key: 'MER_007',
+    merchantName: '长沙市岳麓区湘遇味觉餐厅',
+    channel: '兴业',
+    thirdPartyMerchantNo: '811900293847602',
+    salesperson: '林晓',
+    salespersonAccount: 'linxiao07',
+    salespersonStatus: 'active',
+    team: '华中运营三部',
+    activityTag: '兴业银行消费立减', // 切换通道时选择的活动
+    submitTime: '2026-11-05 15:10:00',
+    registrationStatus: '未报名',
+    registrationRemark: '通道切换审核通过后由系统按切换时选择活动更新活动标签，活动状态置为未报名',
+    joinTime: '2026-11-05 15:10:00',
+    merchantRegion: ['湖南省', '长沙市', '岳麓区'],
+    branch: '兴业银行长沙分行',
+    subBranch: '岳麓支行',
+    merchantStatus: 'normal',
+    settlementPersonName: '周文斌',
+    settlementPersonCardNo: '6214862938471029384',
+    isEmployed: true,
+    battalionCommander: '李振华',
+    companyCommander: '陈大勇',
+    activityName: '兴业银行消费立减',
+    activityNo: 'ACT_2023015',
+    settlementAccountName: '周文斌',
+    settlementAccount: '6214862938471029384',
+    openingBranchName: '兴业银行岳麓支行',
+    operator: 'admin',
+    updateTime: '2026-11-05 15:10:00',
+  },
+  {
+    key: 'MER_008',
+    merchantName: '郑州市二七区中原购实惠超市',
+    channel: '平安',
+    thirdPartyMerchantNo: '815500293847703',
+    salesperson: '王磊',
+    salespersonAccount: 'wanglei08',
+    salespersonStatus: 'active',
+    team: '华中运营一部',
+    activityTag: '平安银行郑州分行活动', // 切换通道时选择的活动
+    submitTime: '2026-11-04 10:30:00',
+    registrationStatus: '未报名',
+    registrationRemark: '通道切换审核通过后由系统按切换时选择活动更新活动标签，活动状态置为未报名',
+    joinTime: '2026-11-04 10:30:00',
+    merchantRegion: ['河南省', '郑州市', '二七区'],
+    branch: '平安银行郑州分行',
+    subBranch: '二七广场支行',
+    merchantStatus: 'normal',
+    settlementPersonName: '赵国强',
+    settlementPersonCardNo: '6230582938472019384',
+    isEmployed: true,
+    battalionCommander: '李振华',
+    companyCommander: '陈大勇',
+    activityName: '平安银行郑州分行活动',
+    activityNo: 'ACT_2023016',
+    settlementAccountName: '赵国强',
+    settlementAccount: '6230582938472019384',
+    openingBranchName: '平安银行二七广场支行',
+    operator: 'admin',
+    updateTime: '2026-11-04 10:30:00',
   },
 ];
 
@@ -1256,6 +1320,41 @@ export const useBankActivityStore = create<BankActivityState>()(
           };
         });
         set({ merchants: updatedMerchants });
+        return updatedCount;
+      },
+
+      // 批量终止活动：仅对「报名成功」的商户终止活动参与，状态置为「活动已终止」
+      batchTerminateActivity: (keys, operator = 'admin') => {
+        const now = formatNow();
+        const keySet = new Set(keys);
+        let updatedCount = 0;
+        const newHistories: ActivityMerchantChangeHistory[] = [];
+        const nextMerchants = get().merchants.map((m) => {
+          if (keySet.has(m.key) && m.registrationStatus === '报名成功') {
+            updatedCount++;
+            newHistories.push({
+              id: `HIST_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              merchantKey: m.key,
+              activityTag: m.activityTag || '新客立减',
+              changeTime: now,
+              operation: '活动终止',
+              operator,
+              remark: '批量终止活动',
+            });
+            return {
+              ...m,
+              registrationStatus: '活动已终止',
+              registrationRemark: '活动已终止',
+              updateTime: now,
+              operator,
+            };
+          }
+          return m;
+        });
+        set((state) => ({
+          merchants: nextMerchants,
+          histories: [...newHistories, ...state.histories],
+        }));
         return updatedCount;
       },
 

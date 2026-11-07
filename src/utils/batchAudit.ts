@@ -43,6 +43,8 @@ export interface BatchAuditApplication {
   details: BatchAuditDetailRow[];
   /** 批量变更活动明细（仅 type === '批量变更活动' 时存在） */
   activityDetails?: BatchActivityChangeDetail[];
+  /** 批量切换通道时选定的报名活动（仅 type === '批量切换通道' 时存在） */
+  activity?: string;
 }
 
 interface BatchAuditState {

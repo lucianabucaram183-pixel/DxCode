@@ -42,6 +42,8 @@ export interface RejectHistoryItem {
 export interface MerchantPreCheckItem {
   id: string;
   merchantId: string;           // 商户ID
+  systemMerchantId?: string;    // 系统商户 id（切换通道审核通过后联动写回 override）
+  thirdPartyMerchantNo?: string; // 三方商户号（用于联动更新活动商户）
   merchantName: string;         // 商户名称
   contactPerson: string;        // 联系人
   contactPhone: string;         // 联系电话

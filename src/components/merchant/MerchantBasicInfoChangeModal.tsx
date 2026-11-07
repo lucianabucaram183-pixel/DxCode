@@ -1316,7 +1316,7 @@ function EditableImageCard({
  * - 上方：单个联想输入框，输入省/市/区任意一级关键字（如「金水区」）即可联想出完整三级路径
  * - 下方（点击编辑框展开）：整体联想输入框 + 省 / 市 / 区 三列逐级选择面板
  */
-export function RegionSearchSelect({ value, onChange }: { value: string; onChange: (val: string) => void }) {
+export function RegionSearchSelect({ value, onChange, lockProvinceCity }: { value: string; onChange: (val: string) => void; /** 锁定省/市两级（置灰不可选、不可联想改选），仅区/县可修改 */ lockProvinceCity?: boolean }) {
   const [isOpen, setIsOpen] = useState(false);
   const [draft, setDraft] = useState(value || '');
   /** 面板内「整体联想」输入关键字 */
@@ -1394,7 +1394,9 @@ export function RegionSearchSelect({ value, onChange }: { value: string; onChang
 
   // 整体联想关键字：优先取面板输入框，其次取编辑框中用户改写的内容
   const query = (panelKeyword.trim() || (draft !== (value || '') ? draft.trim() : '')).toLowerCase();
-  const matched = query ? REGION_FULL_PATH_OPTIONS.filter((p) => p.toLowerCase().includes(query)).slice(0, 60) : [];
+  // 锁定省市时：联想结果限定为当前省-市前缀，保证省市不被改选
+  const lockedPrefix = lockProvinceCity ? (value || '').split('-').filter(Boolean).slice(0, 2).join('-') : '';
+  const matched = query ? REGION_FULL_PATH_OPTIONS.filter((p) => p.toLowerCase().includes(query) && (!lockProvinceCity || p.startsWith(lockedPrefix))).slice(0, 60) : [];
 
   // 逐级选择：省 → 市 → 区
   const provinceOptions = CHINA_REGION_OPTIONS;
@@ -1416,7 +1418,8 @@ export function RegionSearchSelect({ value, onChange }: { value: string; onChang
     title: string,
     options: CascaderOption[],
     activeLabel: string,
-    onPick: (opt: CascaderOption) => void
+    onPick: (opt: CascaderOption) => void,
+    disabled?: boolean
   ) => (
     <div className="border-r border-gray-100 last:border-r-0">
       <div className="px-3 py-1.5 text-[11px] text-gray-400 bg-gray-50/60 border-b border-gray-100">{title}</div>
@@ -1427,9 +1430,15 @@ export function RegionSearchSelect({ value, onChange }: { value: string; onChang
           options.map((o) => (
             <div
               key={o.label}
-              onClick={() => onPick(o)}
-              className={`px-3 py-1.5 text-xs cursor-pointer truncate transition ${
-                o.label === activeLabel ? 'bg-primary-50 text-primary-700 font-medium' : 'text-gray-700 hover:bg-gray-50'
+              onClick={() => { if (!disabled) onPick(o); }}
+              className={`px-3 py-1.5 text-xs truncate transition ${
+                disabled
+                  ? o.label === activeLabel
+                    ? 'bg-gray-100 text-gray-400 font-medium cursor-not-allowed'
+                    : 'text-gray-300 cursor-not-allowed'
+                  : o.label === activeLabel
+                  ? 'bg-primary-50 text-primary-700 font-medium cursor-pointer'
+                  : 'text-gray-700 hover:bg-gray-50 cursor-pointer'
               }`}
             >
               {o.label}
@@ -1454,7 +1463,7 @@ export function RegionSearchSelect({ value, onChange }: { value: string; onChang
           onFocus={() => setIsOpen(true)}
           className="w-full border border-gray-300 rounded-lg pl-3 pr-7 py-1.5 text-sm outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 transition bg-white"
         />
-        {draft ? (
+        {draft && !lockProvinceCity ? (
           <button
             type="button"
             onClick={() => {
@@ -1525,8 +1534,8 @@ export function RegionSearchSelect({ value, onChange }: { value: string; onChang
               {renderLevelColumn('省 / 自治区 / 直辖市', provinceOptions, currentProvince?.label || '', (o) => {
                 setActiveProvince(o.label);
                 setActiveCity('');
-              })}
-              {renderLevelColumn('市', cityOptions, currentCity?.label || '', pickCity)}
+              }, lockProvinceCity)}
+              {renderLevelColumn('市', cityOptions, currentCity?.label || '', pickCity, lockProvinceCity)}
               {renderLevelColumn('区 / 县', districtOptions, valueDistrict, (o) =>
                 commit(`${currentProvince.label}-${currentCity.label}-${o.label}`)
               )}

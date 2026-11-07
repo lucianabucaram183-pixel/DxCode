@@ -7,7 +7,7 @@ import Pagination from '../../components/ui/Pagination';
 import { useBatchAuditStore, type BatchAuditApplication, type BatchActivityChangeDetail } from '../../utils/batchAudit';
 import { useBankActivityStore } from '../../store/useBankActivityStore';
 import { useClearRecordsStore, nextClearRecordId, type ClearRecord } from '../../utils/clearRecords';
-import { appendStatusUpdateRecord, applyMerchantOverrides } from '../../utils/merchantStorage';
+import { appendStatusUpdateRecord, applyMerchantOverrides, completeChannelSwitch } from '../../utils/merchantStorage';
 import { getMerchantDevices } from '../../utils/merchantDevices';
 import { MOCK_MERCHANTS, type Merchant } from '../Merchant/MerchantList';
 
@@ -394,6 +394,18 @@ function applyApprovedApplication(app: BatchAuditApplication) {
     app.activityDetails.forEach((d) => {
       const target = ba.merchants.find((m) => m.thirdPartyMerchantNo === d.thirdPartyMerchantNo);
       if (target) ba.batchChangeActivity([target.key], d.newActivity);
+    });
+  } else if (app.type === '批量切换通道') {
+    // 批量切换通道：审核通过后逐条落地（切换通道 + 联动活动商户）
+    app.details.forEach((d) => {
+      const merchant = matchSystemMerchant(d.aggregatedMerchantId, d.thirdPartyMerchantId, d.merchantName);
+      if (merchant) {
+        completeChannelSwitch(merchant.id, app.channel, {
+          thirdPartyMerchantNo: merchant.thirdPartyMerchantId,
+          activity: app.activity,
+          auditor: app.auditor,
+        });
+      }
     });
   }
 }
