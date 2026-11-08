@@ -33,6 +33,8 @@ import {
 
 /** 批量变更活动标签弹窗步骤条 */
 const TAG_MODAL_STEPS = ['上传与解析', '匹配校验', '确认与覆盖', '完成'];
+/** 批量变更活动标签弹窗：匹配成功 / 匹配失败列表每页条数（超过则分页） */
+const TAG_PAGE_SIZE = 5;
 
 // 省市区三级级联数据源
 const REGION_OPTIONS: CascaderOption[] = [
@@ -268,6 +270,9 @@ export default function ActivityMerchantsPage() {
   const [isBatchTagModalOpen, setBatchTagModalOpen] = useState(false);
   const [batchTagPreviewList, setBatchTagPreviewList] = useState<ActivityTagChangePreviewItem[]>([]);
   const [batchTagStats, setBatchTagStats] = useState<{ updated: number; mismatched: number } | null>(null);
+  // 匹配成功 / 匹配失败两个列表的独立分页页码
+  const [tagSuccessPage, setTagSuccessPage] = useState(1);
+  const [tagFailPage, setTagFailPage] = useState(1);
   const tagFileInputRef = useRef<HTMLInputElement | null>(null);
 
   // ─── 弹窗状态 ───
@@ -687,6 +692,78 @@ export default function ActivityMerchantsPage() {
     reader.readAsBinaryString(file);
   };
 
+  // ─── 批量变更活动标签：点击上传自动模拟演示数据并预检 ───
+  const handleTagSimulateImport = () => {
+    // 取活动商户库前 6 户作为演示数据（匹配成功），交替使用两种演示活动标签
+    const demo = merchants.slice(0, 6).map((m, i) => ({
+      activityName: m.activityName || '新客立减活动',
+      activityNo: `ACT2026-00${i + 1}`,
+      merchantName: m.merchantName,
+      thirdPartyMerchantNo: m.thirdPartyMerchantNo,
+      channel: m.channel,
+      activityTag: i % 2 === 0 ? '新客立减' : '刷卡返现',
+    }));
+    // 追加 6 条匹配失败演示行，覆盖三类失败场景：
+    // 1) 通道不符（商户号存在但所属通道对不上）×2  2) 未查找到商户号 ×3  3) 商户号缺失 ×1
+    const wrongChannel = (base: typeof demo[0]) => (base.channel === '拉卡拉' ? '易生' : '拉卡拉');
+    demo.push(
+      {
+        activityName: '周末满减活动',
+        activityNo: 'ACT2026-101',
+        merchantName: demo[0].merchantName,
+        thirdPartyMerchantNo: demo[0].thirdPartyMerchantNo,
+        channel: wrongChannel(demo[0]),
+        activityTag: '周末满减',
+      },
+      {
+        activityName: '积分加倍活动',
+        activityNo: 'ACT2026-102',
+        merchantName: demo[1].merchantName,
+        thirdPartyMerchantNo: demo[1].thirdPartyMerchantNo,
+        channel: wrongChannel(demo[1]),
+        activityTag: '积分加倍',
+      },
+      {
+        activityName: '文旅餐饮商圈消费满减活动',
+        activityNo: 'ACT2026-103',
+        merchantName: '南阳市卧龙区兴盛五金商行',
+        thirdPartyMerchantNo: '899900000000001',
+        channel: '易生',
+        activityTag: '商圈满减',
+      },
+      {
+        activityName: '新客立减活动',
+        activityNo: 'ACT2026-104',
+        merchantName: '洛阳市西工区百味鲜餐饮店',
+        thirdPartyMerchantNo: '899900000000002',
+        channel: '拉卡拉',
+        activityTag: '新客立减',
+      },
+      {
+        activityName: '刷卡返现活动',
+        activityNo: 'ACT2026-105',
+        merchantName: '开封市鼓楼区汴梁特产商行',
+        thirdPartyMerchantNo: '899900000000003',
+        channel: '银盛',
+        activityTag: '刷卡返现',
+      },
+      {
+        activityName: '刷卡返现活动',
+        activityNo: 'ACT2026-106',
+        merchantName: '武汉市江汉区楚天日用百货商行',
+        thirdPartyMerchantNo: '',
+        channel: '银盛',
+        activityTag: '刷卡返现',
+      },
+    );
+    const result = importActivityTags(demo, currentUserAccount);
+    setBatchTagPreviewList(result.previewList);
+    setBatchTagStats({ updated: result.updatedCount, mismatched: result.mismatchedCount });
+    setTagSuccessPage(1);
+    setTagFailPage(1);
+    showToast(`模拟导入完成：成功匹配并提交审核 ${result.updatedCount} 条，未匹配 ${result.mismatchedCount} 条`, 'info');
+  };
+
   // ─── 批量变更活动标签：导出预检明细（更新明细 + 校验结果） ───
   const handleExportTagPreview = () => {
     if (batchTagPreviewList.length === 0) {
@@ -709,6 +786,101 @@ export default function ActivityMerchantsPage() {
     XLSX.utils.book_append_sheet(wb, ws, '批量变更活动标签明细');
     XLSX.writeFile(wb, '批量变更活动标签-明细导出.xlsx');
     showToast(`已成功导出 ${exportRows.length} 条更新明细！`, 'success');
+  };
+
+  // ─── 批量变更活动标签：预检结果单列表渲染（成功 / 失败各一个列表，超 5 条分页） ───
+  const renderTagPreviewSection = (
+    title: string,
+    tone: 'success' | 'fail',
+    rows: ActivityTagChangePreviewItem[],
+    page: number,
+    setPage: React.Dispatch<React.SetStateAction<number>>,
+  ) => {
+    const isFail = tone === 'fail';
+    const totalPages = Math.max(1, Math.ceil(rows.length / TAG_PAGE_SIZE));
+    const cur = Math.min(page, totalPages);
+    const pageRows = rows.slice((cur - 1) * TAG_PAGE_SIZE, cur * TAG_PAGE_SIZE);
+    return (
+      <div className="flex flex-col">
+        <div className={`flex items-center gap-1.5 px-1 pb-2 text-xs font-bold ${isFail ? 'text-rose-600' : 'text-emerald-600'}`}>
+          {isFail ? <AlertCircle size={14} /> : <CheckCircle size={14} />}
+          {title}
+        </div>
+        <div className="border border-slate-200 dark:border-zinc-800 rounded-xl overflow-hidden">
+          <table className="w-full text-left">
+            <thead className="bg-slate-50 dark:bg-zinc-800/60 text-slate-600 dark:text-zinc-300 font-semibold border-b border-slate-200 dark:border-zinc-700">
+              <tr>
+                <th className="p-3">三方商户号</th>
+                <th className="p-3">所属通道</th>
+                <th className="p-3">商户名称</th>
+                {isFail ? (
+                  <th className="p-3 text-center">新活动标签</th>
+                ) : (
+                  <th className="p-3 text-center">原活动标签 → 新活动标签</th>
+                )}
+                <th className="p-3">活动名称 / 编号</th>
+                <th className="p-3">{isFail ? '失败原因' : '校验结果'}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-zinc-800 text-[11px]">
+              {pageRows.map((row) => (
+                <tr key={row.key} className={row.isMismatch ? 'bg-rose-50/40 dark:bg-rose-950/20' : ''}>
+                  <td className="p-3 font-mono">{row.thirdPartyMerchantNo}</td>
+                  <td className="p-3">{row.channel}</td>
+                  <td className="p-3 font-semibold">{row.merchantName}</td>
+                  {isFail ? (
+                    <td className="p-3 text-center">
+                      <span className="text-violet-600 dark:text-violet-400 font-semibold">{row.newTag}</span>
+                    </td>
+                  ) : (
+                    <td className="p-3 text-center">
+                      <span className="text-slate-400 line-through">{row.oldTag}</span>
+                      <span className="text-slate-400 mx-1">→</span>
+                      <span className="text-violet-600 dark:text-violet-400 font-semibold">{row.newTag}</span>
+                    </td>
+                  )}
+                  <td className="p-3 text-slate-500">{row.activityName} / {row.activityNo}</td>
+                  <td className="p-3">
+                    {isFail ? (
+                      <span className="text-rose-500 font-bold flex items-center gap-1">
+                        <AlertCircle size={12} />
+                        {row.mismatchReason}
+                      </span>
+                    ) : (
+                      <span className="text-emerald-600 font-bold flex items-center gap-1">
+                        <CheckCircle size={12} />
+                        已成功匹配并提交审核
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {rows.length > TAG_PAGE_SIZE && (
+            <div className="flex items-center justify-end gap-3 px-3 py-2 border-t border-slate-100 dark:border-zinc-800 text-[11px] text-slate-500">
+              <button
+                type="button"
+                disabled={cur <= 1}
+                onClick={() => setPage(cur - 1)}
+                className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-zinc-800 cursor-pointer transition-colors"
+              >
+                上一页
+              </button>
+              <span className="font-mono">{cur} / {totalPages}</span>
+              <button
+                type="button"
+                disabled={cur >= totalPages}
+                onClick={() => setPage(cur + 1)}
+                className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-zinc-800 cursor-pointer transition-colors"
+              >
+                下一页
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
   };
 
   // ─── 导出 Excel（含字段脱敏支持） ───
@@ -1598,7 +1770,7 @@ export default function ActivityMerchantsPage() {
       {/* ────────────────────────────────────────────────────────────────────────── */}
       {isBatchTagModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-2xl max-w-2xl w-full max-h-[92vh] overflow-auto text-xs">
+          <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-2xl max-w-5xl w-full max-h-[92vh] overflow-auto text-xs">
             {/* 头部 */}
             <div className="px-6 py-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -1669,12 +1841,12 @@ export default function ActivityMerchantsPage() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => tagFileInputRef.current?.click()}
+                    onClick={handleTagSimulateImport}
                     className="px-8 py-2.5 bg-primary-600 hover:bg-primary-700 active:scale-[0.98] text-white rounded-full text-sm font-semibold shadow-md shadow-primary-600/20 transition-all cursor-pointer"
                   >
                     点击上传
                   </button>
-                  <p className="mt-3 text-slate-400">支持上传 .xlsx、.xls、.csv 格式表格文件</p>
+                  <p className="mt-3 text-slate-400">点击后自动模拟演示数据进行导入预检（支持 .xlsx、.xls、.csv 格式表格文件）</p>
                 </div>
               ) : (
                 <>
@@ -1689,53 +1861,16 @@ export default function ActivityMerchantsPage() {
               </div>
             )}
 
-            {batchTagPreviewList.length > 0 && (
-              <div className="flex-1 overflow-y-auto border border-slate-200 dark:border-zinc-800 rounded-xl overflow-hidden">
-                <table className="w-full text-left">
-                  <thead className="bg-slate-50 dark:bg-zinc-800/60 text-slate-600 dark:text-zinc-300 font-semibold border-b border-slate-200 dark:border-zinc-700">
-                    <tr>
-                      <th className="p-3">三方商户号</th>
-                      <th className="p-3">所属通道</th>
-                      <th className="p-3">商户名称</th>
-                      <th className="p-3 text-center">原活动标签 → 新活动标签</th>
-                      <th className="p-3">活动名称 / 编号</th>
-                      <th className="p-3">校验结果</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-zinc-800 text-[11px]">
-                    {batchTagPreviewList.map((row) => (
-                      <tr
-                        key={row.key}
-                        className={row.isMismatch ? 'bg-rose-50/40 dark:bg-rose-950/20' : ''}
-                      >
-                        <td className="p-3 font-mono">{row.thirdPartyMerchantNo}</td>
-                        <td className="p-3">{row.channel}</td>
-                        <td className="p-3 font-semibold">{row.merchantName}</td>
-                        <td className="p-3 text-center">
-                          <span className="text-slate-400 line-through">{row.oldTag}</span>
-                          <span className="text-slate-400 mx-1">→</span>
-                          <span className="text-violet-600 dark:text-violet-400 font-semibold">{row.newTag}</span>
-                        </td>
-                        <td className="p-3 text-slate-500">{row.activityName} / {row.activityNo}</td>
-                        <td className="p-3">
-                          {row.isMismatch ? (
-                            <span className="text-rose-500 font-bold flex items-center gap-1">
-                              <AlertCircle size={12} />
-                              {row.mismatchReason}
-                            </span>
-                          ) : (
-                            <span className="text-emerald-600 font-bold flex items-center gap-1">
-                              <CheckCircle size={12} />
-                              已成功匹配并提交审核
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+            {batchTagPreviewList.length > 0 && (() => {
+              const successRows = batchTagPreviewList.filter((r) => !r.isMismatch);
+              const failRows = batchTagPreviewList.filter((r) => r.isMismatch);
+              return (
+                <div className="flex-1 overflow-y-auto flex flex-col gap-4 pr-1">
+                  {renderTagPreviewSection('匹配成功', 'success', successRows, tagSuccessPage, setTagSuccessPage)}
+                  {renderTagPreviewSection('匹配失败', 'fail', failRows, tagFailPage, setTagFailPage)}
+                </div>
+              );
+            })()}
                 </>
               )}
             </div>
@@ -1745,7 +1880,7 @@ export default function ActivityMerchantsPage() {
               <div className="px-6 pb-3 flex justify-center">
                 <button
                   type="button"
-                  onClick={() => { setBatchTagPreviewList([]); setBatchTagStats(null); if (tagFileInputRef.current) tagFileInputRef.current.value = ''; }}
+                  onClick={() => { setBatchTagPreviewList([]); setBatchTagStats(null); setTagSuccessPage(1); setTagFailPage(1); if (tagFileInputRef.current) tagFileInputRef.current.value = ''; }}
                   className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-zinc-300 transition-colors cursor-pointer"
                 >
                   ← 返回重新上传
@@ -1766,7 +1901,42 @@ export default function ActivityMerchantsPage() {
               )}
               <button
                 type="button"
-                onClick={() => setBatchTagModalOpen(false)}
+                onClick={() => {
+                  // 确认上传完成后：自动生成批量审核表（批量变更活动）
+                  const updatedRows = batchTagPreviewList.filter((r) => !r.isMismatch);
+                  if (updatedRows.length > 0) {
+                    const activityDetails: BatchActivityChangeDetail[] = updatedRows.map((r) => {
+                      const matched = merchants.find((m) => m.thirdPartyMerchantNo === r.thirdPartyMerchantNo);
+                      return {
+                        merchantName: r.merchantName,
+                        thirdPartyMerchantNo: r.thirdPartyMerchantNo,
+                        region: (matched?.merchantRegion || []).join(' / ') || '—',
+                        oldActivity: r.oldTag,
+                        newActivity: r.newTag,
+                      };
+                    });
+                    const app: BatchAuditApplication = {
+                      id: nextBatchAuditId(),
+                      type: '批量变更活动',
+                      count: updatedRows.length,
+                      channel: updatedRows[0]?.channel || '—',
+                      applicant: currentUserAccount || 'admin',
+                      applyTime: formatNow(),
+                      auditStatus: '待审核',
+                      auditor: '—',
+                      auditTime: '—',
+                      details: [],
+                      activityDetails,
+                    };
+                    useBatchAuditStore.getState().appendApplication(app);
+                    showToast(`已自动生成批量审核表（批量变更活动 ${updatedRows.length} 户，待审核）`, 'success');
+                  }
+                  setBatchTagPreviewList([]);
+                  setBatchTagStats(null);
+                  setTagSuccessPage(1);
+                  setTagFailPage(1);
+                  setBatchTagModalOpen(false);
+                }}
                 className="px-5 py-1.5 bg-primary-500 hover:bg-primary-600 text-white rounded-xl font-semibold shadow-xs cursor-pointer"
               >
                 确认完成

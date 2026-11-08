@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Search, RefreshCw, ChevronLeft, ChevronRight, ChevronDown, MoreHorizontal, AlertCircle, CheckCircle2, Info, ArrowRight, XCircle, X, Save, PencilLine, UserPlus } from 'lucide-react';
+import { Search, RefreshCw, ChevronLeft, ChevronRight, ChevronDown, MoreHorizontal, AlertCircle, CheckCircle2, Info, ArrowRight, XCircle, X, Save, PencilLine, UserPlus, Layers, Download } from 'lucide-react';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import MultiSelect from '../../components/ui/MultiSelect';
 import M3Select from '../../components/ui/M3Select';
@@ -17,7 +17,9 @@ import ClearMerchantModal from '../../components/merchant/ClearMerchantModal';
 import MerchantResetPasswordModal from '../../components/merchant/MerchantResetPasswordModal';
 import { useAuthStore } from '../../store/useAuthStore';
 import { ChannelSwitchModal, BatchChannelSwitchModal, CsvSelectModal, checkChannelSwitchEligibility, type SwitchEligibilityCtx } from '../../components/merchant/ChannelSwitchModal';
-import { useBatchAuditStore, nextBatchAuditId, type BatchAuditApplication } from '../../utils/batchAudit';
+import { useBatchAuditStore, nextBatchAuditId, type BatchAuditApplication, type BatchActivityChangeDetail } from '../../utils/batchAudit';
+import BatchActivityChangeModal from '../../components/merchant/BatchActivityChangeModal';
+import { BANK_ACTIVITIES } from '../../utils/merchantActivity';
 import { routeChannelSwitchSubmit } from '../../utils/channelSwitchSubmit';
 import { usePermission } from '../../hooks/usePermission';
 import { useClearRecordsStore } from '../../utils/clearRecords';
@@ -30,6 +32,12 @@ import SettlementCycleChangeModal from '../../components/merchant/SettlementCycl
 import BatchSettlementCycleModal from '../../components/merchant/BatchSettlementCycleModal';
 import MerchantSettlerChangeModal from '../../components/merchant/MerchantSettlerChangeModal';
 import { type SettlementType } from '../../data/d0SettlementRules';
+import * as XLSX from 'xlsx';
+
+/** 分配商户弹窗：商户明细列表每页最多展示条数（超过则分页） */
+const ASSIGN_PAGE_SIZE = 10;
+/** 分配商户：可选全部组织人员的角色（其余操作人仅限本组织及以下组织） */
+const ASSIGN_FULL_SCOPE_ROLES = ['多鑫平台人员', '系统管理员', '超级管理员'];
 
 /** 批量清除商户自定义图标（用户提供 SVG） */
 function BatchDeleteIcon({ size = 18 }: { size?: number }) {
@@ -174,6 +182,8 @@ export interface Merchant {
   signupActivity?: string; // 报名活动
   /** 切换通道提交人（发起切换通道时的操作人） */
   channelChangeSubmitter?: string;
+  /** 切换通道提交来源：展业端 / 商户端 / 管理后台 */
+  channelChangeSubmitSource?: '展业端' | '商户端' | '管理后台';
   /** 切换通道提交时间 */
   channelChangeSubmitTime?: string;
   /** 切换通道是否经「终审驳回→补件」再次进入终审中（用于控制终审中是否展示驳回原因） */
@@ -518,6 +528,10 @@ const STREETS = ['望京路', '创新大道', '商务大道', '科技园路', '�
 const STREET_NOS = ['12号', '88号', '156号', '230号', '301号', '56号', '99号', '168号'];
 const BANKS = ['中国建设银行', '中国工商银行', '中国农业银行', '招商银行', '兴业银行'];
 
+/** 从所属区域值提取省份（兼容「广东省-湛江市-霞山区」与「广东省湛江市霞山区」两种格式） */
+const regionProvinceOf = (v?: string): string =>
+  (v || '').match(/^(.+?(?:省|市|自治区))/)?.[1] || (v || '').split('-')[0] || '';
+
 /** 根据商户名称推断行业类目 */
 function inferCategory(name: string): { category1: string; category2: string } {
   const rules: [RegExp, string, string][] = [
@@ -550,7 +564,8 @@ function buildMerchantDetailFields(m: Merchant, i: number) {
   const street = STREETS[i % STREETS.length];
   const streetNo = STREET_NOS[i % STREET_NOS.length];
   const addr = `${province}${region}${street}${streetNo}`;
-  const regionName = `${province}${city}`;
+  // 所属区域展示完整「省-市-区/县」（如 广东省湛江市赤坎区；直辖市为 北京市朝阳区）
+  const regionName = province.endsWith('市') ? `${province}${region}` : `${province}${city}市${region}`;
   const { category1, category2 } = inferCategory(mName);
   const year = 1970 + (i % 30);
   const month = String((i % 12) + 1).padStart(2, '0');
@@ -865,10 +880,11 @@ export default function MerchantList() {
         channelChangeStep: `切换中·${target}`,
         channelChangeSubmitter: operator,
         channelChangeSubmitTime: submitTime,
+        channelChangeSubmitSource: opts?.notify ?? '管理后台',
         notifyTarget: opts?.notify,
       } : x));
       // 统一落库：写入切换通道商户 override + 生成商户预检记录（含所选活动）
-      routeChannelSwitchSubmit({ ...m, thirdPartyMerchantNo: m.thirdPartyMerchantId }, target, operator, submitTime, opts?.activity);
+      routeChannelSwitchSubmit({ ...m, thirdPartyMerchantNo: m.thirdPartyMerchantId }, target, operator, submitTime, opts?.activity, opts?.notify ?? '管理后台');
     }
     // 广播事件，通知「切换通道商户」页（若已挂载）重新读取 override
     window.dispatchEvent(new CustomEvent(CHANNEL_SWITCH_CHANGED_EVENT));
@@ -876,16 +892,12 @@ export default function MerchantList() {
     showToast(`已发起「${target}」通道切换（演示）`, 'success');
   };
   const handleConfirmBatch = (ids: string[], target: string, activity?: string, notify?: '展业端' | '商户端') => {
-    // 适用范围：仅「审核通过」的商户可发起通道切换
-    const selected = merchants.filter((m) => ids.includes(m.id));
-    const eligible = selected.filter((m) => m.auditStatus === '审核通过');
-    const ineligible = selected.filter((m) => m.auditStatus !== '审核通过');
+    // 信任批量弹窗「匹配成功」已校验过的 id（口径与 checkChannelSwitchEligibility 一致：
+    // 审核通过 / 待签约 / 终审驳回 / 预检驳回 / 待提交 / 未提交 等均可发起，不再二次限制为「审核通过」）
+    const eligible = merchants.filter((m) => ids.includes(m.id));
     if (eligible.length === 0) {
-      showToast('仅「审核通过」的商户可发起通道切换，所选商户均不符合', 'error');
+      showToast('所选商户均不符合通道切换条件，请检查审核状态', 'error');
       return;
-    }
-    if (ineligible.length > 0) {
-      showToast(`已忽略非「审核通过」商户 ${ineligible.length} 户：${ineligible.map((m) => m.merchantName).join('、')}`, 'success');
     }
     const submitTime = formatNow();
     const switched = eligible;
@@ -897,10 +909,11 @@ export default function MerchantList() {
       channelChangeStep: `切换中·${target}`,
       channelChangeSubmitter: operator,
       channelChangeSubmitTime: submitTime,
+      channelChangeSubmitSource: notify ?? '管理后台',
       notifyTarget: notify,
     } : m));
     // 按审核状态路由落库：审核通过→切换通道商户；其余→商户初审
-    switched.forEach((m) => routeChannelSwitchSubmit({ ...m, thirdPartyMerchantNo: m.thirdPartyMerchantId }, target, operator, submitTime, activity));
+    switched.forEach((m) => routeChannelSwitchSubmit({ ...m, thirdPartyMerchantNo: m.thirdPartyMerchantId }, target, operator, submitTime, activity, notify ?? '管理后台'));
     // 广播事件，通知「切换通道商户」页（若已挂载）重新读取 override
     window.dispatchEvent(new CustomEvent(CHANNEL_SWITCH_CHANGED_EVENT));
     setRecentSwitchIds((prev) => { const n = new Set(prev); eligible.forEach((m) => n.add(m.id)); return n; });
@@ -930,9 +943,39 @@ export default function MerchantList() {
     };
     useBatchAuditStore.getState().appendApplication(app);
   };
-  const handleCsvApply = (ids: string[]) => {
-    setSelectedIds((prev) => { const n = new Set(prev); ids.forEach((i) => n.add(i)); return n; });
-    showToast(`CSV 圈选已并入 ${ids.length} 户`, 'success');
+  const handleCsvApply = (rows: { id: string; target: string; activity?: string }[]) => {
+    if (rows.length === 0) {
+      showToast('没有可导入的匹配商户', 'error');
+      return;
+    }
+    const byId = new Map<string, Merchant>(merchants.map((m) => [m.id, m] as [string, Merchant]));
+    const submitTime = formatNow();
+    const switched: string[] = [];
+    const targetById = new Map<string, string>();
+    rows.forEach((row) => {
+      const m = byId.get(row.id);
+      if (!m) return;
+      // 走统一提交链路：写入 override（channelChangeStatus='待审核'）+ 生成商户预检，数据进入切换通道商户列表
+      routeChannelSwitchSubmit({ ...m, thirdPartyMerchantNo: m.thirdPartyMerchantId }, row.target, operator, submitTime, row.activity, '管理后台');
+      switched.push(row.id);
+      targetById.set(row.id, row.target);
+    });
+    if (switched.length === 0) return;
+    // 即时反馈：主列表标记「待审核」
+    setMerchants((prev) => prev.map((m) => (switched.includes(m.id)) ? {
+      ...m,
+      channelChangeStatus: '待审核',
+      targetChannel: targetById.get(m.id) || m.targetChannel,
+      channelChangeStep: `切换中·${targetById.get(m.id) || ''}`,
+      channelChangeSubmitter: operator,
+      channelChangeSubmitTime: submitTime,
+      channelChangeSubmitSource: '管理后台',
+    } : m));
+    setSelectedIds((prev) => { const n = new Set(prev); switched.forEach((i) => n.add(i)); return n; });
+    setRecentSwitchIds((prev) => { const n = new Set(prev); switched.forEach((i) => n.add(i)); return n; });
+    // 广播事件，通知「切换通道商户」页（若已挂载）重新读取 override
+    window.dispatchEvent(new CustomEvent(CHANNEL_SWITCH_CHANGED_EVENT));
+    showToast(`已发起通道切换 ${switched.length} 户，可在「切换通道商户」页查看`, 'success');
   };
 
   // 结算周期选项固定为全部 / D0 / D1 / T1（不再与所属通道联动）
@@ -974,22 +1017,114 @@ export default function MerchantList() {
 
   // 批量变更结算周期：选中的商户
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  // 批量变更活动弹窗（新路径：提交后仅生成批量审核表记录，审核通过后落地活动商户列表）
+  const [isBatchActivityOpen, setBatchActivityOpen] = useState(false);
   // 分配商户：在职人员接收列表 + 弹窗状态
   const teamMembers = useOrgStore((s) => s.teamMembers);
+  const organizations = useOrgStore((s) => s.organizations);
+  // 注意：currentUser 由下方 usePermission() 提供（含 roles 等），此处仅取 authUser 用于登录账号/角色判定
+  const authUser = useAuthStore((s) => s.user);
   const [assignOpen, setAssignOpen] = useState(false);
   const [assignReceiver, setAssignReceiver] = useState<string>('');
-  const assignableReceivers = useMemo(
-    () => teamMembers.filter((m) => m.status === '在职' && m.accountStatus === '正常'),
-    [teamMembers],
+  // 分配商户弹窗：商户明细列表当前页码
+  const [assignPage, setAssignPage] = useState(1);
+  // 业务接收人范围：多鑫平台人员 / 系统管理员 / 超级管理员可选全部在职人员；
+  // 其他操作人仅可选自己所在组织及以下组织（分公司 / 运营中心 / 集团链路）的人员
+  const assignableReceivers = useMemo(() => {
+    const inService = teamMembers.filter((m) => m.status === '在职' && m.accountStatus === '正常');
+    // 当前操作人对应的人员记录（按登录账号匹配），用于确定其所在组织
+    const operatorMember = teamMembers.find((m) => m.account && m.account === (authUser?.username || ''));
+    // 全范围角色：多鑫平台人员 / 系统管理员 / 超级管理员（或找不到人员记录时默认全量）
+    const isFullScope =
+      !authUser?.username ||
+      ASSIGN_FULL_SCOPE_ROLES.some((r) => (authUser?.role || '').includes(r)) ||
+      !operatorMember;
+    if (isFullScope) return inService;
+    const myOrg = organizations.find((o) => o.id === operatorMember!.orgId);
+    if (!myOrg) return inService.filter((m) => m.orgId === operatorMember!.orgId);
+    return inService.filter((m) =>
+      m.orgId === myOrg.id ||
+      m.parentCompany === myOrg.orgName ||
+      m.parentCenter === myOrg.orgName ||
+      m.parentGroup === myOrg.orgName
+    );
+  }, [teamMembers, organizations, authUser]);
+  // 分配商户：选中商户基本信息（聚合商户号 / 商户名称 / 所属区域 / 所属团队 / 所属运营中心 / 所属分公司）
+  const assignRows = useMemo(
+    () => merchants
+      .filter((m) => selectedIds.has(m.id))
+      .map((m) => ({
+        id: m.id,
+        aggregatedMerchantId: m.aggregatedMerchantId || '—',
+        merchantName: m.merchantName,
+        region: m.merchantRegion || '—',
+        teamName: m.teamName || '—',
+        operatingCenter: m.operatingCenter || '—',
+        branchCompany: m.branchCompany || '—',
+      })),
+    [merchants, selectedIds],
   );
+  const assignTotalPages = Math.max(1, Math.ceil(assignRows.length / ASSIGN_PAGE_SIZE));
+  const curAssignPage = Math.min(assignPage, assignTotalPages);
+  const assignPageRows = assignRows.slice((curAssignPage - 1) * ASSIGN_PAGE_SIZE, curAssignPage * ASSIGN_PAGE_SIZE);
+
+  // 分配商户：导出分配明细（选中商户基本信息 + 当前已选业务接收人）
+  const handleExportAssignDetail = () => {
+    if (assignRows.length === 0) return;
+    const receiver = teamMembers.find((m) => m.id === assignReceiver);
+    const wsData = [
+      ['聚合商户号', '商户名称', '所属区域', '所属团队', '所属运营中心', '所属分公司', '业务接收人'],
+      ...assignRows.map((r) => [
+        r.aggregatedMerchantId,
+        r.merchantName,
+        r.region,
+        r.teamName,
+        r.operatingCenter,
+        r.branchCompany,
+        receiver ? `${receiver.name}（${receiver.account}）` : '—',
+      ]),
+    ];
+    const ws = XLSX.utils.aoa_to_sheet(wsData);
+    ws['!cols'] = [{ wch: 20 }, { wch: 30 }, { wch: 20 }, { wch: 16 }, { wch: 20 }, { wch: 20 }, { wch: 22 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '分配明细');
+    XLSX.writeFile(wb, '分配商户-分配明细.xlsx');
+  };
   const handleAssignMerchants = () => {
     if (!assignReceiver) { showToast('请选择业务接收人', 'error'); return; }
     const receiver = teamMembers.find((m) => m.id === assignReceiver);
     if (!receiver) return;
     const ids = [...selectedIds];
+    const operator = authUser?.username || '系统管理员';
+    const now = formatNow();
     setMerchants((prev) => prev.map((m) => (ids.includes(m.id)
       ? { ...m, salesPerson: receiver.name, salesPersonAccount: receiver.account, teamName: receiver.orgName }
       : m)));
+    // 确认分配后逐户写入「商户资料变更记录」（业务员 / 团队归属变更明细）
+    const assigned = merchants.filter((m) => ids.includes(m.id));
+    assigned.forEach((m) => {
+      appendStatusUpdateRecord({
+        id: `${m.id}-${Date.now()}`,
+        merchantId: m.aggregatedMerchantId || m.id,
+        merchantName: m.merchantName,
+        operatingName: m.operatingName,
+        merchantNature: m.merchantNature,
+        contactPerson: m.contactPerson,
+        contactPhone: m.contactPhone,
+        aggregatedMerchantId: m.aggregatedMerchantId,
+        channel: m.channel,
+        source: '管理后台',
+        optType: '业务员分配',
+        operationType: '业务员分配',
+        operator,
+        operationTime: now,
+        auditStatus: '已变更',
+        changes: [
+          { field: '业务员', oldValue: m.salesPerson || '—', newValue: `${receiver.name}（${receiver.account}）` },
+          { field: '团队归属', oldValue: m.teamName || '—', newValue: receiver.orgName },
+        ],
+      });
+    });
     setAssignOpen(false);
     setAssignReceiver('');
     showToast(`已将 ${ids.length} 家商户分配给 ${receiver.name}（${receiver.account}）`, 'success');
@@ -1430,7 +1565,7 @@ export default function MerchantList() {
       if (filters.settlementType !== '全部' && item.settlementType !== filters.settlementType) return false;
 
       if (filters.region !== '全部') {
-        const province = (item.merchantRegion || '').split('-')[0];
+        const province = regionProvinceOf(item.merchantRegion);
         if (province !== filters.region) return false;
       }
 
@@ -1456,7 +1591,7 @@ export default function MerchantList() {
   const regionOptions = useMemo(() => {
     const set = new Set<string>();
     merchants.forEach((m) => {
-      const province = (m.merchantRegion || '').split('-')[0];
+      const province = regionProvinceOf(m.merchantRegion);
       if (province) set.add(province);
     });
     return [
@@ -2204,6 +2339,87 @@ export default function MerchantList() {
             </div>
             )}
 
+            {/* 批量变更活动：icon + tooltip（新路径：提交后生成批量审核表，审核通过后落地活动商户列表） */}
+            <div className="group relative inline-flex">
+              <button
+                onClick={() => {
+                  // 勾选仅对当前页有效：只取当前页中已勾选的商户
+                  const selected = paginatedData.filter((m) => selectedIds.has(m.id));
+                  if (selected.length === 0) {
+                    showToast('请先勾选要批量变更活动的商户', 'error');
+                    return;
+                  }
+                  setBatchActivityOpen(true);
+                }}
+                disabled={selectedIds.size === 0}
+                className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white/0 text-slate-700 transition-all duration-150 hover:bg-slate-500/10 active:bg-slate-500/15 active:scale-[0.96] focus:outline-none focus:ring-2 focus:ring-slate-300 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                aria-label="批量变更活动"
+              >
+                <Layers size={18} />
+                {selectedIds.size > 0 && (
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-500 px-1 text-[10px] font-bold text-white shadow-sm">
+                    {selectedIds.size > 99 ? '99+' : selectedIds.size}
+                  </span>
+                )}
+              </button>
+              <span className="absolute top-full left-1/2 mt-2 -translate-x-1/2 px-2 py-1 rounded bg-gray-800 text-white text-xs whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
+                批量变更活动
+              </span>
+            </div>
+
+            {/* 批量变更活动弹窗（仅生成批量审核表记录，不改商户数据） */}
+            {isBatchActivityOpen && (
+              <BatchActivityChangeModal
+                rows={paginatedData.filter((m) => selectedIds.has(m.id)).map((m) => {
+                  // 变更条件：入网审核通过 且 三方商户号非空（可匹配活动商户库）
+                  const approved = (m.auditStatus || '').trim() === '审核通过';
+                  const hasThirdNo = !!(m.thirdPartyMerchantId || '').trim();
+                  return {
+                    merchantName: m.merchantName,
+                    thirdPartyMerchantNo: m.thirdPartyMerchantId,
+                    oldActivity: getMerchantSignupActivity(m) || '—',
+                    region: m.merchantRegion || '—',
+                    aggregatedMerchantId: m.aggregatedMerchantId,
+                    teamName: m.teamName || '—',
+                    salesPersonInfo: [m.salesPerson, m.salesPersonPhone].filter(Boolean).join(' / ') || '—',
+                    eligible: approved && hasThirdNo,
+                    ineligibleReason: !approved ? '入网审核未通过' : !hasThirdNo ? '三方商户号缺失，无法匹配活动商户库' : '',
+                  };
+                })}
+                activityOptions={BANK_ACTIVITIES}
+                onClose={() => setBatchActivityOpen(false)}
+                onConfirm={(newActivity) => {
+                  // 仅对具备变更条件（审核通过且有三方商户号）的商户提交
+                  const selected = paginatedData.filter((m) => selectedIds.has(m.id))
+                    .filter((m) => (m.auditStatus || '').trim() === '审核通过' && !!(m.thirdPartyMerchantId || '').trim());
+                  if (selected.length === 0) return;
+                  const activityDetails: BatchActivityChangeDetail[] = selected.map((m) => ({
+                    merchantName: m.merchantName,
+                    thirdPartyMerchantNo: m.thirdPartyMerchantId,
+                    region: '—',
+                    oldActivity: getMerchantSignupActivity(m) || '—',
+                    newActivity,
+                  }));
+                  const app: BatchAuditApplication = {
+                    id: nextBatchAuditId(),
+                    type: '批量变更活动',
+                    count: selected.length,
+                    channel: '—',
+                    applicant: operator,
+                    applyTime: formatNow(),
+                    auditStatus: '待审核',
+                    auditor: '—',
+                    auditTime: '—',
+                    details: [],
+                    activityDetails,
+                  };
+                  useBatchAuditStore.getState().appendApplication(app);
+                  setBatchActivityOpen(false);
+                  showToast(`已提交批量变更活动申请（${selected.length} 户，待审核），审核通过后同步至活动商户列表`, 'success');
+                }}
+              />
+            )}
+
             {/* 批量切换通道：icon + tooltip */}
             <div className="group relative inline-flex">
               <button
@@ -2243,6 +2459,7 @@ export default function MerchantList() {
                 onClick={() => {
                   if (selectedIds.size === 0) { showToast('请先勾选要分配的商户', 'error'); return; }
                   setAssignReceiver('');
+                  setAssignPage(1);
                   setAssignOpen(true);
                 }}
                 disabled={selectedIds.size === 0}
@@ -3243,7 +3460,7 @@ export default function MerchantList() {
         {/* 分配商户弹窗 */}
         {assignOpen && (
           <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[100] p-4 animate-in fade-in duration-200">
-            <div className="bg-white rounded-[28px] shadow-2xl w-[520px] max-w-full border border-gray-100 animate-in zoom-in-95 duration-200">
+            <div className="bg-white rounded-[28px] shadow-2xl w-[760px] max-w-full border border-gray-100 animate-in zoom-in-95 duration-200">
               <div className="flex items-center justify-between px-7 py-3.5 border-b border-gray-100">
                 <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
                   <UserPlus size={18} className="text-blue-600" /> 分配商户
@@ -3257,9 +3474,71 @@ export default function MerchantList() {
               </div>
 
               <div className="px-7 py-5 space-y-4">
-                <div className="bg-slate-50 rounded-2xl p-4 border border-slate-100 text-sm text-gray-700">
-                  已选商户：<span className="font-bold text-blue-600">{selectedIds.size}</span> 家
+                <div className="bg-slate-50 rounded-2xl p-4 border border-slate-100 text-sm text-gray-700 flex items-center justify-between">
+                  <div>
+                    已选商户：<span className="font-bold text-blue-600">{selectedIds.size}</span> 家
+                  </div>
+                  {assignRows.length > 0 && (
+                    <button
+                      onClick={handleExportAssignDetail}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-gray-50 border border-gray-200 text-gray-700 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      <Download size={13} className="text-blue-600" />
+                      导出明细
+                    </button>
+                  )}
                 </div>
+
+                {/* 选中商户基本信息：聚合商户号 / 商户名称 / 所属区域 / 所属团队 / 所属运营中心 / 所属分公司（每页最多 10 条） */}
+                {assignRows.length > 0 && (
+                  <div className="border border-gray-200 rounded-xl overflow-hidden">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-50 text-gray-600 font-semibold border-b border-gray-200">
+                        <tr>
+                          <th className="px-3 py-2.5 font-mono">聚合商户号</th>
+                          <th className="px-3 py-2.5">商户名称</th>
+                          <th className="px-3 py-2.5">所属区域</th>
+                          <th className="px-3 py-2.5">所属团队</th>
+                          <th className="px-3 py-2.5">所属运营中心</th>
+                          <th className="px-3 py-2.5">所属分公司</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
+                        {assignPageRows.map((r) => (
+                          <tr key={r.id} className="hover:bg-slate-50/60">
+                            <td className="px-3 py-2.5 font-mono text-gray-600">{r.aggregatedMerchantId}</td>
+                            <td className="px-3 py-2.5 font-semibold text-gray-800">{r.merchantName}</td>
+                            <td className="px-3 py-2.5 text-gray-500">{r.region}</td>
+                            <td className="px-3 py-2.5 text-gray-500">{r.teamName}</td>
+                            <td className="px-3 py-2.5 text-gray-500">{r.operatingCenter}</td>
+                            <td className="px-3 py-2.5 text-gray-500">{r.branchCompany}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    {assignRows.length > ASSIGN_PAGE_SIZE && (
+                      <div className="flex items-center justify-end gap-3 px-3 py-2 border-t border-gray-100 text-[11px] text-gray-500">
+                        <button
+                          type="button"
+                          disabled={curAssignPage <= 1}
+                          onClick={() => setAssignPage(curAssignPage - 1)}
+                          className="px-2.5 py-1 rounded-lg border border-gray-200 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-50 cursor-pointer transition-colors"
+                        >
+                          上一页
+                        </button>
+                        <span className="font-mono">{curAssignPage} / {assignTotalPages}</span>
+                        <button
+                          type="button"
+                          disabled={curAssignPage >= assignTotalPages}
+                          onClick={() => setAssignPage(curAssignPage + 1)}
+                          className="px-2.5 py-1 rounded-lg border border-gray-200 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-50 cursor-pointer transition-colors"
+                        >
+                          下一页
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 <div>
                   <div className="text-sm mb-2 text-gray-700 font-medium">业务接收人（仅显示在职人员）</div>

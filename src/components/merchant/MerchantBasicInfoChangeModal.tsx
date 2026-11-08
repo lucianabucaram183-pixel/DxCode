@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
 import {
   X,
   PencilLine,
@@ -964,6 +964,69 @@ const CHINA_REGION_OPTIONS: CascaderOption[] = [
           { value: '宝安区', label: '宝安区' },
         ],
       },
+      {
+        value: '佛山市',
+        label: '佛山市',
+        children: [
+          { value: '禅城区', label: '禅城区' },
+          { value: '南海区', label: '南海区' },
+          { value: '顺德区', label: '顺德区' },
+        ],
+      },
+      {
+        value: '东莞市',
+        label: '东莞市',
+        children: [
+          { value: '莞城街道', label: '莞城街道' },
+          { value: '南城街道', label: '南城街道' },
+          { value: '东城街道', label: '东城街道' },
+        ],
+      },
+      {
+        value: '汕头市',
+        label: '汕头市',
+        children: [
+          { value: '龙湖区', label: '龙湖区' },
+          { value: '金平区', label: '金平区' },
+          { value: '濠江区', label: '濠江区' },
+        ],
+      },
+      {
+        value: '惠州市',
+        label: '惠州市',
+        children: [
+          { value: '惠城区', label: '惠城区' },
+          { value: '惠阳区', label: '惠阳区' },
+          { value: '博罗县', label: '博罗县' },
+        ],
+      },
+      {
+        value: '江门市',
+        label: '江门市',
+        children: [
+          { value: '蓬江区', label: '蓬江区' },
+          { value: '江海区', label: '江海区' },
+          { value: '新会区', label: '新会区' },
+        ],
+      },
+      {
+        value: '湛江市',
+        label: '湛江市',
+        children: [
+          { value: '赤坎区', label: '赤坎区' },
+          { value: '霞山区', label: '霞山区' },
+          { value: '坡头区', label: '坡头区' },
+        ],
+      },
+      {
+        value: '茂名市',
+        label: '茂名市',
+        children: [
+          { value: '茂南区', label: '茂南区' },
+          { value: '电白区', label: '电白区' },
+          { value: '高州市', label: '高州市' },
+        ],
+      },
     ],
   },
   {
@@ -1013,6 +1076,15 @@ const CHINA_REGION_OPTIONS: CascaderOption[] = [
           { value: '滨江区', label: '滨江区' },
         ],
       },
+      {
+        value: '宁波市',
+        label: '宁波市',
+        children: [
+          { value: '海曙区', label: '海曙区' },
+          { value: '江北区', label: '江北区' },
+          { value: '鄞州区', label: '鄞州区' },
+        ],
+      },
     ],
   },
   {
@@ -1035,6 +1107,15 @@ const CHINA_REGION_OPTIONS: CascaderOption[] = [
           { value: '姑苏区', label: '姑苏区' },
           { value: '虎丘区', label: '虎丘区' },
           { value: '吴中区', label: '吴中区' },
+        ],
+      },
+      {
+        value: '无锡市',
+        label: '无锡市',
+        children: [
+          { value: '梁溪区', label: '梁溪区' },
+          { value: '滨湖区', label: '滨湖区' },
+          { value: '锡山区', label: '锡山区' },
         ],
       },
     ],
@@ -1067,6 +1148,96 @@ const CHINA_REGION_OPTIONS: CascaderOption[] = [
           { value: '徐汇区', label: '徐汇区' },
           { value: '长宁区', label: '长宁区' },
           { value: '浦东新区', label: '浦东新区' },
+        ],
+      },
+    ],
+  },
+  {
+    value: '陕西省',
+    label: '陕西省',
+    children: [
+      {
+        value: '西安市',
+        label: '西安市',
+        children: [
+          { value: '雁塔区', label: '雁塔区' },
+          { value: '碑林区', label: '碑林区' },
+          { value: '莲湖区', label: '莲湖区' },
+        ],
+      },
+    ],
+  },
+  {
+    value: '重庆市',
+    label: '重庆市',
+    children: [
+      {
+        value: '重庆市',
+        label: '重庆市',
+        children: [
+          { value: '渝中区', label: '渝中区' },
+          { value: '江北区', label: '江北区' },
+          { value: '南岸区', label: '南岸区' },
+        ],
+      },
+    ],
+  },
+  {
+    value: '山东省',
+    label: '山东省',
+    children: [
+      {
+        value: '青岛市',
+        label: '青岛市',
+        children: [
+          { value: '市南区', label: '市南区' },
+          { value: '市北区', label: '市北区' },
+          { value: '崂山区', label: '崂山区' },
+        ],
+      },
+    ],
+  },
+  {
+    value: '福建省',
+    label: '福建省',
+    children: [
+      {
+        value: '厦门市',
+        label: '厦门市',
+        children: [
+          { value: '思明区', label: '思明区' },
+          { value: '湖里区', label: '湖里区' },
+          { value: '集美区', label: '集美区' },
+        ],
+      },
+    ],
+  },
+  {
+    value: '天津市',
+    label: '天津市',
+    children: [
+      {
+        value: '天津市',
+        label: '天津市',
+        children: [
+          { value: '和平区', label: '和平区' },
+          { value: '河西区', label: '河西区' },
+          { value: '南开区', label: '南开区' },
+        ],
+      },
+    ],
+  },
+  {
+    value: '湖南省',
+    label: '湖南省',
+    children: [
+      {
+        value: '长沙市',
+        label: '长沙市',
+        children: [
+          { value: '岳麓区', label: '岳麓区' },
+          { value: '芙蓉区', label: '芙蓉区' },
+          { value: '雨花区', label: '雨花区' },
         ],
       },
     ],
@@ -1311,6 +1482,21 @@ function EditableImageCard({
   );
 }
 
+/** 从当前值解析省/市（兼容「广东省-汕头市-龙湖区」「广东省汕头」「广东省汕头市」等格式），用于锁定省市列时回显 */
+function resolveRegionParts(value: string): { province: string; city: string } {
+  const raw = (value || '').replace(/-/g, '').trim();
+  if (!raw) return { province: '', city: '' };
+  const stripProv = (s: string) => s.replace(/(省|市|自治区|特别行政区)$/g, '');
+  const prov =
+    CHINA_REGION_OPTIONS.find((p) => raw.startsWith(p.label)) ||
+    CHINA_REGION_OPTIONS.find((p) => raw.startsWith(stripProv(p.label)));
+  if (!prov) return { province: '', city: '' };
+  const rest = raw.startsWith(prov.label) ? raw.slice(prov.label.length) : raw.slice(stripProv(prov.label).length);
+  const stripCity = (s: string) => s.replace(/(市|地区|盟|自治州|新区)/g, '');
+  const city = (prov.children || []).find((c) => c.label.startsWith(rest) || (rest && rest.startsWith(stripCity(c.label))));
+  return { province: prov.label, city: city?.label || '' };
+}
+
 /**
  * 商户区域选择控件：
  * - 上方：单个联想输入框，输入省/市/区任意一级关键字（如「金水区」）即可联想出完整三级路径
@@ -1328,12 +1514,12 @@ export function RegionSearchSelect({ value, onChange, lockProvinceCity }: { valu
   const panelInputRef = useRef<HTMLInputElement>(null);
   const [popupPos, setPopupPos] = useState<{ top?: number; bottom?: number; left?: number; width?: number }>({});
 
-  // 选中值变化时：同步输入框文案与逐级面板的高亮项
+  // 选中值变化时：同步输入框文案与逐级面板的高亮项（兼容「广东省-湛江市-霞山区」与「广东省湛江市霞山区」）
   useEffect(() => {
     setDraft(value || '');
-    const [p, c] = (value || '').split('-').filter(Boolean);
-    setActiveProvince(p || '');
-    setActiveCity(c || '');
+    const parts = resolveRegionParts(value || '');
+    setActiveProvince(parts.province || '');
+    setActiveCity(parts.city || '');
   }, [value]);
 
   const updatePosition = () => {
@@ -1394,15 +1580,21 @@ export function RegionSearchSelect({ value, onChange, lockProvinceCity }: { valu
 
   // 整体联想关键字：优先取面板输入框，其次取编辑框中用户改写的内容
   const query = (panelKeyword.trim() || (draft !== (value || '') ? draft.trim() : '')).toLowerCase();
-  // 锁定省市时：联想结果限定为当前省-市前缀，保证省市不被改选
-  const lockedPrefix = lockProvinceCity ? (value || '').split('-').filter(Boolean).slice(0, 2).join('-') : '';
+  // 锁定省市时：从当前值解析省/市（兼容「广东省汕头」等无分隔符格式），省市列固定回显、不可改选
+  const lockedRegion = useMemo(
+    () => (lockProvinceCity ? resolveRegionParts(value) : { province: '', city: '' }),
+    [lockProvinceCity, value]
+  );
+  const lockedPrefix = lockProvinceCity ? [lockedRegion.province, lockedRegion.city].filter(Boolean).join('-') : '';
   const matched = query ? REGION_FULL_PATH_OPTIONS.filter((p) => p.toLowerCase().includes(query) && (!lockProvinceCity || p.startsWith(lockedPrefix))).slice(0, 60) : [];
 
   // 逐级选择：省 → 市 → 区
   const provinceOptions = CHINA_REGION_OPTIONS;
-  const currentProvince = provinceOptions.find((p) => p.label === activeProvince) || provinceOptions[0];
+  const effProvinceLabel = lockedRegion.province || activeProvince;
+  const effCityLabel = lockedRegion.city || activeCity;
+  const currentProvince = provinceOptions.find((p) => p.label === effProvinceLabel) || provinceOptions[0];
   const cityOptions = currentProvince?.children || [];
-  const currentCity = cityOptions.find((c) => c.label === activeCity) || cityOptions[0];
+  const currentCity = cityOptions.find((c) => c.label === effCityLabel) || cityOptions[0];
   const districtOptions = currentCity?.children || [];
   const valueDistrict = (value || '').split('-').filter(Boolean)[2] || '';
 

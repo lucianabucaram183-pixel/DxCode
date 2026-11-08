@@ -33,6 +33,10 @@ interface BankActivityState {
   batchChangeActivity: (keys: string[], activityName: string, activityNo?: string, operator?: string) => number;
   // 批量终止活动：仅对「报名成功」的商户终止其活动参与（状态置为「活动已终止」），返回实际终止条数
   batchTerminateActivity: (keys: string[], operator?: string) => number;
+  // 批量插入报名活动变更明细（供批量审核表「批量变更活动」审核通过后调用，活动商户列表变更明细弹窗展示）
+  appendActivityChangeHistories: (
+    items: Array<{ merchantKey: string; activityTag: string; operation: string; operator?: string; remark?: string }>
+  ) => void;
 
   // ─── 2. 银行政策 ───
   policies: BankPolicyItem[];
@@ -1356,6 +1360,22 @@ export const useBankActivityStore = create<BankActivityState>()(
           histories: [...newHistories, ...state.histories],
         }));
         return updatedCount;
+      },
+
+      // 批量插入报名活动变更明细（供批量审核表「批量变更活动」审核通过后调用）
+      appendActivityChangeHistories: (items) => {
+        if (items.length === 0) return;
+        const now = formatNow();
+        const newHistories: ActivityMerchantChangeHistory[] = items.map((it, idx) => ({
+          id: `HIST_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+          merchantKey: it.merchantKey,
+          activityTag: it.activityTag,
+          changeTime: now,
+          operation: it.operation,
+          operator: it.operator,
+          remark: it.remark,
+        }));
+        set((state) => ({ histories: [...newHistories, ...state.histories] }));
       },
 
       // ─── 2. 银行政策方法 ───

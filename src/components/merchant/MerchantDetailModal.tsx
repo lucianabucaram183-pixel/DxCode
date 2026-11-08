@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, ZoomIn, ChevronDown } from 'lucide-react';
 import { getChannelFieldList, getChangeInitValues, IMAGE_MATERIALS, CHANNEL_ATTACHMENTS, type FieldDef, type AttachmentItem, type EnrollModule } from './MerchantBasicInfoChangeModal';
 import { GENERIC_ATTACHMENTS } from './ChannelSwitchModal';
+import { readStatusUpdateRecords } from '../../utils/merchantStorage';
 
 export interface Merchant {
   id: string;
@@ -225,7 +226,7 @@ const TABS = ['主体信息', '结算信息', '费率信息', '附件信息', '�
 // 商户资料变更记录（依据清单 P35-P38：操作类型/变更前后通道/变更状态6态/发起入口/审核人/失败原因/逐字段diff；P30 审核对象说明）
 type ChangeRec = {
   no: string;
-  type: string; // 通道切换 / 切换失败 / 活动标签变更 / 入网通道(历史)
+  type: string; // 通道切换 / 切换失败 / 活动标签变更 / 入网通道(历史) / 业务员分配等
   from: string;
   to: string;
   status: string; // 待补资料/预检中/待商户签约/待认证子商户号/已完成/已失败
@@ -235,13 +236,15 @@ type ChangeRec = {
   auditor: string;
   fail?: string;
   diff?: { field: string; old: string; now: string }[];
+  /** 非通道类变更的摘要行（如「业务员：张三 → 李四」），存在时替代「变更前/后通道」行展示 */
+  summary?: string;
 };
 
 const ChangeRecordsModal: React.FC<{ merchant: Merchant; onClose: () => void }> = ({ merchant, onClose }) => {
   const [expanded, setExpanded] = useState<string | null>(null);
   const ch = merchant.channel || '易生';
   const idTail = merchant.aggregatedMerchantId?.slice(-6) || '000';
-  const recs: ChangeRec[] = [
+  const demoRecs: ChangeRec[] = [
     {
       no: `CHG${idTail}002`, type: '通道切换', from: '随行付', to: ch,
       status: merchant.channelChangeStatus && merchant.channelChangeStatus !== '无' ? merchant.channelChangeStatus : '已完成',
@@ -268,6 +271,36 @@ const ChangeRecordsModal: React.FC<{ merchant: Merchant; onClose: () => void }> 
       status: '已完成', entry: '单户', operator: '系统', time: '2023-05-01 11:00', auditor: '系统',
     },
   ];
+
+  // 合并「商户资料变更记录」中该商户的真实操作留痕（业务员分配、结算人变更、商户号变更等），置顶展示
+  const realRecs: ChangeRec[] = readStatusUpdateRecords()
+    .filter((r) => {
+      const mid = r.merchantId || '';
+      const agg = (r as { aggregatedMerchantId?: string }).aggregatedMerchantId || '';
+      return (
+        (mid !== '' && (mid === merchant.id || mid === merchant.aggregatedMerchantId)) ||
+        (agg !== '' && agg === merchant.aggregatedMerchantId)
+      );
+    })
+    .map((r) => {
+      const changes = r.changes || [];
+      const first = changes[0];
+      return {
+        no: r.id,
+        type: r.operationType || '商户信息变更',
+        from: first ? first.oldValue : '—',
+        to: first ? first.newValue : '—',
+        status: r.auditStatus || '已完成',
+        entry: r.source || '管理后台',
+        operator: r.operator || '—',
+        time: r.operationTime || '—',
+        // 后台直接变更（业务员分配等）无审核环节，不展示审核人
+        auditor: '',
+        diff: changes.length > 0 ? changes.map((c) => ({ field: c.field, old: c.oldValue, now: c.newValue })) : undefined,
+        summary: first ? `${first.field}：${first.oldValue} → ${first.newValue}` : undefined,
+      };
+    });
+  const recs: ChangeRec[] = [...realRecs, ...demoRecs];
 
   const typeCls = (t: string) => t === '切换失败' ? 'bg-rose-100 text-rose-600'
     : t === '活动标签变更' ? 'bg-violet-100 text-violet-600'
@@ -296,11 +329,15 @@ const ChangeRecordsModal: React.FC<{ merchant: Merchant; onClose: () => void }> 
                 <span className={`px-2 py-0.5 rounded text-[10px] ${statusCls(r.status)}`}>{r.status}</span>
               </div>
               <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-gray-700">
-                <div className="col-span-2">变更前通道：<span className="text-gray-900">{r.from}</span> → 变更后通道：<span className="text-gray-900">{r.to}</span></div>
+                {r.summary ? (
+                  <div className="col-span-2">变更内容：<span className="text-gray-900">{r.summary}</span></div>
+                ) : (
+                  <div className="col-span-2">变更前通道：<span className="text-gray-900">{r.from}</span> → 变更后通道：<span className="text-gray-900">{r.to}</span></div>
+                )}
                 <div>发起入口：{r.entry}</div>
                 <div>操作人：{r.operator}</div>
                 <div>操作时间：{r.time}</div>
-                <div>审核人：{r.auditor}</div>
+                {r.auditor && <div>审核人：{r.auditor}</div>}
                 {r.fail && <div className="col-span-2 text-rose-600">失败原因：{r.fail}</div>}
               </div>
               {r.diff && r.type !== '通道切换' && (
@@ -393,8 +430,11 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
               </Card>
             </div>
           )}
-          <div className="bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-xs text-gray-400">
-            商户基础信息（名称 / 性质 / 聚合商户号 / 三方商户号 / 审核状态等）见上方「商户主数据」，此处不再重复。
+          <div>
+            <div className="mb-3"><SectionTitle title="商户基础信息" /></div>
+            <Card>
+              <EnrollModuleView moduleKey="basic" channel={channel} nature={nature} values={values} onPreview={setPreviewSrc} />
+            </Card>
           </div>
           <div>
             <div className="mb-3"><SectionTitle title="法人信息" /></div>

@@ -900,10 +900,16 @@ export const CSV_IMPORT_XINGYE: CsvImportConfig = {
   fixedTarget: { fileValue: '兴业银行', channel: '兴业自收单' },
 };
 
+/** 导入匹配成功后逐行回传的数据（含每家目标通道，用于发起通道切换） */
+export interface CsvApplyRow {
+  id: string;
+  target: string;
+  activity?: string;
+}
 interface CsvProps {
   allMerchants: Merchant[];
   onClose: () => void;
-  onApply: (ids: string[], activity?: string) => void;
+  onApply: (rows: CsvApplyRow[]) => void;
   /** 导入配置，默认商户列表通用范围 */
   config?: CsvImportConfig;
 }
@@ -1169,9 +1175,6 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
               </button>
               <p className="mt-3 text-xs text-slate-400">支持上传 .xlsx、.xls、.csv 格式表格文件</p>
               {fileName && <p className="mt-1 text-xs text-slate-500">已选择：{fileName}</p>}
-              <button onClick={onClose} className="mt-6 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700 transition-colors">
-                <ArrowLeft size={14} /> 返回重新选择通道
-              </button>
             </div>
           )}
 
@@ -1320,7 +1323,7 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
                 下一步（{applyIds.length} 户）
               </button>
             ) : (
-              <button className={`${BTN} ${BTN_PRIMARY}`} disabled={applyIds.length === 0} onClick={() => { const acts: string[] = []; matched.forEach((r) => { if (r.activity && !acts.includes(r.activity)) acts.push(r.activity); }); onApply(applyIds, acts.length === 1 ? acts[0] : undefined); setStep(4); }}>
+              <button className={`${BTN} ${BTN_PRIMARY}`} disabled={applyIds.length === 0} onClick={() => { onApply(matched.map((r) => ({ id: r.m.id, target: r.target, activity: r.activity }))); setStep(4); }}>
                 确认导入（{applyIds.length} 户）
               </button>
             )}

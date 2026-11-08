@@ -389,12 +389,30 @@ function applyApprovedApplication(app: BatchAuditApplication) {
       });
     });
   } else if (app.type === '批量变更活动' && app.activityDetails) {
-    // 批量变更活动：按三方商户号匹配活动商户库，落地新活动
+    // 批量变更活动：审核通过后按三方商户号匹配活动商户库，落地新活动，
+    // 并将报名活动状态置为「报名中」、备注「批量变更活动」，同时插入报名活动变更明细
     const ba = useBankActivityStore.getState();
+    const operator = app.auditor && app.auditor !== '—' ? app.auditor : 'admin';
+    const historyItems: Array<{ merchantKey: string; activityTag: string; operation: string; operator?: string; remark?: string }> = [];
     app.activityDetails.forEach((d) => {
       const target = ba.merchants.find((m) => m.thirdPartyMerchantNo === d.thirdPartyMerchantNo);
-      if (target) ba.batchChangeActivity([target.key], d.newActivity);
+      if (target) {
+        ba.batchChangeActivity([target.key], d.newActivity);
+        // 活动商户列表中该商户报名状态更新为「报名中」，备注标记来源
+        ba.updateMerchant(target.key, {
+          registrationStatus: '报名中',
+          registrationRemark: '批量变更活动',
+        }, operator);
+        historyItems.push({
+          merchantKey: target.key,
+          activityTag: d.newActivity,
+          operation: '批量变更活动',
+          operator,
+          remark: `批量审核表 ${app.id} 审核通过：原活动「${d.oldActivity}」→ 新活动「${d.newActivity}」`,
+        });
+      }
     });
+    ba.appendActivityChangeHistories(historyItems);
   } else if (app.type === '批量切换通道') {
     // 批量切换通道：审核通过后逐条落地（切换通道 + 联动活动商户）
     app.details.forEach((d) => {

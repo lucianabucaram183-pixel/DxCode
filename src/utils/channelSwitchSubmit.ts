@@ -28,6 +28,7 @@ export const routeChannelSwitchSubmit = (
   operator: string,
   submitTime: string,
   activity?: string,
+  submitSource?: string,
 ): void => {
   saveMerchantOverride({
     id: m.id,
@@ -36,6 +37,7 @@ export const routeChannelSwitchSubmit = (
     channelChangeStep: `切换中·${target}`,
     channelChangeSubmitter: operator,
     channelChangeSubmitTime: submitTime,
+    channelChangeSubmitSource: submitSource || '管理后台',
   });
   appendChannelSwitchPreCheck(m, target, activity);
 };
