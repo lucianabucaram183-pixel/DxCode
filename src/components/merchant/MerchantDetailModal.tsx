@@ -55,7 +55,7 @@ export interface Merchant {
   teamName?: string;
   salesPerson?: string;
   owner?: string;
-  channelChangeStatus?: '无' | '待审核' | '待商户确认' | '割接中';
+  channelChangeStatus?: '无' | '待审核' | '待商户确认';
   targetChannel?: string;
   enrolledChannelCount?: number;
   firstEntryTime?: string;

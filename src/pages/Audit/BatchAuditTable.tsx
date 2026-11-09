@@ -7,7 +7,7 @@ import Pagination from '../../components/ui/Pagination';
 import { useBatchAuditStore, type BatchAuditApplication, type BatchActivityChangeDetail } from '../../utils/batchAudit';
 import { useBankActivityStore } from '../../store/useBankActivityStore';
 import { useClearRecordsStore, nextClearRecordId, type ClearRecord } from '../../utils/clearRecords';
-import { appendStatusUpdateRecord, applyMerchantOverrides, completeChannelSwitch } from '../../utils/merchantStorage';
+import { appendStatusUpdateRecord, applyMerchantOverrides, completeChannelSwitch, saveMerchantOverride } from '../../utils/merchantStorage';
 import { getMerchantDevices } from '../../utils/merchantDevices';
 import { MOCK_MERCHANTS, type Merchant } from '../Merchant/MerchantList';
 
@@ -389,17 +389,21 @@ function applyApprovedApplication(app: BatchAuditApplication) {
       });
     });
   } else if (app.type === '批量变更活动' && app.activityDetails) {
-    // 批量变更活动：审核通过后按三方商户号匹配活动商户库，落地新活动，
-    // 并将报名活动状态置为「报名中」、备注「批量变更活动」，同时插入报名活动变更明细
+    // 批量变更活动：审核通过后按三方商户号匹配活动商户库，落地新活动。
+    // 统一活动口径：①更新活动库 activityTag / activityName（与活动商户列表展示字段一致，列表可见变化）；
+    // ②报名状态置「报名中」、备注「批量变更活动」；③回写主列表商户 signupActivity，使两套活动体系一致；
+    // ④插入报名活动变更明细（历史以活动库实际原 activityTag 为准）。
     const ba = useBankActivityStore.getState();
     const operator = app.auditor && app.auditor !== '—' ? app.auditor : 'admin';
     const historyItems: Array<{ merchantKey: string; activityTag: string; operation: string; operator?: string; remark?: string }> = [];
+    const mainMerchants = applyMerchantOverrides(MOCK_MERCHANTS);
     app.activityDetails.forEach((d) => {
       const target = ba.merchants.find((m) => m.thirdPartyMerchantNo === d.thirdPartyMerchantNo);
       if (target) {
-        ba.batchChangeActivity([target.key], d.newActivity);
-        // 活动商户列表中该商户报名状态更新为「报名中」，备注标记来源
+        const oldTag = target.activityTag;
         ba.updateMerchant(target.key, {
+          activityTag: d.newActivity,
+          activityName: d.newActivity,
           registrationStatus: '报名中',
           registrationRemark: '批量变更活动',
         }, operator);
@@ -408,8 +412,13 @@ function applyApprovedApplication(app: BatchAuditApplication) {
           activityTag: d.newActivity,
           operation: '批量变更活动',
           operator,
-          remark: `批量审核表 ${app.id} 审核通过：原活动「${d.oldActivity}」→ 新活动「${d.newActivity}」`,
+          remark: `批量审核表 ${app.id} 审核通过：原活动「${oldTag}」→ 新活动「${d.newActivity}」`,
         });
+        // 回写主列表商户「报名银行活动」，保持主列表与活动商户库活动口径一致
+        const mainM = mainMerchants.find((mm) => mm.thirdPartyMerchantId === d.thirdPartyMerchantNo);
+        if (mainM) {
+          saveMerchantOverride({ id: mainM.id, signupActivity: d.newActivity });
+        }
       }
     });
     ba.appendActivityChangeHistories(historyItems);

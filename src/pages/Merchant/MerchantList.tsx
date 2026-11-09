@@ -19,12 +19,12 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { ChannelSwitchModal, BatchChannelSwitchModal, CsvSelectModal, checkChannelSwitchEligibility, type SwitchEligibilityCtx } from '../../components/merchant/ChannelSwitchModal';
 import { useBatchAuditStore, nextBatchAuditId, type BatchAuditApplication, type BatchActivityChangeDetail } from '../../utils/batchAudit';
 import BatchActivityChangeModal from '../../components/merchant/BatchActivityChangeModal';
-import { BANK_ACTIVITIES } from '../../utils/merchantActivity';
 import { routeChannelSwitchSubmit } from '../../utils/channelSwitchSubmit';
 import { usePermission } from '../../hooks/usePermission';
 import { useClearRecordsStore } from '../../utils/clearRecords';
 import { useOrgStore } from '../../store/useOrgStore';
 import { appendStatusUpdateRecord, applyMerchantOverrides, saveMerchantOverride, formatNow, readStatusUpdateRecords, hasPendingChange, hasPendingSettlementApplication, CHANNEL_SWITCH_CHANGED_EVENT } from '../../utils/merchantStorage';
+import { useBankActivityStore } from '../../store/useBankActivityStore';
 import type { MerchantDevice } from '../../utils/merchantDevices';
 import { getMerchantSignupActivity } from '../../utils/merchantActivity';
 import RuleInfoModal from '../../components/ui/RuleInfoModal';
@@ -188,6 +188,8 @@ export interface Merchant {
   channelChangeSubmitTime?: string;
   /** 切换通道是否经「终审驳回→补件」再次进入终审中（用于控制终审中是否展示驳回原因） */
   channelSwitchResubmitted?: boolean;
+  /** 切换通道审核状态（提交切换后写入，专供「切换通道商户」列表展示；不覆盖 auditStatus，以免污染商户列表变更前通道状态） */
+  channelSwitchAuditStatus?: string;
   deviceInfo?: string; // 设备信息
   qrCodeId?: string; // 二维码ID / 设备SN
   deviceTypes?: string[]; // 设备类型列表（支持多设备，用于商户列表筛选）
@@ -233,8 +235,8 @@ export interface Merchant {
   idCardExpiry?: string; // 证件有效期
   companyScale?: string; // 公司规模
   // ===== 支付通道切换（生产环境界面改造）扩展字段 =====
-  /** 通道变更状态：无 / 待审核 / 待商户确认 / 割接中 */
-  channelChangeStatus?: '无' | '待审核' | '待商户确认' | '割接中';
+  /** 通道变更状态：无 / 待审核 / 待商户确认 */
+  channelChangeStatus?: '无' | '待审核' | '待商户确认';
   /** 通道切换消息通知对象：展业端 / 商户端 */
   notifyTarget?: '展业端' | '商户端';
   /** 是否为「需手工提交走测试流程」的通道切换演示商户（提交前不在切换通道商户页展示） */
@@ -1019,6 +1021,18 @@ export default function MerchantList() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   // 批量变更活动弹窗（新路径：提交后仅生成批量审核表记录，审核通过后落地活动商户列表）
   const [isBatchActivityOpen, setBatchActivityOpen] = useState(false);
+  // 统一活动口径：活动选项与「原活动」均以「活动商户库 activityTag」为准（与活动商户列表展示/导出字段一致）
+  const baMerchants = useBankActivityStore((s) => s.merchants);
+  const activityOptions = useMemo(() => {
+    const tags = Array.from(new Set(baMerchants.map((m) => m.activityTag).filter(Boolean)));
+    return tags.sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'));
+  }, [baMerchants]);
+  /** 按三方商户号查活动库当前 activityTag；统一口径时以活动库为准，主列表报名活动兜底 */
+  const findActivityTagByThirdNo = (no?: string, fallback?: string): string => {
+    if (!no) return fallback || '—';
+    const hit = baMerchants.find((m) => m.thirdPartyMerchantNo === no);
+    return hit?.activityTag || fallback || '—';
+  };
   // 分配商户：在职人员接收列表 + 弹窗状态
   const teamMembers = useOrgStore((s) => s.teamMembers);
   const organizations = useOrgStore((s) => s.organizations);
@@ -2131,9 +2145,8 @@ export default function MerchantList() {
                 options={[
                   { value: '全部', label: '全部' },
                   { value: '无', label: '无' },
-                  { value: '待审核', label: '切换中·待审核' },
-                  { value: '待商户确认', label: '切换中·待商户确认' },
-                  { value: '割接中', label: '切换中·割接中' },
+                  { value: '待审核', label: '待审核' },
+                  { value: '待商户确认', label: '待商户确认' },
                 ]}
                 placeholder="选择通道变更状态"
                 searchable={false}
@@ -2377,7 +2390,7 @@ export default function MerchantList() {
                   return {
                     merchantName: m.merchantName,
                     thirdPartyMerchantNo: m.thirdPartyMerchantId,
-                    oldActivity: getMerchantSignupActivity(m) || '—',
+                    oldActivity: findActivityTagByThirdNo(m.thirdPartyMerchantId, getMerchantSignupActivity(m)),
                     region: m.merchantRegion || '—',
                     aggregatedMerchantId: m.aggregatedMerchantId,
                     teamName: m.teamName || '—',
@@ -2386,7 +2399,7 @@ export default function MerchantList() {
                     ineligibleReason: !approved ? '入网审核未通过' : !hasThirdNo ? '三方商户号缺失，无法匹配活动商户库' : '',
                   };
                 })}
-                activityOptions={BANK_ACTIVITIES}
+                activityOptions={activityOptions}
                 onClose={() => setBatchActivityOpen(false)}
                 onConfirm={(newActivity) => {
                   // 仅对具备变更条件（审核通过且有三方商户号）的商户提交
@@ -2397,7 +2410,7 @@ export default function MerchantList() {
                     merchantName: m.merchantName,
                     thirdPartyMerchantNo: m.thirdPartyMerchantId,
                     region: '—',
-                    oldActivity: getMerchantSignupActivity(m) || '—',
+                    oldActivity: findActivityTagByThirdNo(m.thirdPartyMerchantId, getMerchantSignupActivity(m)),
                     newActivity,
                   }));
                   const app: BatchAuditApplication = {
@@ -2669,7 +2682,7 @@ export default function MerchantList() {
                       ) : (
                         <span className="inline-flex items-center gap-1 text-amber-600 font-medium">
                           <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                          切换中·{item.targetChannel}
+                          {item.channelChangeStatus}
                         </span>
                       )}
                     </td>
@@ -3880,7 +3893,7 @@ export function buildAllMerchants(): Merchant[] {
       const SWITCH_CHANNELS = ['易生', '乐刷', '富友', '兴业自收单', '华夏自收单-GT', '平安自收单'];
       const inSwitch = i % 7 === 3;
       const chgStatus: Merchant['channelChangeStatus'] = inSwitch
-        ? (['待审核', '待商户确认', '割接中'] as const)[i % 3]
+        ? (['待审核', '待商户确认'] as const)[i % 2]
         : '无';
       const tgtChannel = inSwitch
         ? SWITCH_CHANNELS[(SWITCH_CHANNELS.indexOf(m.channel) + 1) % SWITCH_CHANNELS.length]

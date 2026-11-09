@@ -38,6 +38,10 @@ export const routeChannelSwitchSubmit = (
     channelChangeSubmitter: operator,
     channelChangeSubmitTime: submitTime,
     channelChangeSubmitSource: submitSource || '管理后台',
+    // 通道切换审核状态：切到国通/银盛/兴业从终审中开始，其余从待签约开始。
+    // 写入独立字段 channelSwitchAuditStatus，专供「切换通道商户」列表展示，
+    // 不覆盖 auditStatus，以免污染商户列表的「变更前通道状态」。
+    channelSwitchAuditStatus: switchStartAudit(target),
   });
   appendChannelSwitchPreCheck(m, target, activity);
 };

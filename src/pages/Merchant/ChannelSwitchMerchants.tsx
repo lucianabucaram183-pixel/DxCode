@@ -17,7 +17,10 @@ import { ModifyPhoneModal, buildAllMerchants, type Merchant } from './MerchantLi
 import { useBatchAuditStore, nextBatchAuditId, type BatchAuditApplication } from '../../utils/batchAudit';
 import { useAuthStore } from '../../store/useAuthStore';
 import { CHANNEL_SWITCH_CHANGED_EVENT, applyMerchantOverrides } from '../../utils/merchantStorage';
-import { routeChannelSwitchSubmit } from '../../utils/channelSwitchSubmit';
+import { routeChannelSwitchSubmit, switchStartAudit } from '../../utils/channelSwitchSubmit';
+
+// 切换通道商户的「审核状态」优先取本次提交的通道审核状态；未提交时回退原 auditStatus（变更前通道状态）
+const csAuditStatus = (m: Merchant): string => m.channelSwitchAuditStatus || m.auditStatus || '—';
 
 const inputCls =
   'w-full min-w-0 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all font-medium placeholder:text-slate-400 placeholder:font-normal';
@@ -178,7 +181,7 @@ const getChannelBadgeClass = (channel: string): string => {
 };
 /** 是否展示「驳回原因」按钮：驳回类状态，或终审中经补件重提进入 */
 const showRejectReason = (m: Merchant): boolean =>
-  REJECT_STATUSES.includes(m.auditStatus) || (m.auditStatus === '终审中' && !!m.channelSwitchResubmitted);
+  REJECT_STATUSES.includes(csAuditStatus(m)) || (csAuditStatus(m) === '终审中' && !!m.channelSwitchResubmitted);
 
 /** 驳回原因模拟数据（与列表审核状态 / 所属通道保持一致，不前后矛盾） */
 const REJECT_REASON_TEXT = '入网资料提交失败：注册地址与经营地址后8位字符不相等时,租赁合同影像不能为空';
@@ -217,7 +220,7 @@ export default function ChannelSwitchMerchants() {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const moreMenuItems = (m: Merchant): { label: string; onClick: () => void }[] => {
-    if (m.auditStatus === '待签约') {
+    if (csAuditStatus(m) === '待签约') {
       return [
         { label: '查询签约链接', onClick: () => setSignLinkModal(m) },
         { label: '签约状态更新', onClick: () => showToast('签约状态已更新（演示）') },
@@ -335,7 +338,7 @@ export default function ChannelSwitchMerchants() {
       if (!hit) return false;
     }
     if (fChannel !== '全部' && (m.targetChannel || m.channel) !== fChannel) return false;
-    if (fAuditStatus !== '全部' && m.auditStatus !== fAuditStatus) return false;
+    if (fAuditStatus !== '全部' && csAuditStatus(m) !== fAuditStatus) return false;
     if (fTeam !== '全部' && m.teamName !== fTeam) return false;
     if (fOperatingCenter !== '全部' && m.operatingCenter !== fOperatingCenter) return false;
     if (fBranchCompany !== '全部' && m.branchCompany !== fBranchCompany) return false;
@@ -384,6 +387,8 @@ export default function ChannelSwitchMerchants() {
         channelChangeSubmitTime: submitTime,
         channelChangeSubmitSource: opts?.notify ?? '管理后台',
         notifyTarget: opts?.notify,
+        // 通道切换审核状态：仅「切换通道商户」列表展示，商户列表保持变更前通道状态
+        channelSwitchAuditStatus: switchStartAudit(target),
       } : x));
       // 统一落库：写入切换通道商户 override + 生成商户预检记录（含所选活动）
       routeChannelSwitchSubmit({ ...m, thirdPartyMerchantNo: m.thirdPartyMerchantId }, target, operator, submitTime, opts?.activity, opts?.notify ?? '管理后台');
@@ -417,6 +422,8 @@ export default function ChannelSwitchMerchants() {
       channelChangeSubmitTime: submitTime,
       channelChangeSubmitSource: notify ?? '管理后台',
       notifyTarget: notify,
+      // 通道切换审核状态：仅「切换通道商户」列表展示，商户列表保持变更前通道状态
+      channelSwitchAuditStatus: switchStartAudit(target),
     } : m));
     // 按审核状态路由落库：审核通过→切换通道商户；其余→商户初审
     switched.forEach((m) => routeChannelSwitchSubmit({ ...m, thirdPartyMerchantNo: m.thirdPartyMerchantId }, target, operator, submitTime, activity, notify ?? '管理后台'));
@@ -489,6 +496,8 @@ export default function ChannelSwitchMerchants() {
       channelChangeSubmitter: operator,
       channelChangeSubmitTime: submitTime,
       channelChangeSubmitSource: '管理后台',
+      // 通道切换审核状态：仅「切换通道商户」列表展示，商户列表保持变更前通道状态
+      channelSwitchAuditStatus: switchStartAudit(targetById.get(m.id) || m.targetChannel),
     } : m));
     setRecentSwitchIds((prev) => { const n = new Set(prev); switched.forEach((i) => n.add(i)); return n; });
     setImportXingyeOpen(false);
@@ -640,13 +649,13 @@ export default function ChannelSwitchMerchants() {
                         </span>
                       </td>
                       <td className={TD_CLS}>{m.signupActivity || '无'}</td>
-                      <td className={`${TD_CLS} ${REJECT_STATUSES.includes(m.auditStatus) ? 'text-rose-600' : ''}`}>{m.auditStatus}</td>
+                      <td className={`${TD_CLS} ${REJECT_STATUSES.includes(csAuditStatus(m)) ? 'text-rose-600' : ''}`}>{csAuditStatus(m)}</td>
                       <td className={TD_CLS}>{m.channelChangeSubmitSource || '-'}</td>
                       <td className={TD_CLS}>{m.channelChangeSubmitter || '-'}</td>
                       <td className={`${TD_CLS} font-mono`}>{m.channelChangeSubmitTime || '-'}</td>
                       <td className="px-3 py-3 text-center whitespace-nowrap sticky right-0 bg-white shadow-[-2px_0_4px_rgba(0,0,0,0.02)]">
                         <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-primary-600 text-xs font-semibold">
-                          {m.auditStatus !== '审核通过' && (
+                          {csAuditStatus(m) !== '审核通过' && (
                             <button type="button" onClick={() => setDetailSwitchMerchant(m)} className="hover:text-primary-900 transition-colors cursor-pointer">详情</button>
                           )}
                           {showRejectReason(m) && (
@@ -655,7 +664,7 @@ export default function ChannelSwitchMerchants() {
                           {m.channel === '拉卡拉' && (
                             <button
                               type="button"
-                              onClick={() => showToast(`已向拉卡拉发起审核状态查询【${m.merchantName}】：当前审核状态「${m.auditStatus}」（演示）`, 'success')}
+                              onClick={() => showToast(`已向拉卡拉发起审核状态查询【${m.merchantName}】：当前审核状态「${csAuditStatus(m)}」（演示）`, 'success')}
                               className="hover:text-primary-900 transition-colors cursor-pointer"
                             >
                               审核状态查询
