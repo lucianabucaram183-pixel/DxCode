@@ -33,6 +33,8 @@ interface BankActivityState {
   batchChangeActivity: (keys: string[], activityName: string, activityNo?: string, operator?: string) => number;
   // 批量终止活动：仅对「报名成功」的商户终止其活动参与（状态置为「活动已终止」），返回实际终止条数
   batchTerminateActivity: (keys: string[], operator?: string) => number;
+  // 单商户终止活动：将报名状态更新为「活动已终止」并写入变更明细，返回是否成功
+  terminateMerchantActivity: (key: string, operator?: string) => boolean;
   // 批量插入报名活动变更明细（供批量审核表「批量变更活动」审核通过后调用，活动商户列表变更明细弹窗展示）
   appendActivityChangeHistories: (
     items: Array<{ merchantKey: string; activityTag: string; operation: string; operator?: string; remark?: string }>
@@ -1360,6 +1362,31 @@ export const useBankActivityStore = create<BankActivityState>()(
           histories: [...newHistories, ...state.histories],
         }));
         return updatedCount;
+      },
+
+      // 单商户终止活动：报名状态更新为「活动已终止」，并写入一条变更明细
+      terminateMerchantActivity: (key, operator = 'admin') => {
+        const target = get().merchants.find((m) => m.key === key);
+        if (!target || target.registrationStatus === '活动已终止') return false;
+        const now = formatNow();
+        const history: ActivityMerchantChangeHistory = {
+          id: `HIST_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          merchantKey: target.key,
+          activityTag: target.activityTag || '新客立减',
+          changeTime: now,
+          operation: '活动终止',
+          operator,
+          remark: '终止活动',
+        };
+        set((state) => ({
+          merchants: state.merchants.map((m) =>
+            m.key === key
+              ? { ...m, registrationStatus: '活动已终止', registrationRemark: '活动已终止', updateTime: now, operator }
+              : m,
+          ),
+          histories: [history, ...state.histories],
+        }));
+        return true;
       },
 
       // 批量插入报名活动变更明细（供批量审核表「批量变更活动」审核通过后调用）

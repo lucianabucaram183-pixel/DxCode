@@ -1,4 +1,4 @@
-import type { Merchant } from '../pages/Merchant/MerchantList';
+import type { Merchant } from '../../pages/Merchant/MerchantList';
 import { ChannelSwitchModal } from './ChannelSwitchModal';
 
 interface Props {

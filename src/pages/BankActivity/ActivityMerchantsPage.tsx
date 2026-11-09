@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useBankActivityStore } from '../../store/useBankActivityStore';
 import { useBatchAuditStore, nextBatchAuditId, type BatchAuditApplication, type BatchActivityChangeDetail } from '../../utils/batchAudit';
 import { formatNow } from '../../utils/merchantStorage';
@@ -29,6 +30,7 @@ import {
   Layers,
   Info,
   CloudUpload,
+  ChevronDown,
 } from 'lucide-react';
 
 /** 批量变更活动标签弹窗步骤条 */
@@ -215,6 +217,7 @@ export default function ActivityMerchantsPage() {
     importActivityTags,
     batchChangeActivity,
     batchTerminateActivity,
+    terminateMerchantActivity,
   } = useBankActivityStore();
 
   const { hasButton, hasField, formatFieldValue, currentUser, currentUserAccount } = usePermission();
@@ -284,6 +287,13 @@ export default function ActivityMerchantsPage() {
 
   // 1.8 截图 3: 报名变更记录弹窗
   const [historyModalItem, setHistoryModalItem] = useState<ActivityMerchantItem | null>(null);
+
+  // 终止活动二次确认弹窗（操作列「更多」内）
+  const [terminateModalItem, setTerminateModalItem] = useState<ActivityMerchantItem | null>(null);
+
+  // 操作列「更多」下拉（portal 渲染，避免被表格滚动容器裁切）
+  const [openMenuKey, setOpenMenuKey] = useState<string | null>(null);
+  const [menuAnchorEl, setMenuAnchorEl] = useState<HTMLElement | null>(null);
 
   // 1.8 截图 4: 商户报名 / 去报名弹窗
   const [registerModalItem, setRegisterModalItem] = useState<ActivityMerchantItem | null>(null);
@@ -554,6 +564,65 @@ export default function ActivityMerchantsPage() {
     showToast(`已成功取消【${cancelModalItem.merchantName}】的报名，状态已更新为未报名！`, 'success');
     setCancelModalItem(null);
   };
+
+  // 确认终止活动：报名状态更新为「活动已终止」
+  const handleConfirmTerminate = () => {
+    if (!terminateModalItem) return;
+    const ok = terminateMerchantActivity(terminateModalItem.key, currentUserAccount);
+    if (ok) showToast(`已终止【${terminateModalItem.merchantName}】的活动，报名状态已更新为活动已终止！`, 'success');
+    else showToast(`【${terminateModalItem.merchantName}】的活动已终止，无需重复操作`, 'error');
+    setTerminateModalItem(null);
+  };
+
+  /** 「更多」下拉定位（右对齐，下方空间不足时向上弹出） */
+  const getMenuPortalStyle = (el: HTMLElement) => {
+    const rect = el.getBoundingClientRect();
+    const menuWidth = 144;
+    const margin = 6;
+    const padding = 12;
+    const vh = window.innerHeight;
+    const vw = window.innerWidth;
+    let left = rect.right - menuWidth;
+    if (left < padding) left = padding;
+    if (left + menuWidth > vw - padding) left = vw - menuWidth - padding;
+    const spaceBelow = vh - rect.bottom - margin - padding;
+    const spaceAbove = rect.top - margin - padding;
+    if (spaceBelow < 160 && spaceAbove > spaceBelow) {
+      return {
+        position: 'fixed' as const,
+        bottom: `${vh - rect.top + margin}px`,
+        left: `${left}px`,
+        maxHeight: `${Math.max(160, spaceAbove)}px`,
+      };
+    }
+    return {
+      position: 'fixed' as const,
+      top: `${rect.bottom + margin}px`,
+      left: `${left}px`,
+      maxHeight: `${Math.max(160, spaceBelow)}px`,
+    };
+  };
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as HTMLElement;
+      if (target.closest('[data-portal-trigger]') || target.closest('[data-portal-menu]')) return;
+      setOpenMenuKey(null);
+    };
+    const handleScrollOrResize = (event: Event) => {
+      const target = event.target as HTMLElement;
+      if (target && target.closest && target.closest('[data-portal-menu]')) return;
+      setOpenMenuKey(null);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('scroll', handleScrollOrResize, true);
+    window.addEventListener('resize', handleScrollOrResize);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('scroll', handleScrollOrResize, true);
+      window.removeEventListener('resize', handleScrollOrResize);
+    };
+  }, []);
 
   // ─── 下载导入模板 ───
   const handleDownloadTemplate = () => {
@@ -1319,21 +1388,6 @@ export default function ActivityMerchantsPage() {
             批量变更活动{selectedIds.size > 0 ? `（${selectedIds.size}）` : ''}
           </button>
 
-          {/* 批量终止活动按钮（选中后可用，仅对报名成功商户生效） */}
-          <button
-            type="button"
-            onClick={() => setBatchTerminateOpen(true)}
-            disabled={selectedIds.size === 0}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors border cursor-pointer ${
-              selectedIds.size === 0
-                ? 'bg-slate-100 dark:bg-zinc-800 text-slate-400 dark:text-zinc-500 border-slate-200 dark:border-zinc-700 cursor-not-allowed'
-                : 'bg-rose-50 hover:bg-rose-100 dark:bg-rose-950 dark:hover:bg-rose-900 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
-            }`}
-          >
-            <XCircle size={14} />
-            批量终止活动{selectedIds.size > 0 ? `（${selectedIds.size}）` : ''}
-          </button>
-
           {/* 导出商户列表 */}
           {hasButton('btn:bank-act:merchant:export') && (
             <button
@@ -1526,7 +1580,7 @@ export default function ActivityMerchantsPage() {
                       {/* 22. 报名更新时间 */}
                       <td className="p-3 font-mono text-slate-500 text-[11px]">{m.updateTime || '—'}</td>
 
-                      {/* 1.7 操作列: 查看、取消报名/去报名、变更记录 */}
+                      {/* 1.7 操作列: 查看、取消报名/去报名、更多（变更记录 / 终止活动） */}
                       <td className="p-3 text-center sticky right-0 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xs shadow-l">
                         <div className="flex items-center justify-center gap-1.5">
                           {/* 查看 */}
@@ -1557,14 +1611,49 @@ export default function ActivityMerchantsPage() {
                             </button>
                           )}
 
-                          {/* 变更记录 */}
+                          {/* 更多：变更记录 / 终止活动 */}
                           <button
                             type="button"
-                            onClick={() => setHistoryModalItem(m)}
-                            className="px-2 py-1 text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-zinc-300 dark:hover:bg-zinc-800 rounded-md font-semibold text-[11px] transition-colors cursor-pointer"
+                            data-portal-trigger="true"
+                            onClick={(e) => {
+                              setMenuAnchorEl(e.currentTarget);
+                              setOpenMenuKey(openMenuKey === m.key ? null : m.key);
+                            }}
+                            className="px-2 py-1 text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-zinc-300 dark:hover:bg-zinc-800 rounded-md font-semibold text-[11px] transition-colors cursor-pointer inline-flex items-center"
                           >
-                            变更记录
+                            更多
+                            <ChevronDown size={12} className="ml-0.5" />
                           </button>
+
+                          {openMenuKey === m.key && menuAnchorEl && createPortal(
+                            <div
+                              data-portal-menu="true"
+                              style={getMenuPortalStyle(menuAnchorEl)}
+                              className="w-36 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl shadow-2xl z-[9999] py-1 text-center overflow-y-auto overscroll-contain divide-y divide-slate-100 dark:divide-zinc-800 animate-in fade-in zoom-in-95 duration-100"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => { setOpenMenuKey(null); setHistoryModalItem(m); }}
+                                className="w-full px-3 py-2 text-[11px] font-semibold text-slate-600 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800 cursor-pointer transition-colors"
+                              >
+                                变更记录
+                              </button>
+                              <button
+                                type="button"
+                                disabled={m.registrationStatus === '活动已终止'}
+                                title={m.registrationStatus === '活动已终止' ? '该商户活动已终止' : '将报名状态更新为活动已终止'}
+                                onClick={() => {
+                                  setOpenMenuKey(null);
+                                  if (m.registrationStatus === '活动已终止') return;
+                                  setTerminateModalItem(m);
+                                }}
+                                className="w-full px-3 py-2 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                              >
+                                终止活动
+                              </button>
+                            </div>,
+                            document.body,
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -2367,6 +2456,43 @@ export default function ActivityMerchantsPage() {
                 type="button"
                 onClick={handleConfirmCancel}
                 className="px-5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-md font-medium shadow-xs cursor-pointer"
+              >
+                确 定
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ────────────────────────────────────────────────────────────────────────── */}
+      {/* 终止活动二次确认弹窗（操作列「更多」内） */}
+      {/* ────────────────────────────────────────────────────────────────────────── */}
+      {terminateModalItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800 shadow-2xl max-w-sm w-full p-5 space-y-4 text-xs">
+            <div className="flex items-center gap-2 text-slate-900 dark:text-white font-bold text-sm">
+              <div className="w-5 h-5 rounded-full bg-rose-500 text-white flex items-center justify-center text-xs font-black">
+                !
+              </div>
+              <span>提示</span>
+            </div>
+
+            <p className="text-slate-600 dark:text-zinc-300 pl-7 leading-relaxed">
+              终止后商户报名状态将更新为「活动已终止」，确定终止吗？
+            </p>
+
+            <div className="flex justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setTerminateModalItem(null)}
+                className="px-4 py-1.5 border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 text-slate-700 dark:text-zinc-300 rounded-md font-medium cursor-pointer"
+              >
+                取 消
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmTerminate}
+                className="px-5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-md font-medium shadow-xs cursor-pointer"
               >
                 确 定
               </button>

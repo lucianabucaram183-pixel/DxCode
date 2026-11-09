@@ -8,6 +8,7 @@ import { CHINA_REGION_OPTIONS } from '../../constants/chinaRegions';
 import Cascader from '../../components/ui/Cascader';
 import M3Select from '../../components/ui/M3Select';
 import { saveMerchantOverride, CHANNEL_SWITCH_CHANGED_EVENT } from '../../utils/merchantStorage';
+import { isReOnboardTarget } from '../../utils/reonboardChannels';
 
 /** 可选目标通道全集 */
 export const CHANNELS = ['易生', '国通', '银盛', '拉卡拉', '兴业自收单', '平安自收单'];
@@ -54,10 +55,22 @@ interface SingleProps {
   onConfirmSwitch?: (
     id: string,
     target: string,
-    extra?: { activity?: string; supplemented?: Record<string, string>; notify?: '展业端' | '商户端' },
+    extra?: {
+      activity?: string;
+      supplemented?: Record<string, string>;
+      notify?: '展业端' | '商户端';
+      /** 重新入网：生成切换通道记录，审核状态按渠道展示待审核 / 待签约 */
+      reOnboard?: boolean;
+      /** 提交即审核通过：仅目标通道命中「重新入网」判定时为 true */
+      fastApprove?: boolean;
+    },
   ) => void;
   /** 只读模式：用于切换通道商户列表「详情」（与发起页 UI 完全一致，含附件） */
   readOnly?: boolean;
+  /** 进入模式：switch=常规切换（未入网通道）；reOnBoard=重新入网（已入网通道） */
+  mode?: 'switch' | 'reOnBoard';
+  /** 预填的目标通道（由「选择通道」弹窗带入，可修改） */
+  initialTarget?: string;
 }
 
 // ─── 入网信息项 schema（与变更页一致：全字段可编辑、必填按通道*标识、有效期/区域/行业/图片/身份证/手机号校验） ───
@@ -154,7 +167,7 @@ function SearchableSelect({ value, options, placeholder, onChange }: { value: st
 }
 
 // 图片卡片（可上传 / 删除 / 预览）；悬浮展示遮罩 + 放大镜预览 / 绿色上传 / 右上角删除
-function ImageCard({ label, value, isUpdated, onUpload, onDelete }: { label: string; value: string; isUpdated?: boolean; onUpload: (e: React.ChangeEvent<HTMLInputElement>) => void; onDelete: () => void }) {
+function ImageCard({ label, value, isUpdated, onUpload, onDelete, readOnly }: { label: string; value: string; isUpdated?: boolean; onUpload: (e: React.ChangeEvent<HTMLInputElement>) => void; onDelete: () => void; readOnly?: boolean }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState(false);
   const src = value && value.startsWith('data:') ? value : (value === '已上传' ? ATTACH_IMG : '');
@@ -167,13 +180,19 @@ function ImageCard({ label, value, isUpdated, onUpload, onDelete }: { label: str
       </div>
       <div className="group relative aspect-[4/3] w-full rounded-xl border border-slate-200 overflow-hidden bg-slate-100">
         {empty ? (
-          <button type="button" onClick={() => inputRef.current?.click()} className="w-full h-full flex flex-col items-center justify-center text-slate-400 gap-1 hover:bg-slate-50 transition">
-            <Upload size={18} /><span className="text-[10px]">点击上传</span>
-          </button>
+          readOnly ? (
+            <div className="w-full h-full flex flex-col items-center justify-center text-slate-300 gap-1">
+              <Upload size={18} /><span className="text-[10px]">未上传</span>
+            </div>
+          ) : (
+            <button type="button" onClick={() => inputRef.current?.click()} className="w-full h-full flex flex-col items-center justify-center text-slate-400 gap-1 hover:bg-slate-50 transition">
+              <Upload size={18} /><span className="text-[10px]">点击上传</span>
+            </button>
+          )
         ) : (
           <>
             <img src={src} alt={label} className="w-full h-full object-cover" />
-            {/* 悬浮遮罩：放大镜预览 + 绿色上传 */}
+            {/* 悬浮遮罩：放大镜预览 + 绿色上传（只读模式仅保留预览） */}
             <div className="absolute inset-0 bg-black/40 flex items-center justify-center gap-3 opacity-0 group-hover:opacity-100 transition">
               <button
                 type="button"
@@ -183,24 +202,28 @@ function ImageCard({ label, value, isUpdated, onUpload, onDelete }: { label: str
               >
                 <ZoomIn size={17} />
               </button>
+              {!readOnly && (
+                <button
+                  type="button"
+                  title="上传"
+                  onClick={() => inputRef.current?.click()}
+                  className="w-9 h-9 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg hover:bg-emerald-600 hover:scale-105 transition"
+                >
+                  <Upload size={16} />
+                </button>
+              )}
+            </div>
+            {/* 右上角删除（只读模式不展示） */}
+            {!readOnly && (
               <button
                 type="button"
-                title="上传"
-                onClick={() => inputRef.current?.click()}
-                className="w-9 h-9 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg hover:bg-emerald-600 hover:scale-105 transition"
+                title="删除"
+                onClick={onDelete}
+                className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-white/90 text-slate-500 flex items-center justify-center shadow opacity-0 group-hover:opacity-100 hover:bg-white hover:text-rose-500 transition"
               >
-                <Upload size={16} />
+                <X size={13} />
               </button>
-            </div>
-            {/* 右上角删除 */}
-            <button
-              type="button"
-              title="删除"
-              onClick={onDelete}
-              className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-white/90 text-slate-500 flex items-center justify-center shadow opacity-0 group-hover:opacity-100 hover:bg-white hover:text-rose-500 transition"
-            >
-              <X size={13} />
-            </button>
+            )}
           </>
         )}
         <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={onUpload} />
@@ -216,38 +239,46 @@ function ImageCard({ label, value, isUpdated, onUpload, onDelete }: { label: str
 }
 
 /** P02 切换通道发起弹窗（字段/校验/样式与「变更页面」完全一致） */
-export function ChannelSwitchModal({ merchant, ctx, recent, onClose, onConfirmSwitch, readOnly }: SingleProps) {
+export function ChannelSwitchModal({ merchant, ctx, recent, onClose, onConfirmSwitch, readOnly, mode = 'switch', initialTarget }: SingleProps) {
   const isRO = !!readOnly;
+  const isReOnboardMode = mode === 'reOnBoard';
   const targets = CHANNELS.filter((c) => c !== merchant.channel);
   const initNature = (merchant as Merchant & { merchantNature?: string }).merchantNature || '个体户';
-  const [target, setTarget] = useState<string>(isRO ? (merchant.targetChannel || '') : '');
+  const [target, setTarget] = useState<string>(isRO ? (merchant.targetChannel || '') : (initialTarget || ''));
   const [activity, setActivity] = useState('');
   const [nature] = useState<string>(initNature);
   const [submitted, setSubmitted] = useState(false);
   // 资料补充提交信息（独立于切换通道记录的提交人/提交时间）
-  const [supplement, setSupplement] = useState<{ name?: string; role?: 'merchant' | 'sales'; time?: string }>(() => ({
+  const [supplement, setSupplement] = useState<{ name?: string; role?: 'merchant' | 'sales'; time?: string; content?: string }>(() => ({
     name: merchant.supplementSubmitter,
     role: merchant.supplementSubmitterRole,
     time: merchant.supplementSubmitTime,
+    content: merchant.supplementContent,
   }));
   /** 模拟资料补充：自动填充提交人（商户本人）与提交时间，并持久化 */
   const handleMockSupplement = () => {
     const pad = (n: number) => String(n).padStart(2, '0');
     const d = new Date();
     const time = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-    const next = { name: merchant.merchantName, role: 'merchant' as const, time };
+    const content = '已补充附件资料（门头照、店内环境照、结算授权书等）';
+    const next = { name: merchant.merchantName, role: 'merchant' as const, time, content };
     setSupplement(next);
     saveMerchantOverride({
       id: merchant.id,
       supplementSubmitter: next.name,
       supplementSubmitterRole: next.role,
       supplementSubmitTime: time,
+      supplementContent: content,
       auditStatus: '终审中',
     });
     window.dispatchEvent(new CustomEvent(CHANNEL_SWITCH_CHANGED_EVENT));
   };
   const eligibility = isRO ? { ok: false, reason: '' } : checkChannelSwitchEligibility(merchant, ctx as SwitchEligibilityCtx, recent as Set<string>);
   const supportErr = isRO ? null : checkTargetChannelSupport(target, merchant);
+  /** 本次提交是否按「重新入网」处理（目标通道需仍为已入网通道，避免改选通道后口径错乱） */
+  const reOnboardSubmit = !isRO && isReOnboardMode && isReOnboardTarget(merchant, target);
+  /** 目标通道由「选择通道」上一步带入，不可在本页修改 */
+  const targetFromPrevStep = !isRO && !!initialTarget;
 
   // 复用变更页：目标/原通道字段清单与默认入网信息（渠道+主体类型+结算方式完全一致）
   const fieldList = getChannelFieldList(target, nature);
@@ -351,7 +382,8 @@ export function ChannelSwitchModal({ merchant, ctx, recent, onClose, onConfirmSw
   // 模块分区（字段已按文档 8 大模块标记 module；图片按 imageModule 归类）
   const sections = MODULE_ORDER.map((mk) => ({
     key: mk,
-    title: MODULE_TITLE[mk],
+    // 附件信息整体为选填，标题后补充「（选填）」提示
+    title: mk === 'attach' ? `${MODULE_TITLE[mk]}（选填）` : MODULE_TITLE[mk],
     // 附件型字段（type==='image'）归入 atts（分区第一行），与「身份证正面照」等附件卡片一致展示
     fields: fieldList.filter((f) => f.module === mk && f.type !== 'image' && rulesFor(f.key).display),
     atts: mk === 'attach'
@@ -431,7 +463,8 @@ export function ChannelSwitchModal({ merchant, ctx, recent, onClose, onConfirmSw
 
   const handleSubmit = () => {
     setSubmitted(true);
-    onConfirmSwitch?.(merchant.id, target, { activity, supplemented: values });
+    // 模式由「选择通道」弹窗带入：reOnBoard=重新入网（记录按渠道待审核/待签约），switch=常规切换
+    onConfirmSwitch?.(merchant.id, target, { activity, supplemented: values, reOnboard: reOnboardSubmit });
     onClose();
   };
 
@@ -494,25 +527,19 @@ export function ChannelSwitchModal({ merchant, ctx, recent, onClose, onConfirmSw
             <span className="w-11 h-11 rounded-2xl bg-primary-50 flex items-center justify-center text-primary-600 shadow-sm shrink-0"><PencilLine size={22} /></span>
             <div>
               <div className="flex items-center gap-2.5">
-                <h2 className="text-lg font-bold text-gray-900">{isRO ? '切换通道详情' : '切换通道（通道与活动变更）'}</h2>
+                <h2 className="text-lg font-bold text-gray-900">
+                  {isRO ? '切换通道详情' : isReOnboardMode ? '重新入网（通道与活动变更）' : '切换通道（通道与活动变更）'}
+                </h2>
               </div>
-              <div className="text-xs text-gray-500 mt-0.5">商户名称：{merchant.merchantName}</div>
+              <div className="text-xs text-gray-500 mt-0.5">商户名称：{merchant.merchantName}　当前主通道：<span className="text-gray-700 font-medium">{merchant.channel}</span></div>
             </div>
           </div>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
         </div>
 
         <div className="px-7 py-5 space-y-5 text-sm overflow-auto">
-          {/* 当前主通道 / 当前活动（展示，不可编辑）在目标通道 / 银行活动上方 */}
+          {/* 目标通道 / 银行活动（当前主通道已移至头部商户名称后，当前活动已移除） */}
           <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-xl bg-slate-50 px-3 py-2">
-              <div className="text-[11px] text-slate-400">当前主通道</div>
-              <div className="font-medium text-slate-800">{merchant.channel}</div>
-            </div>
-            <div className="rounded-xl bg-slate-50 px-3 py-2">
-              <div className="text-[11px] text-slate-400">当前活动</div>
-              <div className="font-medium text-slate-800">{merchant.signupActivity || '无'}</div>
-            </div>
             {isRO ? (
               <div className="rounded-xl bg-slate-50 px-3 py-2">
                 <div className="text-[11px] text-slate-400">目标通道</div>
@@ -521,17 +548,23 @@ export function ChannelSwitchModal({ merchant, ctx, recent, onClose, onConfirmSw
             ) : (
               <div>
                 <div className="text-xs text-slate-500 mb-1">目标通道</div>
-                <M3Select
-                  value={target}
-                  options={targets.map((c) => {
-                    if (isRO) return { value: c, label: c };
-                    const reason = checkTargetChannelSupport(c, merchant);
-                    return { value: c, label: c, disabled: !!reason, disabledTip: reason ?? undefined };
-                  })}
-                  placeholder="请选择通道"
-                  disabled={!eligibility.ok}
-                  onChange={(val) => setTarget(String(val))}
-                />
+                {targetFromPrevStep ? (
+                  <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                    <span className="text-sm font-medium text-slate-700">{target || '—'}</span>
+                  </div>
+                ) : (
+                  <M3Select
+                    value={target}
+                    options={targets.map((c) => {
+                      if (isRO) return { value: c, label: c };
+                      const reason = checkTargetChannelSupport(c, merchant);
+                      return { value: c, label: c, disabled: !!reason, disabledTip: reason ?? undefined };
+                    })}
+                    placeholder="请选择通道"
+                    disabled={!eligibility.ok}
+                    onChange={(val) => setTarget(String(val))}
+                  />
+                )}
               </div>
             )}
             {isRO ? (
@@ -593,22 +626,37 @@ export function ChannelSwitchModal({ merchant, ctx, recent, onClose, onConfirmSw
             </div>
           )}
 
-          {/* 资料补充（只读详情：展示补充资料的提交人与提交时间，独立于切换通道记录提交人） */}
+          {/* 资料补充（只读详情）：标题样式与「附件信息」一致；内容按时间倒序展示
+              —— 补件记录（较新）在前，切换通道提交记录（较旧）在后 */}
           {isRO && (
-            <div className="rounded-xl border border-primary-200 bg-primary-50/50 p-4 text-xs">
-              <div className="font-semibold text-primary-700 mb-2">资料补充</div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <span className="text-gray-500">提交人：</span>
-                  <span className="text-gray-800">
-                    {supplement?.role === 'merchant'
-                      ? `商户${supplement.name || merchant.merchantName}`
-                      : supplement?.role === 'sales'
-                      ? `业务${supplement.name || '—'}`
-                      : '—'}
-                  </span>
+            <div>
+              <div className="mb-3"><SectionTitle title="资料补充" /></div>
+              <div className="rounded-xl border border-gray-200 shadow-sm bg-white p-4 text-xs space-y-3">
+                {/* 补件记录（时间倒序在上） */}
+                <div className="space-y-2">
+                  <div className="grid grid-cols-3 gap-3">
+                    <div>
+                      <span className="text-gray-500">补件人：</span>
+                      <span className="text-gray-800">
+                        {supplement?.role === 'merchant'
+                          ? `商户${supplement.name || merchant.merchantName}`
+                          : supplement?.role === 'sales'
+                          ? `业务${supplement.name || '—'}`
+                          : '—'}
+                      </span>
+                    </div>
+                    <div><span className="text-gray-500">补件提交时间：</span><span className="text-gray-800 font-mono">{supplement?.time || '—'}</span></div>
+                  </div>
+                  <div>
+                    <span className="text-gray-500">补件内容：</span>
+                    <span className="text-gray-800">{supplement?.content || '—'}</span>
+                  </div>
                 </div>
-                <div><span className="text-gray-500">提交时间：</span><span className="text-gray-800 font-mono">{supplement?.time || '—'}</span></div>
+                {/* 切换通道提交记录（时间倒序在下） */}
+                <div className="border-t border-gray-100 pt-3 grid grid-cols-3 gap-3">
+                  <div><span className="text-gray-500">切换通道提交人：</span><span className="text-gray-800">{merchant.channelChangeSubmitter || '—'}</span></div>
+                  <div><span className="text-gray-500">提交时间：</span><span className="text-gray-800 font-mono">{merchant.channelChangeSubmitTime || '—'}</span></div>
+                </div>
               </div>
             </div>
           )}
@@ -634,7 +682,7 @@ export function ChannelSwitchModal({ merchant, ctx, recent, onClose, onConfirmSw
                 disabled={!eligibility.ok || !target || !!supportErr}
                 onClick={handleSubmit}
               >
-                提交
+                {reOnboardSubmit ? '提交重新入网' : '提交'}
               </button>
             </>
           )}

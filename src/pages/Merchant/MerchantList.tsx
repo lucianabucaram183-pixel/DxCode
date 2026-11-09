@@ -5,7 +5,7 @@ import DateRangePicker from '../../components/ui/DateRangePicker';
 import MultiSelect from '../../components/ui/MultiSelect';
 import M3Select from '../../components/ui/M3Select';
 import MerchantDetailModal from '../../components/merchant/MerchantDetailModal';
-import MerchantBasicInfoChangeModal from '../../components/merchant/MerchantBasicInfoChangeModal';
+import MerchantBasicInfoChangeModal, { RegionSearchSelect } from '../../components/merchant/MerchantBasicInfoChangeModal';
 import UpdateHuaxiaSubMerchantModal from '../../components/merchant/UpdateHuaxiaSubMerchantModal';
 import CsvImportModal from '../../components/merchant/CsvImportModal';
 import ImportChannelSelectModal, { ImportChannelType } from '../../components/merchant/ImportChannelSelectModal';
@@ -17,9 +17,11 @@ import ClearMerchantModal from '../../components/merchant/ClearMerchantModal';
 import MerchantResetPasswordModal from '../../components/merchant/MerchantResetPasswordModal';
 import { useAuthStore } from '../../store/useAuthStore';
 import { ChannelSwitchModal, BatchChannelSwitchModal, CsvSelectModal, checkChannelSwitchEligibility, type SwitchEligibilityCtx } from '../../components/merchant/ChannelSwitchModal';
+import ChannelPickModal from '../../components/merchant/ChannelPickModal';
 import { useBatchAuditStore, nextBatchAuditId, type BatchAuditApplication, type BatchActivityChangeDetail } from '../../utils/batchAudit';
 import BatchActivityChangeModal from '../../components/merchant/BatchActivityChangeModal';
-import { routeChannelSwitchSubmit } from '../../utils/channelSwitchSubmit';
+import { routeChannelSwitchSubmit, routeReOnboardSubmit, routeDirectSwitchSubmit } from '../../utils/channelSwitchSubmit';
+import { hasReOnboardChannel, isReOnboardTarget } from '../../utils/reonboardChannels';
 import { usePermission } from '../../hooks/usePermission';
 import { useClearRecordsStore } from '../../utils/clearRecords';
 import { useOrgStore } from '../../store/useOrgStore';
@@ -249,6 +251,8 @@ export interface Merchant {
   supplementSubmitterRole?: 'merchant' | 'sales';
   /** 资料补充提交时间 */
   supplementSubmitTime?: string;
+  /** 资料补充内容（本次补件补充的资料说明） */
+  supplementContent?: string;
   /** 目标通道（切换中）：切换完成后成为主通道 */
   targetChannel?: string;
   /** 切换中当前环节文案（如「待团队客服审核」），仅切换中展示 */
@@ -444,7 +448,13 @@ export const MOCK_MERCHANTS: Merchant[] = [
   { id: '8004', createTime: '2026-06-10 10:03:00', merchantName: '通道切换-银盛测试商户D', merchantAbbr: 'SCS04', merchantType: '企业', operatingName: '通道切换银盛D', contactPerson: '人8004', contactPhone: '13600008004', aggregatedMerchantId: '9182736452918004', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13600008004', channel: '银盛', auditStatus: '审核通过', thirdPartyMerchantId: '800008004', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:33:00', wechatPush: '绑定', legalPerson: '人8004', channelSwitchDemo: true },
   { id: '8005', createTime: '2026-06-10 10:04:00', merchantName: '通道切换-拉卡拉测试商户E', merchantAbbr: 'SCS05', merchantType: '企业', operatingName: '通道切换拉卡拉E', contactPerson: '人8005', contactPhone: '13200008005', aggregatedMerchantId: '8374609756918005', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13200008005', channel: '拉卡拉', auditStatus: '审核通过', thirdPartyMerchantId: '800008005', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:34:00', wechatPush: '绑定', legalPerson: '人8005', channelSwitchDemo: true },
   { id: '8006', createTime: '2026-06-10 10:05:00', merchantName: '通道切换-中投测试商户F', merchantAbbr: 'SCS06', merchantType: '企业', operatingName: '通道切换中投F', contactPerson: '人8006', contactPhone: '13300008006', aggregatedMerchantId: '1928374655198006', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13300008006', channel: '中投', auditStatus: '审核通过', thirdPartyMerchantId: '800008006', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:35:00', wechatPush: '绑定', legalPerson: '人8006', channelSwitchDemo: true },
+  // ===== [TEST-DATA] 重新入网演示：主通道已审核通过，且「切换通道商户」中存在该商户审核通过的目标通道（见 reonboardChannels 演示记录）=====
+  { id: '8101', createTime: '2026-04-08 09:30:00', merchantName: '重新入网-易生回归国通商户A', merchantAbbr: 'SRN01', merchantType: '企业', operatingName: '重新入网易生回归国通A', contactPerson: '人8101', contactPhone: '13900008101', aggregatedMerchantId: '9182736453918101', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13900008101', channel: '易生', auditStatus: '审核通过', thirdPartyMerchantId: '800008101', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-04-08 10:00:00', wechatPush: '绑定', legalPerson: '人8101' },
+  { id: '8102', createTime: '2026-04-09 09:40:00', merchantName: '重新入网-银盛回归拉卡拉商户B', merchantAbbr: 'SRN02', merchantType: '企业', operatingName: '重新入网银盛回归拉卡拉B', contactPerson: '人8102', contactPhone: '13900008102', aggregatedMerchantId: '9182736452918102', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13900008102', channel: '银盛', auditStatus: '审核通过', thirdPartyMerchantId: '800008102', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-04-09 10:00:00', wechatPush: '绑定', legalPerson: '人8102' },
 ];
+
+/** 重新入网演示商户 id（用于固定其切换状态，避免被「切换中」演示数据覆盖） */
+const REONBOARD_DEMO_MERCHANT_IDS = new Set(['8101', '8102']);
 
 /** 城市 -> 省份/区域 映射（用于商户基本信息变更弹窗的地址类字段填充） */
 const CITY_REGION_MAP: Record<string, { province: string; region: string }> = {
@@ -529,10 +539,6 @@ const CITY_REGION_MAP: Record<string, { province: string; region: string }> = {
 const STREETS = ['望京路', '创新大道', '商务大道', '科技园路', '滨江路', '文华路', '工业路', '人民路'];
 const STREET_NOS = ['12号', '88号', '156号', '230号', '301号', '56号', '99号', '168号'];
 const BANKS = ['中国建设银行', '中国工商银行', '中国农业银行', '招商银行', '兴业银行'];
-
-/** 从所属区域值提取省份（兼容「广东省-湛江市-霞山区」与「广东省湛江市霞山区」两种格式） */
-const regionProvinceOf = (v?: string): string =>
-  (v || '').match(/^(.+?(?:省|市|自治区))/)?.[1] || (v || '').split('-')[0] || '';
 
 /** 根据商户名称推断行业类目 */
 function inferCategory(name: string): { category1: string; category2: string } {
@@ -827,6 +833,10 @@ export default function MerchantList() {
   const switchCtx: SwitchEligibilityCtx = { isAdmin, ownerName: operator };
   // 支付通道切换：弹窗/批量/CSV 圈选状态与 24h 限频集合
   const [switchModal, setSwitchModal] = useState<Merchant | null>(null);
+  // 切换通道第一步：选择目标通道（先判定是否已入网，推荐直接切换）
+  const [pickSwitchMerchant, setPickSwitchMerchant] = useState<Merchant | null>(null);
+  const [switchMode, setSwitchMode] = useState<'switch' | 'reOnBoard'>('switch');
+  const [switchInitTarget, setSwitchInitTarget] = useState('');
   const [batchSwitchOpen, setBatchSwitchOpen] = useState(false);
   const [channelTip, setChannelTip] = useState<string | null>(null);
   const [csvSelectOpen, setCsvSelectOpen] = useState(false);
@@ -870,9 +880,60 @@ export default function MerchantList() {
 
   // 切换通道提交后的起始审核状态：国通/银盛/兴业从终审中开始，其余（易生/平安/拉卡拉等）从待签约开始（与切换通道商户页一致）
   // —— 支付通道切换：发起 / 批量 / CSV 圈选 处理器 ——
-  const handleConfirmSwitch = (id: string, target: string, opts?: { activity?: string; notify?: '展业端' | '商户端' }) => {
+  const handleConfirmSwitch = (
+    id: string,
+    target: string,
+    opts?: { activity?: string; notify?: '展业端' | '商户端'; reOnboard?: boolean; fastApprove?: boolean },
+  ) => {
     const submitTime = formatNow();
     const m = merchants.find((x) => x.id === id);
+    // 重新入网：生成切换通道商户记录，审核状态按渠道展示「待审核 / 待签约」
+    if (m && opts?.reOnboard) {
+      const auditStatus = routeReOnboardSubmit({ ...m, thirdPartyMerchantNo: m.thirdPartyMerchantId }, target, operator, submitTime, opts?.activity, opts?.notify ?? '管理后台');
+      setMerchants((prev) => prev.map((x) => x.id === id ? {
+        ...x,
+        channelChangeStatus: '待审核',
+        targetChannel: target,
+        channelChangeStep: `切换中·${target}`,
+        channelChangeSubmitter: operator,
+        channelChangeSubmitTime: submitTime,
+        channelChangeSubmitSource: opts?.notify ?? '管理后台',
+        notifyTarget: opts?.notify,
+        channelSwitchAuditStatus: auditStatus,
+      } : x));
+      window.dispatchEvent(new CustomEvent(CHANNEL_SWITCH_CHANGED_EVENT));
+      setRecentSwitchIds((prev) => new Set(prev).add(id));
+      showToast(`已重新入网至「${target}」，切换通道记录审核状态：${auditStatus}`, 'success');
+      return;
+    }
+    // 直接切换：目标通道为历史已入网通道，复用历史资质立即割接生效（不进入资料填写 / 终审 / 签约）
+    if (m && opts?.fastApprove) {
+      const recordStatus = routeDirectSwitchSubmit(
+        { ...m, thirdPartyMerchantNo: m.thirdPartyMerchantId },
+        target,
+        m.channel,
+        operator,
+        submitTime,
+        opts?.activity,
+        opts?.notify ?? '管理后台',
+      );
+      setMerchants((prev) => prev.map((x) => x.id === id ? {
+        ...x,
+        channel: target,
+        channelChangeStatus: '无',
+        targetChannel: target,
+        channelChangeStep: `已切换·${target}`,
+        channelChangeSubmitter: operator,
+        channelChangeSubmitTime: submitTime,
+        channelChangeSubmitSource: opts?.notify ?? '管理后台',
+        notifyTarget: opts?.notify,
+        channelSwitchAuditStatus: recordStatus,
+      } : x));
+      window.dispatchEvent(new CustomEvent(CHANNEL_SWITCH_CHANGED_EVENT));
+      setRecentSwitchIds((prev) => new Set(prev).add(id));
+      showToast(`已成功直接切换至【${target}】，收单与结算已即刻割接生效！`, 'success');
+      return;
+    }
     if (m) {
       // 本地即时反映「待审核」状态（不提前改通道，等待审核通过后由 override 落地）
       setMerchants((prev) => prev.map((x) => x.id === id ? {
@@ -891,7 +952,7 @@ export default function MerchantList() {
     // 广播事件，通知「切换通道商户」页（若已挂载）重新读取 override
     window.dispatchEvent(new CustomEvent(CHANNEL_SWITCH_CHANGED_EVENT));
     setRecentSwitchIds((prev) => new Set(prev).add(id));
-    showToast(`已发起「${target}」通道切换（演示）`, 'success');
+    showToast('提交成功，已发消息通知商户配合后续事宜。', 'success');
   };
   const handleConfirmBatch = (ids: string[], target: string, activity?: string, notify?: '展业端' | '商户端') => {
     // 信任批量弹窗「匹配成功」已校验过的 id（口径与 checkChannelSwitchEligibility 一致：
@@ -914,12 +975,19 @@ export default function MerchantList() {
       channelChangeSubmitSource: notify ?? '管理后台',
       notifyTarget: notify,
     } : m));
-    // 按审核状态路由落库：审核通过→切换通道商户；其余→商户初审
-    switched.forEach((m) => routeChannelSwitchSubmit({ ...m, thirdPartyMerchantNo: m.thirdPartyMerchantId }, target, operator, submitTime, activity, notify ?? '管理后台'));
+    // 按审核状态路由落库：目标通道为该商户已入网通道时提交即审核通过，其余走常规切换
+    switched.forEach((m) => {
+      const payload = { ...m, thirdPartyMerchantNo: m.thirdPartyMerchantId };
+      if (isReOnboardTarget(m, target)) {
+        routeDirectSwitchSubmit(payload, target, m.channel, operator, submitTime, activity, notify ?? '管理后台');
+      } else {
+        routeChannelSwitchSubmit(payload, target, operator, submitTime, activity, notify ?? '管理后台');
+      }
+    });
     // 广播事件，通知「切换通道商户」页（若已挂载）重新读取 override
     window.dispatchEvent(new CustomEvent(CHANNEL_SWITCH_CHANGED_EVENT));
     setRecentSwitchIds((prev) => { const n = new Set(prev); eligible.forEach((m) => n.add(m.id)); return n; });
-    showToast(`已批量发起 ${ids.length} 户「${target}」通道切换（活动：${activity || '无'}）（演示）`, 'success');
+    showToast('提交成功，已发消息通知商户配合后续事宜。', 'success');
 
     // 提交成功后，在「审核管理-批量审核表」追加一条批量切换通道申请记录
     const d = new Date();
@@ -957,8 +1025,13 @@ export default function MerchantList() {
     rows.forEach((row) => {
       const m = byId.get(row.id);
       if (!m) return;
-      // 走统一提交链路：写入 override（channelChangeStatus='待审核'）+ 生成商户预检，数据进入切换通道商户列表
-      routeChannelSwitchSubmit({ ...m, thirdPartyMerchantNo: m.thirdPartyMerchantId }, row.target, operator, submitTime, row.activity, '管理后台');
+      // 走统一提交链路：目标通道为该商户已入网通道时提交即审核通过，其余走常规切换
+      const payload = { ...m, thirdPartyMerchantNo: m.thirdPartyMerchantId };
+      if (isReOnboardTarget(m, row.target)) {
+        routeDirectSwitchSubmit(payload, row.target, m.channel, operator, submitTime, row.activity, '管理后台');
+      } else {
+        routeChannelSwitchSubmit(payload, row.target, operator, submitTime, row.activity, '管理后台');
+      }
       switched.push(row.id);
       targetById.set(row.id, row.target);
     });
@@ -977,7 +1050,7 @@ export default function MerchantList() {
     setRecentSwitchIds((prev) => { const n = new Set(prev); switched.forEach((i) => n.add(i)); return n; });
     // 广播事件，通知「切换通道商户」页（若已挂载）重新读取 override
     window.dispatchEvent(new CustomEvent(CHANNEL_SWITCH_CHANGED_EVENT));
-    showToast(`已发起通道切换 ${switched.length} 户，可在「切换通道商户」页查看`, 'success');
+    showToast('提交成功，已发消息通知商户配合后续事宜。', 'success');
   };
 
   // 结算周期选项固定为全部 / D0 / D1 / T1（不再与所属通道联动）
@@ -1579,8 +1652,9 @@ export default function MerchantList() {
       if (filters.settlementType !== '全部' && item.settlementType !== filters.settlementType) return false;
 
       if (filters.region !== '全部') {
-        const province = regionProvinceOf(item.merchantRegion);
-        if (province !== filters.region) return false;
+        // 三级区域筛选：按「省-市-区」前缀匹配（兼容带/不带分隔符两种存储格式）
+        const normRegion = (v?: string) => (v || '').replace(/[-\s]/g, '');
+        if (!normRegion(item.merchantRegion).startsWith(normRegion(filters.region))) return false;
       }
 
       return true;
@@ -1600,19 +1674,6 @@ export default function MerchantList() {
     setToastMsg({ text, type, center });
     setTimeout(() => setToastMsg(null), center ? 2000 : 3000);
   };
-
-  /** 所属区域筛选项：从商户数据中按省去重生成 */
-  const regionOptions = useMemo(() => {
-    const set = new Set<string>();
-    merchants.forEach((m) => {
-      const province = regionProvinceOf(m.merchantRegion);
-      if (province) set.add(province);
-    });
-    return [
-      { value: '全部', label: '全部' },
-      ...Array.from(set).sort().map((r) => ({ value: r, label: r })),
-    ];
-  }, [merchants]);
 
   /** 已申请清除、等待审核中的商户标识（名称 / 聚合商户号），用于「清除商户」重复申请拦截 */
   const addedClearRecords = useClearRecordsStore((s) => s.addedRecords);
@@ -2114,12 +2175,10 @@ export default function MerchantList() {
           <div className="flex items-center gap-2">
             <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">所属区域:</label>
             <div className="flex-1 min-w-0">
-              <M3Select
-                value={filters.region}
-                onChange={(val) => handleFilterChange('region', val)}
-                options={regionOptions}
-                placeholder="选择所属区域"
-                searchable={false}
+              <RegionSearchSelect
+                value={filters.region === '全部' ? '' : filters.region}
+                onChange={(val) => handleFilterChange('region', val || '全部')}
+                allowAllLevels
               />
             </div>
           </div>
@@ -2620,7 +2679,19 @@ export default function MerchantList() {
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.teamName || '-'}</td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.operatingCenter || '-'}</td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.branchCompany || '-'}</td>
-                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.channel}</td>
+                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">
+                      <div className="flex flex-col items-center gap-1">
+                        <span>{item.channel}</span>
+                        {hasReOnboardChannel(item) && (
+                          <span
+                            className="px-1.5 py-0.5 rounded-full bg-violet-50 text-violet-600 text-[10px] font-semibold border border-violet-100"
+                            title="该商户已存在审核通过的通道记录，切换通道时可使用「重新入网」"
+                          >
+                            可重新入网
+                          </span>
+                        )}
+                      </div>
+                    </td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-center border-r border-gray-50">
                       <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
                         item.settlementType === 'D0' 
@@ -2739,19 +2810,11 @@ export default function MerchantList() {
                                       <button
                                         disabled={!el.ok}
                                         title={el.ok ? '发起通道切换' : `不可切换：${el.reason}`}
-                                        onClick={() => { setSwitchModal(item); setOpenMenuId(null); }}
+                                        onClick={() => { setPickSwitchMerchant(item); setOpenMenuId(null); }}
                                         className="w-full px-4 py-2 text-sm text-left cursor-pointer hover:bg-gray-50 text-primary-600 disabled:opacity-40 disabled:cursor-not-allowed"
                                       >
                                         切换通道
                                       </button>
-                                      {item.channelChangeStatus && item.channelChangeStatus !== '无' && (
-                                        <button
-                                          onClick={() => handleTerminateChannelSwitch(item)}
-                                          className="w-full px-4 py-2 text-sm text-left cursor-pointer hover:bg-gray-50 text-amber-600"
-                                        >
-                                          终止切通道
-                                        </button>
-                                      )}
                                     </>
                                   );
                                 })()}
@@ -3128,7 +3191,7 @@ export default function MerchantList() {
           <MerchantDetailModal
             merchant={detailMerchant}
             onClose={() => setDetailMerchant(null)}
-            onSwitchChannel={(m) => { setDetailMerchant(null); setSwitchModal(m); }}
+            onSwitchChannel={(m) => { setDetailMerchant(null); setPickSwitchMerchant(m); }}
           />
         )}
         {editMerchant && (
@@ -3800,12 +3863,34 @@ export default function MerchantList() {
           />
         )}
 
-        {/* 支付通道切换：单户 / 批量 / CSV 圈选 弹窗 */}
+        {/* 支付通道切换：选择通道（第一步）/ 切换通道页（第二步） / 批量 / CSV 圈选 弹窗 */}
+        {pickSwitchMerchant && (
+          <ChannelPickModal
+            merchant={pickSwitchMerchant}
+            ctx={switchCtx}
+            recent={recentSwitchIds}
+            onClose={() => setPickSwitchMerchant(null)}
+            onDirectSwitch={(target) => {
+              const m = pickSwitchMerchant;
+              setPickSwitchMerchant(null);
+              // 已入网通道选择「直接切换」：复用历史资质立即割接生效（不进入资料填写页）
+              handleConfirmSwitch(m.id, target, { fastApprove: true });
+            }}
+            onGoSwitch={(target, mode) => {
+              setSwitchMode(mode);
+              setSwitchInitTarget(target);
+              setSwitchModal(pickSwitchMerchant);
+              setPickSwitchMerchant(null);
+            }}
+          />
+        )}
         {switchModal && (
           <ChannelSwitchModal
             merchant={switchModal}
             ctx={switchCtx}
             recent={recentSwitchIds}
+            mode={switchMode}
+            initialTarget={switchInitTarget}
             onClose={() => setSwitchModal(null)}
             onConfirmSwitch={handleConfirmSwitch}
           />
@@ -3891,7 +3976,9 @@ export function buildAllMerchants(): Merchant[] {
       }));
       // 支付通道切换演示字段：每 7 个商户有 1 个处于切换中，便于演示冻结/徽标/筛选
       const SWITCH_CHANNELS = ['易生', '乐刷', '富友', '兴业自收单', '华夏自收单-GT', '平安自收单'];
-      const inSwitch = i % 7 === 3;
+      // 重新入网演示商户固定为「无进行中变更」，并展示已入网 2 个通道
+      const isReOnboardDemo = REONBOARD_DEMO_MERCHANT_IDS.has(m.id);
+      const inSwitch = !isReOnboardDemo && i % 7 === 3;
       const chgStatus: Merchant['channelChangeStatus'] = inSwitch
         ? (['待审核', '待商户确认'] as const)[i % 2]
         : '无';
@@ -3920,7 +4007,7 @@ export function buildAllMerchants(): Merchant[] {
         channelChangeStatus: chgStatus,
         targetChannel: tgtChannel,
         channelChangeStep: chgStatus === '无' ? undefined : `切换中·${tgtChannel}`,
-        enrolledChannelCount: chgStatus === '无' ? 1 : 2,
+        enrolledChannelCount: isReOnboardDemo ? 2 : (chgStatus === '无' ? 1 : 2),
         firstEntryTime: m.onboardingTime || m.createTime,
         owner: m.salesPerson || `业务员${(i % 10) + 1}`,
       };
