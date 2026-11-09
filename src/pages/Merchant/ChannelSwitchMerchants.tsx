@@ -20,6 +20,7 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { CHANNEL_SWITCH_CHANGED_EVENT, applyMerchantOverrides, saveMerchantOverride } from '../../utils/merchantStorage';
 import { routeChannelSwitchSubmit, routeReOnboardSubmit, routeDirectSwitchSubmit, switchStartAudit } from '../../utils/channelSwitchSubmit';
 import { isReOnboardTarget } from '../../utils/reonboardChannels';
+import { getMerchantSignupActivity } from '../../utils/merchantActivity';
 
 // 切换通道商户的「审核状态」优先取本次提交的通道审核状态；未提交时回退原 auditStatus（变更前通道状态）
 const csAuditStatus = (m: Merchant): string => m.channelSwitchAuditStatus || m.auditStatus || '—';
@@ -632,9 +633,9 @@ export default function ChannelSwitchMerchants() {
 
   // —— 导出当前筛选结果 ——
   const handleExport = () => {
-    const header = ['聚合商户号', '商户名称', '当前主通道', '商户性质', '商户类型', '哆鑫宝账号', '业务员', '业务员账号', '所属团队', '目标通道', '三方商户号', '银行活动', '审核状态', '提交来源', '提交人'];
+    const header = ['聚合商户号', '商户名称', '当前主通道', '当前活动', '商户性质', '商户类型', '哆鑫宝账号', '业务员', '业务员账号', '所属团队', '目标通道', '三方商户号', '银行活动', '审核状态', '提交来源', '提交人'];
     const rows = filteredData.map((m) => [
-      m.aggregatedMerchantId, m.merchantName, m.channel, m.merchantNature, m.merchantType || '', m.accountType,
+      m.aggregatedMerchantId, m.merchantName, m.channel, getMerchantSignupActivity(m) || '无活动', m.merchantNature, m.merchantType || '', m.accountType,
       m.duoxinbaoAccount, m.salesPerson || '', m.salesPersonAccount || '', m.teamName || '',
       m.targetChannel || m.channel, m.thirdPartyMerchantId || '', m.signupActivity || '',
       m.channelChangeSubmitSource || '-', m.channelChangeSubmitter || '-',
@@ -790,6 +791,7 @@ export default function ChannelSwitchMerchants() {
                 <th className={`w-44 ${TH_CLS}`}>聚合商户号</th>
                 <th className={`w-56 ${TH_CLS}`}>商户名称</th>
                 <th className={`w-24 ${TH_CLS}`}>当前主通道</th>
+                <th className={`w-32 ${TH_CLS}`}>当前活动</th>
                 <th className={`w-20 ${TH_CLS}`}>商户性质</th>
                 <th className={`w-32 ${TH_CLS}`}>哆鑫宝账号</th>
                 <th className={`w-44 ${TH_CLS}`}>业务员信息</th>
@@ -807,7 +809,7 @@ export default function ChannelSwitchMerchants() {
             <tbody className="bg-white divide-y divide-gray-200">
               {paginatedData.length === 0 ? (
                 <tr>
-                  <td colSpan={16} className="px-4 py-12 text-center text-xs text-gray-400">暂无数据</td>
+                  <td colSpan={17} className="px-4 py-12 text-center text-xs text-gray-400">暂无数据</td>
                 </tr>
               ) : (
                 paginatedData.map((m) => {
@@ -828,6 +830,7 @@ export default function ChannelSwitchMerchants() {
                           {m.channel}
                         </span>
                       </td>
+                      <td className={TD_CLS}>{getMerchantSignupActivity(m) || '无活动'}</td>
                       <td className={TD_CLS}>{m.merchantNature}</td>
                       <td className={`${TD_CLS} font-mono`}>{m.duoxinbaoAccount}</td>
                       <td className={TD_CLS}>{m.salesPerson || '-'}（{m.salesPersonAccount || '-'}）</td>
