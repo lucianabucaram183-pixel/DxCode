@@ -1502,7 +1502,7 @@ function resolveRegionParts(value: string): { province: string; city: string } {
  * - 上方：单个联想输入框，输入省/市/区任意一级关键字（如「金水区」）即可联想出完整三级路径
  * - 下方（点击编辑框展开）：整体联想输入框 + 省 / 市 / 区 三列逐级选择面板
  */
-export function RegionSearchSelect({ value, onChange, lockProvinceCity }: { value: string; onChange: (val: string) => void; /** 锁定省/市两级（置灰不可选、不可联想改选），仅区/县可修改 */ lockProvinceCity?: boolean }) {
+export function RegionSearchSelect({ value, onChange, lockProvinceCity, allowAllLevels }: { value: string; onChange: (val: string) => void; /** 锁定省/市两级（置灰不可选、不可联想改选），仅区/县可修改 */ lockProvinceCity?: boolean; /** 允许市/区两级选择「全部」，从而可只按省 / 省+市 筛选（仅筛选用途） */ allowAllLevels?: boolean }) {
   const [isOpen, setIsOpen] = useState(false);
   const [draft, setDraft] = useState(value || '');
   /** 面板内「整体联想」输入关键字 */
@@ -1611,11 +1611,24 @@ export function RegionSearchSelect({ value, onChange, lockProvinceCity }: { valu
     options: CascaderOption[],
     activeLabel: string,
     onPick: (opt: CascaderOption) => void,
-    disabled?: boolean
+    disabled?: boolean,
+    onPickAll?: () => void
   ) => (
     <div className="border-r border-gray-100 last:border-r-0">
       <div className="px-3 py-1.5 text-[11px] text-gray-400 bg-gray-50/60 border-b border-gray-100">{title}</div>
       <div className="max-h-56 overflow-y-auto custom-scrollbar py-1">
+        {onPickAll && (
+          <div
+            onClick={() => { if (!disabled) onPickAll(); }}
+            className={`px-3 py-1.5 text-xs truncate transition ${
+              disabled
+                ? 'text-gray-300 cursor-not-allowed'
+                : 'text-gray-700 hover:bg-gray-50 cursor-pointer'
+            }`}
+          >
+            全部
+          </div>
+        )}
         {options.length === 0 ? (
           <div className="px-3 py-3 text-[11px] text-gray-300 text-center">—</div>
         ) : (
@@ -1727,9 +1740,21 @@ export function RegionSearchSelect({ value, onChange, lockProvinceCity }: { valu
                 setActiveProvince(o.label);
                 setActiveCity('');
               }, lockProvinceCity)}
-              {renderLevelColumn('市', cityOptions, currentCity?.label || '', pickCity, lockProvinceCity)}
-              {renderLevelColumn('区 / 县', districtOptions, valueDistrict, (o) =>
-                commit(`${currentProvince.label}-${currentCity.label}-${o.label}`)
+              {renderLevelColumn(
+                '市',
+                cityOptions,
+                currentCity?.label || '',
+                pickCity,
+                lockProvinceCity,
+                allowAllLevels ? () => commit(`${currentProvince.label}`) : undefined,
+              )}
+              {renderLevelColumn(
+                '区 / 县',
+                districtOptions,
+                valueDistrict,
+                (o) => commit(`${currentProvince.label}-${currentCity.label}-${o.label}`),
+                undefined,
+                allowAllLevels ? () => commit(`${currentProvince.label}-${currentCity.label}`) : undefined,
               )}
             </div>
           )}

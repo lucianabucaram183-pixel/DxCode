@@ -9,6 +9,7 @@ import {
   RefundTypeOption,
   RefundSourceOption,
 } from '../types/deviceDeposit';
+import { useDepositRefundSettingsStore } from './useDepositRefundSettingsStore';
 
 export interface ApplyRefundPayload {
   refundType: RefundTypeOption;
@@ -44,7 +45,7 @@ export const getDepositRecordRefundAmount = (r: DeviceDepositRecordItem): number
   if (r.refundStatus === '已退款') {
     return r.refundAmount ?? r.payAmount;
   }
-  if (r.auditStatus === '待审核' && r.refundApplyTime) {
+  if ((r.currentAuditStatus ?? r.auditStatus) === '待审核' && r.refundApplyTime) {
     return r.refundAmount ?? r.payAmount;
   }
   return undefined;
@@ -778,7 +779,7 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
         if (target.refundStatus === '已退款') {
           return { success: false, message: '该记录已完成退款，不可重复申请！' };
         }
-        if (target.auditStatus === '待审核') {
+        if ((target.currentAuditStatus ?? target.auditStatus) === '待审核') {
           return { success: false, message: '该记录当前处于退款待审核状态，不可重复申请！' };
         }
 
@@ -839,6 +840,9 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
           ? '多鑫退款'
           : payload.refundType;
 
+        // 押金退款设置：该类型关闭人工审核时，提交即自动审核通过
+        const manualAudit = useDepositRefundSettingsStore.getState().isManualAudit(resolvedType);
+
         const updatedRecords = records.map((r) => {
           if (r.id === id) {
             return {
@@ -853,7 +857,18 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
               refundApplicant: payload.applicant || '当前操作人',
               refundOrderNo: r.refundOrderNo || buildRefundOrderNo(),
               refundSource: payload.source || r.refundSource || '多鑫客服',
-              auditStatus: '待审核' as const,
+              // 当前审核状态 = 最新一轮；auditStatus 保留上一轮审核结果作为历史留档
+              currentAuditStatus: manualAudit ? ('待审核' as const) : ('审核通过' as const),
+              ...(manualAudit
+                ? {}
+                : {
+                    auditStatus: '审核通过' as const,
+                    refundStatus: '已退款' as const,
+                    auditor: '系统自动',
+                    auditTime: now,
+                    auditOpinion: '该类型退款已关闭人工审核，系统自动通过。',
+                    refundTime: now,
+                  }),
               // 线下多鑫转账信息 (常规多鑫退款有效，团队退款不填)
               bankName: isTeamAdvance ? undefined : payload.bankName,
               bankCardNo: isTeamAdvance ? undefined : payload.bankCardNo,
@@ -874,7 +889,9 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
         set({ records: updatedRecords });
         return {
           success: true,
-          message: `${isTeamAdvance ? '团队退款' : '多鑫退款'}申请已提交，待财务审核！`,
+          message: manualAudit
+            ? `${isTeamAdvance ? '团队退款' : '多鑫退款'}申请已提交，待财务审核！`
+            : `${isTeamAdvance ? '团队退款' : '多鑫退款'}申请已提交，该类型已关闭人工审核，系统已自动通过！`,
         };
       },
 
@@ -885,7 +902,7 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
         if (!target) {
           return { success: false, message: '未找到该笔退款单据！' };
         }
-        if (target.auditStatus !== '待审核') {
+        if ((target.currentAuditStatus ?? target.auditStatus) !== '待审核') {
           return { success: false, message: '该单据已审核，不可重复操作！' };
         }
 
@@ -897,6 +914,7 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
             return {
               ...r,
               auditStatus: '审核通过' as const,
+              currentAuditStatus: '审核通过' as const,
               refundStatus: '已退款' as const,
               auditor,
               auditTime: now,
@@ -919,7 +937,7 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
         if (!target) {
           return { success: false, message: '未找到该笔退款单据！' };
         }
-        if (target.auditStatus !== '待审核') {
+        if ((target.currentAuditStatus ?? target.auditStatus) !== '待审核') {
           return { success: false, message: '该单据已审核，不可重复操作！' };
         }
         if (!opinion || !opinion.trim()) {
@@ -932,6 +950,7 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
             return {
               ...r,
               auditStatus: '审核驳回' as const,
+              currentAuditStatus: '审核驳回' as const,
               refundStatus: '未退款' as const,
               auditor,
               auditTime: now,
@@ -952,12 +971,13 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
         let count = 0;
 
         const updated = records.map((r) => {
-          if (ids.includes(r.id) && r.auditStatus === '待审核') {
+          if (ids.includes(r.id) && (r.currentAuditStatus ?? r.auditStatus) === '待审核') {
             count++;
             const refundAmt = r.refundType === '团队退款' && r.advanceAmount ? r.advanceAmount : r.payAmount;
             return {
               ...r,
               auditStatus: '审核通过' as const,
+              currentAuditStatus: '审核通过' as const,
               refundStatus: '已退款' as const,
               auditor,
               auditTime: now,
@@ -980,11 +1000,12 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
         let count = 0;
 
         const updated = records.map((r) => {
-          if (ids.includes(r.id) && r.auditStatus === '待审核') {
+          if (ids.includes(r.id) && (r.currentAuditStatus ?? r.auditStatus) === '待审核') {
             count++;
             return {
               ...r,
               auditStatus: '审核驳回' as const,
+              currentAuditStatus: '审核驳回' as const,
               refundStatus: '未退款' as const,
               auditor,
               auditTime: now,
@@ -1003,6 +1024,7 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
         if (!items.length) return;
         const records = items.map((it, i) => ({
           ...it,
+          currentAuditStatus: '待审核' as const,
           id: `DDR-CLEAR-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Date.now().toString().slice(-4)}${i}`,
         }));
         set((state) => ({ records: [...records, ...state.records] }));

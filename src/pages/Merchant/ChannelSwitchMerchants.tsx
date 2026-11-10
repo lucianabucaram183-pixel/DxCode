@@ -15,11 +15,9 @@ import {
 import ChannelSwitchDetailModal from '../../components/merchant/ChannelSwitchDetailModal';
 import { ModifyPhoneModal, buildAllMerchants, type Merchant } from './MerchantList';
 import { RegionSearchSelect } from '../../components/merchant/MerchantBasicInfoChangeModal';
-import { useBatchAuditStore, nextBatchAuditId, type BatchAuditApplication } from '../../utils/batchAudit';
 import { useAuthStore } from '../../store/useAuthStore';
 import { CHANNEL_SWITCH_CHANGED_EVENT, applyMerchantOverrides, saveMerchantOverride } from '../../utils/merchantStorage';
-import { routeChannelSwitchSubmit, routeReOnboardSubmit, routeDirectSwitchSubmit, switchStartAudit } from '../../utils/channelSwitchSubmit';
-import { isReOnboardTarget } from '../../utils/reonboardChannels';
+import { routeChannelSwitchSubmit, routeReOnboardSubmit, routeDirectSwitchSubmit, switchStartAudit, switchReOnboardAudit } from '../../utils/channelSwitchSubmit';
 import { getMerchantSignupActivity } from '../../utils/merchantActivity';
 
 // 切换通道商户的「审核状态」优先取本次提交的通道审核状态；未提交时回退原 auditStatus（变更前通道状态）
@@ -39,6 +37,17 @@ const formatRegionDisplay = (v?: string): string => {
 
 const inputCls =
   'w-full min-w-0 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all font-medium placeholder:text-slate-400 placeholder:font-normal';
+
+/** 提交来源展示文案：商户端 → 哆鑫宝APP，展业端 → 多鑫创联APP（数据仍存原枚举值，仅展示层替换） */
+const SUBMIT_SOURCE_LABEL: Record<string, string> = {
+  商户端: '哆鑫宝APP',
+  展业端: '多鑫创联APP',
+};
+const submitSourceLabel = (v?: string): string => {
+  const raw = (v || '').trim();
+  if (!raw) return '—';
+  return SUBMIT_SOURCE_LABEL[raw] || raw;
+};
 
 /** 当前时间格式化（YYYY-MM-DD HH:mm:ss），用于切换通道提交时间 */
 const formatNow = () => {
@@ -70,7 +79,6 @@ const AUDIT_STATUS_OPTIONS = [
   { value: '终审驳回', label: '终审驳回' },
   { value: '终审拒绝', label: '终审拒绝' },
   { value: '审核通过', label: '审核通过' },
-  { value: '已完成', label: '已完成' },
 ];
 
 /** 存在驳回原因可查看的审核状态 */
@@ -238,7 +246,7 @@ const buildChannelSwitchMerchants = (): Merchant[] => {
  *  以同步从商户列表提交的切换申请（override 经 applyMerchantOverrides 落位到对应商户）。 */
 const buildSwitchPageMerchants = (): Merchant[] => {
   const mockList = buildChannelSwitchMerchants();
-  // 含「进行中」的切换，以及已产生切换记录（含「已完成」）的商户，便于在列表中查看历史切换记录
+  // 含「进行中」的切换，以及已产生切换记录（含「审核通过」）的商户，便于在列表中查看历史切换记录
   const mainChanged = applyMerchantOverrides(buildAllMerchants()).filter(
     (m) => (!!m.channelChangeStatus && m.channelChangeStatus !== '无') || !!m.channelSwitchAuditStatus
   );
@@ -321,15 +329,15 @@ export default function ChannelSwitchMerchants() {
         { label: '修改签约手机号', onClick: () => setModifyPhoneMerchant(m) },
       );
     }
-    // 「审核状态更新」收进「更多」：审核状态非审核通过 / 审核拒绝 / 已终止 / 已完成时展示
-    if (!['审核通过', '审核拒绝', '已终止', '已完成'].includes(csAuditStatus(m))) {
+    // 「审核状态更新」收进「更多」：审核状态非审核通过 / 审核拒绝 / 已终止时展示
+    if (!['审核通过', '审核拒绝', '已终止'].includes(csAuditStatus(m))) {
       items.push({
         label: '审核状态更新',
         onClick: () => showToast(`已发起审核状态更新【${m.merchantName}】：当前审核状态「${csAuditStatus(m)}」（演示）`, 'success'),
       });
     }
-    // 审核状态非「审核通过 / 已完成」时，可终止切换通道
-    if (!['审核通过', '已完成'].includes(csAuditStatus(m))) {
+    // 审核状态非「审核通过」时，可终止切换通道
+    if (csAuditStatus(m) !== '审核通过') {
       items.push({ label: '终止切换通道', onClick: () => setTerminateTarget(m) });
     }
     return items;
@@ -572,6 +580,8 @@ export default function ChannelSwitchMerchants() {
     }
     const submitTime = formatNow();
     const switched = eligible;
+    // 批量切换不判断目标通道是否已入网，统一按「重新入网」流程走（审核状态按渠道取值）
+    const batchAuditStatus = switchReOnboardAudit(target);
     // 本地即时反映「待审核」状态（不提前改通道，等待审核通过后由 override 落地）
     setMerchants((prev) => prev.map((m) => (ids.includes(m.id)) ? {
       ...m,
@@ -583,42 +593,16 @@ export default function ChannelSwitchMerchants() {
       channelChangeSubmitSource: notify ?? '管理后台',
       notifyTarget: notify,
       // 通道切换审核状态：仅「切换通道商户」列表展示，商户列表保持变更前通道状态
-      channelSwitchAuditStatus: switchStartAudit(target),
+      channelSwitchAuditStatus: batchAuditStatus,
     } : m));
-    // 按审核状态路由落库：目标通道为该商户已入网通道时提交即审核通过，其余走常规切换
+    // 统一按重新入网链路落库（生成切换记录 + 商户预检，按渠道进入待审核/待签约）
     switched.forEach((m) => {
       const payload = { ...m, thirdPartyMerchantNo: m.thirdPartyMerchantId };
-      if (isReOnboardTarget(m, target)) {
-        routeDirectSwitchSubmit(payload, target, m.channel, operator, submitTime, activity, notify ?? '管理后台');
-      } else {
-        routeChannelSwitchSubmit(payload, target, operator, submitTime, activity, notify ?? '管理后台');
-      }
+      routeReOnboardSubmit(payload, target, operator, submitTime, activity, notify ?? '管理后台');
     });
     setRecentSwitchIds((prev) => { const n = new Set(prev); eligible.forEach((m) => n.add(m.id)); return n; });
-    showToast('提交成功，已发消息通知商户配合后续事宜。');
-
-    // 提交成功后，在「审核管理-批量审核表」追加一条批量切换通道申请记录
-    const d = new Date();
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const app: BatchAuditApplication = {
-      id: nextBatchAuditId(),
-      type: '批量切换通道',
-      activity: activity || undefined,
-      count: switched.length,
-      channel: target,
-      applicant: operator,
-      applyTime: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`,
-      auditStatus: '待审核',
-      auditor: '—',
-      auditTime: '—',
-      details: switched.map((m) => ({
-        merchantName: m.merchantName,
-        thirdPartyMerchantId: m.thirdPartyMerchantId || '',
-        aggregatedMerchantId: m.aggregatedMerchantId || '',
-        reason: `由${m.channel}切换至${target}`,
-      })),
-    };
-    useBatchAuditStore.getState().appendApplication(app);
+    // 批量切换不进入批量审核：提交后直接生成切换通道商户记录（待审核），走通道变更审核流
+    showToast(`已提交 ${switched.length} 户通道切换申请，已生成切换通道记录并通知商户配合后续事宜。`);
   };
 
   /** 终止切换通道：将审核状态更新为「已终止」并持久化 */
@@ -633,12 +617,15 @@ export default function ChannelSwitchMerchants() {
 
   // —— 导出当前筛选结果 ——
   const handleExport = () => {
-    const header = ['聚合商户号', '商户名称', '当前主通道', '当前活动', '商户性质', '商户类型', '哆鑫宝账号', '业务员', '业务员账号', '所属团队', '目标通道', '三方商户号', '银行活动', '审核状态', '提交来源', '提交人'];
+    const header = ['聚合商户号', '商户名称', '商户性质', '商户类型', '哆鑫宝账号', '所属区域', '当前通道', '当前活动', '目标通道', '目标活动', '业务员', '业务员账号', '所属团队', '审核状态', '提交来源', '提交人', '三方商户号'];
     const rows = filteredData.map((m) => [
-      m.aggregatedMerchantId, m.merchantName, m.channel, getMerchantSignupActivity(m) || '无活动', m.merchantNature, m.merchantType || '', m.accountType,
-      m.duoxinbaoAccount, m.salesPerson || '', m.salesPersonAccount || '', m.teamName || '',
-      m.targetChannel || m.channel, m.thirdPartyMerchantId || '', m.signupActivity || '',
-      m.channelChangeSubmitSource || '-', m.channelChangeSubmitter || '-',
+      m.aggregatedMerchantId, m.merchantName, m.merchantNature, m.merchantType || '', m.duoxinbaoAccount,
+      formatRegionDisplay(m.merchantRegion),
+      m.channel, getMerchantSignupActivity(m) || '无活动',
+      m.targetChannel || m.channel, m.signupActivity || '',
+      m.salesPerson || '', m.salesPersonAccount || '', m.teamName || '',
+      csAuditStatus(m), submitSourceLabel(m.channelChangeSubmitSource), m.channelChangeSubmitter || '-',
+      m.thirdPartyMerchantId || '',
     ]);
     const csv = '\uFEFF' + [header, ...rows].map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
@@ -660,12 +647,9 @@ export default function ChannelSwitchMerchants() {
     rows.forEach((row) => {
       const m = byId.get(row.id);
       if (!m) return;
+      // 导入批量切换不判断目标通道是否已入网，统一按「重新入网」流程落库
       const payload = { ...m, thirdPartyMerchantNo: m.thirdPartyMerchantId };
-      if (isReOnboardTarget(m, row.target)) {
-        routeDirectSwitchSubmit(payload, row.target, m.channel, operator, submitTime, row.activity, '管理后台');
-      } else {
-        routeChannelSwitchSubmit(payload, row.target, operator, submitTime, row.activity, '管理后台');
-      }
+      routeReOnboardSubmit(payload, row.target, operator, submitTime, row.activity, '管理后台');
       switched.push(row.id);
       targetById.set(row.id, row.target);
     });
@@ -679,7 +663,7 @@ export default function ChannelSwitchMerchants() {
       channelChangeSubmitTime: submitTime,
       channelChangeSubmitSource: '管理后台',
       // 通道切换审核状态：仅「切换通道商户」列表展示，商户列表保持变更前通道状态
-      channelSwitchAuditStatus: switchStartAudit(targetById.get(m.id) || m.targetChannel),
+      channelSwitchAuditStatus: switchReOnboardAudit(targetById.get(m.id) || m.targetChannel),
     } : m));
     setRecentSwitchIds((prev) => { const n = new Set(prev); switched.forEach((i) => n.add(i)); return n; });
     setImportXingyeOpen(false);
@@ -726,17 +710,17 @@ export default function ChannelSwitchMerchants() {
             <M3Select value={fBranchCompany} onChange={(v) => setFBranchCompany((v as string) || '全部')} options={branchCompanyOptions} placeholder="选择分公司" searchable={false} />
           </FilterItem>
           <FilterItem label="提交来源">
-            <M3Select value={fSubmitSource} onChange={(v) => setFSubmitSource((v as string) || '全部')} options={[{ value: '全部', label: '全部' }, { value: '展业端', label: '展业端' }, { value: '商户端', label: '商户端' }, { value: '管理后台', label: '管理后台' }]} placeholder="选择提交来源" searchable={false} />
+            <M3Select value={fSubmitSource} onChange={(v) => setFSubmitSource((v as string) || '全部')} options={[{ value: '全部', label: '全部' }, { value: '展业端', label: '多鑫创联APP' }, { value: '商户端', label: '哆鑫宝APP' }, { value: '管理后台', label: '管理后台' }]} placeholder="选择提交来源" searchable={false} />
           </FilterItem>
         </div>
 
-        <div className="flex items-center gap-3 mt-4">
+        <div className="flex items-center justify-end gap-3 mt-4 pt-3 border-t border-gray-100">
           <button
             type="button"
             onClick={() => setMerchants(buildSwitchPageMerchants())}
             className="px-6 py-2.5 bg-primary-500 hover:bg-primary-600 active:scale-[0.98] text-white rounded-xl text-xs font-semibold flex items-center shadow-xs transition-all cursor-pointer"
           >
-            <Search size={14} className="mr-1.5" /> 查询
+            <Search size={14} className="mr-1.5" /> 筛选
           </button>
           <button
             type="button"
@@ -790,15 +774,15 @@ export default function ChannelSwitchMerchants() {
                 </th>
                 <th className={`w-44 ${TH_CLS}`}>聚合商户号</th>
                 <th className={`w-56 ${TH_CLS}`}>商户名称</th>
-                <th className={`w-24 ${TH_CLS}`}>当前主通道</th>
-                <th className={`w-32 ${TH_CLS}`}>当前活动</th>
                 <th className={`w-20 ${TH_CLS}`}>商户性质</th>
                 <th className={`w-32 ${TH_CLS}`}>哆鑫宝账号</th>
-                <th className={`w-44 ${TH_CLS}`}>业务员信息</th>
                 <th className={`w-40 ${TH_CLS}`}>所属区域</th>
-                <th className={`w-32 ${TH_CLS}`}>所属团队</th>
+                <th className={`w-24 ${TH_CLS}`}>当前通道</th>
+                <th className={`w-32 ${TH_CLS}`}>当前活动</th>
                 <th className={`w-24 ${TH_CLS}`}>目标通道</th>
-                <th className={`w-28 ${TH_CLS}`}>银行活动</th>
+                <th className={`w-28 ${TH_CLS}`}>目标活动</th>
+                <th className={`w-44 ${TH_CLS}`}>业务员信息</th>
+                <th className={`w-32 ${TH_CLS}`}>所属团队</th>
                 <th className={`w-24 ${TH_CLS}`}>审核状态</th>
                 <th className={`w-24 ${TH_CLS}`}>提交来源</th>
                 <th className={`w-24 ${TH_CLS}`}>提交人</th>
@@ -825,25 +809,25 @@ export default function ChannelSwitchMerchants() {
                       </td>
                       <td className={`${TD_CLS} font-mono`}>{m.aggregatedMerchantId}</td>
                       <td className={TD_CLS}>{m.merchantName}</td>
+                      <td className={TD_CLS}>{m.merchantNature}</td>
+                      <td className={`${TD_CLS} font-mono`}>{m.duoxinbaoAccount}</td>
+                      <td className={TD_CLS}>{formatRegionDisplay(m.merchantRegion)}</td>
                       <td className={TD_CLS}>
                         <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wide shadow-xs ${getChannelBadgeClass(m.channel)}`}>
                           {m.channel}
                         </span>
                       </td>
                       <td className={TD_CLS}>{getMerchantSignupActivity(m) || '无活动'}</td>
-                      <td className={TD_CLS}>{m.merchantNature}</td>
-                      <td className={`${TD_CLS} font-mono`}>{m.duoxinbaoAccount}</td>
-                      <td className={TD_CLS}>{m.salesPerson || '-'}（{m.salesPersonAccount || '-'}）</td>
-                      <td className={TD_CLS}>{formatRegionDisplay(m.merchantRegion)}</td>
-                      <td className={TD_CLS}>{[m.teamName, m.operatingCenter, m.branchCompany].filter(Boolean).join('-') || '-'}</td>
                       <td className={TD_CLS}>
                         <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wide shadow-xs ${getChannelBadgeClass(m.targetChannel || m.channel)}`}>
                           {m.targetChannel || m.channel}
                         </span>
                       </td>
                       <td className={TD_CLS}>{m.signupActivity || '无'}</td>
+                      <td className={TD_CLS}>{m.salesPerson || '-'}（{m.salesPersonAccount || '-'}）</td>
+                      <td className={TD_CLS}>{[m.teamName, m.operatingCenter, m.branchCompany].filter(Boolean).join('-') || '-'}</td>
                       <td className={`${TD_CLS} ${REJECT_STATUSES.includes(csAuditStatus(m)) ? 'text-rose-600' : ''}`}>{csAuditStatus(m)}</td>
-                      <td className={TD_CLS}>{m.channelChangeSubmitSource || '-'}</td>
+                      <td className={TD_CLS}>{submitSourceLabel(m.channelChangeSubmitSource)}</td>
                       <td className={TD_CLS}>{m.channelChangeSubmitter || '-'}</td>
                       <td className={`${TD_CLS} font-mono`}>{m.channelChangeSubmitTime || '-'}</td>
                       <td className="w-56 min-w-[13rem] px-3 py-3 text-center whitespace-nowrap sticky right-0 bg-white shadow-[-2px_0_4px_rgba(0,0,0,0.02)] border-l border-gray-50">

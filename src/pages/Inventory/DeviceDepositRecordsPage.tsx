@@ -361,7 +361,7 @@ export default function DeviceDepositRecordsPage() {
         所属鑫战友账号: r.salesmanAccount,
         所属鑫战友名称: r.salesmanName,
         所属政策: r.policyName,
-        审核状态: r.auditStatus,
+        退款审核状态: r.auditStatus,
         退款状态: r.refundStatus,
         退款金额: (() => {
           const amt = getDepositRecordRefundAmount(r);
@@ -409,7 +409,7 @@ export default function DeviceDepositRecordsPage() {
       return;
     }
 
-    if (item.auditStatus === '待审核') {
+    if ((item.currentAuditStatus ?? item.auditStatus) === '待审核') {
       showToast('该笔记录当前正处于退款审核中，不可重复申请！', 'info');
       return;
     }
@@ -946,14 +946,14 @@ export default function DeviceDepositRecordsPage() {
             />
           </div>
 
-          {/* 16. 审核状态 */}
+          {/* 16. 退款审核状态 */}
           <div>
-            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">审核状态</label>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">退款审核状态</label>
             <MultiSelect
               options={AUDIT_STATUS_OPTIONS}
               value={selectedAuditStatuses}
               onChange={setSelectedAuditStatuses}
-              placeholder="全部审核状态"
+              placeholder="全部退款审核状态"
               searchable={false}
             />
           </div>
@@ -988,9 +988,9 @@ export default function DeviceDepositRecordsPage() {
             </div>
           </div>
 
-          {/* 19. 入网时间 */}
+          {/* 19. 首次入网时间 */}
           <div>
-            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">入网时间</label>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">首次入网时间</label>
             <DateRangePicker
               startDate={entryTimeRange[0]}
               endDate={entryTimeRange[1]}
@@ -1096,8 +1096,8 @@ export default function DeviceDepositRecordsPage() {
                 <th className="p-3 w-28">所属鑫战友名称</th>
                 <th className="p-3 w-32">所属团队</th>
                 <th className="p-3 w-40">所属政策</th>
-                <th className="p-3 text-center w-24">审核状态</th>
-                <th className="p-3 text-center">入网时间</th>
+                <th className="p-3 text-center w-32">退款审核状态</th>
+                <th className="p-3 text-center">首次入网时间</th>
                 <th className="p-3 text-center">提交主体</th>
                 <th className="p-3 text-center">商户审核状态</th>
                 <th className="p-3 text-center w-24">退款状态</th>
@@ -1111,7 +1111,7 @@ export default function DeviceDepositRecordsPage() {
               {paginatedRecords.length > 0 ? (
                 paginatedRecords.map((r) => {
                   const isRefunded = r.refundStatus === '已退款';
-                  const isUnderAudit = r.auditStatus === '待审核';
+                  const isUnderAudit = (r.currentAuditStatus ?? r.auditStatus) === '待审核';
                   const refundAmtVal = getDepositRecordRefundAmount(r);
                   const displayRefundMethod =
                     r.refundMethod === '线上原路退回' ? '线上原路退回' :

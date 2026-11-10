@@ -173,10 +173,10 @@ function ImageCard({ label, value, isUpdated, onUpload, onDelete, readOnly }: { 
   const src = value && value.startsWith('data:') ? value : (value === '已上传' ? ATTACH_IMG : '');
   const empty = !src;
   return (
-    <div className="flex flex-col gap-1.5 w-[130px]">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold text-slate-600 truncate">{label}</span>
-        {isUpdated && <span className="text-[10px] bg-emerald-100 text-emerald-700 px-1 rounded">已更新</span>}
+    <div className="flex flex-col gap-1.5 w-full">
+      <div className="flex items-start justify-between gap-1">
+        <span className="text-xs font-semibold text-slate-600 leading-snug break-words flex-1">{label}</span>
+        {isUpdated && <span className="shrink-0 text-[10px] bg-emerald-100 text-emerald-700 px-1 rounded">已更新</span>}
       </div>
       <div className="group relative aspect-[4/3] w-full rounded-xl border border-slate-200 overflow-hidden bg-slate-100">
         {empty ? (
@@ -302,13 +302,13 @@ export function ChannelSwitchModal({ merchant, ctx, recent, onClose, onConfirmSw
   attachments.forEach((a) => { imageMeta[a.key] = { label: a.label, required: !a.optional && !a.enterpriseRequired }; });
   // 结算附件型字段（银行卡照片/正面/反面、清算授权书、结算人身份证、手持清算授权书）按附件卡片渲染，需纳入 imageMeta
   fieldList.forEach((f) => { if (f.type === 'image') imageMeta[f.key] = { label: f.label, required: !!f.required }; });
-  // 切换时不可改字段清单：统一社会信用代码、法人身份证号均不可编辑；主营业务可编辑（不置灰）
+  // 切换时不可改字段清单：统一社会信用代码、所属行业不可编辑；主营业务可编辑（不置灰）
   // 企业/个体户 → 商户性质、统一社会信用代码、所属行业
   // 所属区域（省-市-区）：省、市锁定不可修改，区/县可修改（见 renderControl 特殊处理）
-  // 法人身份证号（个人/企业/个体户）均不可编辑
+  // 法人身份证号：仅商户性质为「个人」时不可编辑，企业 / 个体户可编辑
   const IMMUTABLE_BASE = ['merchantNature', 'businessLicense', 'category1'];
-  const immutableKeys = [...IMMUTABLE_BASE, 'idNumber'];
-  const isImmutable = (key: string) => immutableKeys.includes(key);
+  const isImmutable = (key: string) =>
+    IMMUTABLE_BASE.includes(key) || (key === 'idNumber' && nature === '个人');
 
   // 原通道值（对比基准）：文本取默认值；附件视为已上传
   const origMap: Record<string, string> = {};
@@ -598,7 +598,7 @@ export function ChannelSwitchModal({ merchant, ctx, recent, onClose, onConfirmSw
                   <div className="mb-3"><SectionTitle title={sec.title} /></div>
                   {sec.atts.length > 0 && (
                     <div className={`border border-gray-200 rounded-xl shadow-sm bg-white p-4 ${sec.fields.length > 0 ? 'mb-4' : ''}`}>
-                      <div className="flex flex-wrap gap-4">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
                         {sec.atts.map((m) => (
                           <div key={m.key} className="space-y-1">
                             <ImageCard

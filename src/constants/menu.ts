@@ -251,6 +251,7 @@ export const menuItems: MenuItem[] = [
       { path: '/system/menu', name: '菜单管理', icon: Menu },
       { path: '/system/role', name: '角色配置', icon: ShieldCheck },
       { path: '/system/user', name: '用户管理', icon: Users },
+      { path: '/system/deposit-refund-setting', name: '押金退款设置', icon: Wallet },
     ]
   },
 ];

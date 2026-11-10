@@ -215,7 +215,6 @@ export default function ActivityMerchantsPage() {
     cancelMerchantRegistration,
     importMerchantStatuses,
     importActivityTags,
-    batchChangeActivity,
     batchTerminateActivity,
     terminateMerchantActivity,
   } = useBankActivityStore();
@@ -2056,7 +2055,8 @@ export default function ActivityMerchantsPage() {
             </div>
 
             <div className="text-slate-500 dark:text-zinc-400 leading-relaxed">
-              已选中 <span className="font-bold text-emerald-600">{selectedMerchants.length}</span> 条商户记录，统一将「新活动」应用到以下商户（可点击表头或行内查看原活动）。
+              已选中 <span className="font-bold text-emerald-600">{selectedMerchants.length}</span> 条商户记录，确认后生成「批量变更活动」审核申请（待审核）；
+              <span className="text-amber-600 font-semibold">审核通过后</span>活动才会更新并为商户生成/更新活动记录。
             </div>
 
             {/* 新活动选择 */}
@@ -2114,9 +2114,10 @@ export default function ActivityMerchantsPage() {
                 type="button"
                 disabled={!newActivity}
                 onClick={() => {
-                  const count = batchChangeActivity(Array.from(selectedIds), newActivity);
-                  showToast(`已批量将 ${count} 条商户的活动变更为「${newActivity}」`, 'success');
-                  // 同步生成一条「批量审核表」记录，供风控/运营审核
+                  // 审核通过后生效：提交阶段仅生成批量审核记录，不修改活动商户数据
+                  const count = selectedMerchants.length;
+                  showToast(`已提交批量变更活动申请（${count} 户，待审核），审核通过后生效`, 'success');
+                  // 生成一条「批量审核表」记录，供风控/运营审核
                   const activityDetails: BatchActivityChangeDetail[] = selectedMerchants.map((m) => ({
                     merchantName: m.merchantName,
                     thirdPartyMerchantNo: m.thirdPartyMerchantNo,
@@ -2143,7 +2144,7 @@ export default function ActivityMerchantsPage() {
                 }}
                 className="px-5 py-1.5 bg-primary-500 hover:bg-primary-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl font-semibold shadow-xs cursor-pointer"
               >
-                确认变更
+                提交审核
               </button>
             </div>
           </div>

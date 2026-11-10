@@ -1,5 +1,9 @@
 import React, { useState, useMemo } from 'react';
 import { useDeviceDepositStore } from '../../store/useDeviceDepositStore';
+import {
+  useDepositRefundSettingsStore,
+  resolveRefundSettingKey,
+} from '../../store/useDepositRefundSettingsStore';
 import { usePermission } from '../../hooks/usePermission';
 import { useAuthStore } from '../../store/useAuthStore';
 import {
@@ -191,6 +195,15 @@ export default function ServiceRefundAudit() {
   const canExport = hasButton('btn:finance:service-refund:download');
   const canDetail = hasButton('btn:finance:service-refund:detail');
 
+  // 押金退款设置：当前角色是否具备该退款类型的审核权限（超级管理员不受限）
+  const { settings: refundSettings } = useDepositRefundSettingsStore();
+  const auditRoleAllowed = (refundType?: RefundTypeOption) => {
+    const cfg = refundSettings[resolveRefundSettingKey(refundType)];
+    if (!cfg || !cfg.manualAudit) return true;
+    if (!user || user.role === '超级管理员') return true;
+    return cfg.auditRoles.length === 0 || cfg.auditRoles.includes(user.role);
+  };
+
   // ─── 筛选项状态（无标题区域，紧凑 MD3 风格） ────────────────────────────────
   const [merchantNameFilter, setMerchantNameFilter] = useState('');
   const [merchantNoFilter, setMerchantNoFilter] = useState('');
@@ -201,7 +214,9 @@ export default function ServiceRefundAudit() {
   const [selectedPayChannels, setSelectedPayChannels] = useState<string[]>([]);
   const [selectedRefundTypes, setSelectedRefundTypes] = useState<string[]>([]);
   const [selectedRefundMethods, setSelectedRefundMethods] = useState<string[]>([]);
-  const [selectedAuditStatuses, setSelectedAuditStatuses] = useState<string[]>(['待审核']);
+  const [selectedAuditStatuses, setSelectedAuditStatuses] = useState<string[]>([]);
+  // 当前审核状态 = 最新一轮审核状态（驳回后重新提交显示「待审核」）
+  const [selectedCurrentAuditStatuses, setSelectedCurrentAuditStatuses] = useState<string[]>(['待审核']);
   const [selectedRefundSources, setSelectedRefundSources] = useState<string[]>([]);
   const [selectedAuditAgents, setSelectedAuditAgents] = useState<string[]>([]);
   const [selectedTeams, setSelectedTeams] = useState<string[]>([]);
@@ -303,6 +318,12 @@ export default function ServiceRefundAudit() {
       if (selectedAuditStatuses.length > 0 && !selectedAuditStatuses.includes(r.auditStatus)) {
         return false;
       }
+      if (
+        selectedCurrentAuditStatuses.length > 0 &&
+        !selectedCurrentAuditStatuses.includes(r.currentAuditStatus ?? r.auditStatus)
+      ) {
+        return false;
+      }
       if (selectedRefundSources.length > 0 && !selectedRefundSources.includes(r.refundSource || '—')) {
         return false;
       }
@@ -342,6 +363,7 @@ export default function ServiceRefundAudit() {
     selectedRefundTypes,
     selectedRefundMethods,
     selectedAuditStatuses,
+    selectedCurrentAuditStatuses,
     selectedRefundSources,
     selectedAuditAgents,
     selectedTeams,
@@ -357,18 +379,18 @@ export default function ServiceRefundAudit() {
 
   // 统计指标计算
   const auditStats = useMemo(() => {
-    const pendingItems = filteredRecords.filter((r) => r.auditStatus === '待审核');
+    const pendingItems = filteredRecords.filter((r) => (r.currentAuditStatus ?? r.auditStatus) === '待审核');
     const pendingCount = pendingItems.length;
     const pendingAmount = pendingItems.reduce((sum, r) => {
       const amt = r.refundType === '团队退款' && r.advanceAmount ? r.advanceAmount : r.payAmount;
       return sum + amt;
     }, 0);
 
-    const approvedItems = filteredRecords.filter((r) => r.auditStatus === '审核通过');
+    const approvedItems = filteredRecords.filter((r) => (r.currentAuditStatus ?? r.auditStatus) === '审核通过');
     const approvedCount = approvedItems.length;
     const approvedAmount = approvedItems.reduce((sum, r) => sum + (r.refundAmount || r.payAmount), 0);
 
-    const rejectedItems = filteredRecords.filter((r) => r.auditStatus === '审核驳回');
+    const rejectedItems = filteredRecords.filter((r) => (r.currentAuditStatus ?? r.auditStatus) === '审核驳回');
     const rejectedCount = rejectedItems.length;
 
     const teamAdvanceItems = pendingItems.filter((r) => r.refundType === '团队退款');
@@ -387,6 +409,16 @@ export default function ServiceRefundAudit() {
     };
   }, [filteredRecords]);
 
+  // 批量审核：所选单据是否全部在当前角色的审核范围内
+  const batchRoleAllowed = useMemo(() => {
+    if (selectedIds.length === 0) return false;
+    return selectedIds.every((id) => {
+      const rec = records.find((x) => x.id === id);
+      return rec ? auditRoleAllowed(rec.refundType) : false;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedIds, records, refundSettings, user]);
+
   // 重置筛选
   const handleResetFilters = () => {
     setMerchantNameFilter('');
@@ -400,7 +432,8 @@ export default function ServiceRefundAudit() {
     setSelectedPayChannels([]);
     setSelectedRefundTypes([]);
     setSelectedRefundMethods([]);
-    setSelectedAuditStatuses(['待审核']);
+    setSelectedAuditStatuses([]);
+    setSelectedCurrentAuditStatuses(['待审核']);
     setSelectedRefundSources([]);
     setSelectedAuditAgents([]);
     setSelectedTeams([]);
@@ -411,7 +444,9 @@ export default function ServiceRefundAudit() {
 
   // 全选/取消全选
   const handleToggleSelectAll = () => {
-    const pendingIds = paginatedRecords.filter((r) => r.auditStatus === '待审核').map((r) => r.id);
+    const pendingIds = paginatedRecords
+      .filter((r) => (r.currentAuditStatus ?? r.auditStatus) === '待审核')
+      .map((r) => r.id);
     if (pendingIds.every((id) => selectedIds.includes(id))) {
       setSelectedIds((prev) => prev.filter((id) => !pendingIds.includes(id)));
     } else {
@@ -520,6 +555,7 @@ export default function ServiceRefundAudit() {
       return {
         序号: idx + 1,
         审核状态: r.auditStatus,
+        当前审核状态: r.currentAuditStatus ?? r.auditStatus,
         退款状态: r.refundStatus,
         提交主体: r.refundSource || '—',
         申请人: r.refundApplicant || '—',
@@ -792,6 +828,18 @@ export default function ServiceRefundAudit() {
             />
           </div>
 
+          {/* 7-2. 当前审核状态（最新一轮） */}
+          <div>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">当前审核状态</label>
+            <MultiSelect
+              options={AUDIT_STATUS_OPTIONS}
+              value={selectedCurrentAuditStatuses}
+              onChange={setSelectedCurrentAuditStatuses}
+              placeholder="全部当前审核状态"
+              searchable={false}
+            />
+          </div>
+
           {/* 8. 所属团队 */}
           <div>
             <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">所属团队</label>
@@ -937,7 +985,7 @@ export default function ServiceRefundAudit() {
           {canApprove && (
             <button
               type="button"
-              disabled={selectedIds.length === 0}
+              disabled={selectedIds.length === 0 || !batchRoleAllowed}
               onClick={() => {
                 setBatchActionType('approve');
                 setBatchOpinionInput('批量审核通过，准予退还押金。');
@@ -945,7 +993,7 @@ export default function ServiceRefundAudit() {
                 setBatchModalOpen(true);
               }}
               className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold shadow-xs transition-all ${
-                selectedIds.length > 0
+                selectedIds.length > 0 && batchRoleAllowed
                   ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
                   : 'bg-slate-100 text-slate-400 dark:bg-zinc-800 dark:text-zinc-600 cursor-not-allowed'
               }`}
@@ -958,16 +1006,16 @@ export default function ServiceRefundAudit() {
           {canReject && (
             <button
               type="button"
-              disabled={selectedIds.length === 0}
+              disabled={selectedIds.length === 0 || !batchRoleAllowed}
               onClick={() => {
                 setBatchActionType('reject');
                 setBatchOpinionInput('');
                 setBatchError('');
                 setBatchModalOpen(true);
               }}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold shadow-xs transition-all ${
-                selectedIds.length > 0
-                  ? 'bg-rose-600 hover:bg-rose-700 text-white cursor-pointer'
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+                selectedIds.length > 0 && batchRoleAllowed
+                  ? 'bg-rose-600 hover:bg-rose-700 text-white shadow-xs cursor-pointer'
                   : 'bg-slate-100 text-slate-400 dark:bg-zinc-800 dark:text-zinc-600 cursor-not-allowed'
               }`}
             >
@@ -1001,9 +1049,9 @@ export default function ServiceRefundAudit() {
                   <input
                     type="checkbox"
                     checked={
-                      paginatedRecords.filter((r) => r.auditStatus === '待审核').length > 0 &&
+                      paginatedRecords.filter((r) => (r.currentAuditStatus ?? r.auditStatus) === '待审核').length > 0 &&
                       paginatedRecords
-                        .filter((r) => r.auditStatus === '待审核')
+                        .filter((r) => (r.currentAuditStatus ?? r.auditStatus) === '待审核')
                         .every((r) => selectedIds.includes(r.id))
                     }
                     onChange={handleToggleSelectAll}
@@ -1011,6 +1059,7 @@ export default function ServiceRefundAudit() {
                   />
                 </th>
                 <th className="p-3 text-center w-24">审核状态</th>
+                <th className="p-3 text-center w-28">当前审核状态</th>
                 <th className="p-3 text-center w-24">退款状态</th>
                 <th className="p-3 text-center w-28">退款类型</th>
                 <th className="p-3 text-center w-28">退款方式</th>
@@ -1038,7 +1087,8 @@ export default function ServiceRefundAudit() {
             <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/80">
               {paginatedRecords.length > 0 ? (
                 paginatedRecords.map((r) => {
-                  const isPending = r.auditStatus === '待审核';
+                  const currentAuditStatus = r.currentAuditStatus ?? r.auditStatus;
+                  const isPending = currentAuditStatus === '待审核';
                   const isSelected = selectedIds.includes(r.id);
                   const refundAmt = r.refundType === '团队退款' && r.advanceAmount ? r.advanceAmount : r.payAmount;
 
@@ -1085,6 +1135,21 @@ export default function ServiceRefundAudit() {
                           }`}
                         >
                           {r.auditStatus}
+                        </span>
+                      </td>
+
+                      {/* 1-2. 当前审核状态（最新一轮） */}
+                      <td className="p-3 text-center">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                            currentAuditStatus === '审核通过'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300'
+                              : currentAuditStatus === '待审核'
+                              ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300'
+                              : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300'
+                          }`}
+                        >
+                          {currentAuditStatus}
                         </span>
                       </td>
 
@@ -1230,7 +1295,7 @@ export default function ServiceRefundAudit() {
                             </button>
                           )}
 
-                          {isPending && canApprove && (
+                          {isPending && canApprove && auditRoleAllowed(r.refundType) && (
                             <button
                               type="button"
                               onClick={() => handleOpenAuditModal(r, 'approve')}
@@ -1240,7 +1305,7 @@ export default function ServiceRefundAudit() {
                             </button>
                           )}
 
-                          {isPending && canReject && (
+                          {isPending && canReject && auditRoleAllowed(r.refundType) && (
                             <button
                               type="button"
                               onClick={() => handleOpenAuditModal(r, 'reject')}
@@ -1408,6 +1473,19 @@ export default function ServiceRefundAudit() {
                     <span className="text-slate-500 dark:text-zinc-400">设备解绑状态</span>
                     <span className={`font-semibold ${detailItem.isDeviceUnbound ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                       {detailItem.isDeviceUnbound ? '已解绑' : '未解绑'}
+                    </span>
+                  </div>
+
+                  {/* 设备解绑状态后：多鑫退款展示「退款金额」，团队退款（团队垫付）展示「垫付金额」 */}
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500 dark:text-zinc-400">
+                      {detailItem.refundType === '团队退款' ? '垫付金额' : '退款金额'}
+                    </span>
+                    <span className="font-mono font-extrabold text-rose-600 dark:text-rose-400">
+                      ¥ {(detailItem.refundType === '团队退款'
+                        ? detailItem.advanceAmount ?? detailItem.refundAmount ?? detailItem.payAmount
+                        : detailItem.refundAmount ?? detailItem.payAmount
+                      ).toFixed(2)}
                     </span>
                   </div>
 

@@ -24,13 +24,17 @@ export interface Merchant {
   duoxinbaoAccount: string;
   auditStatus: string;
   merchantStatus: string;
+  transactionStatus?: string;
   onboardingTime: string;
   wechatPush: string;
   legalPerson?: string;
   businessLicense?: string; // 统一社会信用代码
   wechatMerchantId?: string; // 微信子商户号
   alipayMerchantId?: string; // 支付宝子商户号
-  unionpayMerchantId?: string; // 银联商户号
+  unionpayMerchantId?: string; // 银联（云闪付）子商户号
+  douyinMerchantId?: string; // 抖音子商户号
+  signupActivity?: string; // 当前活动（报名活动）
+  devices?: { qrCodeId?: string; sn?: string; type?: string }[];
   salesPersonPhone?: string;
   licenseExpiry?: string;
   idCardExpiry?: string;
@@ -82,9 +86,9 @@ export interface WatermarkedImageProps {
 }
 
 export const WatermarkedImage: React.FC<WatermarkedImageProps> = ({ src, name, onPreview }) => (
-    <div className="flex flex-col gap-1 w-[130px] group">
-        <div className="text-xs text-gray-400 truncate">{name}</div>
-        <div className="relative border border-gray-100 rounded-lg overflow-hidden cursor-pointer w-[130px] h-[100px]" onClick={() => onPreview(src)}>
+    <div className="flex flex-col gap-1 w-full group">
+        <div className="text-xs text-gray-400 leading-snug break-words">{name}</div>
+        <div className="relative border border-gray-100 rounded-lg overflow-hidden cursor-pointer w-full h-[100px]" onClick={() => onPreview(src)}>
             <img src={src} alt={name} className="w-full h-full object-cover" />
             <div className="absolute inset-0 pointer-events-none opacity-30 select-none overflow-hidden flex flex-wrap gap-2 p-2" style={{ fontSize: '8px', transform: 'rotate(-45deg)' }}>
                 {Array.from({length: 10}).map((_,i) => <span key={i} className="text-gray-500 font-mono whitespace-nowrap">管理员@多鑫创联</span>)}
@@ -204,7 +208,7 @@ function EnrollModuleView({ moduleKey, channel, nature, values, onPreview }: {
   return (
     <>
       {atts.length > 0 && (
-        <div className={`grid grid-cols-4 gap-4 ${fields.length > 0 ? 'mb-4' : ''}`}>
+        <div className={`grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 ${fields.length > 0 ? 'mb-4' : ''}`}>
           {atts.map((a) => (
             <WatermarkedImage key={a.key} name={a.label + (a.badge ? `（${a.badge}）` : '')} src={ENROLL_PLACEHOLDER_IMG} onPreview={onPreview} />
           ))}
@@ -412,16 +416,49 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
   const devices = (merchant.deviceTypes && merchant.deviceTypes.length ? merchant.deviceTypes : [merchant.deviceInfo || '纯码牌']).map((t, i) => ({
     type: t,
     sn: `DX33PT2026${String((hashStr(merchant.id || '0') % 900000) + 100000 + i).slice(0, 6)}`,
+    qrCodeId:
+      merchant.devices?.[i]?.qrCodeId ||
+      (i === 0 ? merchant.qrCodeId : '') ||
+      String(100000 + ((hashStr(merchant.id || '0') + i * 137) % 900000)),
     deposit: '否',
     time: '—',
   }));
 
+  // 通道信息（模拟值）：优先取真实字段，缺失时按商户 ID 生成稳定值，避免展示为「-」
+  const chHash = hashStr(merchant.id || '0');
+  const mockActivities = ['兴业银行西安分行活动', '民生银行哈尔滨分行活动', '浦发银行太原分行活动', '民生银行昆明分行活动'];
+  const channelInfo = {
+    onboardingTime:
+      merchant.onboardingTime ||
+      merchant.firstEntryTime ||
+      `2026-0${(chHash % 5) + 1}-${String((chHash % 27) + 1).padStart(2, '0')} 10:${String(chHash % 60).padStart(2, '0')}:00`,
+    activity: merchant.signupActivity || mockActivities[chHash % mockActivities.length],
+    wechat: merchant.wechatMerchantId || `91${String(1000000 + (chHash % 8000000))}`,
+    alipay: merchant.alipayMerchantId || `2088${String(10000000 + (chHash % 80000000))}`,
+    unionpay: merchant.unionpayMerchantId || `62${String(1000000 + (chHash % 8000000))}`,
+    douyin: merchant.douyinMerchantId || `71${String(1000000 + (chHash % 8000000))}`,
+  };
+
   const renderTab = (channel: string, tab: string) => {
-    const values = getChangeInitValues(merchant);
+    // 详情弹窗的商户对象与入网资料模块的商户类型字段口径一致，此处仅做类型对齐
+    const values = getChangeInitValues(merchant as unknown as Parameters<typeof getChangeInitValues>[0]);
 
     if (tab === '主体信息') {
       return (
         <div className="space-y-6">
+          <div>
+            <div className="mb-3"><SectionTitle title="通道信息" /></div>
+            <Card>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-x-8 gap-y-5">
+                <Field label="入网时间" value={channelInfo.onboardingTime} />
+                <Field label="当前活动" value={channelInfo.activity} />
+                <Field label="微信子商户号" value={<span className="font-mono">{channelInfo.wechat}</span>} />
+                <Field label="支付宝子商户号" value={<span className="font-mono">{channelInfo.alipay}</span>} />
+                <Field label="云闪付子商户号" value={<span className="font-mono">{channelInfo.unionpay}</span>} />
+                <Field label="抖音子商户号" value={<span className="font-mono">{channelInfo.douyin}</span>} />
+              </div>
+            </Card>
+          </div>
           {!isPersonal && (
             <div>
               <div className="mb-3"><SectionTitle title="经营信息" /></div>
@@ -532,6 +569,7 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
                 <tr className="bg-gray-50/60 text-left text-xs text-gray-400">
                   <th className="px-5 py-3 font-normal">设备类型</th>
                   <th className="px-5 py-3 font-normal">设备SN</th>
+                  <th className="px-5 py-3 font-normal">码牌ID</th>
                   <th className="px-5 py-3 font-normal">是否缴纳押金</th>
                   <th className="px-5 py-3 font-normal">押金缴纳时间</th>
                 </tr>
@@ -541,6 +579,7 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
                   <tr key={i} className="border-t border-gray-50">
                     <td className="px-5 py-3.5 text-gray-900">{d.type}</td>
                     <td className="px-5 py-3.5 text-gray-900 font-mono text-xs">{d.sn}</td>
+                    <td className="px-5 py-3.5 text-gray-900 font-mono text-xs">{d.qrCodeId || '-'}</td>
                     <td className="px-5 py-3.5 text-gray-900">{d.deposit}</td>
                     <td className="px-5 py-3.5 text-gray-400">{d.time}</td>
                   </tr>

@@ -44,10 +44,20 @@ export const ImageLightboxModal: React.FC<ImageLightboxModalProps> = ({
   const [isImgDragging, setIsImgDragging] = useState(false);
   const imgDragStartRef = useRef({ x: 0, y: 0, startX: 0, startY: 0 });
 
+  // 图片画框元素（滚轮缩放的命中区域）
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  // 与 scale 同步的引用，供原生 wheel 事件中同步读取最新缩放值
+  const scaleRef = useRef(1);
+
   // 视窗卡片整体位置（支持拖动整个窗口以便对照不同区域的文字）
   const [modalOffset, setModalOffset] = useState({ x: 0, y: 0 });
   const [isModalDragging, setIsModalDragging] = useState(false);
   const modalDragStartRef = useRef({ x: 0, y: 0, startOffsetX: 0, startOffsetY: 0 });
+
+  // 保持 scaleRef 与 scale 状态一致（供原生 wheel 事件读取）
+  useEffect(() => {
+    scaleRef.current = scale;
+  }, [scale]);
 
   // 同步外部传入的 currentIndex 并重置图片变换状态
   useEffect(() => {
@@ -199,17 +209,49 @@ export const ImageLightboxModal: React.FC<ImageLightboxModalProps> = ({
     };
   };
 
-  // 滚轮事件穿透：普通滚轮让底层页面（main容器）上下滑动；按住Ctrl时进行图片放大缩小
-  const handleWheel = (e: React.WheelEvent) => {
-    if (e.ctrlKey || e.metaKey) {
+  // 图片舞台（画框）内滚轮缩放：以鼠标位置为锚点，保持光标下的像素不漂移
+  useEffect(() => {
+    if (!isOpen) return;
+    const stage = stageRef.current;
+    if (!stage) return;
+
+    const handleStageWheel = (e: WheelEvent) => {
+      // 阻止底层页面滚动与浏览器默认缩放
       e.preventDefault();
-      const delta = e.deltaY < 0 ? 0.15 : -0.15;
-      setScale(prev => Math.min(Math.max(Number((prev + delta).toFixed(2)), 0.4), 4));
-    } else {
-      const main = document.querySelector('main');
-      if (main) {
-        main.scrollTop += e.deltaY;
-      }
+      e.stopPropagation();
+
+      // 归一化步进，兼容鼠标滚轮（±100）与触控板（小增量）
+      const raw = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      const step = Math.max(-0.3, Math.min(0.3, -raw * 0.0015));
+      if (step === 0) return;
+
+      const prevScale = scaleRef.current;
+      const nextScale = Math.min(Math.max(Number((prevScale + step).toFixed(3)), 0.4), 4);
+      if (nextScale === prevScale) return;
+      const ratio = nextScale / prevScale;
+
+      // 光标相对画框中心的偏移量
+      const rect = stage.getBoundingClientRect();
+      const cursorX = e.clientX - (rect.left + rect.width / 2);
+      const cursorY = e.clientY - (rect.top + rect.height / 2);
+
+      scaleRef.current = nextScale;
+      setScale(nextScale);
+      setPosition(prev => ({
+        x: Math.round(cursorX - (cursorX - prev.x) * ratio),
+        y: Math.round(cursorY - (cursorY - prev.y) * ratio),
+      }));
+    };
+
+    stage.addEventListener('wheel', handleStageWheel, { passive: false });
+    return () => stage.removeEventListener('wheel', handleStageWheel);
+  }, [isOpen, images.length]);
+
+  // 画框外滚轮：穿透滚动底层「预检详情」页面（main 滚动容器）
+  const handleOuterWheel = (e: React.WheelEvent) => {
+    const main = document.querySelector('main');
+    if (main) {
+      main.scrollTop += e.deltaY;
     }
   };
 
@@ -221,7 +263,7 @@ export const ImageLightboxModal: React.FC<ImageLightboxModalProps> = ({
     <div
       className="fixed inset-0 z-[250] bg-black/15 dark:bg-black/35 flex items-center justify-center p-3 sm:p-5 select-none animate-in fade-in duration-150"
       onClick={onClose}
-      onWheel={handleWheel}
+      onWheel={handleOuterWheel}
     >
       {/* 浮动图片展示视窗卡片 (高透背景、不阻挡阅读、支持顶栏拖拽移位) */}
       <div
@@ -230,7 +272,7 @@ export const ImageLightboxModal: React.FC<ImageLightboxModalProps> = ({
           transform: `translate(${modalOffset.x}px, ${modalOffset.y}px)`,
         }}
         onClick={e => e.stopPropagation()}
-        onWheel={handleWheel}
+        onWheel={handleOuterWheel}
       >
         {/* 顶部标题与控制栏（可按住拖拽移动整个放大窗口，方便对照底部文本） */}
         <div
@@ -276,8 +318,9 @@ export const ImageLightboxModal: React.FC<ImageLightboxModalProps> = ({
           </div>
         </div>
 
-        {/* 中间图片舞台区域 */}
+        {/* 中间图片舞台区域（鼠标在画框内滚动滚轮 = 图片放大/缩小） */}
         <div
+          ref={stageRef}
           className={`relative flex-1 min-h-[380px] max-h-[64vh] overflow-hidden flex items-center justify-center bg-slate-100/60 dark:bg-zinc-950/60 select-none ${
             isImgDragging ? 'cursor-grabbing' : 'cursor-grab'
           }`}

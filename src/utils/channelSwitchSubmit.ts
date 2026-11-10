@@ -22,8 +22,8 @@ export const REONBOARD_AUDIT_BY_CHANNEL: Record<string, string> = {
 export const switchReOnboardAudit = (target: string): string =>
   REONBOARD_AUDIT_BY_CHANNEL[target] || '待签约';
 
-/** 「直接切换」完成后写入的切换通道记录状态 */
-export const DIRECT_SWITCH_STATUS = '已完成';
+/** 「直接切换」完成后写入的切换通道记录状态（与常规审核通过一致，统一展示为「审核通过」） */
+export const DIRECT_SWITCH_STATUS = '审核通过';
 
 export type ChannelSwitchSubmitMerchant = {
   id: string;
@@ -97,7 +97,7 @@ export const routeReOnboardSubmit = (
 /**
  * 「直接切换」：目标通道为该商户历史已入网通道时，复用历史入网资质与子商户号，
  * 跳过资料填写 / 终审 / 待签约，立即割接生效。
- * - 生成一条状态为「已完成」的切换通道记录（不进入审核流）
+ * - 生成一条状态为「审核通过」的切换通道记录（不进入审核流）
  * - 商户所属通道即刻变更为目标通道（channel 落地、通道变更状态置为「无」）
  * - 追加一条审核通过记录，供后续重新入网判定复用
  * 返回本次写入的记录状态。

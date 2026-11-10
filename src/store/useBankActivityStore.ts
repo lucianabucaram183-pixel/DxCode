@@ -1186,11 +1186,11 @@ export const useBankActivityStore = create<BankActivityState>()(
         const updatedMerchants = [...currentMerchants];
 
         items.forEach((item, index) => {
-          const matchedIndex = updatedMerchants.findIndex(
-            (m) =>
-              m.thirdPartyMerchantNo.trim() === item.thirdPartyMerchantNo?.trim() ||
-              (item.channel && m.channel === item.channel && m.thirdPartyMerchantNo.trim() === item.thirdPartyMerchantNo?.trim())
-          );
+          // 旧功能：以「三方商户号」为唯一标识匹配商户（所属通道仅作展示参考，不参与匹配）
+          const thirdPartyNo = item.thirdPartyMerchantNo?.trim();
+          const matchedIndex = thirdPartyNo
+            ? updatedMerchants.findIndex((m) => m.thirdPartyMerchantNo.trim() === thirdPartyNo)
+            : -1;
 
           if (matchedIndex >= 0) {
             const target = updatedMerchants[matchedIndex];
@@ -1221,7 +1221,7 @@ export const useBankActivityStore = create<BankActivityState>()(
               registrationStatus: item.registrationStatus,
               registrationRemark: item.registrationRemark || '—',
               isMismatch: true,
-              mismatchReason: '系统中未查找到匹配的第三方商户号及所属通道',
+              mismatchReason: '系统中未查找到匹配的第三方商户号',
             });
           }
         });
@@ -1230,9 +1230,9 @@ export const useBankActivityStore = create<BankActivityState>()(
         return { updatedCount, mismatchedCount, previewList };
       },
 
-      // 批量变更活动标签：按 三方商户号(+所属通道) 匹配，更新 activityTag/activityName/activityNo
+      // 批量变更活动标签：按 三方商户号(+所属通道) 匹配，仅生成匹配预检结果
+      // 注意：新功能要求「批量审核通过后生效」，因此此处不修改活动数据，由批量审核记录审核通过后落地
       importActivityTags: (items, operator = 'admin') => {
-        const now = formatNow();
         const currentMerchants = get().merchants;
         let updatedCount = 0;
         let mismatchedCount = 0;
@@ -1268,14 +1268,6 @@ export const useBankActivityStore = create<BankActivityState>()(
           if (matchedIndex >= 0) {
             const target = updatedMerchants[matchedIndex];
             const oldTag = target.activityTag;
-            updatedMerchants[matchedIndex] = {
-              ...target,
-              activityTag: item.activityTag || target.activityTag,
-              activityName: item.activityName || target.activityName,
-              activityNo: item.activityNo || target.activityNo,
-              updateTime: now,
-              operator,
-            };
             updatedCount++;
             previewList.push({
               key: `tagprev_${index}`,
@@ -1305,7 +1297,6 @@ export const useBankActivityStore = create<BankActivityState>()(
           }
         });
 
-        set({ merchants: updatedMerchants });
         return { updatedCount, mismatchedCount, previewList };
       },
 

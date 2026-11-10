@@ -2,7 +2,18 @@ import { useState } from 'react';
 import { AlertTriangle, ArrowRight, CheckCircle2, Info, RefreshCw, RotateCcw, ShieldCheck, Zap } from 'lucide-react';
 import type { Merchant } from '../../pages/Merchant/MerchantList';
 import { CHANNELS, checkChannelSwitchEligibility, checkTargetChannelSupport, type SwitchEligibilityCtx } from './ChannelSwitchModal';
-import { isReOnboardTarget } from '../../utils/reonboardChannels';
+
+/**
+ * 演示数据：已入网通道及其入网时间、银行活动。
+ * 未出现在此表中的通道即为「未入网」，走常规切换资料填写流程。
+ */
+const ENROLLED_MOCK: Record<string, { enrolledAt: string; activity: string }> = {
+  易生: { enrolledAt: '2023-08-16 10:20', activity: '月享免息' },
+  国通: { enrolledAt: '2024-03-12 09:45', activity: '新客立减' },
+  银盛: { enrolledAt: '2024-06-28 14:05', activity: '满1000减30' },
+  兴业自收单: { enrolledAt: '2025-01-15 16:10', activity: '开户礼金' },
+  中投: { enrolledAt: '2024-11-08 09:10', activity: '新客立减' },
+};
 
 const OVERLAY = 'fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4';
 const CARD = 'w-full max-w-lg rounded-2xl bg-white shadow-2xl max-h-[90vh] overflow-auto';
@@ -31,11 +42,17 @@ export default function ChannelPickModal({ merchant, ctx, recent, onClose, onDir
   // 已入网通道排在前面（推荐直接切换）
   const options = CHANNELS
     .filter((c) => c !== merchant.channel)
-    .map((c) => ({
-      channel: c,
-      blockReason: checkTargetChannelSupport(c, merchant),
-      enrolled: isReOnboardTarget(merchant, c),
-    }))
+    .map((c) => {
+      const mock = ENROLLED_MOCK[c];
+      return {
+        channel: c,
+        blockReason: checkTargetChannelSupport(c, merchant),
+        // 演示数据：ENROLLED_MOCK 内的通道为已入网（带出入网时间与银行活动），其余为未入网
+        enrolled: !!mock,
+        enrolledAt: mock?.enrolledAt,
+        activity: mock?.activity,
+      };
+    })
     .sort((a, b) => Number(b.enrolled) - Number(a.enrolled));
   // 默认选中第一个可用的已入网通道
   const [target, setTarget] = useState(() => options.find((o) => o.enrolled && !o.blockReason)?.channel || '');
@@ -126,7 +143,17 @@ export default function ChannelPickModal({ merchant, ctx, recent, onClose, onDir
                           {o.enrolled ? '已入网' : '未入网'}
                         </span>
                       </div>
-                      <div className="text-[11px] text-slate-500 mt-0.5 truncate">
+                      {o.enrolled && (
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="text-[10px] font-normal text-slate-400 whitespace-nowrap">
+                            入网时间 {o.enrolledAt}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-600 border border-amber-100 whitespace-nowrap">
+                            {o.activity}
+                          </span>
+                        </div>
+                      )}
+                      <div className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
                         {o.blockReason || (o.enrolled
                           ? '该通道此前已入网，可复用历史资质直接割接'
                           : '需填写该通道入网信息，按常规规则提交审核')}

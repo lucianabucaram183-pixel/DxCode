@@ -56,7 +56,14 @@ export interface DeviceDepositRecordItem {
   branchOffice: string; // 所属分公司
   opsCenter: string; // 所属运营中心
   policyName: string; // 所属政策
-  auditStatus: AuditStatusOption; // 审核状态
+  auditStatus: AuditStatusOption; // 审核状态（上一轮审核结果，历史留档）
+  /**
+   * 当前审核状态：最新一轮审核状态
+   * - 首次申请提交后 = 待审核
+   * - 审核驳回后重新提交 = 待审核（auditStatus 仍保留上一次的「审核驳回」）
+   * - 审核完成后 = 审核通过 / 审核驳回
+   */
+  currentAuditStatus?: AuditStatusOption;
   refundStatus: RefundStatusOption; // 退款状态
   refundReason?: string; // 退款原因 (字数需≥5个字)
   refundMethod?: RefundMethodOption; // 退款方式

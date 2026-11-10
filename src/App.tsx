@@ -12,6 +12,7 @@ import AgentApplicationList from './pages/Application/AgentApplicationList';
 import MenuManagement from './pages/System/MenuManagement';
 import RoleManagement from './pages/System/RoleManagement';
 import UserManagement from './pages/System/UserManagement';
+import DepositRefundSettings from './pages/System/DepositRefundSettings';
 import MerchantList from './pages/Merchant/MerchantList';
 import MerchantOperationLog from './pages/Merchant/MerchantOperationLog';
 import MerchantInfoChangeReview from './pages/Merchant/MerchantInfoChangeReview';
@@ -162,6 +163,7 @@ export default function App() {
             <Route path="menu" element={<MenuManagement />} />
             <Route path="role" element={<RoleManagement />} />
             <Route path="user" element={<UserManagement />} />
+            <Route path="deposit-refund-setting" element={<DepositRefundSettings />} />
           </Route>
 
           <Route path="qr-code">

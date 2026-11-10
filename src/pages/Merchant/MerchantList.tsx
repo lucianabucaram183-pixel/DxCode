@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Search, RefreshCw, ChevronLeft, ChevronRight, ChevronDown, MoreHorizontal, AlertCircle, CheckCircle2, Info, ArrowRight, XCircle, X, Save, PencilLine, UserPlus, Layers, Download } from 'lucide-react';
+import { Search, RefreshCw, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, MoreHorizontal, AlertCircle, CheckCircle2, Info, ArrowRight, XCircle, X, Save, PencilLine, UserPlus, Layers, Download } from 'lucide-react';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import MultiSelect from '../../components/ui/MultiSelect';
 import M3Select from '../../components/ui/M3Select';
@@ -20,8 +20,8 @@ import { ChannelSwitchModal, BatchChannelSwitchModal, CsvSelectModal, checkChann
 import ChannelPickModal from '../../components/merchant/ChannelPickModal';
 import { useBatchAuditStore, nextBatchAuditId, type BatchAuditApplication, type BatchActivityChangeDetail } from '../../utils/batchAudit';
 import BatchActivityChangeModal from '../../components/merchant/BatchActivityChangeModal';
-import { routeChannelSwitchSubmit, routeReOnboardSubmit, routeDirectSwitchSubmit } from '../../utils/channelSwitchSubmit';
-import { hasReOnboardChannel, isReOnboardTarget } from '../../utils/reonboardChannels';
+import { routeChannelSwitchSubmit, routeReOnboardSubmit, routeDirectSwitchSubmit, switchReOnboardAudit } from '../../utils/channelSwitchSubmit';
+import { hasReOnboardChannel } from '../../utils/reonboardChannels';
 import { usePermission } from '../../hooks/usePermission';
 import { useClearRecordsStore } from '../../utils/clearRecords';
 import { useOrgStore } from '../../store/useOrgStore';
@@ -173,7 +173,8 @@ export interface Merchant {
   businessLicense?: string;      // 统一社会信用代码
   wechatMerchantId?: string;     // 微信子商户号
   alipayMerchantId?: string;     // 支付宝子商户号
-  unionpayMerchantId?: string;   // 银联商户号
+  unionpayMerchantId?: string;   // 银联（云闪付）商户号
+  douyinMerchantId?: string;     // 抖音子商户号
   salesPerson?: string;
   salesPersonAccount?: string;
   teamName?: string;
@@ -237,8 +238,8 @@ export interface Merchant {
   idCardExpiry?: string; // 证件有效期
   companyScale?: string; // 公司规模
   // ===== 支付通道切换（生产环境界面改造）扩展字段 =====
-  /** 通道变更状态：无 / 待审核 / 待商户确认 */
-  channelChangeStatus?: '无' | '待审核' | '待商户确认';
+  /** 通道变更状态：无 / 切换中（历史数据可能仍为「待审核 / 待商户确认」，统一按「切换中」展示） */
+  channelChangeStatus?: '无' | '切换中' | '待审核' | '待商户确认';
   /** 通道切换消息通知对象：展业端 / 商户端 */
   notifyTarget?: '展业端' | '商户端';
   /** 是否为「需手工提交走测试流程」的通道切换演示商户（提交前不在切换通道商户页展示） */
@@ -613,6 +614,7 @@ function buildMerchantDetailFields(m: Merchant, i: number) {
     alipayMerchantId: m.alipayMerchantId ?? (m.thirdPartyMerchantId ? `20888804${String(4980000 + i * 113).slice(0, 8)}` : undefined),
     wechatMerchantId: m.wechatMerchantId ?? (m.thirdPartyMerchantId ? `917908${String(660 + (i % 100)).padStart(3, '0')}` : undefined),
     unionpayMerchantId: m.unionpayMerchantId ?? (m.thirdPartyMerchantId ? m.thirdPartyMerchantId : undefined),
+    douyinMerchantId: m.douyinMerchantId ?? (m.thirdPartyMerchantId ? `71${String(8800000 + i * 97).slice(0, 9)}` : undefined),
   };
 }
 
@@ -848,10 +850,13 @@ export default function MerchantList() {
   const buildMerchants = buildAllMerchants;
   const [merchants, setMerchants] = useState<Merchant[]>(buildMerchants);
   const fetchMerchants = () => setMerchants(buildMerchants());
+  // 更多筛选默认收起
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [filters, setFilters] = useState({
     merchantName: '',
     operatingName: '',
     merchantId: '',
+    qrCodeId: '',
     aggregatedMerchantId: '',
     thirdPartyMerchantId: '',
     auditStatus: ['全部'],
@@ -877,6 +882,28 @@ export default function MerchantList() {
     enrolledChannelCountMin: '',
     enrolledChannelCountMax: '',
   });
+
+  // 收起状态下已生效的「更多筛选」条件数量（用于提示用户存在隐藏条件）
+  const hiddenFilterCount = [
+    filters.merchantId,
+    filters.qrCodeId,
+    filters.transactionStatus !== '全部' ? filters.transactionStatus : '',
+    filters.legalInfo,
+    filters.createDateStart,
+    filters.createDateEnd,
+    filters.onboardingDateStart,
+    filters.onboardingDateEnd,
+    filters.firstEntryDateStart,
+    filters.firstEntryDateEnd,
+    filters.region !== '全部' ? filters.region : '',
+    filters.channelChangeStatus !== '全部' ? filters.channelChangeStatus : '',
+    ...filters.merchantType.filter((v) => v !== '全部'),
+    filters.salesPerson,
+    ...filters.teamName.filter((v) => v !== '全部'),
+    ...filters.operatingCenter.filter((v) => v !== '全部'),
+    ...filters.branchCompany.filter((v) => v !== '全部'),
+    filters.settlementType !== '全部' ? filters.settlementType : '',
+  ].filter(Boolean).length;
 
   // 切换通道提交后的起始审核状态：国通/银盛/兴业从终审中开始，其余（易生/平安/拉卡拉等）从待签约开始（与切换通道商户页一致）
   // —— 支付通道切换：发起 / 批量 / CSV 圈选 处理器 ——
@@ -964,6 +991,8 @@ export default function MerchantList() {
     }
     const submitTime = formatNow();
     const switched = eligible;
+    // 批量切换不判断目标通道是否已入网，统一按「重新入网」流程走（审核状态按渠道取值）
+    const batchAuditStatus = switchReOnboardAudit(target);
     // 本地即时反映「待审核」状态（不提前改通道，等待审核通过后由 override 落地）
     setMerchants((prev) => prev.map((m) => (ids.includes(m.id)) ? {
       ...m,
@@ -973,45 +1002,19 @@ export default function MerchantList() {
       channelChangeSubmitter: operator,
       channelChangeSubmitTime: submitTime,
       channelChangeSubmitSource: notify ?? '管理后台',
+      channelSwitchAuditStatus: batchAuditStatus,
       notifyTarget: notify,
     } : m));
-    // 按审核状态路由落库：目标通道为该商户已入网通道时提交即审核通过，其余走常规切换
+    // 统一按重新入网链路落库（生成切换记录 + 商户预检，按渠道进入待审核/待签约）
     switched.forEach((m) => {
       const payload = { ...m, thirdPartyMerchantNo: m.thirdPartyMerchantId };
-      if (isReOnboardTarget(m, target)) {
-        routeDirectSwitchSubmit(payload, target, m.channel, operator, submitTime, activity, notify ?? '管理后台');
-      } else {
-        routeChannelSwitchSubmit(payload, target, operator, submitTime, activity, notify ?? '管理后台');
-      }
+      routeReOnboardSubmit(payload, target, operator, submitTime, activity, notify ?? '管理后台');
     });
     // 广播事件，通知「切换通道商户」页（若已挂载）重新读取 override
     window.dispatchEvent(new CustomEvent(CHANNEL_SWITCH_CHANGED_EVENT));
     setRecentSwitchIds((prev) => { const n = new Set(prev); eligible.forEach((m) => n.add(m.id)); return n; });
-    showToast('提交成功，已发消息通知商户配合后续事宜。', 'success');
-
-    // 提交成功后，在「审核管理-批量审核表」追加一条批量切换通道申请记录
-    const d = new Date();
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const applyTime = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-    const app: BatchAuditApplication = {
-      id: nextBatchAuditId(),
-      type: '批量切换通道',
-      activity: activity || undefined,
-      count: switched.length,
-      channel: target,
-      applicant: operator,
-      applyTime,
-      auditStatus: '待审核',
-      auditor: '—',
-      auditTime: '—',
-      details: switched.map((m) => ({
-        merchantName: m.merchantName,
-        thirdPartyMerchantId: m.thirdPartyMerchantId || '',
-        aggregatedMerchantId: m.aggregatedMerchantId || '',
-        reason: `由${m.channel}切换至${target}`,
-      })),
-    };
-    useBatchAuditStore.getState().appendApplication(app);
+    // 批量切换不进入批量审核：提交后直接生成切换通道商户记录（待审核），走通道变更审核流
+    showToast(`已提交 ${switched.length} 户通道切换申请，已生成切换通道记录并通知商户配合后续事宜。`, 'success');
   };
   const handleCsvApply = (rows: { id: string; target: string; activity?: string }[]) => {
     if (rows.length === 0) {
@@ -1025,13 +1028,9 @@ export default function MerchantList() {
     rows.forEach((row) => {
       const m = byId.get(row.id);
       if (!m) return;
-      // 走统一提交链路：目标通道为该商户已入网通道时提交即审核通过，其余走常规切换
+      // 导入批量切换不判断目标通道是否已入网，统一按「重新入网」流程落库
       const payload = { ...m, thirdPartyMerchantNo: m.thirdPartyMerchantId };
-      if (isReOnboardTarget(m, row.target)) {
-        routeDirectSwitchSubmit(payload, row.target, m.channel, operator, submitTime, row.activity, '管理后台');
-      } else {
-        routeChannelSwitchSubmit(payload, row.target, operator, submitTime, row.activity, '管理后台');
-      }
+      routeReOnboardSubmit(payload, row.target, operator, submitTime, row.activity, '管理后台');
       switched.push(row.id);
       targetById.set(row.id, row.target);
     });
@@ -1045,6 +1044,7 @@ export default function MerchantList() {
       channelChangeSubmitter: operator,
       channelChangeSubmitTime: submitTime,
       channelChangeSubmitSource: '管理后台',
+      channelSwitchAuditStatus: switchReOnboardAudit(targetById.get(m.id) || m.channel),
     } : m));
     setSelectedIds((prev) => { const n = new Set(prev); switched.forEach((i) => n.add(i)); return n; });
     setRecentSwitchIds((prev) => { const n = new Set(prev); switched.forEach((i) => n.add(i)); return n; });
@@ -1569,6 +1569,7 @@ export default function MerchantList() {
       merchantName: '',
       operatingName: '',
       merchantId: '',
+      qrCodeId: '',
       aggregatedMerchantId: '',
       thirdPartyMerchantId: '',
       auditStatus: ['全部'],
@@ -1587,7 +1588,10 @@ export default function MerchantList() {
       operatingCenter: ['全部'],
       branchCompany: ['全部'],
       settlementType: '全部',
-      deviceType: '全部',
+      region: '全部',
+      channelChangeStatus: '全部',
+      enrolledChannelCountMin: '',
+      enrolledChannelCountMax: '',
       });
       setCurrentPage(1);
       };
@@ -1618,6 +1622,9 @@ export default function MerchantList() {
       if (filters.transactionStatus !== '全部' && (item.transactionStatus || '关停') !== filters.transactionStatus) return false;
       if (filters.legalInfo && !item.legalPerson?.includes(filters.legalInfo)) return false;
       if (filters.duoxinbaoAccount && !item.duoxinbaoAccount.includes(filters.duoxinbaoAccount)) return false;
+      if (filters.qrCodeId && filters.qrCodeId.trim()) {
+        if (!(item.qrCodeId || '').includes(filters.qrCodeId.trim())) return false;
+      }
       
       if (filters.salesPerson && !item.salesPerson?.includes(filters.salesPerson) && !item.duoxinbaoAccount.includes(filters.salesPerson)) return false;
       if (filters.teamName.length > 0 && !filters.teamName.includes('全部') && !filters.teamName.includes(item.teamName || '')) return false;
@@ -1629,9 +1636,11 @@ export default function MerchantList() {
         if (!channelFilter.includes(item.channel)) return false;
       }
 
-      // 通道变更状态筛选
-      if (filters.channelChangeStatus !== '全部') {
-        if (item.channelChangeStatus !== filters.channelChangeStatus) return false;
+      // 通道变更状态筛选（取值仅：无 / 切换中，历史状态统一归入切换中）
+      if (filters.channelChangeStatus === '无') {
+        if (item.channelChangeStatus && item.channelChangeStatus !== '无') return false;
+      } else if (filters.channelChangeStatus === '切换中') {
+        if (!item.channelChangeStatus || item.channelChangeStatus === '无') return false;
       }
       // 已入网通道数区间筛选
       if (filters.enrolledChannelCountMin !== '' && (item.enrolledChannelCount ?? 0) < Number(filters.enrolledChannelCountMin)) return false;
@@ -1673,6 +1682,48 @@ export default function MerchantList() {
   const showToast = (text: string, type: 'success' | 'error' = 'success', center = false) => {
     setToastMsg({ text, type, center });
     setTimeout(() => setToastMsg(null), center ? 2000 : 3000);
+  };
+
+  /** 导出数据：按当前搜索条件导出列表全部字段（导出筛选结果全部行，不受分页限制） */
+  const handleExportMerchants = () => {
+    if (filteredData.length === 0) {
+      showToast('暂无数据可导出！', 'error');
+      return;
+    }
+    const rows = filteredData.map((m) => ({
+      ID: m.id,
+      创建时间: m.createTime,
+      商户名称: m.merchantName,
+      经营名称: m.operatingName,
+      联系人: m.contactPerson,
+      联系电话: m.contactPhone,
+      聚合商户号: m.aggregatedMerchantId,
+      商户性质: m.merchantNature,
+      账户类型: m.accountType,
+      哆鑫宝账号: m.duoxinbaoAccount,
+      业务员信息: m.salesPerson
+        ? `${m.salesPerson}${m.salesPersonAccount ? `（${m.salesPersonAccount}）` : ''}`
+        : '-',
+      所属团队: m.teamName || '-',
+      所属运营中心: m.operatingCenter || '-',
+      所属分公司: m.branchCompany || '-',
+      所属通道: m.channel,
+      结算周期: m.settlementType || '-',
+      审核状态: m.auditStatus,
+      三方商户号: m.thirdPartyMerchantId || '-',
+      交易状态: m.transactionStatus,
+      商户状态: m.merchantStatus,
+      当前通道入网时间: m.onboardingTime || '-',
+      首次入网时间: m.firstEntryTime || '-',
+      通道变更状态: !m.channelChangeStatus || m.channelChangeStatus === '无'
+        ? '无'
+        : `切换中（目标通道 ${m.targetChannel || '-'}）`,
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '商户列表');
+    XLSX.writeFile(wb, `商户列表_${formatNow().slice(0, 10)}.xlsx`);
+    showToast(`已导出 ${filteredData.length} 条商户数据`, 'success');
   };
 
   /** 已申请清除、等待审核中的商户标识（名称 / 聚合商户号），用于「清除商户」重复申请拦截 */
@@ -2023,6 +2074,7 @@ export default function MerchantList() {
 
       {/* Filters Card (MD3 风格重构) */}
       <div className="bg-white dark:bg-zinc-900 p-5 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-xs space-y-4 text-xs">
+        {/* 默认展示 2 行：商户名称 / 经营名称 / 聚合商户号 / 哆鑫宝账号 / 三方商户号 / 商户状态 / 所属通道 / 审核状态 */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-center">
           <div className="flex items-center gap-2">
             <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">商户名称:</label>
@@ -2045,16 +2097,6 @@ export default function MerchantList() {
             />
           </div>
           <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">商户ID:</label>
-            <input 
-              type="text" 
-              placeholder="请输入商户ID" 
-              value={filters.merchantId}
-              onChange={(e) => handleFilterChange('merchantId', e.target.value)}
-              className="flex-1 px-3 py-2 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all font-medium placeholder:text-slate-400 placeholder:font-normal"
-            />
-          </div>
-          <div className="flex items-center gap-2">
             <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">聚合商户号:</label>
             <input 
               type="text" 
@@ -2064,7 +2106,16 @@ export default function MerchantList() {
               className="flex-1 px-3 py-2 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all font-medium placeholder:text-slate-400 placeholder:font-normal"
             />
           </div>
-
+          <div className="flex items-center gap-2">
+            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">哆鑫宝账号:</label>
+            <input 
+              type="text" 
+              placeholder="请输入哆鑫宝账号" 
+              value={filters.duoxinbaoAccount}
+              onChange={(e) => handleFilterChange('duoxinbaoAccount', e.target.value)}
+              className="flex-1 px-3 py-2 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all font-medium placeholder:text-slate-400 placeholder:font-normal"
+            />
+          </div>
           <div className="flex items-center gap-2">
             <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">三方商户号:</label>
             <input 
@@ -2074,17 +2125,6 @@ export default function MerchantList() {
               onChange={(e) => handleFilterChange('thirdPartyMerchantId', e.target.value)}
               className="flex-1 px-3 py-2 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all font-medium placeholder:text-slate-400 placeholder:font-normal"
             />
-          </div>
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">审核状态:</label>
-            <div className="flex-1 min-w-0">
-              <MultiSelect 
-                options={AUDIT_STATUS_OPTIONS}
-                value={filters.auditStatus}
-                onChange={(values) => handleMultiFilterChange('auditStatus', values)}
-                placeholder="选择审核状态"
-              />
-            </div>
           </div>
           <div className="flex items-center gap-2">
             <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">商户状态:</label>
@@ -2099,213 +2139,244 @@ export default function MerchantList() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">交易状态:</label>
-            <div className="flex-1 min-w-0">
-              <M3Select 
-                value={filters.transactionStatus}
-                onChange={(val) => handleFilterChange('transactionStatus', val)}
-                options={TRANSACTION_STATUS_OPTIONS}
-                placeholder="选择交易状态"
-                searchable={false}
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">法人信息:</label>
-            <input 
-              type="text" 
-              placeholder="请输入法人姓名" 
-              value={filters.legalInfo}
-              onChange={(e) => handleFilterChange('legalInfo', e.target.value)}
-              className="flex-1 px-3 py-2 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all font-medium placeholder:text-slate-400 placeholder:font-normal"
-            />
-          </div>
-
-          <div className="flex items-center gap-2 lg:col-span-1">
-            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">创建时间:</label>
-            <div className="flex-1 min-w-0">
-              <DateRangePicker 
-                startDate={filters.createDateStart}
-                endDate={filters.createDateEnd}
-                onChange={(start, end) => {
-                  setFilters(prev => ({ ...prev, createDateStart: start, createDateEnd: end }));
-                }}
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 lg:col-span-1">
-            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">主通道入网时间:</label>
-            <div className="flex-1 min-w-0">
-              <DateRangePicker 
-                startDate={filters.onboardingDateStart}
-                endDate={filters.onboardingDateEnd}
-                onChange={(start, end) => {
-                  setFilters(prev => ({ ...prev, onboardingDateStart: start, onboardingDateEnd: end }));
-                }}
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 lg:col-span-1">
-            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">首次入网时间:</label>
-            <div className="flex-1 min-w-0">
-              <DateRangePicker 
-                startDate={filters.firstEntryDateStart}
-                endDate={filters.firstEntryDateEnd}
-                onChange={(start, end) => {
-                  setFilters(prev => ({ ...prev, firstEntryDateStart: start, firstEntryDateEnd: end }));
-                }}
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">哆鑫宝账号:</label>
-            <input 
-              type="text" 
-              placeholder="请输入哆鑫宝账号" 
-              value={filters.duoxinbaoAccount}
-              onChange={(e) => handleFilterChange('duoxinbaoAccount', e.target.value)}
-              className="flex-1 px-3 py-2 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all font-medium placeholder:text-slate-400 placeholder:font-normal"
-            />
-          </div>
-
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">所属区域:</label>
-            <div className="flex-1 min-w-0">
-              <RegionSearchSelect
-                value={filters.region === '全部' ? '' : filters.region}
-                onChange={(val) => handleFilterChange('region', val || '全部')}
-                allowAllLevels
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">主通道:</label>
+            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">所属通道:</label>
             <div className="flex-1 min-w-0">
               <MultiSelect 
                 options={CHANNEL_OPTIONS}
                 value={filters.channel}
                 onChange={(values) => handleMultiFilterChange('channel', values)}
-                placeholder="选择主通道"
+                placeholder="选择所属通道"
               />
             </div>
           </div>
-
           <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">通道变更状态:</label>
-            <div className="flex-1 min-w-0">
-              <M3Select
-                value={filters.channelChangeStatus}
-                onChange={(val) => handleFilterChange('channelChangeStatus', val)}
-                options={[
-                  { value: '全部', label: '全部' },
-                  { value: '无', label: '无' },
-                  { value: '待审核', label: '待审核' },
-                  { value: '待商户确认', label: '待商户确认' },
-                ]}
-                placeholder="选择通道变更状态"
-                searchable={false}
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">商户类型:</label>
+            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">审核状态:</label>
             <div className="flex-1 min-w-0">
               <MultiSelect 
-                options={MERCHANT_TYPE_OPTIONS}
-                value={filters.merchantType}
-                onChange={(values) => handleMultiFilterChange('merchantType', values)}
-                placeholder="选择商户类型"
+                options={AUDIT_STATUS_OPTIONS}
+                value={filters.auditStatus}
+                onChange={(values) => handleMultiFilterChange('auditStatus', values)}
+                placeholder="选择审核状态"
               />
             </div>
           </div>
+        </div>
 
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">业务员信息:</label>
-            <input 
-              type="text" 
-              placeholder="请输入账号/姓名" 
-              value={filters.salesPerson}
-              onChange={(e) => handleFilterChange('salesPerson', e.target.value)}
-              className="flex-1 px-3 py-2 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all font-medium placeholder:text-slate-400 placeholder:font-normal"
-            />
-          </div>
-
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">所属团队:</label>
-            <div className="flex-1 min-w-0">
-              <MultiSelect
-                options={TEAM_OPTIONS}
-                value={filters.teamName}
-                onChange={(values) => handleMultiFilterChange('teamName', values)}
-                placeholder="选择所属团队"
-                searchable={true}
+        {/* 更多筛选：默认收起，展开后依次展示 */}
+        {filtersExpanded && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-center pt-4 border-t border-slate-100 dark:border-zinc-800">
+            <div className="flex items-center gap-2">
+              <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">商户ID:</label>
+              <input 
+                type="text" 
+                placeholder="请输入商户ID" 
+                value={filters.merchantId}
+                onChange={(e) => handleFilterChange('merchantId', e.target.value)}
+                className="flex-1 px-3 py-2 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all font-medium placeholder:text-slate-400 placeholder:font-normal"
               />
             </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">所属运营中心:</label>
-            <div className="flex-1 min-w-0">
-              <MultiSelect
-                options={OPERATION_CENTER_OPTIONS}
-                value={filters.operatingCenter}
-                onChange={(values) => handleMultiFilterChange('operatingCenter', values)}
-                placeholder="选择所属运营中心"
-                searchable={true}
+            <div className="flex items-center gap-2">
+              <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">码牌ID:</label>
+              <input 
+                type="text" 
+                placeholder="请输入码牌ID" 
+                value={filters.qrCodeId}
+                onChange={(e) => handleFilterChange('qrCodeId', e.target.value)}
+                className="flex-1 px-3 py-2 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all font-medium placeholder:text-slate-400 placeholder:font-normal"
               />
             </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">所属分公司:</label>
-            <div className="flex-1 min-w-0">
-              <MultiSelect
-                options={BRANCH_COMPANY_OPTIONS}
-                value={filters.branchCompany}
-                onChange={(values) => handleMultiFilterChange('branchCompany', values)}
-                placeholder="选择所属分公司"
-                searchable={true}
+            <div className="flex items-center gap-2">
+              <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">交易状态:</label>
+              <div className="flex-1 min-w-0">
+                <M3Select 
+                  value={filters.transactionStatus}
+                  onChange={(val) => handleFilterChange('transactionStatus', val)}
+                  options={TRANSACTION_STATUS_OPTIONS}
+                  placeholder="选择交易状态"
+                  searchable={false}
+                />
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">法人信息:</label>
+              <input 
+                type="text" 
+                placeholder="请输入法人信息" 
+                value={filters.legalInfo}
+                onChange={(e) => handleFilterChange('legalInfo', e.target.value)}
+                className="flex-1 px-3 py-2 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all font-medium placeholder:text-slate-400 placeholder:font-normal"
               />
             </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">结算周期:</label>
-            <div className="flex-1 min-w-0">
-              <M3Select 
-                value={filters.settlementType}
-                onChange={(val) => handleFilterChange('settlementType', val)}
-                options={settlementTypeOptions}
-                placeholder="选择结算周期"
-                searchable={false}
+            <div className="flex items-center gap-2 lg:col-span-1">
+              <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">创建时间:</label>
+              <div className="flex-1 min-w-0">
+                <DateRangePicker 
+                  startDate={filters.createDateStart}
+                  endDate={filters.createDateEnd}
+                  onChange={(start, end) => {
+                    setFilters(prev => ({ ...prev, createDateStart: start, createDateEnd: end }));
+                  }}
+                />
+              </div>
+            </div>
+            <div className="flex items-center gap-2 lg:col-span-1">
+              <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right leading-snug">当前通道入网时间:</label>
+              <div className="flex-1 min-w-0">
+                <DateRangePicker 
+                  startDate={filters.onboardingDateStart}
+                  endDate={filters.onboardingDateEnd}
+                  onChange={(start, end) => {
+                    setFilters(prev => ({ ...prev, onboardingDateStart: start, onboardingDateEnd: end }));
+                  }}
+                />
+              </div>
+            </div>
+            <div className="flex items-center gap-2 lg:col-span-1">
+              <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">首次入网时间:</label>
+              <div className="flex-1 min-w-0">
+                <DateRangePicker 
+                  startDate={filters.firstEntryDateStart}
+                  endDate={filters.firstEntryDateEnd}
+                  onChange={(start, end) => {
+                    setFilters(prev => ({ ...prev, firstEntryDateStart: start, firstEntryDateEnd: end }));
+                  }}
+                />
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">所属区域:</label>
+              <div className="flex-1 min-w-0">
+                <RegionSearchSelect
+                  value={filters.region === '全部' ? '' : filters.region}
+                  onChange={(val) => handleFilterChange('region', val || '全部')}
+                  allowAllLevels
+                />
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">通道变更状态:</label>
+              <div className="flex-1 min-w-0">
+                <M3Select
+                  value={filters.channelChangeStatus}
+                  onChange={(val) => handleFilterChange('channelChangeStatus', val)}
+                  options={[
+                    { value: '全部', label: '全部' },
+                    { value: '无', label: '无' },
+                    { value: '切换中', label: '切换中' },
+                  ]}
+                  placeholder="选择通道变更状态"
+                  searchable={false}
+                />
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">商户类型:</label>
+              <div className="flex-1 min-w-0">
+                <MultiSelect 
+                  options={MERCHANT_TYPE_OPTIONS}
+                  value={filters.merchantType}
+                  onChange={(values) => handleMultiFilterChange('merchantType', values)}
+                  placeholder="选择商户类型"
+                />
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">业务员信息:</label>
+              <input 
+                type="text" 
+                placeholder="请输入账号/姓名" 
+                value={filters.salesPerson}
+                onChange={(e) => handleFilterChange('salesPerson', e.target.value)}
+                className="flex-1 px-3 py-2 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all font-medium placeholder:text-slate-400 placeholder:font-normal"
               />
             </div>
+            <div className="flex items-center gap-2">
+              <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">所属团队:</label>
+              <div className="flex-1 min-w-0">
+                <MultiSelect
+                  options={TEAM_OPTIONS}
+                  value={filters.teamName}
+                  onChange={(values) => handleMultiFilterChange('teamName', values)}
+                  placeholder="选择所属团队"
+                  searchable={true}
+                />
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">所属运营中心:</label>
+              <div className="flex-1 min-w-0">
+                <MultiSelect
+                  options={OPERATION_CENTER_OPTIONS}
+                  value={filters.operatingCenter}
+                  onChange={(values) => handleMultiFilterChange('operatingCenter', values)}
+                  placeholder="选择所属运营中心"
+                  searchable={true}
+                />
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">所属分公司:</label>
+              <div className="flex-1 min-w-0">
+                <MultiSelect
+                  options={BRANCH_COMPANY_OPTIONS}
+                  value={filters.branchCompany}
+                  onChange={(values) => handleMultiFilterChange('branchCompany', values)}
+                  placeholder="选择所属分公司"
+                  searchable={true}
+                />
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 w-20 shrink-0 text-right">结算周期:</label>
+              <div className="flex-1 min-w-0">
+                <M3Select 
+                  value={filters.settlementType}
+                  onChange={(val) => handleFilterChange('settlementType', val)}
+                  options={settlementTypeOptions}
+                  placeholder="选择结算周期"
+                  searchable={false}
+                />
+              </div>
+            </div>
           </div>
+        )}
 
-          <div className="flex items-center gap-3 lg:col-span-3 justify-start pl-2 sm:pl-4">
-            <button 
-              onClick={() => {
-                setCurrentPage(1);
-              }}
-              className="px-6 py-2.5 bg-primary-500 hover:bg-primary-600 active:scale-[0.98] text-white rounded-xl text-xs font-semibold flex items-center shadow-xs transition-all cursor-pointer"
-            >
-              <Search size={14} className="mr-1.5" />
-              筛选
-            </button>
-            <button
-              onClick={handleReset}
-              className="px-5 py-2.5 bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 active:scale-[0.98] text-slate-700 dark:text-zinc-300 rounded-xl text-xs font-semibold flex items-center transition-all cursor-pointer"
-            >
-              <RefreshCw size={14} className="mr-1.5" />
-              重置
-            </button>
-          </div>
+        {/* 筛选、重置与展开/收起控制栏（统一右侧排列） */}
+        <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100 dark:border-zinc-800">
+          <button 
+            onClick={() => {
+              setCurrentPage(1);
+            }}
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary-500 hover:bg-primary-600 active:scale-[0.98] text-white rounded-xl text-xs font-semibold shadow-xs transition-all cursor-pointer"
+          >
+            <Search size={14} />
+            筛选
+          </button>
+          <button
+            onClick={handleReset}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-zinc-700 active:scale-[0.98] rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+          >
+            <RefreshCw size={14} />
+            重置
+          </button>
+          <button
+            type="button"
+            onClick={() => setFiltersExpanded((v) => !v)}
+            className="inline-flex items-center gap-1 px-3 py-2 bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-zinc-700 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+          >
+            {filtersExpanded ? (
+              <>收起 <ChevronUp size={14} /></>
+            ) : (
+              <>
+                展开 <ChevronDown size={14} />
+                {hiddenFilterCount > 0 && (
+                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-primary-100 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 text-[10px] font-bold">
+                    {hiddenFilterCount}
+                  </span>
+                )}
+              </>
+            )}
+          </button>
         </div>
       </div>
 
@@ -2600,7 +2671,7 @@ export default function MerchantList() {
             {hasButton('btn:merchant:export') && (
             <div className="group relative inline-flex">
               <button
-                onClick={() => {}}
+                onClick={handleExportMerchants}
                 className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white/0 text-slate-700 transition-all duration-150 hover:bg-slate-500/10 active:bg-slate-500/15 active:scale-[0.96] focus:outline-none focus:ring-2 focus:ring-slate-300 cursor-pointer"
                 aria-label="导出数据"
               >
@@ -2633,20 +2704,19 @@ export default function MerchantList() {
                 {!isTeamRole && (<th className="w-32 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">联系电话</th>)}
                 <th className="w-48 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">聚合商户号</th>
                 <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">商户性质</th>
-                <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">商户类型</th>
                 <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">账户类型</th>
                 <th className="w-32 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">哆鑫宝账号</th>
                 <th className="w-40 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">业务员信息</th>
                 <th className="w-28 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">所属团队</th>
                 <th className="w-32 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">所属运营中心</th>
                 <th className="w-32 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">所属分公司</th>
-                <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">主通道</th>
+                <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">所属通道</th>
                 <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">结算周期</th>
                 <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">审核状态</th>
                 <th className="w-52 min-w-[210px] px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">三方商户号</th>
                 <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">交易状态</th>
                 <th className="w-24 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">商户状态</th>
-                <th className="w-40 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">主通道入网时间</th>
+                <th className="w-40 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">当前通道入网时间</th>
                 <th className="w-40 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">首次入网时间</th>
                 <th className="w-40 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider border-r border-gray-100 whitespace-nowrap">通道变更状态</th>
                 <th className="w-32 px-2 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider sticky right-0 bg-[#f8faff] shadow-[-2px_0_4px_rgba(0,0,0,0.02)] whitespace-nowrap">操作</th>
@@ -2672,7 +2742,6 @@ export default function MerchantList() {
                     {!isTeamRole && (<td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.contactPhone}</td>)}
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.aggregatedMerchantId}</td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.merchantNature}</td>
-                    <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.merchantType || '-'}</td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.accountType}</td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{isTeamRole ? maskValue('duoxinbaoAccount', item.duoxinbaoAccount) : item.duoxinbaoAccount}</td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">{item.salesPerson || '-'}（{isTeamRole ? maskValue('duoxinbaoAccount', item.duoxinbaoAccount) : item.duoxinbaoAccount}）</td>
@@ -2748,13 +2817,20 @@ export default function MerchantList() {
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-500 border-r border-gray-50 text-center">{item.onboardingTime || '-'}</td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-500 border-r border-gray-50 text-center">{item.firstEntryTime || '-'}</td>
                     <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r border-gray-50 text-center">
-                      {item.channelChangeStatus === '无' ? (
+                      {!item.channelChangeStatus || item.channelChangeStatus === '无' ? (
                         <span className="text-gray-400">无</span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-amber-600 font-medium">
-                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                          {item.channelChangeStatus}
-                        </span>
+                        <div className="flex flex-col items-center gap-1">
+                          <span className="inline-flex items-center gap-1 text-amber-600 font-medium">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                            切换中
+                          </span>
+                          {item.targetChannel && (
+                            <span className="px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-100 text-[10px] font-semibold whitespace-nowrap">
+                              目标通道 {item.targetChannel}
+                            </span>
+                          )}
+                        </div>
                       )}
                     </td>
                     <td className="px-4 py-4 whitespace-nowrap text-center text-xs font-medium sticky right-0 bg-white shadow-[-2px_0_4px_rgba(0,0,0,0.02)] border-l border-gray-50">
@@ -2803,21 +2879,16 @@ export default function MerchantList() {
                               className="w-48 bg-white border border-gray-200 rounded-xl shadow-2xl z-[9999] py-1 text-center overflow-y-auto overscroll-contain divide-y divide-gray-100 animate-in fade-in zoom-in-95 duration-100"
                             >
                               <div className="flex flex-col">
-                                {(() => {
-                                  const el = checkChannelSwitchEligibility(item, switchCtx, recentSwitchIds);
-                                  return (
-                                    <>
-                                      <button
-                                        disabled={!el.ok}
-                                        title={el.ok ? '发起通道切换' : `不可切换：${el.reason}`}
-                                        onClick={() => { setPickSwitchMerchant(item); setOpenMenuId(null); }}
-                                        className="w-full px-4 py-2 text-sm text-left cursor-pointer hover:bg-gray-50 text-primary-600 disabled:opacity-40 disabled:cursor-not-allowed"
-                                      >
-                                        切换通道
-                                      </button>
-                                    </>
-                                  );
-                                })()}
+                                {/* 不可切换时直接隐藏该菜单项（不再置灰展示） */}
+                                {checkChannelSwitchEligibility(item, switchCtx, recentSwitchIds).ok && (
+                                  <button
+                                    title="发起通道切换"
+                                    onClick={() => { setPickSwitchMerchant(item); setOpenMenuId(null); }}
+                                    className="w-full px-4 py-2 text-sm text-left cursor-pointer hover:bg-gray-50 text-primary-600"
+                                  >
+                                    切换通道
+                                  </button>
+                                )}
                                 <button
                                   onClick={() => {
                                     setOpenMenuId(null);
@@ -3118,7 +3189,7 @@ export default function MerchantList() {
                 ))
               ) : (
                 <tr>
-                  <td colSpan={23} className="px-4 py-10 text-center text-gray-400 text-sm">暂无数据</td>
+                  <td colSpan={22} className="px-4 py-10 text-center text-gray-400 text-sm">暂无数据</td>
                 </tr>
               )}
             </tbody>

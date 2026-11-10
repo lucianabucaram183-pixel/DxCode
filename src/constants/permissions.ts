@@ -1744,6 +1744,22 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
       { key: 'operator', name: '操作人' },
     ],
   },
+  {
+    path: '/system/deposit-refund-setting',
+    name: '押金退款设置',
+    module: '系统管理',
+    buttons: [
+      { key: 'btn:system:deposit-refund-setting:save', name: '保存设置' },
+      { key: 'btn:system:deposit-refund-setting:reset', name: '恢复默认设置' },
+    ],
+    fields: [
+      { key: 'refundType', name: '退款类型' },
+      { key: 'manualAudit', name: '是否人工审核' },
+      { key: 'auditRoles', name: '审核角色' },
+      { key: 'updatedAt', name: '最近保存时间' },
+      { key: 'operator', name: '操作人' },
+    ],
+  },
 ];
 
 /**
