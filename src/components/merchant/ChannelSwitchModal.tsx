@@ -1040,17 +1040,31 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
     const m: MatchedRow[] = [];
     const ab: AbnormalRow[] = [];
     const um: UnmatchedRow[] = [];
+    // 表头索引：模板含「原通道 / 原通道报名活动」等列，按表头定位可避免原通道被误判为目标通道
+    const headerCells = rawRows
+      .map((r) => r.map((c) => (c == null ? '' : String(c).trim())))
+      .find((cols) => cols.includes('聚合商户号'));
+    const headerIdx = (name: string): number => (headerCells ? headerCells.indexOf(name) : -1);
+    const pickByHeader = (cols: string[], name: string): string | undefined => {
+      const i = headerIdx(name);
+      if (i < 0) return undefined;
+      const v = cols[i] || '';
+      return v || undefined;
+    };
     rawRows.forEach((r) => {
       const cols = r.map((c) => (c == null ? '' : String(c).trim()));
       if (cols.every((c) => c === '')) return;
       if (cols.includes('聚合商户号')) return; // 跳过表头行
-      const aggToken = cols.find((c) => allMerchants.some((x) => x.aggregatedMerchantId === c || x.id === c));
+      const aggToken = pickByHeader(cols, '聚合商户号')
+        || cols.find((c) => allMerchants.some((x) => x.aggregatedMerchantId === c || x.id === c));
       const merch = allMerchants.find((x) => aggToken && (x.aggregatedMerchantId === aggToken || x.id === aggToken));
       if (!merch) {
         um.push({ key: cols.filter(Boolean).join(' / ') || cols.join(' / '), reason: '未匹配到聚合商户号对应的商户' });
         return;
       }
-      const target = cols.find((c) => targetOptions.includes(c));
+      // 目标通道：优先取「目标通道」列，缺失时按通道名匹配并排除当前通道（原通道列）
+      const target = pickByHeader(cols, '目标通道')
+        || cols.find((c) => targetOptions.includes(c) && c !== merch.channel);
       if (!target) {
         ab.push({ m: merch, target: '（未填写目标通道）', reason: fixedTarget ? `目标通道须为「${fixedTarget.fileValue}」` : '未匹配到目标通道' });
         return;
@@ -1064,9 +1078,11 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
         ab.push({ m: merch, target: appliedTarget, reason: `目标通道「${fixedTarget?.fileValue || appliedTarget}」与当前通道一致，需重新确认目标通道` });
         return;
       }
-      // 报名活动：取行内除聚合商户号/三方商户号/商户名称/目标通道/审核状态外的首个非空列
-      const activity = cols.find((c) => c && c !== aggToken && c !== target && c !== merch.merchantName
-        && c !== merch.auditStatus && c !== merch.thirdPartyMerchantId) || '';
+      // 报名活动：优先取「报名活动」列；否则取行内除聚合商户号/三方商户号/商户名称/原通道/原通道报名活动/目标通道/审核状态外的首个非空列
+      const activity = pickByHeader(cols, '报名活动')
+        || cols.find((c) => c && c !== aggToken && c !== target && c !== merch.merchantName
+          && c !== merch.auditStatus && c !== merch.thirdPartyMerchantId
+          && c !== merch.channel && c !== merch.signupActivity && c !== '—') || '';
       m.push({ m: merch, target: appliedTarget, activity });
     });
     return { matched: m, abnormal: ab, unmatched: um };
@@ -1113,21 +1129,19 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
   };
 
   const downloadTemplate = () => {
-    // 模板不再包含「审核状态」列；兴业变更通道导入在聚合商户号后新增「三方商户号」列
+    // 模板不再包含「审核状态」列；兴业变更通道导入在聚合商户号后新增「三方商户号」列；
+    // 商户列表通用模板在「目标通道」前新增「原通道」「原通道报名活动」两列
     const header = fixedTarget
       ? ['聚合商户号', '三方商户号', '商户名称', '目标通道', '报名活动']
-      : ['聚合商户号', '商户名称', '目标通道', '报名活动'];
+      : ['聚合商户号', '商户名称', '原通道', '原通道报名活动', '目标通道', '报名活动'];
     const samples = allMerchants.filter((m) => eligibleAudits.includes(m.auditStatus));
     const rows = (samples.length > 0 ? samples : allMerchants).slice(0, 3).map((m) => {
-      const common = [
-        m.merchantName,
-        fixedTarget?.fileValue || CHANNELS[(CHANNELS.indexOf(m.channel) + 1) % CHANNELS.length],
-        m.signupActivity || '—',
-      ];
+      const targetChannel = fixedTarget?.fileValue || CHANNELS[(CHANNELS.indexOf(m.channel) + 1) % CHANNELS.length];
       const agg = m.aggregatedMerchantId || m.id;
+      const origActivity = m.signupActivity || '—';
       return fixedTarget
-        ? [agg, m.thirdPartyMerchantId || '', ...common]
-        : [agg, ...common];
+        ? [agg, m.thirdPartyMerchantId || '', m.merchantName, targetChannel, origActivity]
+        : [agg, m.merchantName, m.channel, origActivity, targetChannel, origActivity];
     });
     const ws = XLSX.utils.aoa_to_sheet([header, ...rows]);
     const wb = XLSX.utils.book_new();
