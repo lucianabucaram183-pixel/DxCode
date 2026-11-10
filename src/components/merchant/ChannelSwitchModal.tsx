@@ -1064,8 +1064,9 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
         ab.push({ m: merch, target: appliedTarget, reason: `目标通道「${fixedTarget?.fileValue || appliedTarget}」与当前通道一致，需重新确认目标通道` });
         return;
       }
-      // 报名活动：取行内除聚合商户号/商户名称/目标通道/审核状态外的首个非空列
-      const activity = cols.find((c) => c && c !== aggToken && c !== target && c !== merch.merchantName && c !== merch.auditStatus) || '';
+      // 报名活动：取行内除聚合商户号/三方商户号/商户名称/目标通道/审核状态外的首个非空列
+      const activity = cols.find((c) => c && c !== aggToken && c !== target && c !== merch.merchantName
+        && c !== merch.auditStatus && c !== merch.thirdPartyMerchantId) || '';
       m.push({ m: merch, target: appliedTarget, activity });
     });
     return { matched: m, abnormal: ab, unmatched: um };
@@ -1112,15 +1113,22 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
   };
 
   const downloadTemplate = () => {
-    const header = ['聚合商户号', '商户名称', '目标通道', '报名活动', '审核状态'];
+    // 模板不再包含「审核状态」列；兴业变更通道导入在聚合商户号后新增「三方商户号」列
+    const header = fixedTarget
+      ? ['聚合商户号', '三方商户号', '商户名称', '目标通道', '报名活动']
+      : ['聚合商户号', '商户名称', '目标通道', '报名活动'];
     const samples = allMerchants.filter((m) => eligibleAudits.includes(m.auditStatus));
-    const rows = (samples.length > 0 ? samples : allMerchants).slice(0, 3).map((m) => [
-      m.aggregatedMerchantId || m.id,
-      m.merchantName,
-      fixedTarget?.fileValue || CHANNELS[(CHANNELS.indexOf(m.channel) + 1) % CHANNELS.length],
-      m.signupActivity || '—',
-      m.auditStatus,
-    ]);
+    const rows = (samples.length > 0 ? samples : allMerchants).slice(0, 3).map((m) => {
+      const common = [
+        m.merchantName,
+        fixedTarget?.fileValue || CHANNELS[(CHANNELS.indexOf(m.channel) + 1) % CHANNELS.length],
+        m.signupActivity || '—',
+      ];
+      const agg = m.aggregatedMerchantId || m.id;
+      return fixedTarget
+        ? [agg, m.thirdPartyMerchantId || '', ...common]
+        : [agg, ...common];
+    });
     const ws = XLSX.utils.aoa_to_sheet([header, ...rows]);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, '通道切换模板');
