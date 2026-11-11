@@ -153,11 +153,11 @@ export default function ChannelPickModal({ merchant, ctx, recent, onClose, onDir
                           </span>
                         </div>
                       )}
-                      <div className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
-                        {o.blockReason || (o.enrolled
-                          ? '该通道此前已入网，可复用历史资质直接割接'
-                          : '需填写该通道入网信息，按常规规则提交审核')}
-                      </div>
+                      {(o.blockReason || !o.enrolled) && (
+                        <div className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                          {o.blockReason || '需填写该通道入网信息，按常规规则提交审核'}
+                        </div>
+                      )}
                     </div>
                   </div>
                   <span

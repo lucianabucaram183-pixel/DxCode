@@ -1,59 +1,51 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Wallet, CheckCircle2, Info, RotateCcw, Save, ShieldCheck, Users } from 'lucide-react';
-import MultiSelect from '../../components/ui/MultiSelect';
-import { useRoleUserStore } from '../../store/useRoleUserStore';
+import { Wallet, CheckCircle2, Info, RotateCcw, Save, ShieldCheck, Check, Users, Bot } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { usePermission } from '../../hooks/usePermission';
 import {
   useDepositRefundSettingsStore,
-  type RefundSettingKey,
+  DEPOSIT_REFUND_METHODS,
+  type DepositRefundMethod,
 } from '../../store/useDepositRefundSettingsStore';
 
-interface CardMeta {
-  key: RefundSettingKey;
-  title: string;
+interface MethodMeta {
+  key: DepositRefundMethod;
   desc: string;
+  icon: React.ReactNode;
   accent: string;
-  iconColor: string;
 }
 
-const CARDS: CardMeta[] = [
-  {
-    key: 'duoxin',
-    title: '多鑫退款',
-    desc: '平台发起退款（线上原路退回 / 线下对私转账），适用于商户押金退还场景。',
-    accent: 'border-blue-200/70 dark:border-blue-900/50 bg-blue-50/40 dark:bg-blue-950/20',
-    iconColor: 'text-blue-600 dark:text-blue-400',
+const METHOD_METAS: Record<DepositRefundMethod, MethodMeta> = {
+  多鑫退款: {
+    key: '多鑫退款',
+    desc: '选中可在押金退款申请选择多鑫退款。',
+    icon: <Wallet size={16} className="text-blue-600 dark:text-blue-400" />,
+    accent: 'border-blue-200 dark:border-blue-900/60 bg-blue-50/60 dark:bg-blue-950/25',
   },
-  {
-    key: 'team',
-    title: '团队退款',
-    desc: '团队垫付退款（线下团队转账），适用于团队先行垫付押金后向平台申请回款场景。',
-    accent: 'border-purple-200/70 dark:border-purple-900/50 bg-purple-50/40 dark:bg-purple-950/20',
-    iconColor: 'text-purple-600 dark:text-purple-400',
+  团队退款: {
+    key: '团队退款',
+    desc: '选中可在押金退款申请选择团队退款。',
+    icon: <Users size={16} className="text-purple-600 dark:text-purple-400" />,
+    accent: 'border-purple-200 dark:border-purple-900/60 bg-purple-50/60 dark:bg-purple-950/25',
   },
-];
+};
 
 export default function DepositRefundSettings() {
-  const { settings, saveSetting, resetSettings } = useDepositRefundSettingsStore();
-  const { roles } = useRoleUserStore();
+  const { refundMethods, manualAuditByCs, updatedAt, operator, saveSettings, resetSettings } =
+    useDepositRefundSettingsStore();
   const { user } = useAuthStore();
   const { hasButton } = usePermission();
   const canSave = hasButton('btn:system:deposit-refund-setting:save');
   const canReset = hasButton('btn:system:deposit-refund-setting:reset');
 
-  const [draft, setDraft] = useState<Record<RefundSettingKey, { manualAudit: boolean; auditRoles: string[] }>>({
-    duoxin: { manualAudit: settings.duoxin.manualAudit, auditRoles: settings.duoxin.auditRoles },
-    team: { manualAudit: settings.team.manualAudit, auditRoles: settings.team.auditRoles },
-  });
+  const [draftMethods, setDraftMethods] = useState<DepositRefundMethod[]>(refundMethods);
+  const [draftManualAudit, setDraftManualAudit] = useState(manualAuditByCs);
   const [toast, setToast] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
   useEffect(() => {
-    setDraft({
-      duoxin: { manualAudit: settings.duoxin.manualAudit, auditRoles: settings.duoxin.auditRoles },
-      team: { manualAudit: settings.team.manualAudit, auditRoles: settings.team.auditRoles },
-    });
-  }, [settings]);
+    setDraftMethods(refundMethods);
+    setDraftManualAudit(manualAuditByCs);
+  }, [refundMethods, manualAuditByCs]);
 
   useEffect(() => {
     if (!toast) return;
@@ -61,67 +53,48 @@ export default function DepositRefundSettings() {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  const roleOptions = useMemo(
-    () => roles.map((r) => ({ value: r.name, label: r.name })),
-    [roles],
-  );
-
-  const hasChanged = useMemo(
-    () =>
-      (['duoxin', 'team'] as RefundSettingKey[]).some(
-        (key) =>
-          draft[key].manualAudit !== settings[key].manualAudit ||
-          draft[key].auditRoles.join(',') !== settings[key].auditRoles.join(','),
-      ),
-    [draft, settings],
-  );
-
-  const handleToggle = (key: RefundSettingKey) => {
-    setDraft((prev) => ({
-      ...prev,
-      [key]: {
-        ...prev[key],
-        manualAudit: !prev[key].manualAudit,
-        // 关闭人工审核时清空角色；开启时若无角色则默认带出财务主管
-        auditRoles: prev[key].manualAudit
-          ? []
-          : prev[key].auditRoles.length > 0
-          ? prev[key].auditRoles
-          : ['财务主管'],
-      },
-    }));
+  /** 切换退款方式：多选，但至少保留一项 */
+  const handleToggleMethod = (method: DepositRefundMethod) => {
+    setDraftMethods((prev) => {
+      if (prev.includes(method)) {
+        if (prev.length === 1) {
+          setToast({ text: '押金退款方式至少需要勾选一个！', type: 'error' });
+          return prev;
+        }
+        return prev.filter((m) => m !== method);
+      }
+      return DEPOSIT_REFUND_METHODS.filter((m) => m === method || prev.includes(m));
+    });
   };
 
+  const hasChanged = useMemo(() => {
+    const sameMethods =
+      draftMethods.length === refundMethods.length && draftMethods.every((m) => refundMethods.includes(m));
+    return !sameMethods || draftManualAudit !== manualAuditByCs;
+  }, [draftMethods, refundMethods, draftManualAudit, manualAuditByCs]);
+
   const handleSave = () => {
-    for (const card of CARDS) {
-      const res = saveSetting(card.key, draft[card.key], user?.username);
-      if (!res.success) {
-        setToast({ text: res.message, type: 'error' });
-        return;
-      }
-    }
-    setToast({ text: '押金退款设置已保存并生效！', type: 'success' });
+    const res = saveSettings({ refundMethods: draftMethods, manualAuditByCs: draftManualAudit }, user?.username);
+    setToast({ text: res.message, type: res.success ? 'success' : 'error' });
   };
 
   const handleReset = () => {
     resetSettings(user?.username);
-    setToast({ text: '已恢复默认设置（人工审核 + 财务主管）', type: 'success' });
+    setToast({ text: '已恢复默认设置（多鑫退款 + 团队退款，多鑫客服人工审核）', type: 'success' });
   };
 
   return (
     <div className="space-y-5">
       {/* 页面标题 */}
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-primary-50 dark:bg-primary-950/40 flex items-center justify-center shrink-0">
-            <Wallet size={18} className="text-primary-600 dark:text-primary-400" />
-          </div>
-          <div>
-            <h1 className="text-lg font-bold text-slate-800 dark:text-zinc-100">押金退款设置</h1>
-            <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
-              分别配置多鑫退款与团队退款是否需要人工审核，以及可执行审核的角色范围。
-            </p>
-          </div>
+      <div className="flex items-start gap-3">
+        <div className="w-10 h-10 rounded-2xl bg-primary-50 dark:bg-primary-950/40 flex items-center justify-center shrink-0">
+          <Wallet size={18} className="text-primary-600 dark:text-primary-400" />
+        </div>
+        <div>
+          <h1 className="text-lg font-bold text-slate-800 dark:text-zinc-100">押金退款设置</h1>
+          <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
+            配置押金退款方式，以及多鑫客服审核环节是否需要人工审核。
+          </p>
         </div>
       </div>
 
@@ -129,105 +102,137 @@ export default function DepositRefundSettings() {
       <div className="flex items-start gap-2 p-3 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-900/50 text-[12px] text-amber-800 dark:text-amber-300">
         <Info size={14} className="mt-0.5 shrink-0" />
         <span>
-          关闭「人工审核」后，该类型退款申请提交即自动审核通过并置为已退款，押金退款审核列表不再产生待办；开启时，仅所选审核角色（超级管理员除外）可通过或驳回该类型单据。
+          押金退款方式可多选，但至少勾选一个；关闭「多鑫客服人工审核」后，申请提交时系统自动完成多鑫客服审核环节，押金退款审核列表不再产生待办。
         </span>
       </div>
 
-      {/* 两类退款设置卡片 */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-        {CARDS.map((card) => {
-          const item = draft[card.key];
-          const saved = settings[card.key];
-          return (
-            <div
-              key={card.key}
-              className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-xs overflow-hidden"
-            >
-              <div className={`px-5 py-4 border-b border-slate-100 dark:border-zinc-800 ${card.accent}`}>
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <ShieldCheck size={16} className={card.iconColor} />
-                    <h2 className="text-sm font-bold text-slate-800 dark:text-zinc-100">{card.title}</h2>
-                  </div>
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
-                      saved.manualAudit
-                        ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
-                        : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
-                    }`}
-                  >
-                    {saved.manualAudit ? '需人工审核' : '免审核·自动通过'}
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-2 leading-relaxed">{card.desc}</p>
+        {/* 配置一：押金退款方式（多选，至少一个） */}
+        <section className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-xs overflow-hidden">
+          <div className="px-5 py-4 border-b border-slate-100 dark:border-zinc-800">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <ShieldCheck size={16} className="text-primary-600 dark:text-primary-400" />
+                <h2 className="text-sm font-bold text-slate-800 dark:text-zinc-100">押金退款方式</h2>
               </div>
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border bg-slate-50 text-slate-600 border-slate-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700">
+                可多选 · 至少 1 项
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-2 leading-relaxed">
+              选中的退款方式可在发起退款申请时选择，未选中的退款方式不可选择。
+            </p>
+          </div>
 
-              <div className="p-5 space-y-5">
-                {/* 是否人工审核 */}
-                <div className="flex items-center justify-between gap-4">
-                  <div>
-                    <div className="text-xs font-bold text-slate-700 dark:text-zinc-200">人工审核</div>
-                    <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1">
-                      关闭后提交即自动通过，不再进入财务审核待办
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={item.manualAudit}
-                    aria-label={`${card.title}是否人工审核`}
-                    onClick={() => handleToggle(card.key)}
-                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-primary-500/30 ${
-                      item.manualAudit ? 'bg-primary-500' : 'bg-slate-300 dark:bg-zinc-700'
-                    }`}
-                  >
+          <div className="p-5 space-y-2.5">
+            {DEPOSIT_REFUND_METHODS.map((method) => {
+              const meta = METHOD_METAS[method];
+              const checked = draftMethods.includes(method);
+              return (
+                <button
+                  key={method}
+                  type="button"
+                  role="checkbox"
+                  aria-checked={checked}
+                  onClick={() => handleToggleMethod(method)}
+                  className={`w-full text-left p-3.5 rounded-xl border transition-all duration-150 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-500/20 ${
+                    checked
+                      ? `${meta.accent} shadow-xs`
+                      : 'border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800/60'
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
                     <span
-                      className={`inline-block h-[18px] w-[18px] transform rounded-full bg-white shadow-sm transition-transform duration-200 ${
-                        item.manualAudit ? 'translate-x-[22px]' : 'translate-x-[3px]'
+                      className={`mt-0.5 w-4 h-4 shrink-0 rounded-md border flex items-center justify-center transition-colors ${
+                        checked
+                          ? 'bg-primary-600 border-primary-600 text-white'
+                          : 'bg-white dark:bg-zinc-900 border-slate-300 dark:border-zinc-600'
                       }`}
-                    />
-                  </button>
-                </div>
-
-                {/* 审核角色 */}
-                <div>
-                  <div className="flex items-center gap-1.5 mb-1.5">
-                    <Users size={13} className="text-slate-400" />
-                    <label className="text-xs font-bold text-slate-700 dark:text-zinc-200">审核角色</label>
-                    <span className="text-[11px] text-slate-400">
-                      {item.manualAudit ? '（可多选，至少一个）' : '（免审核时无需配置）'}
+                    >
+                      {checked && <Check size={11} strokeWidth={3} />}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-zinc-100">
+                        {meta.icon}
+                        {meta.key}
+                      </span>
+                      <span className="block text-[11px] text-slate-500 dark:text-zinc-400 mt-1 leading-relaxed">
+                        {meta.desc}
+                      </span>
                     </span>
                   </div>
-                  <MultiSelect
-                    options={roleOptions}
-                    value={item.auditRoles}
-                    onChange={(value) =>
-                      setDraft((prev) => ({ ...prev, [card.key]: { ...prev[card.key], auditRoles: value } }))
-                    }
-                    placeholder={item.manualAudit ? '请选择可审核该类型退款的角色' : '已关闭人工审核'}
-                    searchable
-                    disabled={!item.manualAudit}
-                  />
-                  <p className="text-[11px] text-slate-400 dark:text-zinc-500 mt-1.5">
-                    超级管理员不受角色限制；未配置角色时视为全部角色可审核。
-                  </p>
-                </div>
+                </button>
+              );
+            })}
+            <p className="text-[11px] text-slate-400 dark:text-zinc-500 pt-1">
+              系统内已产生在途退款单据的退款方式不可关闭。
+            </p>
+          </div>
+        </section>
 
-                {/* 保存信息 */}
-                <div className="pt-3 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between text-[11px] text-slate-400 dark:text-zinc-500">
-                  <span>最近保存：{saved.updatedAt || '—'}</span>
-                  <span>操作人：{saved.operator || '—'}</span>
+        {/* 配置二：多鑫客服人工审核 */}
+        <section className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-xs overflow-hidden">
+          <div className="px-5 py-4 border-b border-slate-100 dark:border-zinc-800">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <Bot size={16} className="text-emerald-600 dark:text-emerald-400" />
+                <h2 className="text-sm font-bold text-slate-800 dark:text-zinc-100">多鑫客服人工审核</h2>
+              </div>
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                  draftManualAudit
+                    ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
+                    : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+                }`}
+              >
+                {draftManualAudit ? '人工审核' : '系统自动审核'}
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-2 leading-relaxed">
+              选中后，押金退款申请需由多鑫客服人工审核；未选中时，系统在申请提交时自动完成「多鑫客服审核」环节。
+            </p>
+          </div>
+
+          <div className="p-5 space-y-4">
+            <div className="flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-slate-700 dark:text-zinc-200">走人工审核</div>
+                <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1 leading-relaxed">
+                  {draftManualAudit
+                    ? '退款申请审批节点到多鑫客服，由多鑫客服审核通过 / 驳回。'
+                    : '申请提交后系统自动通过多鑫客服审核环节'}
                 </div>
               </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={draftManualAudit}
+                aria-label="多鑫客服人工审核"
+                onClick={() => setDraftManualAudit((v) => !v)}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-primary-500/30 cursor-pointer ${
+                  draftManualAudit ? 'bg-primary-500' : 'bg-slate-300 dark:bg-zinc-700'
+                }`}
+              >
+                <span
+                  className={`inline-block h-[18px] w-[18px] transform rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                    draftManualAudit ? 'translate-x-[22px]' : 'translate-x-[3px]'
+                  }`}
+                />
+              </button>
             </div>
-          );
-        })}
+
+            <div className="pt-3 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between text-[11px] text-slate-400 dark:text-zinc-500">
+              <span>最近保存：{updatedAt || '—'}</span>
+              <span>操作人：{operator || '—'}</span>
+            </div>
+          </div>
+        </section>
       </div>
 
       {/* 底部操作 */}
       <div className="flex items-center justify-between gap-3 pt-1">
         <span className="text-[11px] text-slate-400 dark:text-zinc-500">
-          设置保存后立即生效，影响范围：库存管理 · 退款申请、财务管理 · 押金退款审核
+          设置保存后立即生效，影响范围：库存管理 · 支付设备押金记录/退款申请、财务管理 · 押金退款审核
         </span>
         <div className="flex items-center gap-2.5">
           {canReset && (

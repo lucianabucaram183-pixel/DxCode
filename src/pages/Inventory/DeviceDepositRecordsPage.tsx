@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useDeviceDepositStore, getDepositRecordRefundAmount } from '../../store/useDeviceDepositStore';
+import { useDepositRefundSettingsStore, DEPOSIT_REFUND_METHODS } from '../../store/useDepositRefundSettingsStore';
 import { usePermission } from '../../hooks/usePermission';
 import { useAuthStore } from '../../store/useAuthStore';
 import {
@@ -110,6 +111,12 @@ export default function DeviceDepositRecordsPage() {
   const { records, applyRefund, calculateStatistics } = useDeviceDepositStore();
   const { user } = useAuthStore();
   const { hasButton } = usePermission();
+  // 押金退款设置：仅启用的退款方式可用于发起退款申请
+  const refundMethods = useDepositRefundSettingsStore((s) => s.refundMethods);
+  const enabledRefundTypes = useMemo<RefundTypeOption[]>(
+    () => DEPOSIT_REFUND_METHODS.filter((m) => refundMethods.includes(m)) as RefundTypeOption[],
+    [refundMethods],
+  );
 
   // ─── 18 大筛选项状态（团队顺序：所属团队、所属运营中心，所属分公司、所属鑫战友账号） ─────
   const [merchantNameFilter, setMerchantNameFilter] = useState('');
@@ -424,9 +431,13 @@ export default function DeviceDepositRecordsPage() {
     setDiffDaysCount(diffDays);
 
     setRefundTargetItem(item);
-    setRefundType('多鑫退款');
+    // 默认选中第一个已启用的退款方式（押金退款设置）
+    const defaultType: RefundTypeOption = enabledRefundTypes[0] || '多鑫退款';
+    setRefundType(defaultType);
 
-    if (!within180) {
+    if (defaultType === '团队退款') {
+      setRefundMethod('线下团队转账');
+    } else if (!within180) {
       setRefundMethod('线下多鑫转账');
     } else {
       setRefundMethod('线上原路退回');
@@ -1836,8 +1847,8 @@ export default function DeviceDepositRecordsPage() {
                   <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
                     退款类型
                   </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {(['多鑫退款', '团队退款'] as RefundTypeOption[]).map((type) => (
+                  <div className={`grid gap-2 ${enabledRefundTypes.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                    {(enabledRefundTypes.length > 0 ? enabledRefundTypes : (['多鑫退款'] as RefundTypeOption[])).map((type) => (
                       <button
                         key={type}
                         type="button"

@@ -840,8 +840,8 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
           ? '多鑫退款'
           : payload.refundType;
 
-        // 押金退款设置：该类型关闭人工审核时，提交即自动审核通过
-        const manualAudit = useDepositRefundSettingsStore.getState().isManualAudit(resolvedType);
+        // 押金退款设置：关闭「多鑫客服人工审核」时，系统自动完成客服审核环节（提交即审核通过）
+        const manualAudit = useDepositRefundSettingsStore.getState().isManualAuditByCs();
 
         const updatedRecords = records.map((r) => {
           if (r.id === id) {
@@ -866,7 +866,7 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
                     refundStatus: '已退款' as const,
                     auditor: '系统自动',
                     auditTime: now,
-                    auditOpinion: '该类型退款已关闭人工审核，系统自动通过。',
+                    auditOpinion: '已关闭多鑫客服人工审核，系统自动完成该审核环节。',
                     refundTime: now,
                   }),
               // 线下多鑫转账信息 (常规多鑫退款有效，团队退款不填)

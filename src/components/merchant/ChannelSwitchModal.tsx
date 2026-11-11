@@ -1044,7 +1044,11 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
     const headerCells = rawRows
       .map((r) => r.map((c) => (c == null ? '' : String(c).trim())))
       .find((cols) => cols.includes('聚合商户号'));
-    const headerIdx = (name: string): number => (headerCells ? headerCells.indexOf(name) : -1);
+    // 表头名归一化：忽略「（选填）/(必填)」等后缀与空白，兼容用户手工调整表头
+    const normalizeHeader = (s: string): string =>
+      s.replace(/[（(]\s*选填\s*[)）]/g, '').replace(/[（(]\s*必填\s*[)）]/g, '').replace(/\s/g, '');
+    const headerIdx = (name: string): number =>
+      headerCells ? headerCells.findIndex((h) => normalizeHeader(h) === normalizeHeader(name)) : -1;
     const pickByHeader = (cols: string[], name: string): string | undefined => {
       const i = headerIdx(name);
       if (i < 0) return undefined;
@@ -1185,6 +1189,11 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
               <Info size={15} /> 使用范围
             </div>
             <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">{cfg.scopeText}</p>
+            {!fixedTarget && (
+              <p className="mt-1.5 text-xs text-slate-500 leading-relaxed">
+                模板中的「原通道」「原通道报名活动」为选填项，可留空；留空时以系统内商户当前的通道与活动为准。
+              </p>
+            )}
           </div>
 
           {/* 下载模板（无单独标题，紧贴使用范围） */}

@@ -185,8 +185,8 @@ export interface Merchant {
   signupActivity?: string; // 报名活动
   /** 切换通道提交人（发起切换通道时的操作人） */
   channelChangeSubmitter?: string;
-  /** 切换通道提交来源：展业端 / 商户端 / 管理后台 */
-  channelChangeSubmitSource?: '展业端' | '商户端' | '管理后台';
+  /** 切换通道提交来源：展业端 / 商户端 / 多鑫创联小程序 / 管理后台 */
+  channelChangeSubmitSource?: '展业端' | '商户端' | '多鑫创联小程序' | '管理后台';
   /** 切换通道提交时间 */
   channelChangeSubmitTime?: string;
   /** 切换通道是否经「终审驳回→补件」再次进入终审中（用于控制终审中是否展示驳回原因） */

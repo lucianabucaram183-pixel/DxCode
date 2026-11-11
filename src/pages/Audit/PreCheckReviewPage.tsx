@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Calendar,
   ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { usePreCheckReviewViewModel } from '../../viewmodels/usePreCheckReviewViewModel';
 
@@ -111,6 +112,9 @@ export const PreCheckReviewPage: React.FC = () => {
     images: [],
     currentIndex: 0,
   });
+
+  // 费率明细默认收起，仅保留「费率」标题与展开/收起操作
+  const [rateExpanded, setRateExpanded] = useState(false);
 
   const openLightbox = (groupName: string, images: LightboxImageItem[], initialIndex = 0) => {
     if (!images || images.length === 0) return;
@@ -781,13 +785,24 @@ export const PreCheckReviewPage: React.FC = () => {
             </div>
           </div>
 
-          {/* 费率 分组标题 */}
-          <div className="pt-3 pb-1 border-t border-slate-100 dark:border-zinc-800">
+          {/* 费率 分组标题 + 展开/收起 */}
+          <div className="pt-3 pb-1 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-3">
             <span className="text-xs font-bold text-slate-900 dark:text-zinc-100">
               费率：
             </span>
+            <button
+              type="button"
+              onClick={() => setRateExpanded((v) => !v)}
+              title={rateExpanded ? '收起费率明细' : '展开费率明细'}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-[#1890ff] hover:text-[#096dd9] hover:bg-blue-50 dark:hover:bg-blue-950/40 transition-colors cursor-pointer"
+            >
+              {rateExpanded ? '收起' : '展开'}
+              {rateExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+            </button>
           </div>
 
+          {rateExpanded && (
+            <div className="space-y-3">
           {/* 结算周期 */}
           <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
             <label className="w-full sm:w-44 text-left sm:text-right text-xs text-slate-700 dark:text-zinc-300 font-medium shrink-0">
@@ -892,6 +907,8 @@ export const PreCheckReviewPage: React.FC = () => {
               />
             </div>
           </div>
+            </div>
+          )}
 
           {/* 附件信息 分组标题 */}
           <div className="pt-3 pb-1 border-t border-slate-100 dark:border-zinc-800">

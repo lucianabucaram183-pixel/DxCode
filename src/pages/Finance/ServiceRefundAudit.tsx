@@ -1,9 +1,5 @@
 import React, { useState, useMemo } from 'react';
 import { useDeviceDepositStore } from '../../store/useDeviceDepositStore';
-import {
-  useDepositRefundSettingsStore,
-  resolveRefundSettingKey,
-} from '../../store/useDepositRefundSettingsStore';
 import { usePermission } from '../../hooks/usePermission';
 import { useAuthStore } from '../../store/useAuthStore';
 import {
@@ -29,7 +25,6 @@ import {
   Download,
   CheckCircle,
   AlertCircle,
-  AlertTriangle,
   X,
   Receipt,
   Calendar,
@@ -195,14 +190,8 @@ export default function ServiceRefundAudit() {
   const canExport = hasButton('btn:finance:service-refund:download');
   const canDetail = hasButton('btn:finance:service-refund:detail');
 
-  // 押金退款设置：当前角色是否具备该退款类型的审核权限（超级管理员不受限）
-  const { settings: refundSettings } = useDepositRefundSettingsStore();
-  const auditRoleAllowed = (refundType?: RefundTypeOption) => {
-    const cfg = refundSettings[resolveRefundSettingKey(refundType)];
-    if (!cfg || !cfg.manualAudit) return true;
-    if (!user || user.role === '超级管理员') return true;
-    return cfg.auditRoles.length === 0 || cfg.auditRoles.includes(user.role);
-  };
+  // 押金退款设置：多鑫客服人工审核关闭时不会产生待审核单据，审核操作仅受按钮权限控制
+  const auditRoleAllowed = (_refundType?: RefundTypeOption) => true;
 
   // ─── 筛选项状态（无标题区域，紧凑 MD3 风格） ────────────────────────────────
   const [merchantNameFilter, setMerchantNameFilter] = useState('');
@@ -246,7 +235,7 @@ export default function ServiceRefundAudit() {
   // 2. 详情弹窗 (5.1 + 5.2)
   const [detailItem, setDetailItem] = useState<DeviceDepositRecordItem | null>(null);
 
-  // 3. 单笔审核弹窗 (通过 / 驳回)
+  // 3. 审核页面（详情 / 审核操作 / 审核记录）
   const [auditTargetItem, setAuditTargetItem] = useState<DeviceDepositRecordItem | null>(null);
   const [auditActionType, setAuditActionType] = useState<'approve' | 'reject'>('approve');
   const [auditOpinionInput, setAuditOpinionInput] = useState('');
@@ -409,7 +398,7 @@ export default function ServiceRefundAudit() {
     };
   }, [filteredRecords]);
 
-  // 批量审核：所选单据是否全部在当前角色的审核范围内
+  // 批量审核：所选单据是否全部可审核（存在已匹配单据）
   const batchRoleAllowed = useMemo(() => {
     if (selectedIds.length === 0) return false;
     return selectedIds.every((id) => {
@@ -417,7 +406,7 @@ export default function ServiceRefundAudit() {
       return rec ? auditRoleAllowed(rec.refundType) : false;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedIds, records, refundSettings, user]);
+  }, [selectedIds, records]);
 
   // 重置筛选
   const handleResetFilters = () => {
@@ -458,9 +447,10 @@ export default function ServiceRefundAudit() {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));
   };
 
-  // 单笔审核打开弹窗
-  const handleOpenAuditModal = (item: DeviceDepositRecordItem, action: 'approve' | 'reject') => {
+  // 打开「审核」页面（原始订单内容 / 退款申请 / 审核操作 / 审批详情）
+  const handleOpenAuditPage = (item: DeviceDepositRecordItem) => {
     setAuditTargetItem(item);
+    const action: 'approve' | 'reject' = canApprove ? 'approve' : 'reject';
     setAuditActionType(action);
     setAuditOpinionInput(action === 'approve' ? '核对无误，同意退还押金。' : '');
     setAuditReceipt('');
@@ -1295,23 +1285,13 @@ export default function ServiceRefundAudit() {
                             </button>
                           )}
 
-                          {isPending && canApprove && auditRoleAllowed(r.refundType) && (
+                          {isPending && (canApprove || canReject) && auditRoleAllowed(r.refundType) && (
                             <button
                               type="button"
-                              onClick={() => handleOpenAuditModal(r, 'approve')}
-                              className="text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 font-semibold text-xs hover:underline cursor-pointer"
+                              onClick={() => handleOpenAuditPage(r)}
+                              className="text-primary-600 hover:text-primary-700 dark:text-primary-400 font-semibold text-xs hover:underline cursor-pointer"
                             >
-                              通过
-                            </button>
-                          )}
-
-                          {isPending && canReject && auditRoleAllowed(r.refundType) && (
-                            <button
-                              type="button"
-                              onClick={() => handleOpenAuditModal(r, 'reject')}
-                              className="text-rose-600 hover:text-rose-700 dark:text-rose-400 font-semibold text-xs hover:underline cursor-pointer"
-                            >
-                              驳回
+                              审核
                             </button>
                           )}
                         </div>
@@ -1603,138 +1583,300 @@ export default function ServiceRefundAudit() {
         </div>
       )}
 
-      {/* ────────────────────────────────────────────────────────────────────────── */}
-      {/* 单笔审核确认弹窗 (通过 / 驳回) */}
+      {/* 押金退款审核页：原始订单内容 / 退款申请 / 审核操作 / 审批详情 */}
       {/* ────────────────────────────────────────────────────────────────────────── */}
       {auditTargetItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-zinc-900 rounded-3xl border border-slate-200/90 dark:border-zinc-800 shadow-2xl max-w-md w-full p-6 space-y-4 text-xs">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800">
-              <div className="flex items-center gap-2">
-                {auditActionType === 'approve' ? (
-                  <CheckCircle size={18} className="text-emerald-500" />
-                ) : (
-                  <AlertTriangle size={18} className="text-rose-500" />
-                )}
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  {auditActionType === 'approve' ? '押金退款审核通过' : '押金退款审核驳回'}
+          <div className="bg-white dark:bg-zinc-900 rounded-3xl border border-slate-200/90 dark:border-zinc-800 shadow-2xl max-w-4xl w-full text-xs max-h-[90vh] flex flex-col overflow-hidden">
+            {/* 头部 */}
+            <div className="flex items-start justify-between gap-3 px-6 py-4 border-b border-slate-100 dark:border-zinc-800">
+              <div className="min-w-0">
+                <h3 className="text-base font-bold text-slate-900 dark:text-white truncate">
+                  押金退款审核详情 · {auditTargetItem.merchantName}
                 </h3>
+                <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1 font-mono truncate">
+                  单据号: {auditTargetItem.id} ｜ 设备SN: {auditTargetItem.deviceSn}
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setAuditTargetItem(null)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 cursor-pointer p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800"
+                className="shrink-0 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 cursor-pointer p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800"
               >
                 <X size={18} />
               </button>
             </div>
 
-            {auditError && (
-              <div className="p-3 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 rounded-xl text-rose-700 dark:text-rose-300 flex items-center gap-2">
-                <AlertCircle size={15} className="shrink-0" />
-                <span>{auditError}</span>
-              </div>
-            )}
-
-            <div className="p-3 bg-slate-50 dark:bg-zinc-800/80 rounded-2xl border border-slate-200/80 dark:border-zinc-700/80 space-y-1.5 text-slate-600 dark:text-zinc-400 text-xs">
-              <div className="flex justify-between items-center">
-                <span>商户名称：<strong className="text-slate-900 dark:text-white">{auditTargetItem.merchantName}</strong></span>
-                <span className="font-mono">SN: {auditTargetItem.deviceSn}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span>退款类型：<strong className="text-purple-600">{auditTargetItem.refundType === '团队退款' ? '团队退款' : '多鑫退款'}</strong></span>
-                <span className="font-bold text-rose-600 font-mono">
-                  金额：¥ {(auditTargetItem.refundType === '团队退款' && auditTargetItem.advanceAmount ? auditTargetItem.advanceAmount : auditTargetItem.payAmount).toFixed(2)}
-                </span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span>退款方式：<strong className="text-slate-800 dark:text-zinc-200">{auditTargetItem.refundMethod === '线上原路退回' ? '线上原路退回' : auditTargetItem.refundMethod === '线下多鑫转账' ? '线下多鑫转账' : auditTargetItem.refundMethod || '—'}</strong></span>
-                <span>申请人：{auditTargetItem.refundApplicant}</span>
-              </div>
-            </div>
-
-            {auditActionType === 'approve' && auditTargetItem.refundMethod === '线下团队转账' && (
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
-                  <span className="text-rose-500 mr-0.5">*</span>支付回单（必填，图片 ≤5MB）
-                </label>
-                <div className="flex items-center gap-3">
-                  <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-dashed border-slate-300 dark:border-zinc-600 text-xs text-slate-600 dark:text-zinc-300 cursor-pointer hover:border-primary-500 hover:text-primary-600 transition-colors">
-                    <Upload size={14} />
-                    {auditReceipt ? '重新上传' : '上传支付回单'}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        if (!file.type.startsWith('image/')) {
-                          setAuditError('支付回单仅支持图片格式！');
-                          return;
-                        }
-                        if (file.size > 5 * 1024 * 1024) {
-                          setAuditError('支付回单大小不能超过 5MB！');
-                          return;
-                        }
-                        const reader = new FileReader();
-                        reader.onload = () => {
-                          setAuditReceipt(reader.result as string);
-                          setAuditError('');
-                        };
-                        reader.readAsDataURL(file);
-                      }}
-                    />
-                  </label>
-                  {auditReceipt && (
-                    <img
-                      src={auditReceipt}
-                      alt="支付回单"
-                      className="h-14 w-14 object-cover rounded-lg border border-slate-200 dark:border-zinc-700"
-                    />
-                  )}
+            {/* 内容 */}
+            <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4 bg-slate-50/40 dark:bg-zinc-950/20">
+              {/* 1. 原始订单内容 */}
+              <section className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-4">
+                <h4 className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-zinc-200 pb-2 mb-3 border-b border-slate-100 dark:border-zinc-800">
+                  <CreditCard size={14} className="text-blue-500" />
+                  原始订单内容
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-2.5 gap-x-8">
+                  {(() => {
+                    const it = auditTargetItem;
+                    const rows: Array<[string, React.ReactNode]> = [
+                      ['商户名称', it.merchantName],
+                      ['聚合商户号', <span className="font-mono">{it.merchantNo || '—'}</span>],
+                      ['商户法人/结算人', <span className="font-semibold text-blue-600 dark:text-blue-400">{it.legalPersonName || '—'}</span>],
+                      ['商户手机号', <span className="font-mono">{it.merchantPhone || '—'}</span>],
+                      ['支付通道', <span className="font-semibold text-blue-600 dark:text-blue-400">{it.payChannel || '—'}</span>],
+                      ['支付渠道', it.payMethod || '—'],
+                      ['支付时间', <span className="font-mono">{it.payTime || '—'}</span>],
+                      ['原缴纳的押金', <span className="font-mono font-bold">¥ {it.payAmount.toFixed(2)}</span>],
+                      ['所属分公司', it.branchOffice || '—'],
+                      ['所属运营中心', it.opsCenter || '—'],
+                      ['所属团队', it.teamName || '—'],
+                      ['所属业务员', `${it.salesmanName || '—'}${it.salesmanAccount ? `(${it.salesmanAccount})` : ''}`],
+                      ['设备类型', <span className="font-semibold text-purple-600 dark:text-purple-400">{it.deviceType || '—'}</span>],
+                      ['设备SN', <span className="font-mono">{it.deviceSn || '—'}</span>],
+                    ];
+                    return rows.map(([label, value]) => (
+                      <div key={label} className="flex items-center justify-between gap-3">
+                        <span className="text-slate-500 dark:text-zinc-400 shrink-0">{label}</span>
+                        <span className="text-slate-800 dark:text-zinc-200 font-medium text-right break-all">{value}</span>
+                      </div>
+                    ));
+                  })()}
                 </div>
-              </div>
-            )}
+              </section>
 
-            <div>
-              <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
-                {auditActionType === 'approve' ? '审核意见 (选填)' : <><span className="text-rose-500 mr-0.5">*</span>驳回原因 (必填)</>}
-              </label>
-              <textarea
-                rows={3}
-                value={auditOpinionInput}
-                onChange={(e) => {
-                  setAuditOpinionInput(e.target.value);
-                  if (auditActionType === 'approve' || e.target.value.trim()) setAuditError('');
-                }}
-                placeholder={auditActionType === 'approve' ? '请输入审核意见说明...' : '请输入具体的驳回原因...'}
-                className="w-full p-3 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 text-xs resize-none"
-              />
+              {/* 2. 退款申请 */}
+              <section className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-4">
+                <h4 className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-zinc-200 pb-2 mb-3 border-b border-slate-100 dark:border-zinc-800">
+                  <Receipt size={14} className="text-rose-500" />
+                  退款申请
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-2.5 gap-x-8">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-slate-500 dark:text-zinc-400">退款类型</span>
+                    <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold border ${auditTargetItem.refundType === '团队退款'
+                      ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-900'
+                      : 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-900'}`}>
+                      {auditTargetItem.refundType === '团队退款' ? '团队退款' : '多鑫退款'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-slate-500 dark:text-zinc-400">退款方式</span>
+                    <span className="font-semibold text-slate-800 dark:text-zinc-200">{auditTargetItem.refundMethod || '—'}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-slate-500 dark:text-zinc-400">设备解绑状态</span>
+                    <span className={`font-semibold ${auditTargetItem.isDeviceUnbound ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                      {auditTargetItem.isDeviceUnbound ? '已解绑' : '未解绑'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-slate-500 dark:text-zinc-400">{auditTargetItem.refundType === '团队退款' ? '垫付金额' : '退款金额'}</span>
+                    <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
+                      ¥ {(auditTargetItem.refundType === '团队退款'
+                        ? (auditTargetItem.advanceAmount ?? auditTargetItem.refundAmount ?? auditTargetItem.payAmount)
+                        : (auditTargetItem.refundAmount ?? auditTargetItem.payAmount)).toFixed(2)}
+                    </span>
+                  </div>
+                </div>
+                <div className="mt-3">
+                  <div className="text-slate-500 dark:text-zinc-400 mb-1">退款原因</div>
+                  <div className="p-2.5 bg-slate-50 dark:bg-zinc-800/60 rounded-xl border border-slate-200 dark:border-zinc-700 text-slate-800 dark:text-zinc-200 leading-relaxed">
+                    {auditTargetItem.refundReason || '暂无退款原因说明'}
+                  </div>
+                </div>
+                {auditTargetItem.refundType === '团队退款' && auditTargetItem.advanceVoucher && (
+                  <div className="mt-3">
+                    <div className="text-slate-500 dark:text-zinc-400 mb-1">垫付凭证</div>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewVoucherUrl(auditTargetItem.advanceVoucher || null)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 transition-colors cursor-pointer"
+                    >
+                      <Eye size={13} />
+                      查看凭证大图
+                    </button>
+                  </div>
+                )}
+              </section>
+
+              {/* 3. 审核操作 */}
+              <section className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-4 space-y-3.5">
+                <h4 className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-zinc-200 pb-2 border-b border-slate-100 dark:border-zinc-800">
+                  <UserCheck size={14} className="text-slate-500" />
+                  审核操作
+                </h4>
+
+                {/* 审核操作：通过 / 驳回 单选 */}
+                <div className="flex items-center gap-8">
+                  <span className="text-slate-500 dark:text-zinc-400 shrink-0">审核操作</span>
+                  {([
+                    { key: 'approve' as const, label: '通过', dot: 'bg-emerald-600', ring: 'border-emerald-600', disabled: !canApprove },
+                    { key: 'reject' as const, label: '驳回', dot: 'bg-rose-600', ring: 'border-rose-600', disabled: !canReject },
+                  ]).map((opt) => {
+                    const checked = auditActionType === opt.key;
+                    return (
+                      <label
+                        key={opt.key}
+                        className={`inline-flex items-center gap-2 ${opt.disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}`}
+                      >
+                        <input
+                          type="radio"
+                          name="refund-audit-action"
+                          className="sr-only"
+                          checked={checked}
+                          disabled={opt.disabled}
+                          onChange={() => {
+                            setAuditActionType(opt.key);
+                            setAuditOpinionInput(opt.key === 'approve' ? '核对无误，同意退还押金。' : '');
+                            setAuditError('');
+                          }}
+                        />
+                        <span
+                          className={`w-4 h-4 rounded-full border-2 flex items-center justify-center transition-colors ${
+                            checked ? opt.ring : 'border-slate-300 dark:border-zinc-600'
+                          }`}
+                        >
+                          {checked && <span className={`w-1.5 h-1.5 rounded-full ${opt.dot}`} />}
+                        </span>
+                        <span className={`text-xs font-semibold ${checked ? 'text-slate-900 dark:text-white' : 'text-slate-600 dark:text-zinc-300'}`}>
+                          {opt.label}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+
+                {/* 审核意见 */}
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
+                    审核意见{auditActionType === 'reject' && <span className="text-rose-500 ml-0.5">*</span>}
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={auditOpinionInput}
+                    onChange={(e) => {
+                      setAuditOpinionInput(e.target.value);
+                      if (auditActionType === 'approve' || e.target.value.trim()) setAuditError('');
+                    }}
+                    placeholder={auditActionType === 'approve' ? '请输入审核意见说明...' : '请输入具体的驳回原因...'}
+                    className="w-full p-3 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 text-xs resize-none"
+                  />
+                </div>
+
+                {/* 团队退款·线下团队转账：审核通过需上传支付回单 */}
+                {auditActionType === 'approve' && auditTargetItem.refundMethod === '线下团队转账' && (
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
+                      <span className="text-rose-500 mr-0.5">*</span>支付回单（必填，图片 ≤5MB）
+                    </label>
+                    <div className="flex items-center gap-3">
+                      <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-dashed border-slate-300 dark:border-zinc-600 text-xs text-slate-600 dark:text-zinc-300 cursor-pointer hover:border-primary-500 hover:text-primary-600 transition-colors">
+                        <Upload size={14} />
+                        {auditReceipt ? '重新上传' : '上传支付回单'}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            if (!file.type.startsWith('image/')) {
+                              setAuditError('支付回单仅支持图片格式！');
+                              return;
+                            }
+                            if (file.size > 5 * 1024 * 1024) {
+                              setAuditError('支付回单大小不能超过 5MB！');
+                              return;
+                            }
+                            const reader = new FileReader();
+                            reader.onload = () => {
+                              setAuditReceipt(reader.result as string);
+                              setAuditError('');
+                            };
+                            reader.readAsDataURL(file);
+                          }}
+                        />
+                      </label>
+                      {auditReceipt && (
+                        <img
+                          src={auditReceipt}
+                          alt="支付回单"
+                          className="h-14 w-14 object-cover rounded-lg border border-slate-200 dark:border-zinc-700"
+                        />
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {auditError && (
+                  <div className="p-3 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 rounded-xl text-rose-700 dark:text-rose-300 flex items-center gap-2">
+                    <AlertCircle size={15} className="shrink-0" />
+                    <span>{auditError}</span>
+                  </div>
+                )}
+              </section>
+
+              {/* 4. 审批详情 */}
+              <section className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-4">
+                <h4 className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-zinc-200 pb-2 mb-3 border-b border-slate-100 dark:border-zinc-800">
+                  <Clock size={14} className="text-slate-500" />
+                  审批详情
+                </h4>
+                {auditTargetItem.approvalChain && auditTargetItem.approvalChain.length > 0 ? (
+                  <ApprovalTimeline
+                    nodes={compactApprovalNodes([...auditTargetItem.approvalChain].reverse())}
+                    onPreviewAttachment={(url) => setPreviewVoucherUrl(url || null)}
+                  />
+                ) : auditTargetItem.auditOpinion || auditTargetItem.auditor ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-500 dark:text-zinc-400">审核状态</span>
+                      <span className="font-semibold text-slate-800 dark:text-zinc-200">{auditTargetItem.auditStatus || '—'}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-500 dark:text-zinc-400">审核人</span>
+                      <span className="font-semibold text-slate-800 dark:text-zinc-200">{auditTargetItem.auditor || '—'}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-500 dark:text-zinc-400">审核时间</span>
+                      <span className="font-mono text-slate-800 dark:text-zinc-200">{auditTargetItem.auditTime || '—'}</span>
+                    </div>
+                    <div>
+                      <div className="text-slate-500 dark:text-zinc-400 mb-1">审核意见</div>
+                      <div className="p-2.5 bg-slate-50 dark:bg-zinc-800/60 rounded-xl border border-slate-200 dark:border-zinc-700 text-slate-800 dark:text-zinc-200 leading-relaxed">
+                        {auditTargetItem.auditOpinion || '—'}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="py-8 text-center text-slate-400 dark:text-zinc-500">暂无审批记录</div>
+                )}
+              </section>
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100 dark:border-zinc-800">
+            {/* 底部操作 */}
+            <div className="flex items-center justify-end gap-2.5 px-6 py-3 border-t border-slate-100 dark:border-zinc-800 bg-white dark:bg-zinc-900">
               <button
                 type="button"
                 onClick={() => setAuditTargetItem(null)}
-                className="px-4 py-2 border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 rounded-xl font-medium cursor-pointer"
+                className="px-5 py-2 border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 rounded-xl font-semibold cursor-pointer"
               >
                 取消
               </button>
               <button
                 type="button"
                 onClick={handleSubmitSingleAudit}
-                className={`px-6 py-2 rounded-xl font-bold transition-all shadow-xs text-white cursor-pointer ${
+                disabled={auditActionType === 'approve' ? !canApprove : !canReject}
+                className={`px-6 py-2 rounded-xl font-bold transition-all shadow-xs text-white cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                   auditActionType === 'approve' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'
                 }`}
               >
-                {auditActionType === 'approve' ? '确认通过退款' : '确认驳回申请'}
+                确认
               </button>
             </div>
           </div>
         </div>
       )}
-
       {/* ────────────────────────────────────────────────────────────────────────── */}
       {/* 批量审核弹窗 */}
       {/* ────────────────────────────────────────────────────────────────────────── */}

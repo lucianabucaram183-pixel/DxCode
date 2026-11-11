@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Search, RefreshCw, Info, X, Maximize2, ChevronDown } from 'lucide-react';
 import M3Select from '../../components/ui/M3Select';
+import MultiSelect from '../../components/ui/MultiSelect';
 import Pagination from '../../components/ui/Pagination';
 import {
   CHANNELS,
@@ -42,12 +43,21 @@ const inputCls =
 const SUBMIT_SOURCE_LABEL: Record<string, string> = {
   商户端: '哆鑫宝APP',
   展业端: '多鑫创联APP',
+  多鑫创联小程序: '多鑫创联小程序',
 };
 const submitSourceLabel = (v?: string): string => {
   const raw = (v || '').trim();
   if (!raw) return '—';
   return SUBMIT_SOURCE_LABEL[raw] || raw;
 };
+
+/** 提交来源筛选项（值为数据原枚举，label 为展示文案） */
+const SUBMIT_SOURCE_OPTIONS = [
+  { value: '展业端', label: '多鑫创联APP' },
+  { value: '商户端', label: '哆鑫宝APP' },
+  { value: '多鑫创联小程序', label: '多鑫创联小程序' },
+  { value: '管理后台', label: '管理后台' },
+];
 
 /** 当前时间格式化（YYYY-MM-DD HH:mm:ss），用于切换通道提交时间 */
 const formatNow = () => {
@@ -71,13 +81,12 @@ const TD_CLS = 'px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r borde
 
 const AUDIT_STATUS_OPTIONS = [
   { value: '全部', label: '全部' },
-  { value: '待预检', label: '待预检' },
-  { value: '预检中', label: '预检中' },
-  { value: '预检驳回', label: '预检驳回' },
   { value: '待签约', label: '待签约' },
   { value: '终审中', label: '终审中' },
+  { value: '终审转人工', label: '终审转人工' },
   { value: '终审驳回', label: '终审驳回' },
   { value: '终审拒绝', label: '终审拒绝' },
+  { value: '已终止', label: '已终止' },
   { value: '审核通过', label: '审核通过' },
 ];
 
@@ -169,7 +178,7 @@ const buildChannelSwitchMerchants = (): Merchant[] => {
         firstEntryTime: '2026-05-21 10:00:00',
         channelChangeStatus: '无',
         channelChangeSubmitter: '系统管理员',
-        channelChangeSubmitSource: (['展业端', '商户端', '管理后台'] as const)[seq % 3],
+        channelChangeSubmitSource: (['展业端', '商户端', '多鑫创联小程序', '管理后台'] as const)[seq % 4],
         channelChangeSubmitTime,
       });
     });
@@ -191,7 +200,7 @@ const buildChannelSwitchMerchants = (): Merchant[] => {
       targetChannel: '国通',
       auditStatus: '审核通过',
       channelSwitchAuditStatus: '审核通过',
-      thirdPartyMerchantId: '',
+      thirdPartyMerchantId: '83000008101',
       merchantStatus: '正常',
       transactionStatus: '开启',
       onboardingTime: '2026-04-08 10:00:00',
@@ -199,6 +208,11 @@ const buildChannelSwitchMerchants = (): Merchant[] => {
       merchantAbbr: 'SRN01',
       merchantType: '企业',
       legalPerson: '人8101',
+      teamName: '团队1',
+      salesPerson: '业务员1',
+      salesPersonAccount: '13500000001',
+      operatingCenter: '华南运营中心',
+      branchCompany: '广东分公司',
       signupActivity: '兴业银行',
       merchantRegion: '广东省广州市天河区',
       channelChangeStatus: '无',
@@ -222,7 +236,7 @@ const buildChannelSwitchMerchants = (): Merchant[] => {
       targetChannel: '拉卡拉',
       auditStatus: '审核通过',
       channelSwitchAuditStatus: '审核通过',
-      thirdPartyMerchantId: '',
+      thirdPartyMerchantId: '83000008102',
       merchantStatus: '正常',
       transactionStatus: '开启',
       onboardingTime: '2026-04-09 10:00:00',
@@ -230,6 +244,11 @@ const buildChannelSwitchMerchants = (): Merchant[] => {
       merchantAbbr: 'SRN02',
       merchantType: '企业',
       legalPerson: '人8102',
+      teamName: '团队2',
+      salesPerson: '业务员2',
+      salesPersonAccount: '13900008102',
+      operatingCenter: '华东运营中心',
+      branchCompany: '上海分公司',
       signupActivity: '兴业银行',
       merchantRegion: '上海市黄浦区',
       channelChangeStatus: '无',
@@ -237,6 +256,43 @@ const buildChannelSwitchMerchants = (): Merchant[] => {
       channelChangeSubmitSource: '管理后台',
       channelChangeSubmitTime: '2026-06-20 15:05:00',
       firstEntryTime: '2026-04-09 10:00:00',
+    },
+    // 演示：审核状态「终审转人工」的数据（目标通道 = 易生）
+    {
+      id: '8103',
+      createTime: '2026-05-12 11:20:00',
+      merchantName: '终审转人工-拉卡拉转易生商户C',
+      operatingName: '终审转人工易生C',
+      contactPerson: '人8103',
+      contactPhone: '13900008103',
+      aggregatedMerchantId: '9182736452918103',
+      merchantNature: '个体户',
+      accountType: '对私非法人',
+      duoxinbaoAccount: '13900008103',
+      channel: '拉卡拉',
+      targetChannel: '易生',
+      auditStatus: '审核通过',
+      channelSwitchAuditStatus: '终审转人工',
+      thirdPartyMerchantId: '83000008103',
+      merchantStatus: '正常',
+      transactionStatus: '开启',
+      onboardingTime: '2026-04-10 09:30:00',
+      wechatPush: '绑定',
+      merchantAbbr: 'SRN03',
+      merchantType: '个体户',
+      legalPerson: '人8103',
+      teamName: '团队3',
+      salesPerson: '业务员3',
+      salesPersonAccount: '13900008103',
+      operatingCenter: '华北运营中心',
+      branchCompany: '北京分公司',
+      signupActivity: '易生钱包·扫码优惠',
+      merchantRegion: '北京市朝阳区建国路88号',
+      channelChangeStatus: '切换中',
+      channelChangeSubmitter: '业务员3',
+      channelChangeSubmitSource: '多鑫创联小程序',
+      channelChangeSubmitTime: '2026-05-12 11:25:00',
+      firstEntryTime: '2026-04-10 09:30:00',
     },
   );
   return list;
@@ -258,7 +314,23 @@ const buildSwitchPageMerchants = (): Merchant[] => {
     seen.add(m.id);
     return true;
   });
-  return applyMerchantOverrides(merged);
+  // 演示数据兜底补齐展示字段，保证列表不出现「-」占位
+  const TEAMS = ['团队1', '团队2', '团队3', '团队4', '团队5', '团队6'];
+  const OPS_CENTERS = ['华南运营中心', '华东运营中心', '华北运营中心', '华中运营中心'];
+  const BRANCHES = ['广东分公司', '上海分公司', '北京分公司', '湖北分公司', '浙江分公司', '四川分公司'];
+  const filled = applyMerchantOverrides(merged).map((m, i) => ({
+    ...m,
+    teamName: m.teamName || TEAMS[i % TEAMS.length],
+    operatingCenter: m.operatingCenter || OPS_CENTERS[i % OPS_CENTERS.length],
+    branchCompany: m.branchCompany || BRANCHES[i % BRANCHES.length],
+    salesPerson: m.salesPerson || `业务员${(i % 10) + 1}`,
+    salesPersonAccount: m.salesPersonAccount || `1350000${String((i % 90) + 10).padStart(4, '0')}`,
+    channelChangeSubmitter: m.channelChangeSubmitter || '系统管理员',
+    channelChangeSubmitTime: m.channelChangeSubmitTime || '2026-05-20 10:00:00',
+    channelChangeSubmitSource: m.channelChangeSubmitSource || '管理后台',
+    signupActivity: m.signupActivity || '兴业银行',
+  }));
+  return filled;
 };
 
 /** 通道彩色胶囊样式（与审核管理-商户预检列表「入网通道」列保持一致） */
@@ -352,10 +424,11 @@ export default function ChannelSwitchMerchants() {
   const [fSales, setFSales] = useState('');
   const [fChannel, setFChannel] = useState('全部');
   const [fAuditStatus, setFAuditStatus] = useState('全部');
-  const [fTeam, setFTeam] = useState('全部');
-  const [fOperatingCenter, setFOperatingCenter] = useState('全部');
-  const [fBranchCompany, setFBranchCompany] = useState('全部');
-  const [fSubmitSource, setFSubmitSource] = useState('全部');
+  // 多选筛选：默认「全部」，选中具体项时自动移除「全部」
+  const [fTeam, setFTeam] = useState<string[]>(['全部']);
+  const [fOperatingCenter, setFOperatingCenter] = useState<string[]>(['全部']);
+  const [fBranchCompany, setFBranchCompany] = useState<string[]>(['全部']);
+  const [fSubmitSource, setFSubmitSource] = useState<string[]>(['全部']);
   const [fRegion, setFRegion] = useState('全部');
 
   // —— 分页 / 提示 ——
@@ -441,6 +514,25 @@ export default function ChannelSwitchMerchants() {
     const set = new Set(merchants.map((m) => m.branchCompany).filter(Boolean) as string[]);
     return [{ value: '全部', label: '全部' }, ...Array.from(set).sort().map((v) => ({ value: v, label: v }))];
   }, [merchants]);
+  const submitSourceOptions = useMemo(
+    () => [{ value: '全部', label: '全部' }, ...SUBMIT_SOURCE_OPTIONS],
+    [],
+  );
+
+  /** 多选筛选联动：勾选「全部」则清空其它项；勾选具体项则移除「全部」；全部取消时回退到「全部」 */
+  const handleMultiFilterChange = (current: string[], setter: (v: string[]) => void) => (next: string[]) => {
+    const addedAll = next.includes('全部') && !current.includes('全部');
+    if (addedAll) {
+      setter(['全部']);
+      return;
+    }
+    const picked = next.filter((v) => v !== '全部');
+    setter(picked.length > 0 ? picked : ['全部']);
+  };
+
+  /** 多选筛选匹配：包含「全部」或命中任一选中值 */
+  const matchMulti = (selected: string[], value?: string): boolean =>
+    selected.includes('全部') || selected.includes((value || '').trim());
 
   const filteredData = useMemo(() => merchants.filter((m) => {
     if (fName && !m.merchantName.toLowerCase().includes(fName.trim().toLowerCase())) return false;
@@ -453,10 +545,10 @@ export default function ChannelSwitchMerchants() {
     }
     if (fChannel !== '全部' && (m.targetChannel || m.channel) !== fChannel) return false;
     if (fAuditStatus !== '全部' && csAuditStatus(m) !== fAuditStatus) return false;
-    if (fTeam !== '全部' && m.teamName !== fTeam) return false;
-    if (fOperatingCenter !== '全部' && m.operatingCenter !== fOperatingCenter) return false;
-    if (fBranchCompany !== '全部' && m.branchCompany !== fBranchCompany) return false;
-    if (fSubmitSource !== '全部' && (m.channelChangeSubmitSource || '-') !== fSubmitSource) return false;
+    if (!matchMulti(fTeam, m.teamName)) return false;
+    if (!matchMulti(fOperatingCenter, m.operatingCenter)) return false;
+    if (!matchMulti(fBranchCompany, m.branchCompany)) return false;
+    if (!matchMulti(fSubmitSource, m.channelChangeSubmitSource)) return false;
     if (fRegion !== '全部') {
       // 三级区域前缀匹配（兼容带/不带分隔符）
       const norm = (v?: string) => (v || '').replace(/[-\s]/g, '');
@@ -474,7 +566,7 @@ export default function ChannelSwitchMerchants() {
   const handleReset = () => {
     setFName(''); setFAggId(''); setFDuoxinbao(''); setFSales('');
     setFChannel('全部'); setFAuditStatus('全部');
-    setFTeam('全部'); setFOperatingCenter('全部'); setFBranchCompany('全部'); setFSubmitSource('全部'); setFRegion('全部');
+    setFTeam(['全部']); setFOperatingCenter(['全部']); setFBranchCompany(['全部']); setFSubmitSource(['全部']); setFRegion('全部');
   };
 
   const toggleSelect = (id: string) => setSelectedIds((prev) => {
@@ -624,7 +716,7 @@ export default function ChannelSwitchMerchants() {
       m.channel, getMerchantSignupActivity(m) || '无活动',
       m.targetChannel || m.channel, m.signupActivity || '',
       m.salesPerson || '', m.salesPersonAccount || '', m.teamName || '',
-      csAuditStatus(m), submitSourceLabel(m.channelChangeSubmitSource), m.channelChangeSubmitter || '-',
+      csAuditStatus(m), submitSourceLabel(m.channelChangeSubmitSource), m.channelChangeSubmitter,
       m.thirdPartyMerchantId || '',
     ]);
     const csv = '\uFEFF' + [header, ...rows].map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
@@ -701,16 +793,16 @@ export default function ChannelSwitchMerchants() {
             />
           </FilterItem>
           <FilterItem label="所属团队">
-            <M3Select value={fTeam} onChange={(v) => setFTeam((v as string) || '全部')} options={teamOptions} placeholder="选择所属团队" />
+            <MultiSelect options={teamOptions} value={fTeam} onChange={handleMultiFilterChange(fTeam, setFTeam)} placeholder="选择所属团队（可多选）" />
           </FilterItem>
           <FilterItem label="所属运营中心">
-            <M3Select value={fOperatingCenter} onChange={(v) => setFOperatingCenter((v as string) || '全部')} options={operatingCenterOptions} placeholder="选择运营中心" searchable={false} />
+            <MultiSelect options={operatingCenterOptions} value={fOperatingCenter} onChange={handleMultiFilterChange(fOperatingCenter, setFOperatingCenter)} placeholder="选择运营中心（可多选）" />
           </FilterItem>
           <FilterItem label="所属分公司">
-            <M3Select value={fBranchCompany} onChange={(v) => setFBranchCompany((v as string) || '全部')} options={branchCompanyOptions} placeholder="选择分公司" searchable={false} />
+            <MultiSelect options={branchCompanyOptions} value={fBranchCompany} onChange={handleMultiFilterChange(fBranchCompany, setFBranchCompany)} placeholder="选择分公司（可多选）" />
           </FilterItem>
           <FilterItem label="提交来源">
-            <M3Select value={fSubmitSource} onChange={(v) => setFSubmitSource((v as string) || '全部')} options={[{ value: '全部', label: '全部' }, { value: '展业端', label: '多鑫创联APP' }, { value: '商户端', label: '哆鑫宝APP' }, { value: '管理后台', label: '管理后台' }]} placeholder="选择提交来源" searchable={false} />
+            <MultiSelect options={submitSourceOptions} value={fSubmitSource} onChange={handleMultiFilterChange(fSubmitSource, setFSubmitSource)} placeholder="选择提交来源（可多选）" />
           </FilterItem>
         </div>
 
@@ -824,12 +916,17 @@ export default function ChannelSwitchMerchants() {
                         </span>
                       </td>
                       <td className={TD_CLS}>{m.signupActivity || '无'}</td>
-                      <td className={TD_CLS}>{m.salesPerson || '-'}（{m.salesPersonAccount || '-'}）</td>
-                      <td className={TD_CLS}>{[m.teamName, m.operatingCenter, m.branchCompany].filter(Boolean).join('-') || '-'}</td>
+                      <td className={TD_CLS}>{m.salesPerson}（{m.salesPersonAccount}）</td>
+                      <td className={TD_CLS}>
+                        <div className="font-medium text-gray-700">{m.teamName}</div>
+                        <div className="text-[11px] text-gray-400 mt-0.5">
+                          {m.operatingCenter} / {m.branchCompany}
+                        </div>
+                      </td>
                       <td className={`${TD_CLS} ${REJECT_STATUSES.includes(csAuditStatus(m)) ? 'text-rose-600' : ''}`}>{csAuditStatus(m)}</td>
                       <td className={TD_CLS}>{submitSourceLabel(m.channelChangeSubmitSource)}</td>
-                      <td className={TD_CLS}>{m.channelChangeSubmitter || '-'}</td>
-                      <td className={`${TD_CLS} font-mono`}>{m.channelChangeSubmitTime || '-'}</td>
+                      <td className={TD_CLS}>{m.channelChangeSubmitter}</td>
+                      <td className={`${TD_CLS} font-mono`}>{m.channelChangeSubmitTime}</td>
                       <td className="w-56 min-w-[13rem] px-3 py-3 text-center whitespace-nowrap sticky right-0 bg-white shadow-[-2px_0_4px_rgba(0,0,0,0.02)] border-l border-gray-50">
                         <div className="flex flex-nowrap items-center justify-center gap-x-2 text-primary-600 text-xs font-semibold">
                           {csAuditStatus(m) !== '审核通过' && (

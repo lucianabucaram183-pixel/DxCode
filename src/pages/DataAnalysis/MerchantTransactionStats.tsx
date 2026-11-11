@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { Search, Download, RefreshCw } from 'lucide-react';
 import Pagination from '../../components/ui/Pagination';
 import MultiSelect from '../../components/ui/MultiSelect';
+import M3Select from '../../components/ui/M3Select';
 import RuleInfoModal from '../../components/ui/RuleInfoModal';
 
 interface MerchantTransactionStat {
@@ -224,19 +225,27 @@ export default function MerchantTransactionStats() {
           </div>
           <div className="flex items-center space-x-2">
             <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">商户状态:</label>
-            <select value={filters.merchantStatus}
-              onChange={(e) => handleFilterChange('merchantStatus', e.target.value)}
-              className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500 bg-white">
-              {STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
+            <div className="flex-1">
+              <M3Select
+                value={filters.merchantStatus}
+                onChange={(v) => handleFilterChange('merchantStatus', (v as string) || '全部')}
+                options={STATUS_OPTIONS}
+                placeholder="请选择商户状态"
+                searchable={false}
+              />
+            </div>
           </div>
           <div className="flex items-center space-x-2">
             <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">行业大类:</label>
-            <select value={filters.industryCategory}
-              onChange={(e) => handleFilterChange('industryCategory', e.target.value)}
-              className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500 bg-white">
-              {INDUSTRY_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
+            <div className="flex-1">
+              <M3Select
+                value={filters.industryCategory}
+                onChange={(v) => handleFilterChange('industryCategory', (v as string) || '全部')}
+                options={INDUSTRY_OPTIONS}
+                placeholder="请选择行业大类"
+                searchable={false}
+              />
+            </div>
           </div>
           <div className="flex items-center space-x-2">
             <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">MCC:</label>
@@ -253,11 +262,15 @@ export default function MerchantTransactionStats() {
           </div>
           <div className="flex items-center space-x-2">
             <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备类型:</label>
-            <select value={filters.deviceType}
-              onChange={(e) => handleFilterChange('deviceType', e.target.value)}
-              className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500 bg-white">
-              {DEVICE_TYPE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
+            <div className="flex-1">
+              <M3Select
+                value={filters.deviceType}
+                onChange={(v) => handleFilterChange('deviceType', (v as string) || '全部')}
+                options={DEVICE_TYPE_OPTIONS}
+                placeholder="请选择设备类型"
+                searchable={false}
+              />
+            </div>
           </div>
           <div className="flex items-center space-x-2">
             <label className="text-sm font-medium text-gray-700 w-28 shrink-0 text-right">所属业务员账号:</label>
@@ -286,11 +299,15 @@ export default function MerchantTransactionStats() {
           </div>
           <div className="flex items-center space-x-2">
             <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">交易月份:</label>
-            <select value={filters.transactionMonth}
-              onChange={(e) => handleFilterChange('transactionMonth', e.target.value)}
-              className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500 bg-white">
-              {MONTH_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
+            <div className="flex-1">
+              <M3Select
+                value={filters.transactionMonth}
+                onChange={(v) => handleFilterChange('transactionMonth', (v as string) || '全部')}
+                options={MONTH_OPTIONS}
+                placeholder="请选择交易月份"
+                searchable={false}
+              />
+            </div>
           </div>
           <div className="flex items-center space-x-3 lg:col-span-3 justify-start pl-6 flex-wrap">
             <button className="bg-primary-500 hover:bg-primary-600 text-white px-6 py-1.5 rounded text-sm transition-colors flex items-center shadow-sm"

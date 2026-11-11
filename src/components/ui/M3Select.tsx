@@ -168,10 +168,10 @@ export default function M3Select({
         <div
           ref={menuRef}
           style={{ position: 'fixed', top: coords.top, left: coords.left, width: coords.width }}
-          className="z-[1000] bg-white dark:bg-zinc-800 rounded-2xl border border-slate-200 dark:border-zinc-700 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-100 max-h-64 flex flex-col text-xs"
+          className="z-[1000] bg-white dark:bg-zinc-800 rounded-2xl border border-slate-200/80 dark:border-zinc-700 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-100 max-h-64 flex flex-col text-xs p-1.5"
         >
           {showSearch && (
-            <div className="p-2 border-b border-slate-100 dark:border-zinc-700/80 bg-slate-50/80 dark:bg-zinc-900/80 sticky top-0 z-10">
+            <div className="px-0.5 pb-1.5 mb-1 border-b border-slate-100 dark:border-zinc-700/80 sticky top-0 z-10 bg-white dark:bg-zinc-800">
               <div className="relative">
                 <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
@@ -180,13 +180,13 @@ export default function M3Select({
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder="输入关键字搜索..."
-                  className="w-full pl-8 pr-2.5 py-1.5 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg text-xs outline-none focus:ring-1 focus:ring-primary-500 font-medium"
+                  className="w-full pl-8 pr-2.5 py-1.5 bg-slate-50 dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 font-medium"
                 />
               </div>
             </div>
           )}
 
-          <div className="py-1.5 overflow-y-auto custom-scrollbar flex-1 max-h-52">
+          <div className="overflow-y-auto custom-scrollbar flex-1 max-h-52 space-y-0.5">
             {filteredOptions.length === 0 ? (
               <div className="px-4 py-3 text-center text-slate-400 text-xs font-medium">未找到匹配的选项</div>
             ) : (
@@ -210,16 +210,16 @@ export default function M3Select({
                         setSearchTerm('');
                       }
                     }}
-                    className={`flex items-center justify-between px-4 py-2 transition-colors ${
+                    className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg transition-colors ${
                       isDisabled
                         ? 'cursor-not-allowed opacity-40 text-slate-400 dark:text-zinc-500'
                         : isSelected
-                        ? 'bg-primary-50 dark:bg-primary-950/60 font-bold text-primary-600 dark:text-primary-400 cursor-pointer'
-                        : 'hover:bg-slate-100 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-300 cursor-pointer'
+                        ? 'bg-primary-50 dark:bg-primary-950/60 font-semibold text-primary-600 dark:text-primary-400 cursor-pointer'
+                        : 'hover:bg-slate-100 dark:hover:bg-zinc-700/80 text-slate-700 dark:text-zinc-300 cursor-pointer'
                     }`}
                   >
                     <span className="truncate">{opt.label}</span>
-                    {isSelected && !isDisabled && <Check size={15} className="text-primary-500 shrink-0 ml-2" />}
+                    {isSelected && !isDisabled && <Check size={15} className="text-primary-600 dark:text-primary-400 shrink-0" />}
                   </div>
                 );
               })
