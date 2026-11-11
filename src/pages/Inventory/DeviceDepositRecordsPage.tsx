@@ -1022,7 +1022,7 @@ export default function DeviceDepositRecordsPage() {
 
           {/* 21. 商户审核状态 */}
           <div>
-            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">商户审核状态</label>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">首次入网审核状态</label>
             <MultiSelect
               options={MERCHANT_AUDIT_STATUS_OPTIONS}
               value={selectedMerchantAuditStatuses}

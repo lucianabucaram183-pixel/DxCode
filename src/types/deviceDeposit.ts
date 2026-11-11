@@ -4,7 +4,7 @@ export type PayMethodOption = '微信' | '支付宝' | '云闪付';
 export type PayStatusOption = '待支付' | '支付成功' | '取消支付' | '已退款';
 export type AuditStatusOption = '待审核' | '审核通过' | '审核驳回';
 export type RefundStatusOption = '未退款' | '退款失败' | '已退款';
-export type RefundMethodOption = '线上原路退回' | '线下多鑫转账' | '线下团队转账' | '个人已垫付';
+export type RefundMethodOption = '线上原路退回' | '线下多鑫转账' | '线下团队转账' | '个人已垫付' | '团队垫付';
 export type RefundTypeOption = '多鑫退款' | '团队退款' | '常规退款';
 /** 提交主体：本次退款由谁发起（枚举值：展业人员 / 团队客服 / 多鑫客服） */
 export type RefundSourceOption = '展业人员' | '团队客服' | '多鑫客服';

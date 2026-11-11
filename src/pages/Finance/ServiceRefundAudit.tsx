@@ -542,6 +542,15 @@ export default function ServiceRefundAudit() {
         r.refundType || '—';
 
       const refundAmt = r.refundType === '团队退款' && r.advanceAmount ? r.advanceAmount : r.payAmount;
+      // 备注：团队退款且由多鑫客服审核 / 多鑫财务审核驳回时，说明属「已付款，仅补录信息流程」
+      const buildRemark = (): string => {
+        if (r.refundType !== '团队退款') return '';
+        const rejectedNodes = (r.approvalChain || []).filter((n) => n.status === '已驳回');
+        const rejectedByDuoxin = rejectedNodes.length > 0
+          ? rejectedNodes.some((n) => n.title.includes('多鑫'))
+          : (r.currentAuditStatus ?? r.auditStatus) === '审核驳回';
+        return rejectedByDuoxin ? '已付款，只修改信息走流程' : '';
+      };
       return {
         序号: idx + 1,
         审核状态: r.auditStatus,
@@ -562,18 +571,19 @@ export default function ServiceRefundAudit() {
         退款类型: displayType,
         退款方式: displayMethod,
         申请退款额: refundAmt.toFixed(2),
+        退款订单号: r.refundOrderNo || '—',
         所属分公司: r.branchOffice || '—',
         所属运营中心: r.opsCenter || '—',
         所属团队: r.teamName,
         所属鑫战友: r.salesmanName,
         退款原因: r.refundReason || '—',
-        退款订单号: r.refundOrderNo || '—',
         垫付团队: r.advanceTeamName || '—',
         审核意见: r.auditOpinion || '—',
         线下开户银行: r.bankName || '—',
         线下银行卡号: r.bankCardNo || '—',
         线下收款人: r.accountName || '—',
         线下联系电话: r.contactPhone || '—',
+        备注: buildRemark(),
       };
     });
 
@@ -1418,6 +1428,12 @@ export default function ServiceRefundAudit() {
                     <span className="text-slate-500 dark:text-zinc-400">设备SN</span>
                     <span className="font-mono font-bold text-slate-900 dark:text-zinc-100">{detailItem.deviceSn}</span>
                   </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500 dark:text-zinc-400">设备解绑状态</span>
+                    <span className={`font-semibold ${detailItem.isDeviceUnbound ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                      {detailItem.isDeviceUnbound ? '已解绑' : '未解绑'}
+                    </span>
+                  </div>
                 </div>
               </div>
 
@@ -1448,15 +1464,7 @@ export default function ServiceRefundAudit() {
                     </span>
                   </div>
 
-                  {/* 设备解绑状态（所有场景，枚举：已解绑 / 未解绑） */}
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-zinc-400">设备解绑状态</span>
-                    <span className={`font-semibold ${detailItem.isDeviceUnbound ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
-                      {detailItem.isDeviceUnbound ? '已解绑' : '未解绑'}
-                    </span>
-                  </div>
-
-                  {/* 设备解绑状态后：多鑫退款展示「退款金额」，团队退款（团队垫付）展示「垫付金额」 */}
+                  {/* 多鑫退款展示「退款金额」，团队退款（团队垫付）展示「垫付金额」 */}
                   <div className="flex items-center justify-between">
                     <span className="text-slate-500 dark:text-zinc-400">
                       {detailItem.refundType === '团队退款' ? '垫付金额' : '退款金额'}
@@ -1487,8 +1495,8 @@ export default function ServiceRefundAudit() {
                     </>
                   )}
 
-                  {/* 个人已垫付：垫付团队、垫付金额 */}
-                  {detailItem.refundMethod === '个人已垫付' && (
+                  {/* 团队退款：垫付团队、垫付金额 */}
+                  {(detailItem.refundType === '团队退款' || detailItem.refundMethod === '个人已垫付') && (
                     <>
                       <div className="flex items-center justify-between">
                         <span className="text-slate-500 dark:text-zinc-400">垫付团队</span>
@@ -1501,8 +1509,8 @@ export default function ServiceRefundAudit() {
                     </>
                   )}
 
-                  {/* 个人已垫付：垫付凭证（仅占左半部分） */}
-                  {detailItem.refundMethod === '个人已垫付' && detailItem.advanceVoucher && (
+                  {/* 团队退款：垫付凭证（仅占左半部分） */}
+                  {(detailItem.refundType === '团队退款' || detailItem.refundMethod === '个人已垫付') && detailItem.advanceVoucher && (
                     <div className="col-span-1 flex items-center gap-2">
                       <span className="text-slate-500 dark:text-zinc-400">垫付凭证</span>
                       <button
@@ -1633,6 +1641,11 @@ export default function ServiceRefundAudit() {
                       ['所属业务员', `${it.salesmanName || '—'}${it.salesmanAccount ? `(${it.salesmanAccount})` : ''}`],
                       ['设备类型', <span className="font-semibold text-purple-600 dark:text-purple-400">{it.deviceType || '—'}</span>],
                       ['设备SN', <span className="font-mono">{it.deviceSn || '—'}</span>],
+                      ['设备解绑状态', (
+                        <span className={`font-semibold ${it.isDeviceUnbound ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                          {it.isDeviceUnbound ? '已解绑' : '未解绑'}
+                        </span>
+                      )],
                     ];
                     return rows.map(([label, value]) => (
                       <div key={label} className="flex items-center justify-between gap-3">
@@ -1662,12 +1675,6 @@ export default function ServiceRefundAudit() {
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-slate-500 dark:text-zinc-400">退款方式</span>
                     <span className="font-semibold text-slate-800 dark:text-zinc-200">{auditTargetItem.refundMethod || '—'}</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-slate-500 dark:text-zinc-400">设备解绑状态</span>
-                    <span className={`font-semibold ${auditTargetItem.isDeviceUnbound ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
-                      {auditTargetItem.isDeviceUnbound ? '已解绑' : '未解绑'}
-                    </span>
                   </div>
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-slate-500 dark:text-zinc-400">{auditTargetItem.refundType === '团队退款' ? '垫付金额' : '退款金额'}</span>
