@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Search, RefreshCw, Info, X, Maximize2, ChevronDown } from 'lucide-react';
 import M3Select from '../../components/ui/M3Select';
 import MultiSelect from '../../components/ui/MultiSelect';
+import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
 import {
   CHANNELS,
@@ -423,6 +424,9 @@ export default function ChannelSwitchMerchants() {
   const [fDuoxinbao, setFDuoxinbao] = useState('');
   const [fSales, setFSales] = useState('');
   const [fChannel, setFChannel] = useState('全部');
+  const [fCurChannel, setFCurChannel] = useState('全部');
+  const [fSubmitStart, setFSubmitStart] = useState('');
+  const [fSubmitEnd, setFSubmitEnd] = useState('');
   const [fAuditStatus, setFAuditStatus] = useState('全部');
   // 多选筛选：默认「全部」，选中具体项时自动移除「全部」
   const [fTeam, setFTeam] = useState<string[]>(['全部']);
@@ -518,6 +522,11 @@ export default function ChannelSwitchMerchants() {
     () => [{ value: '全部', label: '全部' }, ...SUBMIT_SOURCE_OPTIONS],
     [],
   );
+  /** 当前通道筛选项（按列表中实际出现的通道去重） */
+  const currentChannelOptions = useMemo(() => {
+    const set = new Set(merchants.map((m) => m.channel).filter(Boolean) as string[]);
+    return [{ value: '全部', label: '全部' }, ...Array.from(set).sort().map((v) => ({ value: v, label: v }))];
+  }, [merchants]);
 
   /** 多选筛选联动：勾选「全部」则清空其它项；勾选具体项则移除「全部」；全部取消时回退到「全部」 */
   const handleMultiFilterChange = (current: string[], setter: (v: string[]) => void) => (next: string[]) => {
@@ -544,6 +553,13 @@ export default function ChannelSwitchMerchants() {
       if (!hit) return false;
     }
     if (fChannel !== '全部' && (m.targetChannel || m.channel) !== fChannel) return false;
+    if (fCurChannel !== '全部' && m.channel !== fCurChannel) return false;
+    if (fSubmitStart || fSubmitEnd) {
+      const submitDate = (m.channelChangeSubmitTime || '').slice(0, 10);
+      if (!submitDate) return false;
+      if (fSubmitStart && submitDate < fSubmitStart) return false;
+      if (fSubmitEnd && submitDate > fSubmitEnd) return false;
+    }
     if (fAuditStatus !== '全部' && csAuditStatus(m) !== fAuditStatus) return false;
     if (!matchMulti(fTeam, m.teamName)) return false;
     if (!matchMulti(fOperatingCenter, m.operatingCenter)) return false;
@@ -555,17 +571,18 @@ export default function ChannelSwitchMerchants() {
       if (!norm(m.merchantRegion).startsWith(norm(fRegion))) return false;
     }
     return true;
-  }).sort(bySubmitTimeDesc), [merchants, fName, fAggId, fDuoxinbao, fSales, fChannel, fAuditStatus, fTeam, fOperatingCenter, fBranchCompany, fSubmitSource, fRegion]);
+  }).sort(bySubmitTimeDesc), [merchants, fName, fAggId, fDuoxinbao, fSales, fChannel, fCurChannel, fSubmitStart, fSubmitEnd, fAuditStatus, fTeam, fOperatingCenter, fBranchCompany, fSubmitSource, fRegion]);
 
   const paginatedData = filteredData.slice((page - 1) * pageSize, page * pageSize);
 
   // 筛选结果变化时清空勾选并回到第一页
   useEffect(() => { setSelectedIds(new Set()); }, [filteredData]);
-  useEffect(() => { setPage(1); }, [fName, fAggId, fDuoxinbao, fSales, fChannel, fAuditStatus, fTeam, fOperatingCenter, fBranchCompany, fSubmitSource, fRegion, filteredData]);
+  useEffect(() => { setPage(1); }, [fName, fAggId, fDuoxinbao, fSales, fChannel, fCurChannel, fSubmitStart, fSubmitEnd, fAuditStatus, fTeam, fOperatingCenter, fBranchCompany, fSubmitSource, fRegion, filteredData]);
 
   const handleReset = () => {
     setFName(''); setFAggId(''); setFDuoxinbao(''); setFSales('');
-    setFChannel('全部'); setFAuditStatus('全部');
+    setFChannel('全部'); setFCurChannel('全部'); setFSubmitStart(''); setFSubmitEnd('');
+    setFAuditStatus('全部');
     setFTeam(['全部']); setFOperatingCenter(['全部']); setFBranchCompany(['全部']); setFSubmitSource(['全部']); setFRegion('全部');
   };
 
@@ -709,7 +726,7 @@ export default function ChannelSwitchMerchants() {
 
   // —— 导出当前筛选结果 ——
   const handleExport = () => {
-    const header = ['聚合商户号', '商户名称', '商户性质', '商户类型', '哆鑫宝账号', '所属区域', '当前通道', '当前活动', '目标通道', '目标活动', '业务员', '业务员账号', '所属团队', '审核状态', '提交来源', '提交人', '三方商户号'];
+    const header = ['聚合商户号', '商户名称', '商户性质', '商户类型', '哆鑫宝账号', '所属区域', '当前通道', '当前通道银行活动', '目标通道', '目标活动', '业务员', '业务员账号', '所属团队', '审核状态', '提交来源', '提交人', '三方商户号'];
     const rows = filteredData.map((m) => [
       m.aggregatedMerchantId, m.merchantName, m.merchantNature, m.merchantType || '', m.duoxinbaoAccount,
       formatRegionDisplay(m.merchantRegion),
@@ -773,8 +790,18 @@ export default function ChannelSwitchMerchants() {
           <FilterItem label="聚合商户号">
             <input className={inputCls} placeholder="请输入聚合商户号" value={fAggId} onChange={(e) => setFAggId(e.target.value)} />
           </FilterItem>
+          <FilterItem label="当前通道">
+            <M3Select value={fCurChannel} onChange={(v) => setFCurChannel((v as string) || '全部')} options={currentChannelOptions} placeholder="选择当前通道" searchable={false} />
+          </FilterItem>
           <FilterItem label="目标通道">
             <M3Select value={fChannel} onChange={(v) => setFChannel((v as string) || '全部')} options={[{ value: '全部', label: '全部' }, ...CHANNELS.map((c) => ({ value: c, label: c }))]} placeholder="选择目标通道" searchable={false} />
+          </FilterItem>
+          <FilterItem label="提交时间">
+            <DateRangePicker
+              startDate={fSubmitStart}
+              endDate={fSubmitEnd}
+              onChange={(start, end) => { setFSubmitStart(start); setFSubmitEnd(end); }}
+            />
           </FilterItem>
           <FilterItem label="审核状态">
             <M3Select value={fAuditStatus} onChange={(v) => setFAuditStatus((v as string) || '全部')} options={AUDIT_STATUS_OPTIONS} placeholder="选择审核状态" searchable={false} />
@@ -870,7 +897,7 @@ export default function ChannelSwitchMerchants() {
                 <th className={`w-32 ${TH_CLS}`}>哆鑫宝账号</th>
                 <th className={`w-40 ${TH_CLS}`}>所属区域</th>
                 <th className={`w-24 ${TH_CLS}`}>当前通道</th>
-                <th className={`w-32 ${TH_CLS}`}>当前活动</th>
+                <th className={`w-32 ${TH_CLS}`}>当前通道银行活动</th>
                 <th className={`w-24 ${TH_CLS}`}>目标通道</th>
                 <th className={`w-28 ${TH_CLS}`}>目标活动</th>
                 <th className={`w-44 ${TH_CLS}`}>业务员信息</th>
