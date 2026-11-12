@@ -4,12 +4,26 @@ export type PayMethodOption = '微信' | '支付宝' | '云闪付';
 export type PayStatusOption = '待支付' | '支付成功' | '取消支付' | '已退款';
 export type AuditStatusOption = '待审核' | '审核通过' | '审核驳回';
 export type RefundStatusOption = '未退款' | '退款失败' | '已退款';
-export type RefundMethodOption = '线上原路退回' | '线下多鑫转账' | '线下团队转账' | '个人已垫付' | '团队垫付';
+export type RefundMethodOption = '线上原路退回' | '线下多鑫转账' | '团队转账' | '个人已垫付' | '团队垫付';
 export type RefundTypeOption = '多鑫退款' | '团队退款' | '常规退款';
 /** 提交主体：本次退款由谁发起（枚举值：展业人员 / 团队客服 / 多鑫客服） */
 export type RefundSourceOption = '展业人员' | '团队客服' | '多鑫客服';
 /** 审核客服：处理本次退款审核的客服归属（团队客服 / 多鑫客服） */
 export type AuditAgentOption = '团队客服' | '多鑫客服';
+/**
+ * 押金退款审核阶段状态（按审批节点区分）
+ * 团队客服待审核 → 多鑫客服待审核 → 多鑫财务待审核 → 多鑫财务已通过
+ * 任一节点驳回：团队客服已驳回 / 多鑫客服已驳回 / 多鑫财务已驳回
+ */
+export type RefundAuditStage =
+  | '团队客服待审核'
+  | '团队客服已驳回'
+  | '多鑫客服待审核'
+  | '多鑫客服已驳回'
+  | '多鑫财务待审核'
+  | '多鑫财务已通过'
+  | '多鑫财务已驳回';
+
 /** 商户审核状态（入网审核流程） */
 export type MerchantAuditStatusOption = '待预检' | '预检中' | '预检驳回' | '待签约' | '终审中' | '终审驳回' | '审核通过' | '未提交';
 
@@ -64,6 +78,10 @@ export interface DeviceDepositRecordItem {
    * - 审核完成后 = 审核通过 / 审核驳回
    */
   currentAuditStatus?: AuditStatusOption;
+  /** 押金退款审核阶段状态（团队客服 / 多鑫客服 / 多鑫财务） */
+  auditStageStatus?: RefundAuditStage;
+  /** 当前处理人（用户账号） */
+  auditorAccount?: string;
   refundStatus: RefundStatusOption; // 退款状态
   refundReason?: string; // 退款原因 (字数需≥5个字)
   refundMethod?: RefundMethodOption; // 退款方式

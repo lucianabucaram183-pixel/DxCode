@@ -10,8 +10,19 @@ import M3Select from '../../components/ui/M3Select';
 import { saveMerchantOverride, CHANNEL_SWITCH_CHANGED_EVENT } from '../../utils/merchantStorage';
 import { isReOnboardTarget } from '../../utils/reonboardChannels';
 
-/** 可选目标通道全集 */
+/** 可选目标通道全集（同时也是可发起切换的当前通道范围：银盛 / 易生 / 国通 / 拉卡拉 / 兴业 / 平安） */
 export const CHANNELS = ['易生', '国通', '银盛', '拉卡拉', '兴业自收单', '平安自收单'];
+
+/** 当前通道不在可切换范围时的统一提示 */
+export const CHANNEL_RANGE_TIP = '不在可切换通道范围内';
+
+/** 是否在可切换通道范围内（兼容「兴业 / 平安」简称写法） */
+export function isSwitchableChannel(channel?: string): boolean {
+  const raw = (channel || '').trim();
+  if (!raw) return false;
+  const normalized = raw === '兴业' ? '兴业自收单' : raw === '平安' ? '平安自收单' : raw;
+  return CHANNELS.includes(normalized);
+}
 
 export interface SwitchEligibilityCtx {
   /** 是否为管理员/超管（管理员可发起任意归属商户的切换） */
@@ -29,6 +40,8 @@ export function checkChannelSwitchEligibility(
   ctx: SwitchEligibilityCtx,
   recent: Set<string>,
 ): { ok: boolean; reason?: string } {
+  // 可切换通道范围：仅银盛 / 易生 / 国通 / 拉卡拉 / 兴业 / 平安
+  if (!isSwitchableChannel(m.channel)) return { ok: false, reason: CHANNEL_RANGE_TIP };
   if (m.merchantStatus !== '正常') return { ok: false, reason: `商户状态为「${m.merchantStatus}」，不可切换` };
   if ((m.transactionStatus || '关停') !== '开启') return { ok: false, reason: `交易状态为「${m.transactionStatus || '关停'}」，需先开启交易` };
   if (!SWITCH_ALLOWED_AUDIT.includes(m.auditStatus)) return { ok: false, reason: `当前审核状态为「${m.auditStatus}」，不可发起通道切换` };
@@ -1003,7 +1016,9 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
   const hasIssue = issueCount > 0;
 
   const demoResults = (): ParseResult => {
-    const eligible = allMerchants.filter((m) => eligibleAudits.includes(m.auditStatus) && m.channel !== (fixedTarget?.channel || ''));
+    const eligible = allMerchants.filter((m) => eligibleAudits.includes(m.auditStatus)
+      && isSwitchableChannel(m.channel)
+      && m.channel !== (fixedTarget?.channel || ''));
     const t0 = fixedTarget ? fixedTarget.channel : (eligible[0] ? CHANNELS[(CHANNELS.indexOf(eligible[0].channel) + 1) % CHANNELS.length] : CHANNELS[0]);
     const matchedM = eligible.slice(0, 8);
     const others = allMerchants.filter((m) => !matchedM.includes(m));
@@ -1074,6 +1089,11 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
         return;
       }
       const appliedTarget = fixedTarget ? fixedTarget.channel : target;
+      // 当前通道须在可切换范围内（银盛 / 易生 / 国通 / 拉卡拉 / 兴业 / 平安）
+      if (!isSwitchableChannel(merch.channel)) {
+        ab.push({ m: merch, target: appliedTarget, reason: CHANNEL_RANGE_TIP });
+        return;
+      }
       if (!eligibleAudits.includes(merch.auditStatus)) {
         ab.push({ m: merch, target: appliedTarget, reason: `商户审核状态为「${merch.auditStatus}」，不在使用范围（须为${eligibleAudits.join('、')}）` });
         return;
@@ -1138,7 +1158,7 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
     const header = fixedTarget
       ? ['聚合商户号', '三方商户号', '商户名称', '目标通道', '报名活动']
       : ['聚合商户号', '商户名称', '原通道', '原通道报名活动', '目标通道', '报名活动'];
-    const samples = allMerchants.filter((m) => eligibleAudits.includes(m.auditStatus));
+    const samples = allMerchants.filter((m) => eligibleAudits.includes(m.auditStatus) && isSwitchableChannel(m.channel));
     const rows = (samples.length > 0 ? samples : allMerchants).slice(0, 3).map((m) => {
       const targetChannel = fixedTarget?.fileValue || CHANNELS[(CHANNELS.indexOf(m.channel) + 1) % CHANNELS.length];
       const agg = m.aggregatedMerchantId || m.id;

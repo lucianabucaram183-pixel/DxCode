@@ -10,8 +10,22 @@ import {
   RefundSourceOption,
   AuditStatusOption,
   RefundApprovalNode,
+  RefundAuditStage,
 } from '../types/deviceDeposit';
 import { useDepositRefundSettingsStore } from './useDepositRefundSettingsStore';
+import {
+  REFUND_AUDIT_NODE_TITLES,
+  buildApprovalChain,
+  getAuditStage,
+  inferStageFromChain,
+  isApprovedAuditStage,
+  isPendingAuditStage,
+  isRejectedAuditStage,
+  nextStageOnApprove,
+  nextStageOnReject,
+  stageNodeIndex,
+  stageNodeTitle,
+} from '../utils/refundAuditStage';
 
 export interface ApplyRefundPayload {
   refundType: RefundTypeOption;
@@ -62,10 +76,14 @@ interface DeviceDepositState {
     payload: ApplyRefundPayload
   ) => { success: boolean; message: string };
 
-  // 财务审核 Actions
+  // 审核 Actions（团队客服 → 多鑫客服 → 多鑫财务 三级流转）
   approveRefund: (id: string, auditor: string, opinion?: string) => { success: boolean; message: string };
   rejectRefund: (id: string, auditor: string, opinion: string) => { success: boolean; message: string };
-  batchApproveRefund: (ids: string[], auditor: string, opinion?: string) => { approvedCount: number };
+  batchApproveRefund: (
+    ids: string[],
+    auditor: string,
+    opinion?: string
+  ) => { approvedCount: number; completedCount: number };
   batchRejectRefund: (ids: string[], auditor: string, opinion: string) => { rejectedCount: number };
 
   // 由「导入清除商户-一键申请退费」联动写入（每条设备一条，待财务审核）
@@ -756,7 +774,7 @@ const initialRecords: DeviceDepositRecordItem[] = [
     advanceVoucher: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=60',
     advanceReason: '团队已线下垫付完成，补录信息走流程',
     refundReason: '团队已线下垫付完成，仅补录退款信息走流程',
-    refundMethod: '线下团队转账',
+    refundMethod: '团队转账',
     refundApplyTime: '2026-08-25 10:20:00',
     refundApplicant: '孙垫付',
     auditor: '刘风管',
@@ -817,20 +835,23 @@ const decoratedInitialRecords: DeviceDepositRecordItem[] = initialRecords.map((r
   const auditOpinion = r.auditOpinion
     || (currentStatus === '审核驳回' ? '资料不符合押金退还条件，已驳回申请。' : '核对无误，同意退还押金。');
   const refundAmount = r.refundAmount ?? (isTeamRefund ? (r.advanceAmount ?? r.payAmount) : r.payAmount);
+  // 审核阶段补全（优先已有阶段 → 审批链反推 → 历史状态兜底）
+  const auditStageStatus: RefundAuditStage = r.auditStageStatus
+    || inferStageFromChain(r.approvalChain)
+    || (currentStatus === '审核通过' ? '多鑫财务已通过' : currentStatus === '审核驳回' ? '多鑫财务已驳回' : '团队客服待审核');
   const approvalChain: RefundApprovalNode[] = r.approvalChain && r.approvalChain.length > 0
     ? r.approvalChain
-    : [
-      { title: '申请提交', operator: r.refundApplicant || r.salesmanName, time: applyTime, status: '已提交' },
-      isPending
-        ? { title: '多鑫客服审核', operator: '', time: '', status: '待审核' }
-        : {
-          title: '多鑫客服审核',
-          operator: auditor,
-          time: auditTime,
-          status: currentStatus === '审核通过' ? '已通过' : '已驳回',
-          opinion: auditOpinion,
-        },
-    ];
+    : buildApprovalChain({
+      refundApplicant: r.refundApplicant || r.salesmanName,
+      refundApplyTime: applyTime,
+      stage: auditStageStatus,
+      operator: isPending ? undefined : auditor,
+      time: isPending ? undefined : auditTime,
+      opinion: isPending ? undefined : auditOpinion,
+      fallbackOperator: isPending ? undefined : auditor,
+      fallbackTime: isPending ? undefined : auditTime,
+      fallbackOpinion: isPending ? undefined : auditOpinion,
+    });
   const base: DeviceDepositRecordItem = {
     ...r,
     entryTime: r.entryTime || ENTRY_TIME_CYCLE[i % ENTRY_TIME_CYCLE.length],
@@ -847,10 +868,11 @@ const decoratedInitialRecords: DeviceDepositRecordItem[] = initialRecords.map((r
     policyName: r.policyName || '2026全省微小商户拓客补贴政策',
     // 退款申请信息补全
     currentAuditStatus: currentStatus,
+    auditStageStatus,
     refundStatus: r.refundStatus || (currentStatus === '审核通过' ? '已退款' : '未退款'),
     refundType: r.refundType || '多鑫退款',
-    // 团队退款的退款方式统一为「线下团队转账」（与团队退款业务口径保持一致）
-    refundMethod: isTeamRefund ? '线下团队转账' : (r.refundMethod || '线上原路退回'),
+    // 团队退款的退款方式统一为「团队转账」（与团队退款业务口径保持一致）
+    refundMethod: isTeamRefund ? '团队转账' : (r.refundMethod || '线上原路退回'),
     refundReason: r.refundReason || '商户申请退还设备押金',
     refundApplicant: r.refundApplicant || r.salesmanName,
     refundApplyTime: applyTime,
@@ -879,6 +901,181 @@ const decoratedInitialRecords: DeviceDepositRecordItem[] = initialRecords.map((r
   };
 });
 
+// ─── 押金退款审核演示数据：7 种审核状态各 2 条，列表与详情/审批链严格一致 ────────────────
+/** 演示单据的审核状态分配（顺序即列表顺序） */
+const REFUND_AUDIT_DEMO_STAGES: RefundAuditStage[] = [
+  '团队客服待审核', '团队客服待审核',
+  '团队客服已驳回', '团队客服已驳回',
+  '多鑫客服待审核', '多鑫客服待审核',
+  '多鑫客服已驳回', '多鑫客服已驳回',
+  '多鑫财务待审核', '多鑫财务待审核',
+  '多鑫财务已通过', '多鑫财务已通过',
+  '多鑫财务已驳回', '多鑫财务已驳回',
+];
+
+/**
+ * 演示审批人（用户账号）：统一取当前登录账号，
+ * 保证「用户账号」筛选项默认值下，7 种审核状态的演示单据全部可见。
+ */
+const DEMO_OPERATOR_ACCOUNT =
+  (typeof localStorage !== 'undefined' && localStorage.getItem('user_name')) || 'admin';
+const REFUND_DEMO_ACTORS = [DEMO_OPERATOR_ACCOUNT, DEMO_OPERATOR_ACCOUNT, DEMO_OPERATOR_ACCOUNT];
+
+/** 演示审批意见（通过，按节点） */
+const REFUND_DEMO_APPROVE_OPINIONS = [
+  '团队客服核对设备已回收，同意退款。',
+  '多鑫客服复核退款资料齐全，转多鑫财务审核。',
+  '多鑫财务审核通过，准予退款。',
+];
+
+/** 演示驳回意见（按节点） */
+const REFUND_DEMO_REJECT_OPINIONS = [
+  '设备未解绑，团队客服驳回。',
+  '收款银行卡与法人信息不一致，多鑫客服驳回。',
+  '垫付凭证不清晰，多鑫财务驳回。',
+];
+
+/** 时间格式化（YYYY-MM-DD HH:mm:ss） */
+const formatDemoTime = (date: Date): string => {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())} ${p(date.getHours())}:${p(date.getMinutes())}:${p(date.getSeconds())}`;
+};
+
+/** 在指定时间上增加小时数 */
+const shiftDemoHours = (time: string, hours: number): string => {
+  const date = new Date(time.replace(/-/g, '/'));
+  date.setHours(date.getHours() + hours);
+  return formatDemoTime(date);
+};
+
+/** 单条演示单据的审批链（与审核状态严格一致） */
+const buildRefundDemoChain = (params: {
+  applicant: string;
+  applyTime: string;
+  stage: RefundAuditStage;
+  nodeTimes: string[];
+}): RefundApprovalNode[] => {
+  const { applicant, applyTime, stage, nodeTimes } = params;
+  const nodeIdx = stageNodeIndex(stage);
+  const rejected = isRejectedAuditStage(stage);
+  const pending = isPendingAuditStage(stage);
+  const actedIdx = rejected ? nodeIdx : pending ? nodeIdx - 1 : 2;
+
+  const prevChain: RefundApprovalNode[] = [
+    { title: '申请提交', operator: applicant, time: applyTime, status: '已提交' },
+    ...REFUND_AUDIT_NODE_TITLES.slice(0, Math.max(actedIdx, 0)).map((title, idx) => ({
+      title,
+      operator: REFUND_DEMO_ACTORS[idx],
+      time: nodeTimes[idx],
+      status: '已通过' as const,
+      opinion: REFUND_DEMO_APPROVE_OPINIONS[idx],
+    })),
+  ];
+
+  return buildApprovalChain({
+    refundApplicant: applicant,
+    refundApplyTime: applyTime,
+    prevChain,
+    stage,
+    operator: actedIdx >= 0 ? REFUND_DEMO_ACTORS[actedIdx] : undefined,
+    time: actedIdx >= 0 ? nodeTimes[actedIdx] : undefined,
+    opinion: actedIdx >= 0
+      ? rejected
+        ? REFUND_DEMO_REJECT_OPINIONS[nodeIdx]
+        : REFUND_DEMO_APPROVE_OPINIONS[actedIdx]
+      : undefined,
+  });
+};
+
+/**
+ * 押金退款审核演示数据：
+ * - 前 14 条单据：7 种审核状态各 2 条（每种状态 1 条团队退款 + 1 条多鑫退款）
+ * - 其余单据：未发起退款申请，不出现在押金退款审核列表
+ */
+const refundAuditDemoRecords: DeviceDepositRecordItem[] = decoratedInitialRecords.map((r, i) => {
+  const stage = REFUND_AUDIT_DEMO_STAGES[i];
+  if (!stage) {
+    return {
+      ...r,
+      auditStatus: '待审核' as const,
+      currentAuditStatus: '待审核' as const,
+      auditStageStatus: undefined,
+      approvalChain: undefined,
+      // 未申请退款的单据：支付状态同步为支付成功，避免与「未退款」矛盾
+      payStatus: r.payStatus === '已退款' ? ('支付成功' as const) : r.payStatus,
+      refundStatus: '未退款' as const,
+      refundType: undefined,
+      refundMethod: undefined,
+      refundReason: undefined,
+      refundApplyTime: undefined,
+      refundUpdateTime: undefined,
+      refundApplicant: undefined,
+      refundOrderNo: undefined,
+      refundAmount: undefined,
+      refundTime: undefined,
+      auditor: undefined,
+      auditorAccount: undefined,
+      auditTime: undefined,
+      auditOpinion: undefined,
+      advanceTeamName: undefined,
+      advanceAmount: undefined,
+      advanceVoucher: undefined,
+      advanceReason: undefined,
+      advancePayeeName: undefined,
+      advanceBankName: undefined,
+      advanceBankCard: undefined,
+    };
+  }
+
+  // 每种状态 2 条：偶数下标为团队退款，奇数下标为多鑫退款
+  const isTeam = i % 2 === 0;
+  const pending = isPendingAuditStage(stage);
+  const rejected = isRejectedAuditStage(stage);
+  const finished = isApprovedAuditStage(stage);
+  const nodeIdx = stageNodeIndex(stage);
+  const actedIdx = rejected ? nodeIdx : pending ? nodeIdx - 1 : 2;
+
+  const applyTime = r.refundApplyTime || '2026-08-20 10:00:00';
+  const nodeTimes = [shiftDemoHours(applyTime, 2), shiftDemoHours(applyTime, 6), shiftDemoHours(applyTime, 10)];
+  const applicant = r.refundApplicant || r.salesmanName;
+
+  return {
+    ...r,
+    // 退款申请信息
+    refundType: isTeam ? '团队退款' : '多鑫退款',
+    refundMethod: isTeam ? '团队转账' : Math.floor(i / 2) % 2 === 1 ? '线下多鑫转账' : '线上原路退回',
+    refundReason: isTeam ? '商户合同到期退机，团队已先行垫付押金' : '商户停止经营，申请退还设备押金',
+    refundApplyTime: applyTime,
+    refundUpdateTime: applyTime,
+    refundApplicant: applicant,
+    refundAmount: r.payAmount,
+    // 团队退款（团队转账）垫付信息
+    advanceTeamName: isTeam ? r.teamName : undefined,
+    advanceAmount: isTeam ? r.payAmount : undefined,
+    advanceVoucher: isTeam ? ADVANCE_VOUCHER_URL : undefined,
+    advanceReason: isTeam ? '团队先行垫付押金，申请多鑫财务核销' : undefined,
+    advancePayeeName: isTeam ? r.legalPersonName : undefined,
+    advanceBankName: isTeam ? r.bankName : undefined,
+    advanceBankCard: isTeam ? r.bankCardNo : undefined,
+    // 审核状态（列表 / 详情 / 审批链一致）
+    auditStageStatus: stage,
+    auditStatus: pending ? ('待审核' as const) : finished ? ('审核通过' as const) : ('审核驳回' as const),
+    currentAuditStatus: pending ? ('待审核' as const) : finished ? ('审核通过' as const) : ('审核驳回' as const),
+    refundStatus: finished ? ('已退款' as const) : ('未退款' as const),
+    payStatus: finished ? ('已退款' as const) : ('支付成功' as const),
+    refundTime: finished ? nodeTimes[2] : undefined,
+    auditor: actedIdx >= 0 ? REFUND_DEMO_ACTORS[actedIdx] : undefined,
+    auditorAccount: actedIdx >= 0 ? REFUND_DEMO_ACTORS[actedIdx] : undefined,
+    auditTime: actedIdx >= 0 ? nodeTimes[actedIdx] : undefined,
+    auditOpinion: actedIdx >= 0
+      ? rejected
+        ? REFUND_DEMO_REJECT_OPINIONS[nodeIdx]
+        : REFUND_DEMO_APPROVE_OPINIONS[actedIdx]
+      : undefined,
+    approvalChain: buildRefundDemoChain({ applicant, applyTime, stage, nodeTimes }),
+  };
+});
+
 /** 生成退款订单号：TXD + 时间戳 + 4 位随机序号 */
 const buildRefundOrderNo = () => {
   const d = new Date();
@@ -890,7 +1087,7 @@ const buildRefundOrderNo = () => {
 export const useDeviceDepositStore = create<DeviceDepositState>()(
   persist(
     (set, get) => ({
-      records: decoratedInitialRecords,
+      records: refundAuditDemoRecords,
 
       applyRefund: (id, payload) => {
         const { records } = get();
@@ -911,7 +1108,7 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
         }
 
         const isTeamAdvance = payload.refundType === '团队退款';
-        const isOffline = payload.refundMethod === '线下多鑫转账' || payload.refundMethod === '线下团队转账';
+        const isOffline = payload.refundMethod === '线下多鑫转账' || payload.refundMethod === '团队转账';
 
         // 多鑫退款且为线下多鑫转账校验
         if (!isTeamAdvance && isOffline) {
@@ -953,7 +1150,7 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
 
         const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
         const resolvedMethod: RefundMethodOption = isTeamAdvance
-          ? '线下团队转账'
+          ? '团队转账'
           : payload.refundMethod;
 
         const resolvedType: RefundTypeOption = isTeamAdvance
@@ -964,23 +1161,41 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
 
         // 押金退款设置：关闭「多鑫客服人工审核」时，系统自动完成客服审核环节（提交即审核通过）
         const manualAudit = useDepositRefundSettingsStore.getState().isManualAuditByCs();
+        // 人工审核：自「团队客服待审核」逐级流转；关闭人工审核：系统自动走完三级审批
+        const startStage: RefundAuditStage = manualAudit ? '团队客服待审核' : '多鑫财务已通过';
+        const applicantName = payload.applicant || '当前操作人';
+        const autoAuditOpinion = '已关闭多鑫客服人工审核，系统自动完成审核环节。';
 
         const updatedRecords = records.map((r) => {
           if (r.id === id) {
+            const applyTime = r.refundApplyTime || now;
             return {
               ...r,
               refundType: resolvedType,
               refundMethod: resolvedMethod,
               refundReason: reason,
               // 首次申请：申请时间=当前时间；驳回后再次提交：保留首次申请时间
-              refundApplyTime: r.refundApplyTime || now,
+              refundApplyTime: applyTime,
               // 更新时间：每次提交都刷新（首次=申请时间，再次提交=最新提交时间）
               refundUpdateTime: now,
-              refundApplicant: payload.applicant || '当前操作人',
+              refundApplicant: applicantName,
               refundOrderNo: r.refundOrderNo || buildRefundOrderNo(),
               refundSource: payload.source || r.refundSource || '多鑫客服',
               // 当前审核状态 = 最新一轮；auditStatus 保留上一轮审核结果作为历史留档
               currentAuditStatus: manualAudit ? ('待审核' as const) : ('审核通过' as const),
+              // 重新提交：审核阶段回退到起点，审批链按新阶段重建（不保留上一轮驳回记录）
+              auditStageStatus: startStage,
+              approvalChain: buildApprovalChain({
+                refundApplicant: applicantName,
+                refundApplyTime: applyTime,
+                stage: startStage,
+                operator: manualAudit ? undefined : '系统自动',
+                time: manualAudit ? undefined : now,
+                opinion: manualAudit ? undefined : autoAuditOpinion,
+                fallbackOperator: manualAudit ? undefined : '系统自动',
+                fallbackTime: manualAudit ? undefined : now,
+                fallbackOpinion: manualAudit ? undefined : autoAuditOpinion,
+              }),
               ...(manualAudit
                 ? {}
                 : {
@@ -988,7 +1203,7 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
                     refundStatus: '已退款' as const,
                     auditor: '系统自动',
                     auditTime: now,
-                    auditOpinion: '已关闭多鑫客服人工审核，系统自动完成该审核环节。',
+                    auditOpinion: autoAuditOpinion,
                     refundTime: now,
                   }),
               // 线下多鑫转账信息 (常规多鑫退款有效，团队退款不填)
@@ -1012,61 +1227,95 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
         return {
           success: true,
           message: manualAudit
-            ? `${isTeamAdvance ? '团队退款' : '多鑫退款'}申请已提交，待财务审核！`
+            ? `${isTeamAdvance ? '团队退款' : '多鑫退款'}申请已提交，待团队客服审核！`
             : `${isTeamAdvance ? '团队退款' : '多鑫退款'}申请已提交，该类型已关闭人工审核，系统已自动通过！`,
         };
       },
 
-      // 审核通过
+      // 审核通过（按当前审核阶段逐级流转：团队客服 → 多鑫客服 → 多鑫财务）
       approveRefund: (id, auditor, opinion) => {
         const { records } = get();
         const target = records.find((r) => r.id === id);
         if (!target) {
           return { success: false, message: '未找到该笔退款单据！' };
         }
-        if ((target.currentAuditStatus ?? target.auditStatus) !== '待审核') {
-          return { success: false, message: '该单据已审核，不可重复操作！' };
+
+        const currentStage = getAuditStage(target);
+        if (!isPendingAuditStage(currentStage)) {
+          return { success: false, message: '该单据当前不在待审核环节，不可重复操作！' };
         }
 
         const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
+        const nextStage = nextStageOnApprove(currentStage);
+        const isFinal = isApprovedAuditStage(nextStage);
+        const stageTitle = stageNodeTitle(currentStage);
         const refundAmt = target.refundType === '团队退款' && target.advanceAmount ? target.advanceAmount : target.payAmount;
+        const auditOpinionText =
+          (opinion || '').trim() || (isFinal ? '审核通过，准予退款。' : `${stageTitle}通过，同意流转下一环节。`);
 
         const updated = records.map((r) => {
           if (r.id === id) {
             return {
               ...r,
-              auditStatus: '审核通过' as const,
-              currentAuditStatus: '审核通过' as const,
-              refundStatus: '已退款' as const,
+              // 财务终审通过前，当前审核状态仍为「待审核」
+              currentAuditStatus: isFinal ? ('审核通过' as const) : ('待审核' as const),
+              auditStageStatus: nextStage,
+              approvalChain: buildApprovalChain({
+                refundApplicant: r.refundApplicant,
+                refundApplyTime: r.refundApplyTime,
+                prevChain: r.approvalChain,
+                stage: nextStage,
+                operator: auditor,
+                time: now,
+                opinion: auditOpinionText,
+              }),
+              ...(isFinal
+                ? {
+                    auditStatus: '审核通过' as const,
+                    refundStatus: '已退款' as const,
+                    refundAmount: refundAmt,
+                    refundTime: now,
+                  }
+                : {}),
               auditor,
+              auditorAccount: auditor,
               auditTime: now,
-              auditOpinion: opinion || '审核通过，准予退款。',
-              refundAmount: refundAmt,
-              refundTime: now,
+              auditOpinion: auditOpinionText,
             };
           }
           return r;
         });
 
         set({ records: updated });
-        return { success: true, message: `退款单据 [${id}] 审核通过，已完成退款处理！` };
+        return {
+          success: true,
+          message: isFinal
+            ? `退款单据 [${id}] 财务审核通过，已完成退款处理！`
+            : `退款单据 [${id}] ${stageTitle}已通过，已流转至【${nextStage}】！`,
+        };
       },
 
-      // 审核驳回
+      // 审核驳回（停留在当前节点对应的「已驳回」阶段）
       rejectRefund: (id, auditor, opinion) => {
         const { records } = get();
         const target = records.find((r) => r.id === id);
         if (!target) {
           return { success: false, message: '未找到该笔退款单据！' };
         }
-        if ((target.currentAuditStatus ?? target.auditStatus) !== '待审核') {
-          return { success: false, message: '该单据已审核，不可重复操作！' };
+
+        const currentStage = getAuditStage(target);
+        if (!isPendingAuditStage(currentStage)) {
+          return { success: false, message: '该单据当前不在待审核环节，不可重复操作！' };
         }
         if (!opinion || !opinion.trim()) {
           return { success: false, message: '审核驳回必须填写驳回原因！' };
         }
 
         const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
+        const nextStage = nextStageOnReject(currentStage);
+        const stageTitle = stageNodeTitle(currentStage);
+        const rejectOpinion = opinion.trim();
+
         const updated = records.map((r) => {
           if (r.id === id) {
             return {
@@ -1074,81 +1323,144 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
               auditStatus: '审核驳回' as const,
               currentAuditStatus: '审核驳回' as const,
               refundStatus: '未退款' as const,
+              auditStageStatus: nextStage,
+              approvalChain: buildApprovalChain({
+                refundApplicant: r.refundApplicant,
+                refundApplyTime: r.refundApplyTime,
+                prevChain: r.approvalChain,
+                stage: nextStage,
+                operator: auditor,
+                time: now,
+                opinion: rejectOpinion,
+              }),
               auditor,
+              auditorAccount: auditor,
               auditTime: now,
-              auditOpinion: opinion.trim(),
+              auditOpinion: rejectOpinion,
             };
           }
           return r;
         });
 
         set({ records: updated });
-        return { success: true, message: `退款单据 [${id}] 已审核驳回！` };
+        return { success: true, message: `退款单据 [${id}] 已被【${stageTitle}】驳回！` };
       },
 
-      // 批量审核通过
+      // 批量审核通过（逐单按自身阶段流转）
       batchApproveRefund: (ids, auditor, opinion) => {
         const { records } = get();
         const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
-        let count = 0;
+        let approvedCount = 0;
+        let completedCount = 0;
 
         const updated = records.map((r) => {
-          if (ids.includes(r.id) && (r.currentAuditStatus ?? r.auditStatus) === '待审核') {
-            count++;
-            const refundAmt = r.refundType === '团队退款' && r.advanceAmount ? r.advanceAmount : r.payAmount;
-            return {
-              ...r,
-              auditStatus: '审核通过' as const,
-              currentAuditStatus: '审核通过' as const,
-              refundStatus: '已退款' as const,
-              auditor,
-              auditTime: now,
-              auditOpinion: opinion || '批量审核通过。',
-              refundAmount: refundAmt,
-              refundTime: now,
-            };
-          }
-          return r;
+          if (!ids.includes(r.id)) return r;
+          const currentStage = getAuditStage(r);
+          if (!isPendingAuditStage(currentStage)) return r;
+
+          approvedCount++;
+          const nextStage = nextStageOnApprove(currentStage);
+          const isFinal = isApprovedAuditStage(nextStage);
+          if (isFinal) completedCount++;
+
+          const stageTitle = stageNodeTitle(currentStage);
+          const auditOpinionText =
+            (opinion || '').trim() || (isFinal ? '批量审核通过，准予退款。' : `${stageTitle}批量通过，同意流转下一环节。`);
+          const refundAmt = r.refundType === '团队退款' && r.advanceAmount ? r.advanceAmount : r.payAmount;
+
+          return {
+            ...r,
+            currentAuditStatus: isFinal ? ('审核通过' as const) : ('待审核' as const),
+            auditStageStatus: nextStage,
+            approvalChain: buildApprovalChain({
+              refundApplicant: r.refundApplicant,
+              refundApplyTime: r.refundApplyTime,
+              prevChain: r.approvalChain,
+              stage: nextStage,
+              operator: auditor,
+              time: now,
+              opinion: auditOpinionText,
+            }),
+            ...(isFinal
+              ? {
+                  auditStatus: '审核通过' as const,
+                  refundStatus: '已退款' as const,
+                  refundAmount: refundAmt,
+                  refundTime: now,
+                }
+              : {}),
+            auditor,
+            auditorAccount: auditor,
+            auditTime: now,
+            auditOpinion: auditOpinionText,
+          };
         });
 
         set({ records: updated });
-        return { approvedCount: count };
+        return { approvedCount, completedCount };
       },
 
-      // 批量审核驳回
+      // 批量审核驳回（逐单按自身阶段驳回）
       batchRejectRefund: (ids, auditor, opinion) => {
         const { records } = get();
         const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
-        let count = 0;
+        const rejectOpinion = (opinion || '').trim() || '批量审核驳回。';
+        let rejectedCount = 0;
 
         const updated = records.map((r) => {
-          if (ids.includes(r.id) && (r.currentAuditStatus ?? r.auditStatus) === '待审核') {
-            count++;
-            return {
-              ...r,
-              auditStatus: '审核驳回' as const,
-              currentAuditStatus: '审核驳回' as const,
-              refundStatus: '未退款' as const,
-              auditor,
-              auditTime: now,
-              auditOpinion: opinion || '批量审核驳回。',
-            };
-          }
-          return r;
+          if (!ids.includes(r.id)) return r;
+          const currentStage = getAuditStage(r);
+          if (!isPendingAuditStage(currentStage)) return r;
+
+          rejectedCount++;
+          const nextStage = nextStageOnReject(currentStage);
+
+          return {
+            ...r,
+            auditStatus: '审核驳回' as const,
+            currentAuditStatus: '审核驳回' as const,
+            refundStatus: '未退款' as const,
+            auditStageStatus: nextStage,
+            approvalChain: buildApprovalChain({
+              refundApplicant: r.refundApplicant,
+              refundApplyTime: r.refundApplyTime,
+              prevChain: r.approvalChain,
+              stage: nextStage,
+              operator: auditor,
+              time: now,
+              opinion: rejectOpinion,
+            }),
+            auditor,
+            auditorAccount: auditor,
+            auditTime: now,
+            auditOpinion: rejectOpinion,
+          };
         });
 
         set({ records: updated });
-        return { rejectedCount: count };
+        return { rejectedCount };
       },
 
       // 由「导入清除商户-一键申请退费」联动写入
       addRefundRecords: (items) => {
         if (!items.length) return;
-        const records = items.map((it, i) => ({
-          ...it,
-          currentAuditStatus: '待审核' as const,
-          id: `DDR-CLEAR-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Date.now().toString().slice(-4)}${i}`,
-        }));
+        const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
+        const startStage: RefundAuditStage = '团队客服待审核';
+        const records = items.map((it, i) => {
+          const applyTime = it.refundApplyTime || now;
+          return {
+            ...it,
+            currentAuditStatus: '待审核' as const,
+            auditStageStatus: startStage,
+            refundApplyTime: applyTime,
+            approvalChain: buildApprovalChain({
+              refundApplicant: it.refundApplicant,
+              refundApplyTime: applyTime,
+              stage: startStage,
+            }),
+            id: `DDR-CLEAR-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Date.now().toString().slice(-4)}${i}`,
+          };
+        });
         set((state) => ({ records: [...records, ...state.records] }));
       },
 
@@ -1201,8 +1513,8 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
       },
     }),
     {
-      // v11：新增「团队财务垫付」团队退款模拟数据（含收款户名/银行卡/开户行），重建演示数据
-      name: 'dxcl_device_deposit_records_storage_v16',
+      // v18：押金退款审核改为「团队客服 → 多鑫客服 → 多鑫财务」三级流转，7 种审核状态各 2 条演示数据
+      name: 'dxcl_device_deposit_records_storage_v18',
     }
   )
 );

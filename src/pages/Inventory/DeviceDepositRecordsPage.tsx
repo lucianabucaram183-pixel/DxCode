@@ -87,7 +87,7 @@ const REFUND_METHOD_OPTIONS: { value: RefundMethodOption; label: string }[] = [
   { value: '线上原路退回', label: '线上原路退回' },
   { value: '线下多鑫转账', label: '线下多鑫转账' },
   { value: '个人已垫付', label: '个人已垫付' },
-  { value: '线下团队转账', label: '线下团队转账' },
+  { value: '团队转账', label: '团队转账' },
 ];
 /** 商户审核状态筛选项 */
 const MERCHANT_AUDIT_STATUS_OPTIONS: { value: MerchantAuditStatusOption; label: string }[] = [
@@ -254,7 +254,7 @@ export default function DeviceDepositRecordsPage() {
         const matchesMethod = selectedRefundMethods.some((m) => {
           if (m === '线上原路退回') return r.refundMethod === '线上原路退回';
           if (m === '线下多鑫转账') return r.refundMethod === '线下多鑫转账';
-          if (m === '线下团队转账') return r.refundMethod === '线下团队转账';
+          if (m === '团队转账') return r.refundMethod === '团队转账';
           return r.refundMethod === m;
         });
         if (!matchesMethod) return false;
@@ -393,7 +393,7 @@ export default function DeviceDepositRecordsPage() {
     setRefundError('');
 
     if (type === '团队退款') {
-      setRefundMethod('线下团队转账');
+      setRefundMethod('团队转账');
     } else {
       if (isWithin180Days) {
         setRefundMethod('线上原路退回');
@@ -436,7 +436,7 @@ export default function DeviceDepositRecordsPage() {
     setRefundType(defaultType);
 
     if (defaultType === '团队退款') {
-      setRefundMethod('线下团队转账');
+      setRefundMethod('团队转账');
     } else if (!within180) {
       setRefundMethod('线下多鑫转账');
     } else {
@@ -543,7 +543,7 @@ export default function DeviceDepositRecordsPage() {
 
     const res = applyRefund(refundTargetItem.id, {
       refundType,
-      refundMethod: refundType === '团队退款' ? '线下团队转账' : refundMethod,
+      refundMethod: refundType === '团队退款' ? '团队转账' : refundMethod,
       refundReason: refundReasonInput,
       applicant: user?.username || '当前用户',
       bankName: refundType === '多鑫退款' && refundMethod === '线下多鑫转账' ? offlineBankName : undefined,
@@ -1880,7 +1880,7 @@ export default function DeviceDepositRecordsPage() {
                         : 'text-amber-600'
                     }`}>
                       {refundType === '团队退款'
-                        ? '团队退款仅支持线下团队转账'
+                        ? '团队退款仅支持团队转账'
                         : `缴纳时间距今 ${diffDaysCount} 天 · ${isWithin180Days ? '支持线上原路退回' : '超180天仅支持线下多鑫转账'}`}
                     </span>
                   </div>
@@ -1889,7 +1889,7 @@ export default function DeviceDepositRecordsPage() {
                     <div className="p-3 bg-purple-50/60 dark:bg-purple-950/30 rounded-xl border border-purple-200/80 dark:border-purple-800/60 flex items-center justify-between">
                       <div className="flex items-center gap-2 text-purple-900 dark:text-purple-200 font-semibold">
                         <span className="w-2.5 h-2.5 rounded-full bg-purple-600" />
-                        <span>线下团队转账</span>
+                        <span>团队转账</span>
                       </div>
                       <span className="text-[11px] text-purple-600 dark:text-purple-400 font-medium">
                         不支持线上原路退回

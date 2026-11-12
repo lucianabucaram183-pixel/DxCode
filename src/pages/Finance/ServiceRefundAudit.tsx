@@ -1,19 +1,25 @@
 import React, { useState, useMemo } from 'react';
 import { useDeviceDepositStore } from '../../store/useDeviceDepositStore';
 import { usePermission } from '../../hooks/usePermission';
-import { useAuthStore } from '../../store/useAuthStore';
 import {
   DeviceDepositRecordItem,
   DeviceTypeOption,
   PayChannelOption,
-  AuditStatusOption,
   RefundMethodOption,
   RefundTypeOption,
   RefundSourceOption,
-  AuditAgentOption,
   RefundApprovalNode,
   RefundApprovalStatus,
+  RefundAuditStage,
 } from '../../types/deviceDeposit';
+import {
+  REFUND_AUDIT_STAGES,
+  auditStageTodoText,
+  getAuditStage,
+  isPendingAuditStage,
+  isRejectedAuditStage,
+  nextStageOnApprove,
+} from '../../utils/refundAuditStage';
 import Pagination from '../../components/ui/Pagination';
 import MultiSelect from '../../components/ui/MultiSelect';
 import DateRangePicker from '../../components/ui/DateRangePicker';
@@ -63,12 +69,6 @@ const PAY_CHANNEL_OPTIONS: { value: PayChannelOption; label: PayChannelOption }[
   { value: '华夏自收单-GT', label: '华夏自收单-GT' },
 ];
 
-const AUDIT_STATUS_OPTIONS: { value: AuditStatusOption; label: AuditStatusOption }[] = [
-  { value: '待审核', label: '待审核' },
-  { value: '审核通过', label: '审核通过' },
-  { value: '审核驳回', label: '审核驳回' },
-];
-
 const REFUND_TYPE_OPTIONS: { value: RefundTypeOption; label: string }[] = [
   { value: '多鑫退款', label: '多鑫退款' },
   { value: '团队退款', label: '团队退款' },
@@ -80,17 +80,28 @@ const REFUND_SOURCE_OPTIONS: { value: RefundSourceOption; label: RefundSourceOpt
   { value: '多鑫客服', label: '多鑫客服' },
 ];
 
-/** 审核客服筛选项（团队客服 / 多鑫客服） */
-const AUDIT_AGENT_OPTIONS: { value: AuditAgentOption; label: AuditAgentOption }[] = [
-  { value: '团队客服', label: '团队客服' },
-  { value: '多鑫客服', label: '多鑫客服' },
-];
+/** 审核状态筛选项（即三级审批的 7 个阶段值） */
+const AUDIT_STAGE_OPTIONS: { value: RefundAuditStage; label: string }[] = REFUND_AUDIT_STAGES.map((stage) => ({
+  value: stage,
+  label: stage,
+}));
+
+/** 审核阶段徽标配色 */
+const auditStageBadgeClass = (stage: RefundAuditStage): string => {
+  if (isPendingAuditStage(stage)) {
+    return 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800';
+  }
+  if (isRejectedAuditStage(stage)) {
+    return 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800';
+  }
+  return 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800';
+};
 
 const REFUND_METHOD_OPTIONS: { value: RefundMethodOption; label: string }[] = [
   { value: '线上原路退回', label: '线上原路退回' },
   { value: '线下多鑫转账', label: '线下多鑫转账' },
   { value: '个人已垫付', label: '个人已垫付' },
-  { value: '线下团队转账', label: '线下团队转账' },
+  { value: '团队转账', label: '团队转账' },
 ];
 
 /** 审批节点状态徽标配色 */
@@ -137,8 +148,14 @@ const ApprovalTimeline = ({
           {n.time ? ` · ${n.time}` : ' · 待处理'}
         </div>
         {n.opinion && (
-          <div className="mt-1 text-[11px] text-slate-600 dark:text-zinc-300 bg-slate-50 dark:bg-zinc-800 rounded-lg p-1.5 leading-relaxed">
-            {n.opinion}
+          <div
+            className={`mt-1 text-[11px] rounded-lg p-1.5 leading-relaxed ${
+              n.status === '已驳回'
+                ? 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border border-rose-200/70 dark:border-rose-900/60 font-semibold'
+                : 'text-slate-600 dark:text-zinc-300 bg-slate-50 dark:bg-zinc-800'
+            }`}
+          >
+            {n.status === '已驳回' ? `驳回原因：${n.opinion}` : n.opinion}
           </div>
         )}
         {n.attachmentName && (
@@ -182,8 +199,7 @@ export default function ServiceRefundAudit() {
     batchApproveRefund,
     batchRejectRefund,
   } = useDeviceDepositStore();
-  const { user } = useAuthStore();
-  const { hasButton } = usePermission();
+  const { hasButton, currentUserAccount } = usePermission();
 
   const canApprove = hasButton('btn:finance:service-refund:approve');
   const canReject = hasButton('btn:finance:service-refund:reject');
@@ -203,11 +219,11 @@ export default function ServiceRefundAudit() {
   const [selectedPayChannels, setSelectedPayChannels] = useState<string[]>([]);
   const [selectedRefundTypes, setSelectedRefundTypes] = useState<string[]>([]);
   const [selectedRefundMethods, setSelectedRefundMethods] = useState<string[]>([]);
+  // 审核状态 = 三级审批阶段（团队客服待审核 / 团队客服已驳回 / 多鑫客服待审核 / …）
   const [selectedAuditStatuses, setSelectedAuditStatuses] = useState<string[]>([]);
-  // 当前审核状态 = 最新一轮审核状态（驳回后重新提交显示「待审核」）
-  const [selectedCurrentAuditStatuses, setSelectedCurrentAuditStatuses] = useState<string[]>(['待审核']);
+  // 用户账号：默认取当前登录账号的用户账号（审批人即用户账号）
+  const [auditorAccountFilter, setAuditorAccountFilter] = useState(currentUserAccount || '');
   const [selectedRefundSources, setSelectedRefundSources] = useState<string[]>([]);
-  const [selectedAuditAgents, setSelectedAuditAgents] = useState<string[]>([]);
   const [selectedTeams, setSelectedTeams] = useState<string[]>([]);
   const [branchOfficeFilter, setBranchOfficeFilter] = useState('');
   const [opsCenterFilter, setOpsCenterFilter] = useState('');
@@ -237,6 +253,8 @@ export default function ServiceRefundAudit() {
 
   // 3. 审核页面（详情 / 审核操作 / 审核记录）
   const [auditTargetItem, setAuditTargetItem] = useState<DeviceDepositRecordItem | null>(null);
+  // 当前审核目标所处阶段（团队客服 → 多鑫客服 → 多鑫财务）
+  const auditTargetStage: RefundAuditStage = auditTargetItem ? getAuditStage(auditTargetItem) : '团队客服待审核';
   const [auditActionType, setAuditActionType] = useState<'approve' | 'reject'>('approve');
   const [auditOpinionInput, setAuditOpinionInput] = useState('');
   const [auditError, setAuditError] = useState('');
@@ -255,9 +273,9 @@ export default function ServiceRefundAudit() {
     return list.map((t) => ({ value: t, label: t }));
   }, [records]);
 
-  // ─── 押金退款单据数据过滤（所有有退款申请的数据） ─────────────────────────
+  // ─── 押金退款单据数据过滤（仅展示已发起退款申请的单据） ─────────────────────
   const refundRecords = useMemo(() => {
-    return records.filter((r) => r.refundApplyTime || r.refundReason || r.auditStatus !== '待审核' || r.refundType);
+    return records.filter((r) => Boolean(r.refundApplyTime));
   }, [records]);
 
   const filteredRecords = useMemo(() => {
@@ -304,19 +322,20 @@ export default function ServiceRefundAudit() {
         });
         if (!matchesMethod) return false;
       }
-      if (selectedAuditStatuses.length > 0 && !selectedAuditStatuses.includes(r.auditStatus)) {
+      if (selectedAuditStatuses.length > 0 && !selectedAuditStatuses.includes(getAuditStage(r))) {
         return false;
       }
-      if (
-        selectedCurrentAuditStatuses.length > 0 &&
-        !selectedCurrentAuditStatuses.includes(r.currentAuditStatus ?? r.auditStatus)
-      ) {
-        return false;
+      // 用户账号：审批人（审核人 / 审批链审批人）取值用户账号；仍在待审核的单据始终展示（尚未归属审批人）
+      if (auditorAccountFilter.trim()) {
+        const keyword = auditorAccountFilter.trim().toLowerCase();
+        const chainOperators = (r.approvalChain || []).map((n) => n.operator || '');
+        const matched =
+          (r.auditor || '').toLowerCase().includes(keyword) ||
+          (r.auditorAccount || '').toLowerCase().includes(keyword) ||
+          chainOperators.some((op) => op.toLowerCase().includes(keyword));
+        if (!matched && !isPendingAuditStage(getAuditStage(r))) return false;
       }
       if (selectedRefundSources.length > 0 && !selectedRefundSources.includes(r.refundSource || '—')) {
-        return false;
-      }
-      if (selectedAuditAgents.length > 0 && !selectedAuditAgents.includes(r.auditAgent || '')) {
         return false;
       }
       if (selectedTeams.length > 0 && !selectedTeams.includes(r.teamName)) {
@@ -352,9 +371,8 @@ export default function ServiceRefundAudit() {
     selectedRefundTypes,
     selectedRefundMethods,
     selectedAuditStatuses,
-    selectedCurrentAuditStatuses,
+    auditorAccountFilter,
     selectedRefundSources,
-    selectedAuditAgents,
     selectedTeams,
     applyDateRange,
     auditDateRange,
@@ -368,18 +386,18 @@ export default function ServiceRefundAudit() {
 
   // 统计指标计算
   const auditStats = useMemo(() => {
-    const pendingItems = filteredRecords.filter((r) => (r.currentAuditStatus ?? r.auditStatus) === '待审核');
+    const pendingItems = filteredRecords.filter((r) => isPendingAuditStage(getAuditStage(r)));
     const pendingCount = pendingItems.length;
     const pendingAmount = pendingItems.reduce((sum, r) => {
       const amt = r.refundType === '团队退款' && r.advanceAmount ? r.advanceAmount : r.payAmount;
       return sum + amt;
     }, 0);
 
-    const approvedItems = filteredRecords.filter((r) => (r.currentAuditStatus ?? r.auditStatus) === '审核通过');
+    const approvedItems = filteredRecords.filter((r) => getAuditStage(r) === '多鑫财务已通过');
     const approvedCount = approvedItems.length;
     const approvedAmount = approvedItems.reduce((sum, r) => sum + (r.refundAmount || r.payAmount), 0);
 
-    const rejectedItems = filteredRecords.filter((r) => (r.currentAuditStatus ?? r.auditStatus) === '审核驳回');
+    const rejectedItems = filteredRecords.filter((r) => isRejectedAuditStage(getAuditStage(r)));
     const rejectedCount = rejectedItems.length;
 
     const teamAdvanceItems = pendingItems.filter((r) => r.refundType === '团队退款');
@@ -422,9 +440,8 @@ export default function ServiceRefundAudit() {
     setSelectedRefundTypes([]);
     setSelectedRefundMethods([]);
     setSelectedAuditStatuses([]);
-    setSelectedCurrentAuditStatuses(['待审核']);
+    setAuditorAccountFilter(currentUserAccount || '');
     setSelectedRefundSources([]);
-    setSelectedAuditAgents([]);
     setSelectedTeams([]);
     setApplyDateRange(['', '']);
     setAuditDateRange(['', '']);
@@ -434,7 +451,7 @@ export default function ServiceRefundAudit() {
   // 全选/取消全选
   const handleToggleSelectAll = () => {
     const pendingIds = paginatedRecords
-      .filter((r) => (r.currentAuditStatus ?? r.auditStatus) === '待审核')
+      .filter((r) => isPendingAuditStage(getAuditStage(r)))
       .map((r) => r.id);
     if (pendingIds.every((id) => selectedIds.includes(id))) {
       setSelectedIds((prev) => prev.filter((id) => !pendingIds.includes(id)));
@@ -466,17 +483,17 @@ export default function ServiceRefundAudit() {
       return;
     }
 
-    // 团队退款·线下团队转账审核通过前必须上传支付回单（图片 ≤5MB）；个人已垫付无需回单
+    // 团队退款·团队转账审核通过前必须上传支付回单（图片 ≤5MB）；个人已垫付无需回单
     if (
       auditActionType === 'approve' &&
-      auditTargetItem.refundMethod === '线下团队转账' &&
+      auditTargetItem.refundMethod === '团队转账' &&
       !auditReceipt
     ) {
-      setAuditError('线下团队转账审核通过前必须上传支付回单！');
+      setAuditError('团队转账审核通过前必须上传支付回单！');
       return;
     }
 
-    const auditor = user?.username || '财务管理员';
+    const auditor = currentUserAccount || '当前用户';
 
     if (auditActionType === 'approve') {
       const res = approveRefund(auditTargetItem.id, auditor, auditOpinionInput.trim());
@@ -508,11 +525,14 @@ export default function ServiceRefundAudit() {
       return;
     }
 
-    const auditor = user?.username || '财务管理员';
+    const auditor = currentUserAccount || '当前用户';
 
     if (batchActionType === 'approve') {
       const res = batchApproveRefund(selectedIds, auditor, batchOpinionInput.trim() || '批量审核通过');
-      showToast(`成功批量审核通过 ${res.approvedCount} 笔押金退款单据！`, 'success');
+      showToast(
+        `成功批量审核通过 ${res.approvedCount} 笔押金退款单据，其中 ${res.completedCount} 笔已完成退款！`,
+        'success'
+      );
     } else {
       const res = batchRejectRefund(selectedIds, auditor, batchOpinionInput.trim());
       showToast(`已批量驳回 ${res.rejectedCount} 笔押金退款单据！`, 'info');
@@ -548,13 +568,12 @@ export default function ServiceRefundAudit() {
         const rejectedNodes = (r.approvalChain || []).filter((n) => n.status === '已驳回');
         const rejectedByDuoxin = rejectedNodes.length > 0
           ? rejectedNodes.some((n) => n.title.includes('多鑫'))
-          : (r.currentAuditStatus ?? r.auditStatus) === '审核驳回';
+          : isRejectedAuditStage(getAuditStage(r));
         return rejectedByDuoxin ? '已付款，只修改信息走流程' : '';
       };
       return {
         序号: idx + 1,
-        审核状态: r.auditStatus,
-        当前审核状态: r.currentAuditStatus ?? r.auditStatus,
+        审核状态: getAuditStage(r),
         退款状态: r.refundStatus,
         提交主体: r.refundSource || '—',
         申请人: r.refundApplicant || '—',
@@ -816,26 +835,14 @@ export default function ServiceRefundAudit() {
             />
           </div>
 
-          {/* 7. 审核状态 */}
+          {/* 7. 审核状态（团队客服待审核 / 团队客服已驳回 / 多鑫客服待审核 / 多鑫客服已驳回 / 多鑫财务待审核 / 多鑫财务已通过 / 多鑫财务已驳回） */}
           <div>
             <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">审核状态</label>
             <MultiSelect
-              options={AUDIT_STATUS_OPTIONS}
+              options={AUDIT_STAGE_OPTIONS}
               value={selectedAuditStatuses}
               onChange={setSelectedAuditStatuses}
               placeholder="全部审核状态"
-              searchable={false}
-            />
-          </div>
-
-          {/* 7-2. 当前审核状态（最新一轮） */}
-          <div>
-            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">当前审核状态</label>
-            <MultiSelect
-              options={AUDIT_STATUS_OPTIONS}
-              value={selectedCurrentAuditStatuses}
-              onChange={setSelectedCurrentAuditStatuses}
-              placeholder="全部当前审核状态"
               searchable={false}
             />
           </div>
@@ -920,15 +927,19 @@ export default function ServiceRefundAudit() {
             />
           </div>
 
-          {/* 13. 审核客服 */}
+          {/* 13. 审核人（默认当前登录账号的用户账号） */}
           <div>
-            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">审核客服</label>
-            <MultiSelect
-              options={AUDIT_AGENT_OPTIONS}
-              value={selectedAuditAgents}
-              onChange={setSelectedAuditAgents}
-              placeholder="全部审核客服"
-            />
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">审核人</label>
+            <div className="relative">
+              <input
+                type="text"
+                value={auditorAccountFilter}
+                onChange={(e) => setAuditorAccountFilter(e.target.value)}
+                placeholder="输入审核人账号筛选单据..."
+                className="w-full pl-8 pr-3 py-2 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 text-xs font-mono placeholder:text-slate-400"
+              />
+              <Search size={13} className="absolute left-2.5 top-2.5 text-slate-400" />
+            </div>
           </div>
 
           {/* 14. 审核时间范围 */}
@@ -1049,17 +1060,16 @@ export default function ServiceRefundAudit() {
                   <input
                     type="checkbox"
                     checked={
-                      paginatedRecords.filter((r) => (r.currentAuditStatus ?? r.auditStatus) === '待审核').length > 0 &&
+                      paginatedRecords.filter((r) => isPendingAuditStage(getAuditStage(r))).length > 0 &&
                       paginatedRecords
-                        .filter((r) => (r.currentAuditStatus ?? r.auditStatus) === '待审核')
+                        .filter((r) => isPendingAuditStage(getAuditStage(r)))
                         .every((r) => selectedIds.includes(r.id))
                     }
                     onChange={handleToggleSelectAll}
                     className="rounded text-primary-600 focus:ring-primary-500 cursor-pointer"
                   />
                 </th>
-                <th className="p-3 text-center w-24">审核状态</th>
-                <th className="p-3 text-center w-28">当前审核状态</th>
+                <th className="p-3 text-center w-32">审核状态</th>
                 <th className="p-3 text-center w-24">退款状态</th>
                 <th className="p-3 text-center w-28">退款类型</th>
                 <th className="p-3 text-center w-28">退款方式</th>
@@ -1087,8 +1097,8 @@ export default function ServiceRefundAudit() {
             <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/80">
               {paginatedRecords.length > 0 ? (
                 paginatedRecords.map((r) => {
-                  const currentAuditStatus = r.currentAuditStatus ?? r.auditStatus;
-                  const isPending = currentAuditStatus === '待审核';
+                  const auditStage = getAuditStage(r);
+                  const isPending = isPendingAuditStage(auditStage);
                   const isSelected = selectedIds.includes(r.id);
                   const refundAmt = r.refundType === '团队退款' && r.advanceAmount ? r.advanceAmount : r.payAmount;
 
@@ -1123,33 +1133,13 @@ export default function ServiceRefundAudit() {
                         />
                       </td>
 
-                      {/* 1. 审核状态 */}
+                      {/* 1. 审核状态（三级审批阶段值） */}
                       <td className="p-3 text-center">
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
-                            r.auditStatus === '审核通过'
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300'
-                              : r.auditStatus === '待审核'
-                              ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300'
-                              : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300'
-                          }`}
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${auditStageBadgeClass(auditStage)}`}
+                          title={auditStageTodoText(auditStage)}
                         >
-                          {r.auditStatus}
-                        </span>
-                      </td>
-
-                      {/* 1-2. 当前审核状态（最新一轮） */}
-                      <td className="p-3 text-center">
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
-                            currentAuditStatus === '审核通过'
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300'
-                              : currentAuditStatus === '待审核'
-                              ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300'
-                              : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300'
-                          }`}
-                        >
-                          {currentAuditStatus}
+                          {auditStage}
                         </span>
                       </td>
 
@@ -1444,6 +1434,14 @@ export default function ServiceRefundAudit() {
                   退款申请
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-2.5 gap-x-4">
+                  {/* 当前审核阶段（团队客服 → 多鑫客服 → 多鑫财务） */}
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500 dark:text-zinc-400">当前审核阶段</span>
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${auditStageBadgeClass(getAuditStage(detailItem))}`}>
+                      {getAuditStage(detailItem)}
+                    </span>
+                  </div>
+
                   {/* 退款类型（所有场景） */}
                   <div className="flex items-center justify-between">
                     <span className="text-slate-500 dark:text-zinc-400">退款类型</span>
@@ -1495,17 +1493,19 @@ export default function ServiceRefundAudit() {
                     </>
                   )}
 
-                  {/* 团队退款：垫付团队、垫付金额 */}
+                  {/* 团队退款：垫付团队（团队退款的垫付金额已在上方「垫付金额」展示，避免重复） */}
                   {(detailItem.refundType === '团队退款' || detailItem.refundMethod === '个人已垫付') && (
                     <>
                       <div className="flex items-center justify-between">
                         <span className="text-slate-500 dark:text-zinc-400">垫付团队</span>
                         <span className="font-semibold text-slate-800 dark:text-zinc-200">{detailItem.advanceTeamName || '—'}</span>
                       </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-500 dark:text-zinc-400">垫付金额</span>
-                        <span className="font-mono font-extrabold text-rose-600 dark:text-rose-400">¥ {detailItem.advanceAmount?.toFixed(2) || '0.00'}</span>
-                      </div>
+                      {detailItem.refundType !== '团队退款' && (
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500 dark:text-zinc-400">垫付金额</span>
+                          <span className="font-mono font-extrabold text-rose-600 dark:text-rose-400">¥ {detailItem.advanceAmount?.toFixed(2) || '0.00'}</span>
+                        </div>
+                      )}
                     </>
                   )}
 
@@ -1534,8 +1534,16 @@ export default function ServiceRefundAudit() {
 
                   {detailItem.auditOpinion && !detailItem.approvalChain && (
                     <div className="sm:col-span-2">
-                      <div className="text-slate-500 dark:text-zinc-400 mb-1">财务审核意见：</div>
-                      <div className="p-2.5 bg-amber-50/60 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-900/50 text-amber-900 dark:text-amber-200 leading-relaxed">
+                      <div className="text-slate-500 dark:text-zinc-400 mb-1">
+                        {isRejectedAuditStage(getAuditStage(detailItem)) ? '驳回原因：' : '财务审核意见：'}
+                      </div>
+                      <div
+                        className={`p-2.5 rounded-xl leading-relaxed ${
+                          isRejectedAuditStage(getAuditStage(detailItem))
+                            ? 'bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 font-semibold'
+                            : 'bg-amber-50/60 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/50 text-amber-900 dark:text-amber-200'
+                        }`}
+                      >
                         {detailItem.auditOpinion}
                       </div>
                     </div>
@@ -1713,6 +1721,14 @@ export default function ServiceRefundAudit() {
                   审核操作
                 </h4>
 
+                {/* 当前审核阶段：团队客服 → 多鑫客服 → 多鑫财务 */}
+                <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700">
+                  <span className="text-slate-500 dark:text-zinc-400">当前审核阶段</span>
+                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${auditStageBadgeClass(auditTargetStage)}`}>
+                    {auditTargetStage}
+                  </span>
+                </div>
+
                 {/* 审核操作：通过 / 驳回 单选 */}
                 <div className="flex items-center gap-8">
                   <span className="text-slate-500 dark:text-zinc-400 shrink-0">审核操作</span>
@@ -1770,8 +1786,8 @@ export default function ServiceRefundAudit() {
                   />
                 </div>
 
-                {/* 团队退款·线下团队转账：审核通过需上传支付回单 */}
-                {auditActionType === 'approve' && auditTargetItem.refundMethod === '线下团队转账' && (
+                {/* 团队退款·团队转账：审核通过需上传支付回单 */}
+                {auditActionType === 'approve' && auditTargetItem.refundMethod === '团队转账' && (
                   <div>
                     <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
                       <span className="text-rose-500 mr-0.5">*</span>支付回单（必填，图片 ≤5MB）
@@ -1838,7 +1854,7 @@ export default function ServiceRefundAudit() {
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="text-slate-500 dark:text-zinc-400">审核状态</span>
-                      <span className="font-semibold text-slate-800 dark:text-zinc-200">{auditTargetItem.auditStatus || '—'}</span>
+                      <span className="font-semibold text-slate-800 dark:text-zinc-200">{getAuditStage(auditTargetItem)}</span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-slate-500 dark:text-zinc-400">审核人</span>
@@ -1849,8 +1865,16 @@ export default function ServiceRefundAudit() {
                       <span className="font-mono text-slate-800 dark:text-zinc-200">{auditTargetItem.auditTime || '—'}</span>
                     </div>
                     <div>
-                      <div className="text-slate-500 dark:text-zinc-400 mb-1">审核意见</div>
-                      <div className="p-2.5 bg-slate-50 dark:bg-zinc-800/60 rounded-xl border border-slate-200 dark:border-zinc-700 text-slate-800 dark:text-zinc-200 leading-relaxed">
+                      <div className="text-slate-500 dark:text-zinc-400 mb-1">
+                        {isRejectedAuditStage(getAuditStage(auditTargetItem)) ? '驳回原因' : '审核意见'}
+                      </div>
+                      <div
+                        className={`p-2.5 rounded-xl leading-relaxed ${
+                          isRejectedAuditStage(getAuditStage(auditTargetItem))
+                            ? 'bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 font-semibold'
+                            : 'bg-slate-50 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 text-slate-800 dark:text-zinc-200'
+                        }`}
+                      >
                         {auditTargetItem.auditOpinion || '—'}
                       </div>
                     </div>
@@ -1878,7 +1902,11 @@ export default function ServiceRefundAudit() {
                   auditActionType === 'approve' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'
                 }`}
               >
-                确认
+                {auditActionType === 'approve'
+                  ? nextStageOnApprove(auditTargetStage) === '多鑫财务已通过'
+                    ? '确认通过并退款'
+                    : '确认通过'
+                  : '确认驳回'}
               </button>
             </div>
           </div>

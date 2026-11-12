@@ -16,7 +16,7 @@ import UpdateThirdPartyMerchantModal from '../../components/merchant/UpdateThird
 import ClearMerchantModal from '../../components/merchant/ClearMerchantModal';
 import MerchantResetPasswordModal from '../../components/merchant/MerchantResetPasswordModal';
 import { useAuthStore } from '../../store/useAuthStore';
-import { ChannelSwitchModal, BatchChannelSwitchModal, CsvSelectModal, checkChannelSwitchEligibility, type SwitchEligibilityCtx } from '../../components/merchant/ChannelSwitchModal';
+import { ChannelSwitchModal, BatchChannelSwitchModal, CsvSelectModal, checkChannelSwitchEligibility, CHANNEL_RANGE_TIP, type SwitchEligibilityCtx } from '../../components/merchant/ChannelSwitchModal';
 import ChannelPickModal from '../../components/merchant/ChannelPickModal';
 import { useBatchAuditStore, nextBatchAuditId, type BatchAuditApplication, type BatchActivityChangeDetail } from '../../utils/batchAudit';
 import BatchActivityChangeModal from '../../components/merchant/BatchActivityChangeModal';
@@ -2879,16 +2879,33 @@ export default function MerchantList() {
                               className="w-48 bg-white border border-gray-200 rounded-xl shadow-2xl z-[9999] py-1 text-center overflow-y-auto overscroll-contain divide-y divide-gray-100 animate-in fade-in zoom-in-95 duration-100"
                             >
                               <div className="flex flex-col">
-                                {/* 不可切换时直接隐藏该菜单项（不再置灰展示） */}
-                                {checkChannelSwitchEligibility(item, switchCtx, recentSwitchIds).ok && (
-                                  <button
-                                    title="发起通道切换"
-                                    onClick={() => { setPickSwitchMerchant(item); setOpenMenuId(null); }}
-                                    className="w-full px-4 py-2 text-sm text-left cursor-pointer hover:bg-gray-50 text-primary-600"
-                                  >
-                                    切换通道
-                                  </button>
-                                )}
+                                {/* 不可切换时隐藏；当前通道不在可切换范围时保留入口并提示原因 */}
+                                {(() => {
+                                  const el = checkChannelSwitchEligibility(item, switchCtx, recentSwitchIds);
+                                  if (el.ok) {
+                                    return (
+                                      <button
+                                        title="发起通道切换"
+                                        onClick={() => { setPickSwitchMerchant(item); setOpenMenuId(null); }}
+                                        className="w-full px-4 py-2 text-sm text-left cursor-pointer hover:bg-gray-50 text-primary-600"
+                                      >
+                                        切换通道
+                                      </button>
+                                    );
+                                  }
+                                  if (el.reason === CHANNEL_RANGE_TIP) {
+                                    return (
+                                      <button
+                                        title={el.reason}
+                                        onClick={() => { showToast(el.reason || CHANNEL_RANGE_TIP, 'error'); setOpenMenuId(null); }}
+                                        className="w-full px-4 py-2 text-sm text-left cursor-pointer hover:bg-gray-50 text-primary-600"
+                                      >
+                                        切换通道
+                                      </button>
+                                    );
+                                  }
+                                  return null;
+                                })()}
                                 <button
                                   onClick={() => {
                                     setOpenMenuId(null);
