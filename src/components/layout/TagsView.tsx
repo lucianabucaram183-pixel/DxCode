@@ -15,6 +15,8 @@ const routeNames: Record<string, string> = {
   '/bank-activity/tags': '活动标签',
   '/bank-activity/subsidies': '商户补贴',
   '/bank-activity/quota-changes': '额度包变更记录',
+  '/operation/activity': '活动管理',
+  '/operation/activity/touch-merchants': '碰一下支付活动商户',
   '/merchant/list': '商户列表',
   '/merchant/xingye-anomaly': '兴业异常商户表',
   '/merchant/operation-log': '商户资料变更记录',

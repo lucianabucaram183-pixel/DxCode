@@ -51,6 +51,8 @@ import {
   TrendingUp,
   BadgeDollarSign,
   HandCoins,
+  Compass,
+  Gift,
 } from 'lucide-react';
 
 export interface MenuItem {
@@ -82,6 +84,21 @@ export const menuItems: MenuItem[] = [
       { path: '/bank-activity/tags', name: '活动标签', icon: Tag },
       { path: '/bank-activity/subsidies', name: '商户补贴', icon: CircleDollarSign },
       { path: '/bank-activity/quota-changes', name: '额度包变更记录', icon: History },
+    ],
+  },
+  {
+    path: '/operation',
+    name: '运营管理',
+    icon: Compass,
+    children: [
+      {
+        path: '/operation/activity',
+        name: '活动管理',
+        icon: Gift,
+        children: [
+          { path: '/operation/activity/touch-merchants', name: '碰一下支付活动商户', icon: Store },
+        ],
+      },
     ],
   },
   { 

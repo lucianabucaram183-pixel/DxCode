@@ -73,6 +73,8 @@ import BankPolicyEditPage from './pages/BankActivity/BankPolicyEditPage';
 import ActivityTagsPage from './pages/BankActivity/ActivityTagsPage';
 import MerchantSubsidiesPage from './pages/BankActivity/MerchantSubsidiesPage';
 import QuotaChangeRecordsPage from './pages/BankActivity/QuotaChangeRecordsPage';
+import ActivityManagementPage from './pages/Operation/ActivityManagementPage';
+import TouchActivityMerchantsPage from './pages/Operation/TouchActivityMerchantsPage';
 
 // Protected Route Component
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -110,6 +112,16 @@ export default function App() {
             <Route path="subsidies" element={<MerchantSubsidiesPage />} />
             <Route path="quota-changes" element={<QuotaChangeRecordsPage />} />
           </Route>
+
+          {/* 运营管理 */}
+          <Route path="operation">
+            <Route index element={<Navigate to="activity/touch-merchants" replace />} />
+            <Route path="activity">
+              <Route index element={<Navigate to="touch-merchants" replace />} />
+              <Route path="touch-merchants" element={<TouchActivityMerchantsPage />} />
+            </Route>
+          </Route>
+          <Route path="touch-activity" element={<Navigate to="/operation/activity/touch-merchants" replace />} />
 
           <Route path="product" element={<Navigate to="/value-added/products" replace />} />
           <Route path="order" element={<Placeholder />} />

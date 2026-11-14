@@ -35,8 +35,8 @@ function SidebarItem({
 }) {
   const Icon = item.icon;
   const hasChildren = item.children && item.children.length > 0;
-  const isExpanded = expandedMenus[item.path];
   const isActiveParent = location.pathname.startsWith(item.path) && item.path !== '/';
+  const isExpanded = expandedMenus[item.path] !== undefined ? expandedMenus[item.path] : isActiveParent;
 
   // 1. 全局隐藏检查（菜单管理中禁用）
   if (!useMenuStore.getState().isVisible(item.path)) {

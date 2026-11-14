@@ -245,6 +245,62 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
     ],
   },
 
+  // ─── 运营管理 ───
+  {
+    path: '/operation/activity/touch-merchants',
+    name: '碰一下支付活动商户',
+    module: '运营管理',
+    buttons: [
+      { key: 'btn:operation:touch-mch:add', name: '单个新增' },
+      { key: 'btn:operation:touch-mch:import', name: '批量新增' },
+      { key: 'btn:operation:touch-mch:export', name: '导出数据' },
+      { key: 'btn:operation:touch-mch:delete', name: '移除商户' },
+      { key: 'btn:operation:touch-mch:detail', name: '查看详情' },
+    ],
+    fields: [
+      { key: 'deviceSn', name: '设备SN' },
+      { key: 'merchantName', name: '商户名称' },
+      { key: 'aggregatedMerchantId', name: '聚合商户号' },
+      { key: 'alipaySubMerchantId', name: '支付宝子商户号' },
+      { key: 'salesmanName', name: '所属业务员' },
+      { key: 'branchCompany', name: '所属分公司' },
+      { key: 'operationCenter', name: '所属运营中心' },
+      { key: 'groupName', name: '所属集团' },
+      { key: 'registrationTime', name: '报名时间' },
+      { key: 'taskCompletionText', name: '任务完成度' },
+      { key: 'taskCompletedTime', name: '任务完成时间' },
+      { key: 'dataUpdateTime', name: '数据更新时间' },
+    ],
+  },
+  {
+    path: '/operation/activity',
+    name: '活动管理',
+    module: '运营管理',
+    buttons: [
+      { key: 'btn:operation:activity:add', name: '新增活动' },
+      { key: 'btn:operation:activity:edit', name: '编辑活动' },
+      { key: 'btn:operation:activity:delete', name: '删除活动' },
+      { key: 'btn:operation:activity:export', name: '导出数据' },
+      { key: 'btn:operation:activity:status', name: '启停活动' },
+    ],
+    fields: [
+      { key: 'activityCode', name: '活动编号' },
+      { key: 'activityName', name: '活动名称' },
+      { key: 'activityType', name: '活动类型' },
+      { key: 'applicableChannel', name: '适用通道' },
+      { key: 'applicableScope', name: '适用范围' },
+      { key: 'startDate', name: '活动起始时间' },
+      { key: 'endDate', name: '活动结束时间' },
+      { key: 'budget', name: '预算总额' },
+      { key: 'usedBudget', name: '已消耗预算' },
+      { key: 'merchantCount', name: '参与商户数' },
+      { key: 'subsidyRule', name: '激励补贴规则' },
+      { key: 'status', name: '活动状态' },
+      { key: 'creator', name: '创建人' },
+      { key: 'createdAt', name: '创建时间' },
+    ],
+  },
+
   // ─── 3. 审核管理 ───
   {
     path: '/merchant/initial-review',

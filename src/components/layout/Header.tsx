@@ -40,6 +40,23 @@ function getBreadcrumbPath(currentPath: string): { name: string; path?: string }
     return [{ name: '首页', path: '/' }, ...crumbs.map((n) => ({ name: n.name, path: n.path }))];
   }
 
+  // ─── 运营管理 ───
+  if (currentPath.startsWith('/operation/activity/touch-merchants')) {
+    return [
+      { name: '首页', path: '/' },
+      { name: '运营管理', path: '/operation/activity/touch-merchants' },
+      { name: '活动管理', path: '/operation/activity/touch-merchants' },
+      { name: '碰一下支付活动商户' },
+    ];
+  }
+  if (currentPath.startsWith('/operation/activity') || currentPath.startsWith('/touch-activity')) {
+    return [
+      { name: '首页', path: '/' },
+      { name: '运营管理', path: '/operation/activity' },
+      { name: '活动管理' },
+    ];
+  }
+
   // Direct Fallbacks for App Device Center / Smart Operations
   if (currentPath.includes('/app-device/list')) {
     return [{ name: '首页', path: '/' }, { name: '智慧经营管理' }, { name: '商品列表' }];
