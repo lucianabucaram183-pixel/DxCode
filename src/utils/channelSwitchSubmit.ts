@@ -1,6 +1,14 @@
 import { completeChannelSwitch, saveMerchantOverride } from './merchantStorage';
 import { appendChannelSwitchPreCheck } from './merchantPreCheckStorage';
 import { appendApprovedSwitchRecord } from './reonboardChannels';
+import { recordChannelSwitchSubmit } from './channelSwitchLimit';
+
+/** 提交时间字符串（YYYY-MM-DD HH:mm:ss）→ 毫秒时间戳 */
+const toTimestamp = (time?: string): number => {
+  if (!time) return Date.now();
+  const t = new Date(time.replace(/-/g, '/')).getTime();
+  return Number.isFinite(t) ? t : Date.now();
+};
 
 /** 切换通道商户提交时目标通道起始审核状态：国通/银盛/兴业从终审中开始，其余从待签约开始 */
 export const switchStartAudit = (target: string): string =>
@@ -64,6 +72,8 @@ export const routeChannelSwitchSubmit = (
     channelSwitchAuditStatus: switchStartAudit(target),
   });
   appendChannelSwitchPreCheck(m, target, activity);
+  // 计入 24h 发起次数（发起 + 重提累计 ≤3 次）
+  recordChannelSwitchSubmit(m.id, toTimestamp(submitTime));
 };
 
 /**
@@ -91,6 +101,8 @@ export const routeReOnboardSubmit = (
     channelSwitchAuditStatus: auditStatus,
   });
   appendChannelSwitchPreCheck(m, target, activity);
+  // 计入 24h 发起次数（发起 + 重提累计 ≤3 次）
+  recordChannelSwitchSubmit(m.id, toTimestamp(submitTime));
   return auditStatus;
 };
 
@@ -140,5 +152,7 @@ export const routeDirectSwitchSubmit = (
     targetChannel: target,
     auditTime: submitTime,
   });
+  // 直接切换同样属于「发起切换」，计入 24h 次数
+  recordChannelSwitchSubmit(m.id, toTimestamp(submitTime));
   return DIRECT_SWITCH_STATUS;
 };

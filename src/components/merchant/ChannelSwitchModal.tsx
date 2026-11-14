@@ -9,6 +9,8 @@ import Cascader from '../../components/ui/Cascader';
 import M3Select from '../../components/ui/M3Select';
 import { saveMerchantOverride, CHANNEL_SWITCH_CHANGED_EVENT } from '../../utils/merchantStorage';
 import { isReOnboardTarget } from '../../utils/reonboardChannels';
+import { hasChannelRatePolicy } from '../../data/d0SettlementRules';
+import { SWITCH_LIMIT_TIP, isChannelSwitchLimitReached } from '../../utils/channelSwitchLimit';
 
 /** 可选目标通道全集（同时也是可发起切换的当前通道范围：银盛 / 易生 / 国通 / 拉卡拉 / 兴业 / 平安） */
 export const CHANNELS = ['易生', '国通', '银盛', '拉卡拉', '兴业自收单', '平安自收单'];
@@ -16,12 +18,23 @@ export const CHANNELS = ['易生', '国通', '银盛', '拉卡拉', '兴业自�
 /** 当前通道不在可切换范围时的统一提示 */
 export const CHANNEL_RANGE_TIP = '不在可切换通道范围内';
 
+/** 通道名称归一：兼容文件/接口中的银行全称与简称写法 */
+export function normalizeChannelName(channel?: string): string {
+  const raw = (channel || '').trim();
+  const alias: Record<string, string> = {
+    兴业银行: '兴业自收单',
+    兴业: '兴业自收单',
+    平安银行: '平安自收单',
+    平安: '平安自收单',
+    华夏银行: '华夏自收单-GT',
+  };
+  return alias[raw] || raw;
+}
+
 /** 是否在可切换通道范围内（兼容「兴业 / 平安」简称写法） */
 export function isSwitchableChannel(channel?: string): boolean {
-  const raw = (channel || '').trim();
-  if (!raw) return false;
-  const normalized = raw === '兴业' ? '兴业自收单' : raw === '平安' ? '平安自收单' : raw;
-  return CHANNELS.includes(normalized);
+  if (!(channel || '').trim()) return false;
+  return CHANNELS.includes(normalizeChannelName(channel));
 }
 
 export interface SwitchEligibilityCtx {
@@ -38,15 +51,16 @@ export interface SwitchEligibilityCtx {
 export function checkChannelSwitchEligibility(
   m: Merchant,
   ctx: SwitchEligibilityCtx,
-  recent: Set<string>,
+  _recent?: Set<string>,
 ): { ok: boolean; reason?: string } {
   // 可切换通道范围：仅银盛 / 易生 / 国通 / 拉卡拉 / 兴业 / 平安
   if (!isSwitchableChannel(m.channel)) return { ok: false, reason: CHANNEL_RANGE_TIP };
   if (m.merchantStatus !== '正常') return { ok: false, reason: `商户状态为「${m.merchantStatus}」，不可切换` };
   if ((m.transactionStatus || '关停') !== '开启') return { ok: false, reason: `交易状态为「${m.transactionStatus || '关停'}」，需先开启交易` };
   if (!SWITCH_ALLOWED_AUDIT.includes(m.auditStatus)) return { ok: false, reason: `当前审核状态为「${m.auditStatus}」，不可发起通道切换` };
-  if (m.channelChangeStatus && m.channelChangeStatus !== '无') return { ok: false, reason: `该商户通道变更进行中（${m.channelChangeStatus}），不可重复发起` };
-  if (recent.has(m.id)) return { ok: false, reason: '24 小时内已发起过通道切换，请稍后再试' };
+  if (m.channelChangeStatus && m.channelChangeStatus !== '无') return { ok: false, reason: '该商户通道变更进行中，不可重复发起' };
+  // 同一商户 24h 内「发起 + 重提」累计 ≤3 次（持久化统计，刷新不重置）
+  if (isChannelSwitchLimitReached(m.id)) return { ok: false, reason: SWITCH_LIMIT_TIP };
   if (!ctx.isAdmin && m.owner && m.owner !== ctx.ownerName) return { ok: false, reason: `仅归属人（${m.owner}）可发起切换` };
   return { ok: true };
 }
@@ -287,7 +301,8 @@ export function ChannelSwitchModal({ merchant, ctx, recent, onClose, onConfirmSw
     window.dispatchEvent(new CustomEvent(CHANNEL_SWITCH_CHANGED_EVENT));
   };
   const eligibility = isRO ? { ok: false, reason: '' } : checkChannelSwitchEligibility(merchant, ctx as SwitchEligibilityCtx, recent as Set<string>);
-  const supportErr = isRO ? null : checkTargetChannelSupport(target, merchant);
+  // 目标通道校验：范围（6 家）/ 与当前通道不同 / 进件类型 / 费率政策
+  const supportErr = isRO ? null : checkTargetChannelBlockReason(target, merchant);
   /** 本次提交是否按「重新入网」处理（目标通道需仍为已入网通道，避免改选通道后口径错乱） */
   const reOnboardSubmit = !isRO && isReOnboardMode && isReOnboardTarget(merchant, target);
   /** 目标通道由「选择通道」上一步带入，不可在本页修改 */
@@ -753,6 +768,86 @@ export function checkTargetChannelSupport(
   return null;
 }
 
+/** 导入模板「审核状态」列允许的取值（与系统「审核通过」等价） */
+const IMPORT_AUDIT_PASS = ['审核通过', '已通过', '通过'];
+
+/**
+ * 目标通道校验（发起 / 导入共用）：通道范围（6 家）→ 与当前通道不同 → 进件类型 → 费率政策
+ * 返回拦截原因；通过返回 null。
+ */
+export function checkTargetChannelBlockReason(
+  target: string,
+  merchant: { merchantType?: string; merchantNature?: string; channel?: string },
+): string | null {
+  const normalized = normalizeChannelName(target);
+  if (!isSwitchableChannel(normalized)) {
+    return `目标通道「${target}」不在可切换范围内（仅限银盛、易生、国通、拉卡拉、兴业、平安）`;
+  }
+  if (merchant.channel && normalized === normalizeChannelName(merchant.channel)) {
+    return `目标通道「${target}」与当前通道一致，需重新确认目标通道`;
+  }
+  const supportErr = checkTargetChannelSupport(normalized, merchant);
+  if (supportErr) return supportErr;
+  // 目标通道未配置费率政策时阻断发起
+  if (!hasChannelRatePolicy(normalized)) return '目标通道未配置费率政策';
+  return null;
+}
+
+/**
+ * 导入通道切换数据：逐行校验（与单户发起口径一致）
+ * 顺序：通道范围 → 目标通道 → 审核状态 → 商户状态 → 交易状态 → 通道变更状态 → 24h 次数 → 进件类型 → 费率政策
+ */
+export function validateChannelSwitchImportRow(
+  m: Merchant,
+  targetInput: string,
+  fileAuditStatus?: string,
+  expectedAudits: string[] = ['审核通过'],
+): { ok: boolean; target: string; reason?: string } {
+  const target = normalizeChannelName(targetInput);
+  if (!isSwitchableChannel(m.channel)) {
+    return {
+      ok: false,
+      target,
+      reason: `当前通道「${m.channel}」不在可切换范围内（仅限银盛、易生、国通、拉卡拉、兴业、平安）`,
+    };
+  }
+  if (!isSwitchableChannel(target)) {
+    return {
+      ok: false,
+      target,
+      reason: `目标通道「${targetInput}」不在可切换范围内（仅限银盛、易生、国通、拉卡拉、兴业、平安）`,
+    };
+  }
+  if (target === normalizeChannelName(m.channel)) {
+    return { ok: false, target, reason: `目标通道「${targetInput}」与当前通道一致，需重新确认目标通道` };
+  }
+  if (!expectedAudits.includes(m.auditStatus)) {
+    return {
+      ok: false,
+      target,
+      reason: `商户审核状态为「${m.auditStatus}」，不可切换（须为${expectedAudits.join('、')}）`,
+    };
+  }
+  if (expectedAudits.includes('审核通过') && fileAuditStatus && !IMPORT_AUDIT_PASS.includes(fileAuditStatus)) {
+    return { ok: false, target, reason: `文件审核状态为「${fileAuditStatus}」，不可切换（须为审核通过/已通过）` };
+  }
+  if (m.merchantStatus !== '正常') {
+    return { ok: false, target, reason: `商户状态为「${m.merchantStatus}」，不可切换` };
+  }
+  if ((m.transactionStatus || '关停') !== '开启') {
+    return { ok: false, target, reason: `交易状态为「${m.transactionStatus || '关停'}」，需先开启交易` };
+  }
+  if (m.channelChangeStatus && m.channelChangeStatus !== '无') {
+    return { ok: false, target, reason: '该商户通道变更进行中，不可重复发起' };
+  }
+  if (isChannelSwitchLimitReached(m.id)) {
+    return { ok: false, target, reason: SWITCH_LIMIT_TIP };
+  }
+  const targetErr = checkTargetChannelBlockReason(targetInput, m);
+  if (targetErr) return { ok: false, target, reason: targetErr };
+  return { ok: true, target };
+}
+
 /** P08 批量切换通道任务 */
 export function BatchChannelSwitchModal({ merchants, ctx, recent, onClose, onConfirmBatch }: BatchProps) {
   const targets = CHANNELS;
@@ -760,7 +855,8 @@ export function BatchChannelSwitchModal({ merchants, ctx, recent, onClose, onCon
   const [activity, setActivity] = useState('');
   const rows = merchants.map((m) => {
     const el = checkChannelSwitchEligibility(m, ctx, recent);
-    const supportErr = checkTargetChannelSupport(target, m);
+    // 未选择目标通道前不做目标通道校验
+    const supportErr = target ? checkTargetChannelBlockReason(target, m) : null;
     const blockReason = getBatchBlockReason(m) || (el.ok ? '' : el.reason) || supportErr || '';
     return { m, el, supportErr, blockReason };
   });
@@ -949,7 +1045,8 @@ export interface CsvImportConfig {
 
 /** 商户列表通用导入：审核通过商户、目标通道不限 */
 export const CSV_IMPORT_DEFAULT: CsvImportConfig = {
-  scopeText: '审核状态为审核通过的商户可通过后台管理平台发起通道切换。',
+  scopeText:
+    '仅「审核状态=审核通过」「商户状态=正常」「交易状态=开启」「无进行中通道变更」，且 24 小时内发起+重提未超过 3 次的商户可发起切换；目标通道仅限银盛、易生、国通、拉卡拉、兴业、平安，需与当前通道不同并已配置费率政策。',
   eligibleAudits: ['审核通过'],
 };
 
@@ -992,7 +1089,6 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
   const cfg = config;
   const eligibleAudits = cfg.eligibleAudits;
   const fixedTarget = cfg.fixedTarget;
-  const targetOptions = fixedTarget ? [fixedTarget.fileValue, fixedTarget.channel] : CHANNELS;
   const [step, setStep] = useState(1);
   const [fileName, setFileName] = useState('');
   const [parsing, setParsing] = useState(false);
@@ -1016,16 +1112,25 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
   const hasIssue = issueCount > 0;
 
   const demoResults = (): ParseResult => {
-    const eligible = allMerchants.filter((m) => eligibleAudits.includes(m.auditStatus)
-      && isSwitchableChannel(m.channel)
-      && m.channel !== (fixedTarget?.channel || ''));
-    const t0 = fixedTarget ? fixedTarget.channel : (eligible[0] ? CHANNELS[(CHANNELS.indexOf(eligible[0].channel) + 1) % CHANNELS.length] : CHANNELS[0]);
-    const matchedM = eligible.slice(0, 8);
-    const others = allMerchants.filter((m) => !matchedM.includes(m));
-    const abnormalM = others.slice(0, 8);
+    // 模拟导入同样走真实校验，保证"可导入"的数据与发起条件一致
+    const seed = allMerchants.find((m) => isSwitchableChannel(m.channel)) || allMerchants[0];
+    const seedChannel = normalizeChannelName(seed?.channel);
+    const t0 = fixedTarget?.fileValue || CHANNELS.find((c) => c !== seedChannel) || CHANNELS[0];
+    const checked = allMerchants.map((m) => ({
+      m,
+      res: validateChannelSwitchImportRow(m, t0, m.auditStatus, eligibleAudits),
+    }));
+    const matched = checked
+      .filter((c) => c.res.ok)
+      .slice(0, 8)
+      .map(({ m, res }) => ({ m, target: res.target, activity: m.signupActivity || '—' }));
+    const abnormal = checked
+      .filter((c) => !c.res.ok)
+      .slice(0, 8)
+      .map(({ m, res }) => ({ m, target: res.target || normalizeChannelName(t0), reason: res.reason || '不满足切换条件' }));
     return {
-      matched: matchedM.map((m) => ({ m, target: t0, activity: m.signupActivity || '—' })),
-      abnormal: abnormalM.map((m, i) => ({ m, target: t0, reason: i % 2 === 0 ? '商户审核状态不在使用范围' : '未匹配到目标通道' })),
+      matched,
+      abnormal,
       unmatched: [
         { key: '示例商户A（统一社会信用代码不一致）', reason: '未匹配到聚合商户号对应的商户' },
         { key: '示例商户B（系统内无对应商户）', reason: '未匹配到聚合商户号对应的商户' },
@@ -1081,33 +1186,36 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
         um.push({ key: cols.filter(Boolean).join(' / ') || cols.join(' / '), reason: '未匹配到聚合商户号对应的商户' });
         return;
       }
-      // 目标通道：优先取「目标通道」列，缺失时按通道名匹配并排除当前通道（原通道列）
-      const target = pickByHeader(cols, '目标通道')
-        || cols.find((c) => targetOptions.includes(c) && c !== merch.channel);
-      if (!target) {
-        ab.push({ m: merch, target: '（未填写目标通道）', reason: fixedTarget ? `目标通道须为「${fixedTarget.fileValue}」` : '未匹配到目标通道' });
+      // 目标通道：优先取「目标通道」列；缺失时按通道名匹配并排除当前通道
+      const targetRaw = pickByHeader(cols, '目标通道')
+        || cols.find((c) => isSwitchableChannel(c) && normalizeChannelName(c) !== normalizeChannelName(merch.channel));
+      if (!targetRaw) {
+        ab.push({ m: merch, target: '（未填写目标通道）', reason: fixedTarget ? `目标通道须为「${fixedTarget.fileValue}」` : '未填写目标通道' });
         return;
       }
-      const appliedTarget = fixedTarget ? fixedTarget.channel : target;
-      // 当前通道须在可切换范围内（银盛 / 易生 / 国通 / 拉卡拉 / 兴业 / 平安）
-      if (!isSwitchableChannel(merch.channel)) {
-        ab.push({ m: merch, target: appliedTarget, reason: CHANNEL_RANGE_TIP });
+      // 固定目标通道导入（如兴业变更通道）：文件中的目标通道必须匹配
+      if (fixedTarget && normalizeChannelName(targetRaw) !== fixedTarget.channel) {
+        ab.push({ m: merch, target: targetRaw, reason: `目标通道须为「${fixedTarget.fileValue}」` });
         return;
       }
-      if (!eligibleAudits.includes(merch.auditStatus)) {
-        ab.push({ m: merch, target: appliedTarget, reason: `商户审核状态为「${merch.auditStatus}」，不在使用范围（须为${eligibleAudits.join('、')}）` });
-        return;
-      }
-      if (appliedTarget === merch.channel) {
-        ab.push({ m: merch, target: appliedTarget, reason: `目标通道「${fixedTarget?.fileValue || appliedTarget}」与当前通道一致，需重新确认目标通道` });
+      // 统一校验：通道范围 / 目标通道（排除当前通道）/ 审核状态 / 商户状态 / 交易状态
+      //           / 通道变更状态 / 24h 发起次数 / 进件类型 / 目标通道费率政策
+      const res = validateChannelSwitchImportRow(
+        merch,
+        fixedTarget ? fixedTarget.fileValue : targetRaw,
+        pickByHeader(cols, '审核状态'),
+        eligibleAudits,
+      );
+      if (!res.ok) {
+        ab.push({ m: merch, target: res.target || targetRaw, reason: res.reason || '不满足切换条件' });
         return;
       }
       // 报名活动：优先取「报名活动」列；否则取行内除聚合商户号/三方商户号/商户名称/原通道/原通道报名活动/目标通道/审核状态外的首个非空列
       const activity = pickByHeader(cols, '报名活动')
-        || cols.find((c) => c && c !== aggToken && c !== target && c !== merch.merchantName
+        || cols.find((c) => c && c !== aggToken && c !== targetRaw && c !== merch.merchantName
           && c !== merch.auditStatus && c !== merch.thirdPartyMerchantId
           && c !== merch.channel && c !== merch.signupActivity && c !== '—') || '';
-      m.push({ m: merch, target: appliedTarget, activity });
+      m.push({ m: merch, target: res.target, activity });
     });
     return { matched: m, abnormal: ab, unmatched: um };
   };
@@ -1153,19 +1261,17 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
   };
 
   const downloadTemplate = () => {
-    // 模板不再包含「审核状态」列；兴业变更通道导入在聚合商户号后新增「三方商户号」列；
-    // 商户列表通用模板在「目标通道」前新增「原通道」「原通道报名活动」两列
-    const header = fixedTarget
-      ? ['聚合商户号', '三方商户号', '商户名称', '目标通道', '报名活动']
-      : ['聚合商户号', '商户名称', '原通道', '原通道报名活动', '目标通道', '报名活动'];
+    // 模板列：聚合商户号、商户名称、目标通道、报名活动、审核状态
+    const header = ['聚合商户号', '商户名称', '目标通道', '报名活动', '审核状态'];
     const samples = allMerchants.filter((m) => eligibleAudits.includes(m.auditStatus) && isSwitchableChannel(m.channel));
     const rows = (samples.length > 0 ? samples : allMerchants).slice(0, 3).map((m) => {
-      const targetChannel = fixedTarget?.fileValue || CHANNELS[(CHANNELS.indexOf(m.channel) + 1) % CHANNELS.length];
+      const targetChannel =
+        fixedTarget?.fileValue ||
+        CHANNELS.find((c) => c !== normalizeChannelName(m.channel)) ||
+        CHANNELS[0];
       const agg = m.aggregatedMerchantId || m.id;
-      const origActivity = m.signupActivity || '—';
-      return fixedTarget
-        ? [agg, m.thirdPartyMerchantId || '', m.merchantName, targetChannel, origActivity]
-        : [agg, m.merchantName, m.channel, origActivity, targetChannel, origActivity];
+      const activity = m.signupActivity || '—';
+      return [agg, m.merchantName, targetChannel, activity, m.auditStatus];
     });
     const ws = XLSX.utils.aoa_to_sheet([header, ...rows]);
     const wb = XLSX.utils.book_new();
@@ -1209,11 +1315,9 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
               <Info size={15} /> 使用范围
             </div>
             <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">{cfg.scopeText}</p>
-            {!fixedTarget && (
-              <p className="mt-1.5 text-xs text-slate-500 leading-relaxed">
-                模板中的「原通道」「原通道报名活动」为选填项，可留空；留空时以系统内商户当前的通道与活动为准。
-              </p>
-            )}
+            <p className="mt-1.5 text-xs text-slate-500 leading-relaxed">
+              模板列：聚合商户号、商户名称、目标通道、报名活动、审核状态（必填）；系统内校验不通过的商户将归入「匹配异常」。
+            </p>
           </div>
 
           {/* 下载模板（无单独标题，紧贴使用范围） */}

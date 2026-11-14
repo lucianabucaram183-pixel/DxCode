@@ -45,7 +45,9 @@ const operationTypeMap: Record<string, { label: string; color: string }> = {
   刷新经纬度: { label: '刷新经纬度', color: 'geekblue' },
   修改签约手机号: { label: '修改签约手机号', color: 'purple' },
   刷新签约链接: { label: '刷新签约链接', color: 'volcano' },
+  商户转移: { label: '商户转移', color: 'blue' },
   // —— 兼容旧数据（展示时统一归一到上面的新标签）——
+  业务员分配: { label: '商户转移', color: 'blue' },
   变更基础信息: { label: '基础信息变更', color: 'blue' },
   变更结算周期: { label: '结算周期变更', color: 'orange' },
   审核状态变更记录: { label: '终止入网', color: 'green' },
@@ -367,6 +369,7 @@ const MerchantOperationLog: React.FC = () => {
     { value: '刷新经纬度', label: '刷新经纬度' },
     { value: '修改签约手机号', label: '修改签约手机号' },
     { value: '刷新签约链接', label: '刷新签约链接' },
+    { value: '商户转移', label: '商户转移' },
     ];
 
   const handleSearch = () => {

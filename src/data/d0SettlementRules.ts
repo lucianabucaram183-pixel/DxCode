@@ -583,6 +583,18 @@ export function getChannelFeeProfile(channel?: string): ChannelFeeProfile {
 }
 
 /**
+ * 该通道是否已配置费率政策（通道切换目标通道校验用）。
+ * 未配置时不返回兜底费率，避免误展示其它通道费率，同时阻断切换发起。
+ */
+export function hasChannelRatePolicy(channel?: string): boolean {
+  const key = (channel || '').trim();
+  if (!key) return false;
+  const profile = CHANNEL_FEE_PROFILES[key];
+  if (!profile || !profile.fields) return false;
+  return Object.values(profile.fields).some((v) => Boolean(v && String(v).trim() && String(v).trim() !== '—'));
+}
+
+/**
  * 计算单户变更时可选的目标结算方式：
  * 先取该通道支持的全部结算方式，再剔除"当前的结算方式"。
  */

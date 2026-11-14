@@ -6,11 +6,11 @@ import MultiSelect from '../../components/ui/MultiSelect';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
 import {
-  CHANNELS,
   ChannelSwitchModal,
   CsvSelectModal,
   CSV_IMPORT_XINGYE,
   checkTargetChannelSupport,
+  normalizeChannelName,
   type SwitchEligibilityCtx,
   type CsvApplyRow,
 } from '../../components/merchant/ChannelSwitchModal';
@@ -102,8 +102,33 @@ const bySubmitTimeDesc = (a: Merchant, b: Merchant): number => {
   if (!tb) return -1;
   return tb.localeCompare(ta);
 };
+/** 可切换通道（当前通道 / 目标通道只允许这 6 个，展示名与业务口径一致） */
+const SWITCH_CHANNEL_OPTIONS = [
+  { value: '银盛', label: '银盛' },
+  { value: '拉卡拉', label: '拉卡拉' },
+  { value: '易生', label: '易生' },
+  { value: '国通', label: '国通' },
+  { value: '兴业自收单', label: '兴业银行' },
+  { value: '平安自收单', label: '平安银行' },
+];
+const SWITCH_CHANNEL_VALUES = SWITCH_CHANNEL_OPTIONS.map((o) => o.value);
+
+/** 通道归一：不在 6 个可切换通道内的，按序号兜底映射到可切换通道 */
+const toSwitchChannel = (channel: string | undefined, seed: number): string => {
+  const normalized = normalizeChannelName(channel);
+  if (SWITCH_CHANNEL_VALUES.includes(normalized)) return normalized;
+  return SWITCH_CHANNEL_VALUES[Math.abs(seed) % SWITCH_CHANNEL_VALUES.length];
+};
+
+/** 目标通道归一，并保证与当前通道不同 */
+const toSwitchTarget = (current: string, target: string | undefined, seed: number): string => {
+  const normalized = toSwitchChannel(target, seed);
+  if (normalized !== current) return normalized;
+  return SWITCH_CHANNEL_VALUES[(SWITCH_CHANNEL_VALUES.indexOf(current) + 1) % SWITCH_CHANNEL_VALUES.length];
+};
+
 /** 切换通道商户页演示数据：覆盖 4 种审核状态（待签约 / 终审中 / 终审驳回 / 审核通过）× 6 个渠道 */
-const CS_CHANNELS = ['银盛', '易生', '拉卡拉', '国通', '平安', '兴业'];
+const CS_CHANNELS = SWITCH_CHANNEL_VALUES;
 const CS_AUDIT = ['待签约', '终审中', '终审驳回', '终审拒绝', '审核通过'];
 const CS_OPERATION_CENTERS = ['华南运营中心', '华东运营中心', '华北运营中心', '西南运营中心'];
 const CS_BRANCH_COMPANIES = ['广东分公司', '上海分公司', '北京分公司', '四川分公司'];
@@ -139,7 +164,7 @@ const buildChannelSwitchMerchants = (): Merchant[] => {
   CS_CHANNELS.forEach((channel) => {
     CS_AUDIT.forEach((auditStatus) => {
       // 终审拒绝仅平安渠道出现（其它渠道跳过）
-      if (auditStatus === '终审拒绝' && channel !== '平安') return;
+      if (auditStatus === '终审拒绝' && channel !== '平安自收单') return;
       seq += 1;
       const city = CS_CITIES[seq % CS_CITIES.length];
       const industry = CS_INDUSTRIES[seq % CS_INDUSTRIES.length];
@@ -319,18 +344,25 @@ const buildSwitchPageMerchants = (): Merchant[] => {
   const TEAMS = ['团队1', '团队2', '团队3', '团队4', '团队5', '团队6'];
   const OPS_CENTERS = ['华南运营中心', '华东运营中心', '华北运营中心', '华中运营中心'];
   const BRANCHES = ['广东分公司', '上海分公司', '北京分公司', '湖北分公司', '浙江分公司', '四川分公司'];
-  const filled = applyMerchantOverrides(merged).map((m, i) => ({
-    ...m,
-    teamName: m.teamName || TEAMS[i % TEAMS.length],
-    operatingCenter: m.operatingCenter || OPS_CENTERS[i % OPS_CENTERS.length],
-    branchCompany: m.branchCompany || BRANCHES[i % BRANCHES.length],
-    salesPerson: m.salesPerson || `业务员${(i % 10) + 1}`,
-    salesPersonAccount: m.salesPersonAccount || `1350000${String((i % 90) + 10).padStart(4, '0')}`,
-    channelChangeSubmitter: m.channelChangeSubmitter || '系统管理员',
-    channelChangeSubmitTime: m.channelChangeSubmitTime || '2026-05-20 10:00:00',
-    channelChangeSubmitSource: m.channelChangeSubmitSource || '管理后台',
-    signupActivity: m.signupActivity || '兴业银行',
-  }));
+  const filled = applyMerchantOverrides(merged).map((m, i) => {
+    // 当前通道 / 目标通道统一限定为 6 个可切换通道，且二者不能相同
+    const channel = toSwitchChannel(m.channel, i);
+    const targetChannel = m.targetChannel ? toSwitchTarget(channel, m.targetChannel, i + 1) : undefined;
+    return {
+      ...m,
+      channel,
+      targetChannel,
+      teamName: m.teamName || TEAMS[i % TEAMS.length],
+      operatingCenter: m.operatingCenter || OPS_CENTERS[i % OPS_CENTERS.length],
+      branchCompany: m.branchCompany || BRANCHES[i % BRANCHES.length],
+      salesPerson: m.salesPerson || `业务员${(i % 10) + 1}`,
+      salesPersonAccount: m.salesPersonAccount || `1350000${String((i % 90) + 10).padStart(4, '0')}`,
+      channelChangeSubmitter: m.channelChangeSubmitter || '系统管理员',
+      channelChangeSubmitTime: m.channelChangeSubmitTime || '2026-05-20 10:00:00',
+      channelChangeSubmitSource: m.channelChangeSubmitSource || '管理后台',
+      signupActivity: m.signupActivity || '兴业银行',
+    };
+  });
   return filled;
 };
 
@@ -522,11 +554,11 @@ export default function ChannelSwitchMerchants() {
     () => [{ value: '全部', label: '全部' }, ...SUBMIT_SOURCE_OPTIONS],
     [],
   );
-  /** 当前通道筛选项（按列表中实际出现的通道去重） */
-  const currentChannelOptions = useMemo(() => {
-    const set = new Set(merchants.map((m) => m.channel).filter(Boolean) as string[]);
-    return [{ value: '全部', label: '全部' }, ...Array.from(set).sort().map((v) => ({ value: v, label: v }))];
-  }, [merchants]);
+  /** 当前通道筛选项：固定为 6 个可切换通道（银盛 / 拉卡拉 / 易生 / 国通 / 兴业银行 / 平安银行） */
+  const currentChannelOptions = useMemo(
+    () => [{ value: '全部', label: '全部' }, ...SWITCH_CHANNEL_OPTIONS],
+    [],
+  );
 
   /** 多选筛选联动：勾选「全部」则清空其它项；勾选具体项则移除「全部」；全部取消时回退到「全部」 */
   const handleMultiFilterChange = (current: string[], setter: (v: string[]) => void) => (next: string[]) => {
@@ -794,7 +826,7 @@ export default function ChannelSwitchMerchants() {
             <M3Select value={fCurChannel} onChange={(v) => setFCurChannel((v as string) || '全部')} options={currentChannelOptions} placeholder="选择当前通道" searchable={false} />
           </FilterItem>
           <FilterItem label="目标通道">
-            <M3Select value={fChannel} onChange={(v) => setFChannel((v as string) || '全部')} options={[{ value: '全部', label: '全部' }, ...CHANNELS.map((c) => ({ value: c, label: c }))]} placeholder="选择目标通道" searchable={false} />
+            <M3Select value={fChannel} onChange={(v) => setFChannel((v as string) || '全部')} options={[{ value: '全部', label: '全部' }, ...SWITCH_CHANNEL_OPTIONS]} placeholder="选择目标通道" searchable={false} />
           </FilterItem>
           <FilterItem label="提交时间">
             <DateRangePicker
