@@ -798,6 +798,8 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
   const [recordInstMchNo, setRecordInstMchNo] = useState('');
   const [recordThirdPartyOrderNo, setRecordThirdPartyOrderNo] = useState('');
   const [recordPaymentDateRange, setRecordPaymentDateRange] = useState({ startDate: '', endDate: '' });
+  /** 开通时间范围（筛选）：对应记录的开通时间 activationTime */
+  const [recordActivationDateRange, setRecordActivationDateRange] = useState({ startDate: '', endDate: '' });
   const [recordSalesmanPhone, setRecordSalesmanPhone] = useState('');
   const [recordBranch, setRecordBranch] = useState('');
   const [recordOpsCenter, setRecordOpsCenter] = useState('');
@@ -819,6 +821,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
   const [tempRecordInstMchNo, setTempRecordInstMchNo] = useState('');
   const [tempRecordThirdPartyOrderNo, setTempRecordThirdPartyOrderNo] = useState('');
   const [tempRecordPaymentDateRange, setTempRecordPaymentDateRange] = useState({ startDate: '', endDate: '' });
+  const [tempRecordActivationDateRange, setTempRecordActivationDateRange] = useState({ startDate: '', endDate: '' });
   const [tempRecordSalesmanPhone, setTempRecordSalesmanPhone] = useState('');
   const [tempRecordBranch, setTempRecordBranch] = useState('');
   const [tempRecordOpsCenter, setTempRecordOpsCenter] = useState('');
@@ -860,6 +863,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
     setRecordInstMchNo(tempRecordInstMchNo);
     setRecordThirdPartyOrderNo(tempRecordThirdPartyOrderNo);
     setRecordPaymentDateRange(tempRecordPaymentDateRange);
+    setRecordActivationDateRange(tempRecordActivationDateRange);
     setRecordSalesmanPhone(tempRecordSalesmanPhone);
     setRecordBranch(tempRecordBranch);
     setRecordOpsCenter(tempRecordOpsCenter);
@@ -881,6 +885,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
     setTempRecordInstMchNo('');
     setTempRecordThirdPartyOrderNo('');
     setTempRecordPaymentDateRange({ startDate: '', endDate: '' });
+    setTempRecordActivationDateRange({ startDate: '', endDate: '' });
     setTempRecordSalesmanPhone('');
     setTempRecordBranch('');
     setTempRecordOpsCenter('');
@@ -899,6 +904,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
     setRecordInstMchNo('');
     setRecordThirdPartyOrderNo('');
     setRecordPaymentDateRange({ startDate: '', endDate: '' });
+    setRecordActivationDateRange({ startDate: '', endDate: '' });
     setRecordSalesmanPhone('');
     setRecordBranch('');
     setRecordOpsCenter('');
@@ -923,6 +929,10 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
       const payTime = r.paymentTime || r.activationTime || '';
       if (recordPaymentDateRange.startDate && payTime < recordPaymentDateRange.startDate) return false;
       if (recordPaymentDateRange.endDate && payTime > recordPaymentDateRange.endDate + ' 23:59:59') return false;
+      // 开通时间筛选
+      const activationTime = r.activationTime || '';
+      if (recordActivationDateRange.startDate && activationTime < recordActivationDateRange.startDate) return false;
+      if (recordActivationDateRange.endDate && activationTime > recordActivationDateRange.endDate + ' 23:59:59') return false;
       if (recordSalesmanPhone && !r.salesmanPhone.includes(recordSalesmanPhone)) return false;
       if (recordBranch && r.branchName !== recordBranch) return false;
       if (recordOpsCenter && r.opsCenterName !== recordOpsCenter) return false;
@@ -948,6 +958,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
     recordInstMchNo,
     recordThirdPartyOrderNo,
     recordPaymentDateRange,
+    recordActivationDateRange,
     recordSalesmanPhone,
     recordBranch,
     recordOpsCenter,
@@ -1678,7 +1689,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
             </div>
           </div>
 
-          {/* 需求 3.3: 13个筛选项 + 下载 Excel 按钮 */}
+          {/* 需求 3.3: 筛选项（新增「开通时间」）+ 下载 Excel 按钮 */}
           <div className="bg-white dark:bg-zinc-900 p-5 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-xs space-y-4 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
               <div>
@@ -1887,6 +1898,15 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
                     { value: '已开通', label: '已开通' },
                     { value: '未开通', label: '未开通' },
                   ]}
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">开通时间</label>
+                <DateRangePicker
+                  startDate={tempRecordActivationDateRange.startDate}
+                  endDate={tempRecordActivationDateRange.endDate}
+                  onChange={(start, end) => setTempRecordActivationDateRange({ startDate: start, endDate: end })}
                 />
               </div>
             </div>
@@ -2248,6 +2268,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
                     <div><span className="text-slate-400 dark:text-zinc-500">开票状态：</span><span className="font-sans text-slate-700 dark:text-zinc-300">{activeDetailRecord.invoiceStatus || '未开票'}</span></div>
                     <div><span className="text-slate-400 dark:text-zinc-500">支付时间：</span><span className="text-slate-700 dark:text-zinc-300">{activeDetailRecord.paymentTime || activeDetailRecord.activationTime}</span></div>
                     <div><span className="text-slate-400 dark:text-zinc-500">开通时间：</span><span className="text-slate-700 dark:text-zinc-300">{activeDetailRecord.activationTime}</span></div>
+                    <div><span className="text-slate-400 dark:text-zinc-500">是否开通正式服务：</span><span className={`font-sans font-semibold ${activeDetailRecord.formalServiceOpened === true ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-zinc-400'}`}>{activeDetailRecord.formalServiceOpened === true ? '已开通' : '未开通'}</span></div>
                     <div><span className="text-slate-400 dark:text-zinc-500">商品售价：</span><span className="font-extrabold text-slate-900 dark:text-white">¥{activeDetailRecord.paidAmount.toFixed(2)}</span></div>
                     <div><span className="text-slate-400 dark:text-zinc-500">累计已退款：</span><span className="text-rose-600 dark:text-rose-400 font-extrabold">¥{(activeDetailRecord.refundedAmount || 0).toFixed(2)}</span></div>
                     <div><span className="text-slate-400 dark:text-zinc-500">剩余可退款：</span><span className="text-emerald-600 dark:text-emerald-400 font-extrabold">¥{remainingRefundable.toFixed(2)}</span></div>
