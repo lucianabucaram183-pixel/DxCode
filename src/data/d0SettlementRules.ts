@@ -14,6 +14,26 @@ export const ALL_SETTLEMENT_TYPES: SettlementType[] = ['D0', 'D1', 'T1'];
 /** 仅支持 D1 / T1（不支持 D0）的通道：自收单类通道 */
 export const D1_T1_ONLY_CHANNELS = ['平安自收单', '兴业自收单', '华夏自收单-GT'];
 
+/**
+ * 需要「商户签约」才能完成结算周期变更的通道。
+ * 银盛通道：变更结算周期不再推送三方审核，改为「获取签约链接 → 商户签约成功 → 直接变更生效」。
+ */
+export const SIGN_REQUIRED_CHANNELS = ['银盛'] as const;
+
+/** 该通道的结算周期变更是否需要商户签约（银盛为 true，其余通道仍走三方审核流程） */
+export function isSignRequiredChannel(channel?: string): boolean {
+  return !!channel && (SIGN_REQUIRED_CHANNELS as readonly string[]).includes(channel);
+}
+
+/** 签约链接前缀（mock，仅用于演示「把链接发给商户签约」） */
+export const SIGN_LINK_BASE = 'https://sign.example.com/yinsheng';
+
+/** 生成银盛签约链接（mock） */
+export function buildSignUrl(merchantId?: string): { serial: string; url: string } {
+  const serial = `YS-SIGN-${Math.random().toString(36).slice(2, 10).toUpperCase()}`;
+  return { serial, url: `${SIGN_LINK_BASE}/contract?serial=${serial}&merchant=${merchantId || ''}` };
+}
+
 /** 获取某通道支持的全部结算方式；
  * - 自收单类通道（平安自收单 / 兴业自收单 / 华夏自收单-GT）仅支持 D1 / T1；
  * - 其余通道统一支持 D0 / D1 / T1。 */
@@ -52,8 +72,11 @@ export interface D0ChecklistItem {
   pass: boolean;
   /** 不通过时的说明 */
   reason?: string;
-  /** 规则来源：平台 / 通道 / 人脸识别 */
-  source: 'platform' | 'channel' | 'face';
+  /**
+   * 规则来源：平台 / 通道 / 人脸识别 / 其它变更中
+   * - pending：商户存在其它正在进行的变更项目（如变更结算卡、银行活动、基础信息、待签约的结算周期变更）
+   */
+  source: 'platform' | 'channel' | 'face' | 'pending';
   /** 是否属于 90/30 平台条件（不通过时可强制申请） */
   forceable?: boolean;
   /** 该商户的实际情况（有具体数值时才展示，如「当前 22 天」） */
@@ -131,7 +154,7 @@ export function getD0RuleChecklist(merchant: {
     label: '无其它正在进行的变更项目',
     pass: pendingPass,
     reason: pendingPass ? undefined : '该商户有其他的资料正在变更（如变更结算卡、银行活动、基础信息），请待变更完成后再重试',
-    source: 'platform',
+    source: 'pending',
   });
 
   // 国通：结算人变更自动关闭 D0（仅当前已开通时阻止）

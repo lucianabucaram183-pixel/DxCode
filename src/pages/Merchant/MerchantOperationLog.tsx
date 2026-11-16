@@ -733,6 +733,9 @@ const MerchantOperationLog: React.FC = () => {
               auditStatus === '已驳回' ||
               auditStatus.includes('驳回') ||
               finalStatus.includes('驳回') ||
+              // 申请已作废 / 已撤销（重新发起时旧单自动作废）→ 视为「已驳回」
+              auditStatus === '已撤销' ||
+              auditStatus === '已作废' ||
               // 历史数据兼容：旧记录「未变更」但带驳回原因 → 视为「已驳回」
               (auditStatus === '未变更' && hasRejectReason)
             ) {

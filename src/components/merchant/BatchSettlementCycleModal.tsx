@@ -119,6 +119,10 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
 
   // 国通通道开通 D0 需逐户人脸识别，不支持批量申请
   const isGuotongD0 = channels.includes('国通') && target === 'D0';
+  /** 银盛通道变更结算周期需逐户商户签约，暂不支持批量操作（整批禁止） */
+  const hasYinSheng = channels.includes('银盛');
+  /** 所选商户中的银盛商户数量（用于提示文案） */
+  const yinShengCount = merchants.filter((m) => m.channel === '银盛').length;
   /** 仅 D0 需要资格核验；非 D0 周期无需校验，直接变更（不展示不满足清单） */
   const isD0 = target === 'D0';
 
@@ -216,7 +220,8 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
 
   const handleSubmitEligible = () => {
     // 国通开通 D0 需逐户人脸识别，禁止批量提交
-    if (isGuotongD0) return;
+    // 银盛变更结算周期需逐户商户签约，禁止批量提交
+    if (isGuotongD0 || hasYinSheng) return;
     setSubmitting(true);
     const now = formatNow();
     const updated: Merchant[] = [];
@@ -330,8 +335,21 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
             </div>
           )}
 
-          {/* 下块：不满足清单（仅 D0 变更且存在不满足商户时展示；国通 D0 除外） */}
-          {isD0 && !isGuotongD0 && blocked.length > 0 && (
+          {/* 银盛通道变更结算周期需逐户商户签约：整批禁止批量提交 */}
+          {hasYinSheng && (
+            <div className="flex-1 flex flex-col items-center justify-center gap-2 py-10 text-center">
+              <AlertCircle className="w-6 h-6 text-amber-500" />
+              <p className="text-sm font-medium text-amber-600">
+                银盛通道变更结算周期需商户签约，暂不支持批量操作
+              </p>
+              <p className="text-xs text-gray-500">
+                所选商户中有 {yinShengCount} 个银盛通道商户，请使用单户变更结算周期功能
+              </p>
+            </div>
+          )}
+
+          {/* 下块：不满足清单（仅 D0 变更且存在不满足商户时展示；国通 D0、银盛除外） */}
+          {isD0 && !isGuotongD0 && !hasYinSheng && blocked.length > 0 && (
           <div className="rounded-2xl p-5 border border-gray-100 space-y-3">
             <div className="flex items-center justify-between">
               <div className="text-sm font-semibold text-amber-700 flex items-center gap-2">
@@ -496,7 +514,7 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
 
         {/* 底部提交区 */}
         <div className="px-7 py-4 border-t border-gray-100 flex items-center justify-end gap-4 bg-white">
-          {!isGuotongD0 && (
+          {!isGuotongD0 && !hasYinSheng && (
             <p className="text-xs text-gray-500">
               包含了
               <span className="mx-1 font-semibold text-gray-700">{eligible.length}</span>
@@ -507,10 +525,10 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
           )}
           <button
             onClick={handleSubmitEligible}
-            disabled={submitting || submitCount === 0 || isGuotongD0}
+            disabled={submitting || submitCount === 0 || isGuotongD0 || hasYinSheng}
             className="px-6 py-2 rounded-full bg-blue-500 hover:bg-blue-600 text-white text-sm font-semibold shadow-md shadow-blue-600/25 transition-all active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
           >
-            {submitting ? '发送中…' : isGuotongD0 ? '确定' : `确定 (${submitCount})`}
+            {submitting ? '发送中…' : isGuotongD0 || hasYinSheng ? '确定' : `确定 (${submitCount})`}
           </button>
         </div>
       </div>

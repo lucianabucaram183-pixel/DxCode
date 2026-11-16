@@ -55,6 +55,10 @@ export interface StatusUpdateRecord {
   appId?: string;
   /** 最后一次更新时间（新增或状态流转时刷新），用于列表置顶排序 */
   updatedTime?: string;
+  /** 签约状态（银盛通道变更结算周期：待签约 / 已签约 / 签约失败 / 已撤销） */
+  signStatus?: string;
+  /** 签约链接（发给商户完成签约） */
+  signUrl?: string;
 }
 
 export const STATUS_RECORDS_KEY = 'dxcl_merchant_status_update_records_v2';
@@ -114,6 +118,14 @@ export interface SettlementApplication {
    * 与平台审核 status 一起决定「变更明细」中的展示状态。
    */
   finalStatus?: string;
+  /** 银盛通道：需商户签约后直接生效（不走三方审核） */
+  signRequired?: boolean;
+  /** 签约链接（发给商户完成签约） */
+  signUrl?: string;
+  /** 签约状态：待签约 / 已签约 / 签约失败 / 已撤销 */
+  signStatus?: string;
+  /** 签约完成时间 */
+  signTime?: string;
 }
 
 /** 读取结算周期变更申请列表 */
@@ -152,6 +164,10 @@ export function updateSettlementApplicationStatus(
     thirdPartyUpdateTime?: string;
     auditor?: string;
     auditOpinion?: string;
+    signRequired?: boolean;
+    signUrl?: string;
+    signStatus?: string;
+    signTime?: string;
   },
 ): void {
   try {
@@ -163,14 +179,27 @@ export function updateSettlementApplicationStatus(
   }
 }
 
+/** 结算周期变更申请的终态（已结束，不再占用「无其它变更中」校验） */
+const FINAL_SETTLEMENT_APPLICATION_STATUSES = [
+  '已通过',
+  '已驳回',
+  '已撤销',
+  '已作废',
+  '已变更',
+  '未变更',
+  '审核通过',
+  '审核驳回',
+];
+
 /**
  * 判断某商户是否存在「尚未处理完成」的结算周期变更申请。
- * 申请提交后在三方审核完成前（状态为审核中）视为重复申请。
+ * 申请提交后在三方审核完成前（状态为审核中）视为重复申请；
+ * 银盛签约失败 / 被撤销的申请同样视为已结束，可重新发起变更。
  */
 export function hasPendingSettlementApplication(merchantId?: string): boolean {
   if (!merchantId) return false;
   return readSettlementApplications().some(
-    (a) => a.merchantId === merchantId && !['已通过', '已驳回'].includes(a.status),
+    (a) => a.merchantId === merchantId && !FINAL_SETTLEMENT_APPLICATION_STATUSES.includes(a.status),
   );
 }
 
@@ -299,6 +328,189 @@ export function updateStatusUpdateRecordAuditStatus(opts: {
   }
 }
 
+/** 是否银盛通道（通道名包含「银盛」） */
+function isYinShengChannelText(channel?: string): boolean {
+  return !!channel && channel.includes('银盛');
+}
+
+/**
+ * 更新结算周期变更申请的签约状态（银盛通道）。
+ * 签约成功时同步把申请置为「已通过 / 签约成功」，使结算周期直接生效。
+ */
+export function updateSettlementApplicationSign(
+  id: string,
+  patch: {
+    signUrl?: string;
+    signStatus?: string;
+    signTime?: string;
+    signRequired?: boolean;
+    status?: string;
+    finalStatus?: string;
+    /** 三方更新时间（银盛签约成功时间） */
+    thirdPartyUpdateTime?: string;
+  },
+): void {
+  try {
+    const list = readSettlementApplications();
+    const next = list.map((a) => (a.id === id ? { ...a, ...patch } : a));
+    localStorage.setItem(SETTLEMENT_APPLICATIONS_KEY, JSON.stringify(next));
+  } catch (e) {
+    console.error('Failed to update settlement application sign status', e);
+  }
+}
+
+/**
+ * 更新「商户资料变更记录」中某条记录的签约状态与记录状态。
+ * 银盛通道签约成功后 auditStatus 置为「已变更」，记录页按现有映射显示「已变更」。
+ */
+export function updateStatusUpdateRecordSign(opts: {
+  appId?: string;
+  merchantId?: string;
+  signStatus?: string;
+  signUrl?: string;
+  auditStatus?: string;
+  finalStatus?: string;
+  rejectReason?: string;
+}): void {
+  const { appId, merchantId, signStatus, signUrl, auditStatus, finalStatus, rejectReason } = opts;
+  try {
+    const records = readStatusUpdateRecords();
+    const updatedTime = formatNow();
+    const next = records.map((r) => {
+      const hit = appId
+        ? r.appId === appId
+        : r.merchantId === merchantId && r.auditStatus === '待三方审核中';
+      if (!hit) return r;
+      return {
+        ...r,
+        signStatus: signStatus ?? r.signStatus,
+        signUrl: signUrl ?? r.signUrl,
+        auditStatus: auditStatus ?? r.auditStatus,
+        finalStatus: finalStatus ?? r.finalStatus,
+        rejectReason: rejectReason ?? r.rejectReason,
+        updatedTime,
+      };
+    });
+    localStorage.setItem(STATUS_RECORDS_KEY, JSON.stringify(next.slice(0, 500)));
+  } catch (e) {
+    console.error('Failed to update status update record sign status', e);
+  }
+}
+
+/**
+ * 银盛通道结算周期变更：发起新申请前，作废该商户上一条未结束的签约申请及其记录。
+ * 旧签约链接同步失效，避免同一商户堆积多条进行中记录、导致无法发起新的变更。
+ *
+ * 作废范围：
+ * 1) 申请仍在平台审核中（status 未进入终态）；
+ * 2) 平台已审核通过但商户尚未完成签约（signStatus 为待签约 / 签约失败）——
+ *    这类申请虽已是终态，但商户仍处于「变更中」，重新发起时同样需要作废。
+ */
+export function supersedeYinShengSettlementApplication(merchantId: string): void {
+  if (!merchantId) return;
+  try {
+    const apps = readSettlementApplications();
+    const stale = apps.filter(
+      (a) =>
+        a.merchantId === merchantId &&
+        isYinShengChannelText(a.channel) &&
+        (!FINAL_SETTLEMENT_APPLICATION_STATUSES.includes(a.status) ||
+          (!!a.signRequired && (a.signStatus === '待签约' || a.signStatus === '签约失败'))),
+    );
+    if (stale.length === 0) return;
+
+    const staleIds = new Set(stale.map((a) => a.id));
+    const nextApps = apps.map((a) =>
+      staleIds.has(a.id)
+        ? { ...a, status: '已撤销', finalStatus: '已撤销', signStatus: '链接已失效' }
+        : a,
+    );
+    localStorage.setItem(SETTLEMENT_APPLICATIONS_KEY, JSON.stringify(nextApps));
+
+    const records = readStatusUpdateRecords();
+    const updatedTime = formatNow();
+    const nextRecords = records.map((r) =>
+      r.appId && staleIds.has(r.appId)
+        ? { ...r, auditStatus: '已撤销', signStatus: '链接已失效', updatedTime }
+        : r,
+    );
+    localStorage.setItem(STATUS_RECORDS_KEY, JSON.stringify(nextRecords.slice(0, 500)));
+  } catch (e) {
+    console.error('Failed to supersede yin sheng settlement application', e);
+  }
+}
+
+/**
+ * 撤销结算周期变更申请时的固定驳回原因。
+ */
+export const REVOKE_SETTLEMENT_REASON = '平台已操作终止此次变更';
+
+/**
+ * 手动撤销结算周期变更申请（银盛签约未完成时的兜底出口）。
+ * 撤销后申请与记录进入终态，商户可重新发起结算周期变更。
+ */
+export function revokeSettlementApplication(id: string): void {
+  try {
+    const apps = readSettlementApplications();
+    const target = apps.find((a) => a.id === id);
+    const now = formatNow();
+    // 撤销 → 终审驳回（驳回原因固定文案），申请进入终态
+    const nextApps = apps.map((a) =>
+      a.id === id
+        ? {
+            ...a,
+            status: '已驳回',
+            finalStatus: '终审驳回',
+            rejectReason: REVOKE_SETTLEMENT_REASON,
+            signStatus: '已撤销',
+            thirdPartyUpdateTime: now,
+          }
+        : a,
+    );
+    localStorage.setItem(SETTLEMENT_APPLICATIONS_KEY, JSON.stringify(nextApps));
+
+    if (!target) return;
+    // 变更记录表：已有记录则更新为「已驳回」，否则补写一条
+    const records = readStatusUpdateRecords();
+    const existed = records.some((r) => r.appId === id);
+    if (existed) {
+      updateStatusUpdateRecordSign({
+        appId: id,
+        merchantId: target.merchantId,
+        signStatus: '已撤销',
+        auditStatus: '已驳回',
+        finalStatus: '终审驳回',
+        rejectReason: REVOKE_SETTLEMENT_REASON,
+      });
+    } else {
+      appendStatusUpdateRecord({
+        id: 'SR-' + Date.now() + '-' + id,
+        appId: id,
+        merchantId: target.merchantId,
+        merchantName: target.merchantName,
+        operatingName: target.operatingName,
+        merchantNature: target.merchantNature,
+        thirdPartyMerchantId: target.thirdPartyMerchantId,
+        aggregatedMerchantId: target.aggregatedMerchantId,
+        channel: target.channel,
+        source: target.source || '管理后台',
+        operationType: '变更结算周期',
+        optType: '变更结算周期',
+        operator: target.submitter || '系统管理员',
+        operationTime: now,
+        recordTime: now,
+        auditStatus: '已驳回',
+        finalStatus: '终审驳回',
+        signStatus: '已撤销',
+        rejectReason: REVOKE_SETTLEMENT_REASON,
+        changes: [{ field: '结算周期', oldValue: target.fromType, newValue: target.toType }],
+      });
+    }
+  } catch (e) {
+    console.error('Failed to revoke settlement application', e);
+  }
+}
+
 /**
  * 判断记录 id 是否为演示种子记录
  */
@@ -352,7 +564,20 @@ export function resetMerchantDemoData(): void {
 }
 
 /** 变更记录中属于「已完成/已终结」的状态（其余视为进行中） */
-const FINAL_AUDIT_STATUSES = ['已通过', '已拒绝', '已驳回', '审批通过', '审批拒绝', '审核通过', '审核驳回', '已撤销', '已取消'];
+const FINAL_AUDIT_STATUSES = [
+  '已通过',
+  '已拒绝',
+  '已驳回',
+  '审批通过',
+  '审批拒绝',
+  '审核通过',
+  '审核驳回',
+  '已撤销',
+  '已取消',
+  '已作废',
+  '已变更',
+  '未变更',
+];
 
 /**
  * 判断某商户是否存在「正在进行的变更项目」。
@@ -367,11 +592,57 @@ export function hasInProgressChange(merchantId?: string): boolean {
 }
 
 /**
- * 综合判断商户是否还有进行中的变更（资料变更记录 + 结算周期变更申请）
+ * 判断该商户是否存在「平台已审核通过、但商户尚未完成签约」的结算周期变更（银盛通道）。
+ *
+ * 背景：银盛通道的平台审核通过后，申请状态即为「已通过」（终态），且此时尚未写入
+ * 「商户资料变更记录」；但只要签约未完成（待签约 / 签约失败），该商户在业务上仍处于
+ * 「变更中」，因此「无其它正在进行的变更项目」必须识别出该状态，
+ * 提示商户先完成签约，或在「查询变更状态」中撤销该申请后再操作。
+ */
+export function hasPendingSignChange(merchantId?: string): boolean {
+  if (!merchantId) return false;
+  return readSettlementApplications().some(
+    (a) =>
+      a.merchantId === merchantId &&
+      !!a.signRequired &&
+      (a.signStatus === '待签约' || a.signStatus === '签约失败'),
+  );
+}
+
+/**
+ * 综合判断商户是否还有进行中的变更（资料变更记录 + 结算周期变更申请 + 待签约的结算周期变更）
  * 用于结算周期变更弹窗的「无其它正在进行的变更项目」校验。
  */
 export function hasPendingChange(merchantId: string): boolean {
-  return hasInProgressChange(merchantId) || hasPendingSettlementApplication(merchantId);
+  return (
+    hasInProgressChange(merchantId) ||
+    hasPendingSettlementApplication(merchantId) ||
+    hasPendingSignChange(merchantId)
+  );
+}
+
+/**
+ * 判断是否存在「其它正在进行的变更项目」，忽略该商户自身的银盛签约流程记录与申请。
+ * 银盛商户签约失败（或链接失效）后可重新发起变更：
+ * 旧的签约申请会在提交新申请时自动作废，因此不占用「变更中」名额。
+ */
+export function hasOtherPendingChange(merchantId: string): boolean {
+  if (!merchantId) return false;
+  const recordPending = readStatusUpdateRecords().some(
+    (r) =>
+      r.merchantId === merchantId &&
+      !FINAL_AUDIT_STATUSES.includes((r.auditStatus || '').trim()) &&
+      // 银盛签约流程中的记录（待签约 / 签约失败）不占用「变更中」名额
+      !(r.signStatus && r.signStatus !== '已签约' && r.signStatus !== '已撤销'),
+  );
+  const appPending = readSettlementApplications().some(
+    (a) =>
+      a.merchantId === merchantId &&
+      !FINAL_SETTLEMENT_APPLICATION_STATUSES.includes(a.status) &&
+      // 银盛签约申请不占用「变更中」名额（提交新申请时会自动作废旧申请）
+      !(a.signRequired && isYinShengChannelText(a.channel)),
+  );
+  return recordPending || appPending;
 }
 
 /**
@@ -510,6 +781,10 @@ export interface InfoChangeReviewRecordItem {
   applyReason?: string;
   faceLink?: string;
   faceVerified?: boolean;
+  /** 签约链接（银盛通道变更结算周期） */
+  signUrl?: string;
+  /** 签约状态：待签约 / 已签约 / 签约失败 */
+  signStatus?: string;
 }
 
 const INFO_CHANGE_REVIEW_KEY = 'dxcl_merchant_info_change_review_records';

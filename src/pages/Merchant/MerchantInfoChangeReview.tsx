@@ -1,9 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Search, RotateCcw, X, Inbox, AlertCircle, CheckCircle2, Download, CheckSquare } from 'lucide-react';
+import { Search, RotateCcw, X, Inbox, AlertCircle, CheckCircle2, Download, CheckSquare, Link2 } from 'lucide-react';
 import M3Select from '../../components/ui/M3Select';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
-import { readSettlementApplications, updateSettlementApplicationStatus, updateStatusUpdateRecordAuditStatus, appendStatusUpdateRecord, readInfoChangeReviewRecords, INFO_CHANGE_REVIEW_EVENT } from '../../utils/merchantStorage';
+import {
+  readSettlementApplications,
+  updateSettlementApplicationStatus,
+  updateSettlementApplicationSign,
+  updateStatusUpdateRecordAuditStatus,
+  appendStatusUpdateRecord,
+  readInfoChangeReviewRecords,
+  formatNow,
+  INFO_CHANGE_REVIEW_EVENT,
+} from '../../utils/merchantStorage';
+import { buildSignUrl } from '../../data/d0SettlementRules';
+import SignLinkModal from '../../components/merchant/SignLinkModal';
 import { usePermission } from '../../hooks/usePermission';
 import { useTagsStore } from '../../store/useTagsStore';
 
@@ -34,6 +45,26 @@ function normalizeAutoAuditRecord(record: InfoChangeReviewRecord): InfoChangeRev
     patched.finalStatus = '审核中';
   }
   return patched;
+}
+
+/**
+ * 列表排序：手动提交、仍需平台人工审核的记录（auditStatus = 待审核）置顶展示，
+ * 待审核记录之间按提交时间倒序（最新提交在前）；
+ * 其余记录保持原有相对顺序（Array.prototype.sort 为稳定排序）。
+ */
+function sortReviewRecords(list: InfoChangeReviewRecord[]): InfoChangeReviewRecord[] {
+  const weight = (r: InfoChangeReviewRecord) => (r.auditStatus === '待审核' ? 0 : 1);
+  return [...list].sort((a, b) => {
+    const wa = weight(a);
+    const wb = weight(b);
+    if (wa !== wb) return wa - wb;
+    if (wa === 0) {
+      const ta = a.submitTime || '';
+      const tb = b.submitTime || '';
+      if (ta !== tb) return tb.localeCompare(ta);
+    }
+    return 0;
+  });
 }
 
 /** 演示数据 */
@@ -446,6 +477,7 @@ const auditStatusOptions = [
 
 const finalStatusOptions = [
   { value: '全部', label: '全部' },
+  { value: '待签约', label: '待签约' },
   { value: '终审通过', label: '终审通过' },
   { value: '审核中', label: '审核中' },
   { value: '终审驳回', label: '终审驳回' },
@@ -517,6 +549,8 @@ function StatusTag({ value }: { value: string }) {
     待人脸识别: 'bg-amber-50 text-amber-700 border-amber-200',
     人脸识别通过: 'bg-teal-50 text-teal-700 border-teal-200',
     待提交通道: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    待签约: 'bg-amber-50 text-amber-700 border-amber-200',
+    签约成功: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   };
   if (!value || value === '—') return <span className="text-slate-400">—</span>;
   return (
@@ -533,7 +567,14 @@ function StatusTag({ value }: { value: string }) {
 /** 将「结算周期变更申请」转换为审核记录 */
 function applicationToRecord(app: ReturnType<typeof readSettlementApplications>[number]): InfoChangeReviewRecord {
   // 申请提交后进入平台待审核；平台审核通过后才流转到三方终审
-  const auditStatus = app.status === '已通过' ? '审核通过' : app.status === '已驳回' ? '审核驳回' : '待审核';
+  // 说明：银盛通道「平台已审核通过 → 手动撤销」的场景，终审状态为「终审驳回」，
+  //但平台审核本身是通过的，因此审核状态仍展示「审核通过」。
+  const auditStatus =
+    app.status === '已通过' || app.signStatus === '已撤销'
+      ? '审核通过'
+      : app.status === '已驳回'
+        ? '审核驳回'
+        : '待审核';
   return {
     id: `app-${app.id}`,
     merchantId: app.merchantId || '',
@@ -563,7 +604,21 @@ function applicationToRecord(app: ReturnType<typeof readSettlementApplications>[
     applyKind: app.applyKind,
     platformBlocks: app.platformBlocks,
     applyReason: app.applyReason,
+    // 银盛通道：签约链接与签约状态
+    signUrl: app.signUrl,
+    signStatus: app.signStatus,
   };
+}
+
+/**
+ * 读取「需平台人工审核」的结算周期变更申请（强制申请）。
+ * 已作废的旧单（重新发起时被自动作废）不再展示，避免出现无效的待审核记录。
+ */
+function readForceApplicationRecords(): InfoChangeReviewRecord[] {
+  return readSettlementApplications()
+    .filter((a) => a.applyKind === 'force' && a.status !== '已撤销' && a.status !== '已作废')
+    .map(applicationToRecord)
+    .map(normalizeAutoAuditRecord);
 }
 
 export default function MerchantInfoChangeReview() {
@@ -572,13 +627,15 @@ export default function MerchantInfoChangeReview() {
   const canAudit = hasButton('btn:audit:change:audit');
 
   // 本表仅展示「不满足 90/30 条件但仍在平台内申请开通」的强制申请记录
-  const [records, setRecords] = useState<InfoChangeReviewRecord[]>(() => [
-    // 商户基本信息变更提交成功后写入的「变更基础信息」记录
-    ...readInfoChangeReviewRecords(),
-    ...MOCK_BASIC_INFO_CHANGE_RECORDS,
-    ...readSettlementApplications().map(applicationToRecord).filter((r) => r.applyKind === 'force').map(normalizeAutoAuditRecord),
-    ...MOCK_RECORDS.filter((r) => r.applyKind === 'force').map(normalizeAutoAuditRecord),
-  ]);
+  const [records, setRecords] = useState<InfoChangeReviewRecord[]>(() =>
+    sortReviewRecords([
+      // 商户基本信息变更提交成功后写入的「变更基础信息」记录
+      ...readInfoChangeReviewRecords(),
+      ...MOCK_BASIC_INFO_CHANGE_RECORDS,
+      ...readForceApplicationRecords(),
+      ...MOCK_RECORDS.filter((r) => r.applyKind === 'force').map(normalizeAutoAuditRecord),
+    ]),
+  );
 
   // 筛选条件
   const [merchantName, setMerchantName] = useState('');
@@ -596,6 +653,47 @@ export default function MerchantInfoChangeReview() {
 
   const [filteredData, setFilteredData] = useState<InfoChangeReviewRecord[]>(records);
 
+  /** 已生效的筛选条件（点击「查询」后生效），供外部数据同步时判断新记录是否需要展示 */
+  const appliedFiltersRef = React.useRef({
+    merchantName: '',
+    operatingName: '',
+    aggregatedMerchantId: '',
+    thirdPartyMerchantId: '',
+    auditStatus: '全部',
+    finalStatus: '全部',
+    source: '全部',
+    channel: '全部',
+    changeType: '全部',
+    activityAfter: '全部',
+    updateRange: ['', ''] as [string, string],
+    submitRange: ['', ''] as [string, string],
+  });
+
+  /** 按指定筛选条件过滤记录（供「查询」按钮与外部数据同步复用） */
+  const filterRecords = (
+    list: InfoChangeReviewRecord[],
+    f: typeof appliedFiltersRef.current,
+  ): InfoChangeReviewRecord[] => {
+    let result = list;
+    if (f.merchantName.trim()) result = result.filter((r) => r.merchantName.includes(f.merchantName.trim()));
+    if (f.operatingName.trim()) result = result.filter((r) => r.operatingName.includes(f.operatingName.trim()));
+    if (f.aggregatedMerchantId.trim()) result = result.filter((r) => r.aggregatedMerchantId.includes(f.aggregatedMerchantId.trim()));
+    if (f.thirdPartyMerchantId.trim()) result = result.filter((r) => r.thirdPartyMerchantId.includes(f.thirdPartyMerchantId.trim()));
+    if (f.auditStatus !== '全部') result = result.filter((r) => r.auditStatus === f.auditStatus);
+    if (f.finalStatus !== '全部') result = result.filter((r) => r.finalStatus === f.finalStatus);
+    if (f.source !== '全部') result = result.filter((r) => r.source === f.source);
+    if (f.channel !== '全部') result = result.filter((r) => r.channel === f.channel);
+    if (f.changeType !== '全部') result = result.filter((r) => r.changeType === f.changeType);
+    if (f.activityAfter !== '全部') result = result.filter((r) => r.activityAfter === f.activityAfter);
+    if (f.updateRange[0] && f.updateRange[1]) {
+      result = result.filter((r) => r.thirdPartyUpdateTime >= `${f.updateRange[0]} 00:00:00` && r.thirdPartyUpdateTime <= `${f.updateRange[1]} 23:59:59`);
+    }
+    if (f.submitRange[0] && f.submitRange[1]) {
+      result = result.filter((r) => r.submitTime >= `${f.submitRange[0]} 00:00:00` && r.submitTime <= `${f.submitRange[1]} 23:59:59`);
+    }
+    return result;
+  };
+
   // 页面被 KeepAlive 缓存时不会重新挂载，因此需要主动同步外部写入的新申请。
   // 通过「标签页切换（zustand visitedViews）+ 窗口聚焦 + 页面可见性 + 自定义事件 + 定时兜底」
   // 多路触发，确保无论从哪个入口提交后回到本页都能看到最新数据。
@@ -604,35 +702,65 @@ export default function MerchantInfoChangeReview() {
   const syncedAppIdsRef = React.useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    /** 合并外部写入的记录（新增置顶、已有则合并最新字段） */
+    /**
+     * 合并外部写入的记录：
+     * - 新增记录置顶，并按当前筛选条件决定是否展示
+     * - 已有记录合并最新字段（如撤销后的终审状态、驳回原因、签约状态等）
+     */
     const mergeExternal = (externals: InfoChangeReviewRecord[]) => {
       if (externals.length === 0) return;
       const map = new Map(externals.map((r) => [r.id, r]));
-      // 无新增记录时跳过，避免干扰用户当前筛选
-      const hasNew = externals.some((r) => !syncedAppIdsRef.current.has(r.id));
-      if (!hasNew) return;
       externals.forEach((r) => syncedAppIdsRef.current.add(r.id));
+      /** 已有记录：合并外部最新字段（保留页面内已生成的签约链接 / 人脸链接） */
+      const patchExisting = (prev: InfoChangeReviewRecord[]) =>
+        prev.map((r) => {
+          const ext = map.get(r.id);
+          if (!ext) return r;
+          return {
+            ...r,
+            ...ext,
+            signUrl: ext.signUrl ?? r.signUrl,
+            faceLink: ext.faceLink ?? r.faceLink,
+          };
+        });
+      /** 外部新增的记录 */
+      const newOnes = (prev: InfoChangeReviewRecord[]) => {
+        const existIds = new Set(prev.map((r) => r.id));
+        return externals.filter((r) => !existIds.has(r.id));
+      };
+      /** 判断列表是否发生变化（避免无谓渲染） */
+      const isChanged = (prev: InfoChangeReviewRecord[], next: InfoChangeReviewRecord[]) =>
+        prev.length !== next.length ||
+        prev.some((r, i) => {
+          const n = next[i];
+          return (
+            !n ||
+            r.id !== n.id ||
+            r.auditStatus !== n.auditStatus ||
+            r.finalStatus !== n.finalStatus ||
+            r.signStatus !== n.signStatus ||
+            r.signUrl !== n.signUrl ||
+            r.auditTime !== n.auditTime ||
+            r.thirdPartyUpdateTime !== n.thirdPartyUpdateTime ||
+            r.rejectReason !== n.rejectReason
+          );
+        });
       setRecords((prev) => {
-        const existIds = new Set(prev.map((r) => r.id));
-        const merged = prev.map((r) => (map.has(r.id) ? { ...r, ...map.get(r.id)! } : r));
-        return [...externals.filter((r) => !existIds.has(r.id)), ...merged];
+        // 待审核（需人工审核）的记录置顶
+        const next = sortReviewRecords([...newOnes(prev), ...patchExisting(prev)]);
+        return isChanged(prev, next) ? next : prev;
       });
-      // 新增记录置顶后同步展示列表，保证新申请立即可见
+      // 同步展示列表：新记录需命中当前筛选条件才展示，已有记录更新最新状态
       setFilteredData((prev) => {
-        const existIds = new Set(prev.map((r) => r.id));
-        const merged = prev.map((r) => (map.has(r.id) ? { ...r, ...map.get(r.id)! } : r));
-        return [...externals.filter((r) => !existIds.has(r.id)), ...merged];
+        const visibleNew = filterRecords(newOnes(prev), appliedFiltersRef.current);
+        const next = sortReviewRecords([...visibleNew, ...patchExisting(prev)]);
+        return isChanged(prev, next) ? next : prev;
       });
     };
     const sync = () => {
       // 商户基本信息变更提交成功后写入的「变更基础信息」记录
       mergeExternal(readInfoChangeReviewRecords());
-      mergeExternal(
-        readSettlementApplications()
-          .map(applicationToRecord)
-          .filter((r) => r.applyKind === 'force')
-          .map(normalizeAutoAuditRecord),
-      );
+      mergeExternal(readForceApplicationRecords());
     };
     sync();
     window.addEventListener('focus', sync);
@@ -684,24 +812,22 @@ export default function MerchantInfoChangeReview() {
   const [faceQueryStep, setFaceQueryStep] = useState(0);
 
   const handleSearch = () => {
-    let result = records;
-    if (merchantName.trim()) result = result.filter((r) => r.merchantName.includes(merchantName.trim()));
-    if (operatingName.trim()) result = result.filter((r) => r.operatingName.includes(operatingName.trim()));
-    if (aggregatedMerchantId.trim()) result = result.filter((r) => r.aggregatedMerchantId.includes(aggregatedMerchantId.trim()));
-    if (thirdPartyMerchantId.trim()) result = result.filter((r) => r.thirdPartyMerchantId.includes(thirdPartyMerchantId.trim()));
-    if (auditStatus !== '全部') result = result.filter((r) => r.auditStatus === auditStatus);
-    if (finalStatus !== '全部') result = result.filter((r) => r.finalStatus === finalStatus);
-    if (source !== '全部') result = result.filter((r) => r.source === source);
-    if (channel !== '全部') result = result.filter((r) => r.channel === channel);
-    if (changeType !== '全部') result = result.filter((r) => r.changeType === changeType);
-    if (activityAfter !== '全部') result = result.filter((r) => r.activityAfter === activityAfter);
-    if (updateRange[0] && updateRange[1]) {
-      result = result.filter((r) => r.thirdPartyUpdateTime >= `${updateRange[0]} 00:00:00` && r.thirdPartyUpdateTime <= `${updateRange[1]} 23:59:59`);
-    }
-    if (submitRange[0] && submitRange[1]) {
-      result = result.filter((r) => r.submitTime >= `${submitRange[0]} 00:00:00` && r.submitTime <= `${submitRange[1]} 23:59:59`);
-    }
-    setFilteredData(result);
+    const filters = {
+      merchantName,
+      operatingName,
+      aggregatedMerchantId,
+      thirdPartyMerchantId,
+      auditStatus,
+      finalStatus,
+      source,
+      channel,
+      changeType,
+      activityAfter,
+      updateRange,
+      submitRange,
+    };
+    appliedFiltersRef.current = filters;
+    setFilteredData(sortReviewRecords(filterRecords(records, filters)));
     setCurrentPage(1);
   };
 
@@ -718,7 +844,21 @@ export default function MerchantInfoChangeReview() {
     setActivityAfter('全部');
     setUpdateRange(['', '']);
     setSubmitRange(['', '']);
-    setFilteredData(records);
+    appliedFiltersRef.current = {
+      merchantName: '',
+      operatingName: '',
+      aggregatedMerchantId: '',
+      thirdPartyMerchantId: '',
+      auditStatus: '全部',
+      finalStatus: '全部',
+      source: '全部',
+      channel: '全部',
+      changeType: '全部',
+      activityAfter: '全部',
+      updateRange: ['', ''],
+      submitRange: ['', ''],
+    };
+    setFilteredData(sortReviewRecords(filterRecords(records, appliedFiltersRef.current)));
     setSelectedIds(new Set());
     setCurrentPage(1);
   };
@@ -828,6 +968,8 @@ export default function MerchantInfoChangeReview() {
   const applyAuditRecord = (record: InfoChangeReviewRecord, pass: boolean, opinion: string, now: string) => {
     // 国通通道：审核通过后先生成人脸识别链接，待商户识别通过后再由提交人再次申请提交通道
     const isGuotong = record.channel === '国通';
+    // 银盛通道：审核通过后进入「待签约」，商户签约成功即变更生效（不走三方终审）
+    const isYinSheng = (record.channel || '').includes('银盛');
     const faceLink = isGuotong
       ? `https://face.example.com/verify?serial=GT-FACE-${Math.random().toString(36).slice(2, 10).toUpperCase()}&merchant=${record.merchantId}`
       : undefined;
@@ -839,22 +981,24 @@ export default function MerchantInfoChangeReview() {
             auditTime: now,
             auditor: '当前审核人',
             auditOpinion: pass ? undefined : opinion,
-            // 国通：通过后进入「待人脸识别」；其他通道：通过后直接流转至三方终审
-            finalStatus: pass ? (isGuotong ? '待人脸识别' : '审核中') : '—',
+            // 国通：通过后进入「待人脸识别」；银盛：通过后进入「待签约」；其他通道：通过后直接流转至三方终审
+            finalStatus: pass ? (isGuotong ? '待人脸识别' : isYinSheng ? '待签约' : '审核中') : '—',
             faceLink,
             faceVerified: false,
             thirdPartyUpdateTime: '—',
           }
         : r;
-    setRecords((prev) => prev.map(patch));
-    setFilteredData((prev) => prev.map(patch));
+    setRecords((prev) => sortReviewRecords(prev.map(patch)));
+    setFilteredData((prev) => sortReviewRecords(prev.map(patch)));
     // 同步写回申请存储，使「商户资料变更记录」页可联动展示
     const appId = toAppId(record.id);
     updateSettlementApplicationStatus(appId, {
       status: pass ? '已通过' : '已驳回',
-      finalStatus: pass ? (isGuotong ? '待人脸识别' : '审核中') : '—',
+      finalStatus: pass ? (isGuotong ? '待人脸识别' : isYinSheng ? '待签约' : '审核中') : '—',
       auditor: '当前审核人',
       auditOpinion: pass ? undefined : opinion,
+      // 银盛通道：待商户签约
+      ...(isYinSheng ? { signRequired: true, signStatus: '待签约' } : {}),
     });
     // 平台审核通过 → 写入「商户资料变更记录表」，状态「待三方审核中」；
     // 平台审核驳回 → 写入记录表，状态「已驳回」并附驳回理由。
@@ -883,7 +1027,10 @@ export default function MerchantInfoChangeReview() {
       recordTime: now,
     };
 
-    if (isYiShengD1ToD0) {
+    if (isYinSheng && pass) {
+      // 银盛通道：平台审核通过后先进入「待签约」，
+      // 待商户签约成功时再写入「商户资料变更记录表」（状态「已变更」）。
+    } else if (isYiShengD1ToD0) {
       // 易生通道 D1→D0：合并为一条记录，变更明细仅一项：结算周期 D1 → D0
       appendStatusUpdateRecord({
         ...baseStatusRecord,
@@ -935,6 +1082,105 @@ export default function MerchantInfoChangeReview() {
   };
 
   /** 国通：打开人脸识别链接弹窗（重置查询态） */
+  /** 银盛：当前打开签约链接弹窗的记录 */
+  const [signRecord, setSignRecord] = useState<InfoChangeReviewRecord | null>(null);
+  /** 银盛：当前签约链接 */
+  const [signUrl, setSignUrl] = useState('');
+
+  /** 银盛：打开签约链接弹窗（无链接时自动生成） */
+  const handleOpenSign = (record: InfoChangeReviewRecord) => {
+    setSignRecord(record);
+    if (record.signUrl) {
+      setSignUrl(record.signUrl);
+      return;
+    }
+    const { url } = buildSignUrl(record.merchantId);
+    updateSettlementApplicationSign(toAppId(record.id), { signUrl: url, signStatus: '待签约' });
+    setSignUrl(url);
+  };
+
+  /** 银盛：重新获取签约链接 */
+  const handleRefreshSign = () => {
+    if (!signRecord) return;
+    const { url } = buildSignUrl(signRecord.merchantId);
+    updateSettlementApplicationSign(toAppId(signRecord.id), { signUrl: url, signStatus: '待签约' });
+    setSignUrl(url);
+    const patchSign = (r: InfoChangeReviewRecord) =>
+      r.id === signRecord.id ? { ...r, signUrl: url, signStatus: '待签约' } : r;
+    setRecords((prev) => prev.map(patchSign));
+    setFilteredData((prev) => prev.map(patchSign));
+  };
+
+  /** 银盛：商户签约成功 → 终审状态「审核通过」，并写入商户资料变更记录（状态「已变更」） */
+  const handleSignSuccess = () => {
+    if (!signRecord) return;
+    const appId = toAppId(signRecord.id);
+    const now = formatNow();
+    updateSettlementApplicationSign(appId, {
+      status: '已通过',
+      // 商户签约成功后，终审状态置为「审核通过」
+      finalStatus: '审核通过',
+      signStatus: '已签约',
+      signTime: now,
+      // 三方更新时间：银盛签约成功时间
+      thirdPartyUpdateTime: now,
+    });
+    const patchSign = (r: InfoChangeReviewRecord) =>
+      r.id === signRecord.id
+        ? {
+            ...r,
+            auditStatus: '审核通过',
+            finalStatus: '审核通过',
+            signStatus: '已签约',
+            signUrl: signUrl || r.signUrl,
+            // 三方更新时间：银盛签约成功时间
+            thirdPartyUpdateTime: now,
+          }
+        : r;
+    setRecords((prev) => sortReviewRecords(prev.map(patchSign)));
+    setFilteredData((prev) => sortReviewRecords(prev.map(patchSign)));
+    // 写入「商户资料变更记录表」：状态「已变更」（记录页按现有映射显示「已变更」）
+    appendStatusUpdateRecord({
+      id: 'SR-' + Date.now() + '-' + signRecord.id,
+      appId,
+      merchantId: signRecord.merchantId,
+      merchantName: signRecord.merchantName,
+      operatingName: signRecord.operatingName,
+      merchantNature: signRecord.merchantNature,
+      thirdPartyMerchantId: signRecord.thirdPartyMerchantId,
+      aggregatedMerchantId: signRecord.aggregatedMerchantId,
+      channel: signRecord.channel,
+      source: signRecord.source || '管理后台',
+      operationType: '变更结算周期',
+      optType: '变更结算周期',
+      operator: signRecord.submitter || '系统管理员',
+      operationTime: now,
+      recordTime: now,
+      auditStatus: '已变更',
+      finalStatus: '终审通过',
+      signStatus: '已签约',
+      signUrl: signUrl || signRecord.signUrl,
+      changes: signRecord.changes.map((c) => ({
+        field: c.field,
+        oldValue: (c.before as string) || '—',
+        newValue: (c.after as string) || '—',
+      })),
+    });
+    setSignRecord(null);
+    // 广播事件，通知（KeepAlive 缓存的）商户资料变更记录页同步最新数据
+    window.dispatchEvent(new CustomEvent('settlement-application-changed'));
+  };
+
+  /** 银盛：商户签约失败（终审状态保持不变，可重新获取链接重签） */
+  const handleSignFail = () => {
+    if (!signRecord) return;
+    updateSettlementApplicationSign(toAppId(signRecord.id), { signStatus: '签约失败' });
+    const patchSign = (r: InfoChangeReviewRecord) =>
+      r.id === signRecord.id ? { ...r, signStatus: '签约失败' } : r;
+    setRecords((prev) => sortReviewRecords(prev.map(patchSign)));
+    setFilteredData((prev) => sortReviewRecords(prev.map(patchSign)));
+  };
+
   const handleOpenFace = (record: InfoChangeReviewRecord) => {
     setFaceRecord(record);
     setFaceCopied(false);
@@ -1219,6 +1465,15 @@ export default function MerchantInfoChangeReview() {
                             <AlertCircle size={13} /> 查看人脸识别链接
                           </button>
                         )}
+                        {/* 银盛：平台审核通过后进入「待签约」→ 获取签约链接 */}
+                        {r.finalStatus === '待签约' && (
+                          <button
+                            onClick={() => handleOpenSign(r)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-100 text-amber-700 border border-amber-300 font-semibold hover:bg-amber-200 transition-colors cursor-pointer whitespace-nowrap"
+                          >
+                            <Link2 size={13} /> 获取签约链接
+                          </button>
+                        )}
                         {r.finalStatus === '待提交通道' && (
                           <>
                             <button
@@ -1273,6 +1528,23 @@ export default function MerchantInfoChangeReview() {
           }}
         />
       </div>
+
+      {/* 银盛：签约链接弹窗 */}
+      <SignLinkModal
+        open={!!signRecord}
+        onClose={() => setSignRecord(null)}
+        merchantName={signRecord?.merchantName}
+        signUrl={signUrl || signRecord?.signUrl}
+        signStatus={signRecord?.signStatus}
+        detailText={
+          signRecord && signRecord.changes.length > 0
+            ? `${signRecord.changes[0].field}：${signRecord.changes[0].before || '—'} → ${signRecord.changes[0].after || '—'}`
+            : undefined
+        }
+        onRefresh={handleRefreshSign}
+        onSignSuccess={handleSignSuccess}
+        onSignFail={handleSignFail}
+      />
 
       {/* 详情弹窗：变更前 / 变更后信息 */}
       {detailRecord && (

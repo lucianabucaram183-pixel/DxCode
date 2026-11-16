@@ -25,7 +25,20 @@ import { hasReOnboardChannel } from '../../utils/reonboardChannels';
 import { usePermission } from '../../hooks/usePermission';
 import { useClearRecordsStore } from '../../utils/clearRecords';
 import { useOrgStore } from '../../store/useOrgStore';
-import { appendStatusUpdateRecord, applyMerchantOverrides, saveMerchantOverride, formatNow, readStatusUpdateRecords, hasPendingChange, hasPendingSettlementApplication, CHANNEL_SWITCH_CHANGED_EVENT } from '../../utils/merchantStorage';
+import {
+  appendStatusUpdateRecord,
+  applyMerchantOverrides,
+  saveMerchantOverride,
+  formatNow,
+  readStatusUpdateRecords,
+  readSettlementApplications,
+  updateSettlementApplicationSign,
+  updateStatusUpdateRecordSign,
+  revokeSettlementApplication,
+  hasPendingChange,
+  hasPendingSettlementApplication,
+  CHANNEL_SWITCH_CHANGED_EVENT,
+} from '../../utils/merchantStorage';
 import { useBankActivityStore } from '../../store/useBankActivityStore';
 import type { MerchantDevice } from '../../utils/merchantDevices';
 import { getMerchantSignupActivity } from '../../utils/merchantActivity';
@@ -33,7 +46,8 @@ import RuleInfoModal from '../../components/ui/RuleInfoModal';
 import SettlementCycleChangeModal from '../../components/merchant/SettlementCycleChangeModal';
 import BatchSettlementCycleModal from '../../components/merchant/BatchSettlementCycleModal';
 import MerchantSettlerChangeModal from '../../components/merchant/MerchantSettlerChangeModal';
-import { type SettlementType } from '../../data/d0SettlementRules';
+import { buildSignUrl, type SettlementType } from '../../data/d0SettlementRules';
+import SignLinkModal from '../../components/merchant/SignLinkModal';
 import * as XLSX from 'xlsx';
 
 /** 分配商户弹窗：商户明细列表每页最多展示条数（超过则分页） */
@@ -298,7 +312,7 @@ export const MOCK_MERCHANTS: Merchant[] = [
   { id: '25', createTime: '2026-05-28 10:10:00', merchantName: '乌鲁木齐西域贸易公司', merchantAbbr: 'S25', merchantType: '个体户', operatingName: '经营25', contactPerson: '人25', contactPhone: '13600000025', aggregatedMerchantId: '6574839202657483', merchantNature: '个体户', accountType: '对公', duoxinbaoAccount: '13600000025', channel: '银盛', auditStatus: '终审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人25' },
   { id: '26', createTime: '2026-05-28 10:11:00', merchantName: '兰州黄河水利建设公司', merchantAbbr: 'S26', merchantType: '个体户', operatingName: '经营26', contactPerson: '人26', contactPhone: '13600000026', aggregatedMerchantId: '3849201757384920', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13600000026', channel: '银盛', auditStatus: '终审拒绝', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '关停', onboardingTime: '', wechatPush: '绑定', legalPerson: '人26' },
   { id: '27', createTime: '2026-05-28 10:12:00', merchantName: '银川西夏文化旅游公司', merchantAbbr: 'S27', merchantType: '个体户', operatingName: '经营27', contactPerson: '人27', contactPhone: '13600000027', aggregatedMerchantId: '7260918375726091', merchantNature: '个体户', accountType: '对私非法人', duoxinbaoAccount: '13600000027', channel: '银盛', auditStatus: '审核通过', thirdPartyMerchantId: '800000027', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-29 10:09:00', wechatPush: '绑定', legalPerson: '人27', rateType: 'flexible' },
-  { id: '28', createTime: '2026-05-28 10:13:00', merchantName: '西宁青藏高原特产公司', merchantAbbr: 'S28', merchantType: '个人', operatingName: '经营28', contactPerson: '人28', contactPhone: '13600000028', aggregatedMerchantId: '5647382913564738', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13600000028', channel: '银盛', auditStatus: '未提交', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人28' },
+  { id: '28', createTime: '2026-05-28 10:13:00', merchantName: '西宁青藏高原特产公司', merchantAbbr: 'S28', merchantType: '个人', operatingName: '经营28', contactPerson: '人28', contactPhone: '13600000028', aggregatedMerchantId: '5647382913564738', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13600000028', channel: '银盛', auditStatus: '审核通过', thirdPartyMerchantId: '800000028', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-28 10:13:00', lastTransactionTime: '2026-09-01 10:00:00', wechatPush: '绑定', legalPerson: '人28' },
   // 国通
   { id: '29', createTime: '2026-05-29 10:00:00', merchantName: '拉萨雪域高原旅游公司', merchantAbbr: 'S29', merchantType: '企业', operatingName: '经营29', contactPerson: '人29', contactPhone: '13500000029', aggregatedMerchantId: '9182736453918273', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000029', channel: '国通', auditStatus: '待预检', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人29' },
   { id: '30', createTime: '2026-05-29 10:01:00', merchantName: '昆明春城花卉种植公司', merchantAbbr: 'S30', merchantType: '企业', operatingName: '经营30', contactPerson: '人30', contactPhone: '13500000030', aggregatedMerchantId: '8374609753837460', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13500000030', channel: '国通', auditStatus: '预检中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人30' },
@@ -1275,6 +1289,152 @@ export default function MerchantList() {
   const [rowAuditModal, setRowAuditModal] = useState<{ merchant: Merchant; reason: string } | null>(null);
   const [changeModal, setChangeModal] = useState<Merchant | null>(null);
   const [editMerchant, setEditMerchant] = useState<Merchant | null>(null);
+
+  /** 银盛：「查询变更状态」弹窗数据（签约链接 / 未查询到变更记录 / 变更成功） */
+  const [signQuery, setSignQuery] = useState<{
+    merchant: Merchant;
+    appId: string;
+    signUrl: string;
+    signStatus: string;
+    notFound: boolean;
+    detailText?: string;
+    finishedTime?: string;
+  } | null>(null);
+
+  /** 银盛：打开「查询变更状态」弹窗 */
+  const handleOpenSignQuery = (merchant: Merchant) => {
+    const apps = readSettlementApplications().filter(
+      (a) => a.merchantId === merchant.id && (a.channel || '').includes('银盛'),
+    );
+    // ① 存在未结束的申请：无需平台审核的可直接签约；强制申请需平台审核通过后才可签约
+    const pending = apps.find((a) => !['已通过', '已驳回', '已撤销', '已作废'].includes(a.status));
+    const approved = apps.find((a) => a.status === '已通过' && a.signStatus !== '已签约');
+    const target = pending || approved;
+    if (target) {
+      if (target.applyKind === 'force' && target.status !== '已通过') {
+        // 平台尚未审核通过：查不到可签约的变更记录
+        setSignQuery({
+          merchant,
+          appId: target.id,
+          signUrl: '',
+          signStatus: target.signStatus || '',
+          notFound: true,
+        });
+        return;
+      }
+      // 无签约链接时自动生成一条，便于运营直接复制发给商户
+      let url = target.signUrl || '';
+      if (!url) {
+        url = buildSignUrl(merchant.id).url;
+        updateSettlementApplicationSign(target.id, { signUrl: url, signStatus: '待签约' });
+      }
+      setSignQuery({
+        merchant,
+        appId: target.id,
+        signUrl: url,
+        signStatus: target.signStatus || '待签约',
+        notFound: false,
+        detailText: `结算周期：${target.fromType} → ${target.toType}`,
+      });
+      return;
+    }
+    // ② 已签约成功：展示变更成功
+    const signed = apps.find((a) => a.signStatus === '已签约');
+    if (signed) {
+      setSignQuery({
+        merchant,
+        appId: signed.id,
+        signUrl: signed.signUrl || '',
+        signStatus: '已签约',
+        notFound: false,
+        detailText: `结算周期：${signed.fromType} → ${signed.toType}`,
+        finishedTime: signed.signTime,
+      });
+      return;
+    }
+    // ③ 无任何变更记录
+    setSignQuery({ merchant, appId: '', signUrl: '', signStatus: '', notFound: true });
+  };
+
+  /** 银盛：重新获取签约链接 */
+  const handleRefreshSignLink = () => {
+    if (!signQuery) return;
+    const { url } = buildSignUrl(signQuery.merchant.id);
+    updateSettlementApplicationSign(signQuery.appId, { signUrl: url, signStatus: '待签约' });
+    setSignQuery((prev) => (prev ? { ...prev, signUrl: url, signStatus: '待签约' } : prev));
+  };
+
+  /** 银盛：商户签约成功 → 结算周期直接变更生效（不走三方审核） */
+  const handleSignSuccess = () => {
+    if (!signQuery) return;
+    const now = formatNow();
+    updateSettlementApplicationSign(signQuery.appId, {
+      status: '已通过',
+      // 商户签约成功后，终审状态置为「审核通过」
+      finalStatus: '审核通过',
+      signStatus: '已签约',
+      signTime: now,
+      // 三方更新时间：银盛签约成功时间
+      thirdPartyUpdateTime: now,
+    });
+    const app = readSettlementApplications().find((a) => a.id === signQuery.appId);
+    const hasRecord = readStatusUpdateRecords().some((r) => r.appId === signQuery.appId);
+    if (app && !hasRecord) {
+      appendStatusUpdateRecord({
+        id: 'SR-' + Date.now() + '-' + app.id,
+        appId: app.id,
+        merchantId: app.merchantId,
+        merchantName: app.merchantName,
+        operatingName: app.operatingName,
+        merchantNature: app.merchantNature,
+        thirdPartyMerchantId: app.thirdPartyMerchantId,
+        aggregatedMerchantId: app.aggregatedMerchantId,
+        channel: app.channel,
+        source: app.source || '管理后台',
+        operationType: '变更结算周期',
+        optType: '变更结算周期',
+        operator: app.submitter || '系统管理员',
+        operationTime: now,
+        recordTime: now,
+        auditStatus: '已变更',
+        finalStatus: '终审通过',
+        signStatus: '已签约',
+        signUrl: signQuery.signUrl,
+        changes: [{ field: '结算周期', oldValue: app.fromType, newValue: app.toType }],
+      });
+    } else {
+      updateStatusUpdateRecordSign({
+        appId: signQuery.appId,
+        merchantId: signQuery.merchant.id,
+        signStatus: '已签约',
+        signUrl: signQuery.signUrl,
+        auditStatus: '已变更',
+        finalStatus: '终审通过',
+      });
+    }
+    window.dispatchEvent(new CustomEvent('settlement-application-changed'));
+    setSignQuery((prev) =>
+      prev ? { ...prev, signStatus: '已签约', notFound: false, finishedTime: now } : prev,
+    );
+    showToast('商户签约成功，结算周期已变更', 'success');
+  };
+
+  /** 银盛：商户签约失败（可重新获取链接重签） */
+  const handleSignFail = () => {
+    if (!signQuery) return;
+    updateSettlementApplicationSign(signQuery.appId, { signStatus: '签约失败' });
+    setSignQuery((prev) => (prev ? { ...prev, signStatus: '签约失败' } : prev));
+    showToast('商户签约失败，可重新获取签约链接', 'error');
+  };
+
+  /** 银盛：撤销该变更申请（释放「无其它变更中」占用） */
+  const handleRevokeSign = () => {
+    if (!signQuery) return;
+    revokeSettlementApplication(signQuery.appId);
+    window.dispatchEvent(new CustomEvent('settlement-application-changed'));
+    setSignQuery(null);
+    showToast('该变更申请已撤销', 'success');
+  };
   const [updateSubMerchantModal, setUpdateSubMerchantModal] = useState<Merchant | null>(null);
   const [updateThirdPartyModalItem, setUpdateThirdPartyModalItem] = useState<Merchant | null>(null);
   const [signupActivityModal, setSignupActivityModal] = useState<Merchant | null>(null);
@@ -3776,6 +3936,15 @@ export default function MerchantList() {
                     商户结算人变更
                   </button>
                 )}
+                {/* 银盛：查询变更状态（获取签约链接 / 未查询到变更记录 / 变更成功） */}
+                {changeModal.channel === '银盛' && (
+                  <button
+                    onClick={() => { setChangeModal(null); handleOpenSignQuery(changeModal); }}
+                    className="px-5 py-2.5 rounded-full bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-all shadow-md shadow-blue-600/20 active:scale-[0.97]"
+                  >
+                    查询变更状态
+                  </button>
+                )}
               </div>
 
               {/* 底部按钮 */}
@@ -3799,6 +3968,22 @@ export default function MerchantList() {
             </div>
           </div>
         )}
+
+      {/* 银盛：签约链接弹窗（查询变更状态） */}
+      <SignLinkModal
+        open={!!signQuery}
+        onClose={() => setSignQuery(null)}
+        merchantName={signQuery?.merchant.merchantName}
+        signUrl={signQuery?.signUrl}
+        signStatus={signQuery?.signStatus}
+        notFound={signQuery?.notFound}
+        detailText={signQuery?.detailText}
+        finishedTime={signQuery?.finishedTime}
+        onRefresh={handleRefreshSignLink}
+        onSignSuccess={handleSignSuccess}
+        onSignFail={handleSignFail}
+        onRevoke={handleRevokeSign}
+      />
 
         {/* 商户报名活动变更弹窗 */}
         {signupActivityModal && (

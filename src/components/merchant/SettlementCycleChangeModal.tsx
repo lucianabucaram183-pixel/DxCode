@@ -1,7 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { X, Info, CheckCircle2, XCircle, ScanFace, Link2, Copy, Check, Loader2, RefreshCw } from 'lucide-react';
 import type { Merchant } from '../../pages/Merchant/MerchantList';
-import { hasInProgressChange, hasPendingSettlementApplication, appendSettlementApplication, appendStatusUpdateRecord, formatNow } from '../../utils/merchantStorage';
+import {
+  hasInProgressChange,
+  hasPendingSettlementApplication,
+  hasPendingSignChange,
+  appendSettlementApplication,
+  appendStatusUpdateRecord,
+  formatNow,
+  supersedeYinShengSettlementApplication,
+} from '../../utils/merchantStorage';
 import M3Select from '../ui/M3Select';
 import {
   diagnoseD0Eligibility,
@@ -10,6 +18,7 @@ import {
   getChannelFeeProfile,
   FEE_FIELDS,
   D0_RULES,
+  isSignRequiredChannel,
   type SettlementType,
 } from '../../data/d0SettlementRules';
 
@@ -114,6 +123,8 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
     (merchant as Merchant & { belongingChannel?: string }).belongingChannel || merchant.channel || '';
   const rule = D0_RULES[channel];
   const isGuotong = rule?.needFaceVerify;
+  /** 银盛通道：变更结算周期需商户签约（不走三方审核） */
+  const isSignChannel = isSignRequiredChannel(channel);
 
   /**
    * 该商户所属通道的固定费率明细（来源：《各通道结算周期开通对照表》）。
@@ -126,8 +137,13 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
   const isFlexible = rateType === 'flexible';
 
   // 是否存在正在进行的变更项目：优先使用外部传入值，未传入时由变更记录自行判定
+  // 银盛通道同样按真实状态判定：签约未完成（待签约 / 签约失败）时仍属于「变更中」，
+  // 需先完成签约或在「查询变更状态」中撤销该申请后，才能发起新的变更。
   const pending = useMemo(
-    () => (hasPendingChange !== undefined ? hasPendingChange : hasInProgressChange(merchant.id)),
+    () =>
+      hasPendingChange !== undefined
+        ? hasPendingChange
+        : hasInProgressChange(merchant.id) || hasPendingSignChange(merchant.id),
     [hasPendingChange, merchant.id],
   );
   // 是否已存在尚未处理完成的结算周期变更申请（重复申请校验）
@@ -210,8 +226,17 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
         ...merchant,
         hasPendingChange: pending,
         settlePersonChanged: settlePersonChangedFinal,
-      }),
-    [merchant, pending, settlePersonChangedFinal],
+      }).map((it) =>
+        // 银盛通道：签约未完成时仍属于「变更中」，提示语引导完成签约或撤销申请
+        isSignChannel && !it.pass && it.source === 'pending'
+          ? {
+              ...it,
+              reason:
+                '该商户有一笔变更申请待完成签约（或待平台审核），请先完成签约或在「查询变更状态」中撤销该申请后再操作',
+            }
+          : it,
+      ),
+    [merchant, pending, settlePersonChangedFinal, isSignChannel],
   );
 
   /** 平台规则（90/30）中不通过的项 —— 可强制申请 */
@@ -337,6 +362,10 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
       onNotify?.(pendingItem?.reason || '该商户存在其它正在进行的变更项目，请等待完成后再操作', 'error');
       return;
     }
+    // 银盛通道：重新发起变更时，先作废上一条未结束的签约申请（避免商户无法发起新变更）
+    if (isSignChannel) {
+      supersedeYinShengSettlementApplication(merchant.id);
+    }
     // 重复申请校验：选择完结算周期点击确定时再校验一次
     // （打开弹窗到点击确定期间，可能已在其它入口/标签页提交过申请）
     if (hasPendingSettlementApplication(merchant.id)) {
@@ -369,6 +398,8 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
       toType: target,
       status: '审核中',
       applyTime: formatNow(),
+      // 银盛通道：需商户签约后直接生效（不走三方审核）
+      ...(isSignChannel ? { signRequired: true, signStatus: '待签约' } : {}),
     });
 
     // 易生通道 D1→D0：业务上需先关闭 D1（期间暂用 T1 结算），再开启 D0，
@@ -409,12 +440,17 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
         id: 'SR-' + recordNow,
         appId,
         auditStatus: '待三方审核中',
+        // 银盛通道：签约成功后该记录变更为「已变更」
+        ...(isSignChannel ? { signStatus: '待签约' } : {}),
         changes: [{ field: '结算周期', oldValue: currentType, newValue: target }],
       });
     }
     setSubmitting(false);
     // 广播变更申请事件，通知（KeepAlive 缓存的）变更审核页同步最新数据
     window.dispatchEvent(new CustomEvent('settlement-application-changed'));
+    if (isSignChannel) {
+      onNotify?.('变更申请已提交，需商户签约后生效；签约链接请在商户列表「查询变更状态」获取', 'success');
+    }
     onSubmitted?.(merchant, target as SettlementType, 'normal');
     onClose();
   };
@@ -425,6 +461,10 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
     if (applyReason.trim().length < 5) {
       setReasonError(true);
       return;
+    }
+    // 银盛通道：重新发起强制申请时，先作废上一条未结束的签约申请
+    if (isSignChannel) {
+      supersedeYinShengSettlementApplication(merchant.id);
     }
     appendSettlementApplication({
       id: 'SA-' + Date.now(),
@@ -444,6 +484,8 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
       applyKind: 'force',
       platformBlocks: forceableFails.map((it) => it.reason as string),
       applyReason: applyReason.trim(),
+      // 银盛通道：平台审核通过后需商户签约，签约成功即变更生效
+      ...(isSignChannel ? { signRequired: true, signStatus: '待签约' } : {}),
     });
     // 说明：不在提交时写入「商户资料变更记录表」，改由「平台审核通过」后写入。
     setShowReasonModal(false);
@@ -451,6 +493,9 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
     setReasonError(false);
     // 广播变更申请事件，通知（KeepAlive 缓存的）变更审核页同步最新数据
     window.dispatchEvent(new CustomEvent('settlement-application-changed'));
+    if (isSignChannel) {
+      onNotify?.('变更申请已提交，等待平台审核；审核通过后可在「查询变更状态」获取签约链接', 'success');
+    }
     onSubmitted?.(merchant, target as SettlementType, 'force');
     onClose();
   };
@@ -581,6 +626,17 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
             {targetOptions.length === 0 && (
               <div className="text-xs text-amber-600 flex items-center gap-1">
                 <Info size={14} /> 除当前结算周期外暂无可选项（默认 D0/D1，已去重）
+              </div>
+            )}
+            {/* 银盛通道：变更结算周期需商户签约，签约链接在商户列表「查询变更状态」中获取 */}
+            {isSignChannel && (
+              <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2 text-xs text-amber-700 flex items-start gap-1.5">
+                <Info size={14} className="shrink-0 mt-0.5" />
+                <span>
+                  {forceableFails.length > 0
+                    ? '银盛变更需要商户签约，请在审核通过后，在「查询变更状态」中获取签约链接'
+                    : '银盛变更需要商户签约，确定变更后，在「查询变更状态」中获取签约链接'}
+                </span>
               </div>
             )}
           </div>
