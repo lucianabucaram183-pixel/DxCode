@@ -248,6 +248,7 @@ function MD3Radio({ checked, onChange, label, disabled = false }: MD3RadioProps)
 // ─── 1. 系统统一支付通道 ───
 const CHANNEL_OPTIONS = [
   { value: '国通', label: '国通' },
+  { value: '国通-GY', label: '国通-GY' },
   { value: '易生', label: '易生' },
   { value: '银盛', label: '银盛' },
   { value: '乐刷', label: '乐刷' },

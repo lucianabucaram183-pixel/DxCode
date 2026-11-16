@@ -770,6 +770,44 @@ const initialRecords: DeviceDepositRecordItem[] = [
       { title: '多鑫客服审核', operator: '赵审计', time: '2026-08-25 14:10:00', status: '已通过', opinion: '垫付事实清晰，转财务复核' },
       { title: '多鑫财务审核', operator: '刘风管', time: '2026-08-25 16:40:00', status: '已驳回', opinion: '信息不完整，多鑫财务审核驳回' },
     ],
+  },
+  {
+    id: 'DDR-20260805-031',
+    duoxinbaoAccount: 'DXB13900000909',
+    duoxinbaoNickname: '义乌小商品商行（国通-GY）',
+    deviceSn: 'SN-GTGY-88031',
+    deviceType: '扫码王',
+    payChannel: '国通-GY',
+    thirdPartyOrderNo: 'GTGY-PAY-202608050031',
+    merchantOrderNo: 'MO-20260805-1031',
+    merchantNo: '8093692581470909',
+    merchantName: '金华市义乌小商品商行（国通-GY测试）',
+    merchantPhone: '13900000909',
+    payMethod: '微信',
+    payTime: '2026-08-05 10:15:00',
+    payAmount: 299.00,
+    payStatus: '支付成功',
+    salesmanAccount: 'chenzq09',
+    salesmanName: '陈志强',
+    branchOffice: '浙江分公司',
+    opsCenter: '金华运营中心',
+    teamName: '华东运营一部',
+    policyName: '2026全省微小商户拓客补贴政策',
+    auditStatus: '待审核',
+    currentAuditStatus: '待审核',
+    refundStatus: '未退款',
+    refundType: '多鑫退款',
+    refundMethod: '线上原路退回',
+    refundReason: '商户申请退还设备押金',
+    refundApplyTime: '2026-08-26 09:30:00',
+    refundApplicant: '陈志强',
+    isDeviceUnbound: true,
+    legalPersonName: '周建华',
+    contactPhone: '13900000909',
+    approvalChain: [
+      { title: '申请提交', operator: '陈志强', time: '2026-08-26 09:30:00', status: '已提交' },
+      { title: '多鑫客服审核', operator: '', time: '', status: '待审核' },
+    ],
   }
 ];
 
@@ -1203,6 +1241,18 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
     {
       // v11：新增「团队财务垫付」团队退款模拟数据（含收款户名/银行卡/开户行），重建演示数据
       name: 'dxcl_device_deposit_records_storage_v16',
+      merge: (persistedState, currentState) => {
+        const persisted = (persistedState as Partial<DeviceDepositState>) || {};
+        const saved = persisted.records;
+        if (!saved || saved.length === 0) return { ...currentState, ...persisted };
+        const existingIds = new Set(saved.map((item) => item.id));
+        const missing = currentState.records.filter((item) => !existingIds.has(item.id));
+        return {
+          ...currentState,
+          ...persisted,
+          records: missing.length > 0 ? [...saved, ...missing] : saved,
+        };
+      },
     }
   )
 );

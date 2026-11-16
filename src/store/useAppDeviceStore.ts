@@ -126,7 +126,7 @@ export interface ActivationRecord {
   merchantRegion?: string; // 商户区域
   merchantContact?: string; // 商户联系方式（团队侧查看脱敏，平台侧查看明文）
   payOrderNo: string; // 支付单号
-  payChannel: '国通' | '易生'; // 支付渠道
+  payChannel: '国通' | '国通-GY' | '易生'; // 支付渠道
   payMethod: '微信' | '支付宝'; // 支付方式
   payStatus: '待支付' | '支付中' | '支付成功' | '支付失败'; // 支付状态
   invoiceStatus: '已开票' | '未开票' | '已红冲'; // 开票状态
@@ -492,6 +492,36 @@ const initialRecords: ActivationRecord[] = [
         refundFailReason: '商户原付款银行卡状态异常（挂失/冻结），微信原路退款被发卡行拒绝',
       },
     ],
+  },
+  {
+    id: 'ORD-20260710-006',
+    merchantName: '金华市义乌小商品商行（国通-GY测试）',
+    merchantNo: '8093872190450909',
+    institutionMerchantNo: 'INST-MCH-88909',
+    thirdPartyOrderNo: 'TP-20260710-9909',
+    legalPerson: '周建华',
+    settlePerson: '周建华',
+    salesmanName: '陈志强',
+    salesmanPhone: '13900000909',
+    branchName: '浙江分公司',
+    opsCenterName: '杭州运营中心',
+    teamName: '华东运营一部',
+    merchantRegion: '金华市-义乌市',
+    merchantContact: '13900000909',
+    payOrderNo: 'PAY-20260710-8909',
+    payChannel: '国通-GY',
+    payMethod: '微信',
+    payStatus: '支付成功',
+    invoiceStatus: '未开票',
+    appName: '智能收银掌柜 Pro',
+    paidAmount: 299.00,
+    refundedAmount: 0.00,
+    paymentTime: '2026-07-10 10:15:00',
+    activationTime: '2026-07-10 10:20:00',
+    expiryTime: '2027-07-10 10:20:00',
+    status: 'normal',
+    formalServiceOpened: true,
+    auditStatus: '审核通过',
   }
 ];
 

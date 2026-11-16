@@ -442,6 +442,9 @@ export const MOCK_MERCHANTS: Merchant[] = [
   // ===== [TEST-DATA] 18费率通道专项数据（详情页展示与国通一致）=====
   { id: '907', createTime: '2026-10-23 10:00:00', merchantName: '18费率通道小微商户', merchantAbbr: 'S907', merchantType: '个人', operatingName: '18费率通道小微经营部', contactPerson: '张十八', contactPhone: '13700000907', aggregatedMerchantId: '9182736451918907', merchantNature: '个人', accountType: '对私法人', duoxinbaoAccount: '13700000907', salesPersonPhone: '13700000907', channel: '18费率通道', auditStatus: '审核通过', thirdPartyMerchantId: '800000907', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-04 10:30:00', wechatPush: '绑定', legalPerson: '张十八', settlementType: 'T1' },
   { id: '908', createTime: '2026-10-23 10:01:00', merchantName: '18费率通道普通商户', merchantAbbr: 'S908', merchantType: '企业', operatingName: '18费率通道普通经营部', contactPerson: '李十八', contactPhone: '13700000908', aggregatedMerchantId: '9182736451918908', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13700000908', salesPersonPhone: '13700000908', channel: '18费率通道', auditStatus: '审核通过', thirdPartyMerchantId: '800000908', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-04 10:35:00', wechatPush: '绑定', legalPerson: '李十八', settlementType: 'T1' },
+  // ===== [TEST-DATA] 国通-GY 专项数据（不支持切换其他通道，也不支持其他通道切换入）=====
+  { id: '909', createTime: '2026-10-24 09:00:00', merchantName: '郑州市高新区国通GY优品便利店', merchantAbbr: 'GY909', merchantType: '个体户', operatingName: '国通GY优品便利店', contactPerson: '周文涛', contactPhone: '13800000909', aggregatedMerchantId: '9182736453918909', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13800000909', salesPersonPhone: '13800000909', channel: '国通-GY', auditStatus: '审核通过', thirdPartyMerchantId: 'GY800000909', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-01 09:30:00', lastTransactionTime: '2026-10-20 12:00:00', wechatPush: '绑定', legalPerson: '周文涛', settlementType: 'D1' },
+  { id: '910', createTime: '2026-10-24 09:15:00', merchantName: '开封市龙亭区宋韵文旅商贸有限公司', merchantAbbr: 'GY910', merchantType: '企业', operatingName: '宋韵文旅商贸', contactPerson: '梁雪梅', contactPhone: '13800000910', aggregatedMerchantId: '9182736453918910', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13800000910', salesPersonPhone: '13800000910', channel: '国通-GY', auditStatus: '审核通过', thirdPartyMerchantId: 'GY800000910', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-02 10:15:00', lastTransactionTime: '2026-10-21 15:20:00', wechatPush: '绑定', legalPerson: '梁雪梅', settlementType: 'T1' },
   // ===== [TEST-DATA] 通道切换演示商户：审核通过 + 正常 + 交易开启；仅出现在主列表，需手工提交切换后才进入「切换通道商户」页（channelSwitchDemo 标记，提交前不自动展示）=====
   { id: '8001', createTime: '2026-06-10 10:00:00', merchantName: '通道切换-易生测试商户A', merchantAbbr: 'SCS01', merchantType: '企业', operatingName: '通道切换易生A', contactPerson: '人8001', contactPhone: '13900008001', aggregatedMerchantId: '8392017564838001', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13900008001', channel: '易生', auditStatus: '审核通过', thirdPartyMerchantId: '800008001', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:30:00', wechatPush: '绑定', legalPerson: '人8001', channelSwitchDemo: true },
   { id: '8002', createTime: '2026-06-10 10:01:00', merchantName: '通道切换-乐刷测试商户B', merchantAbbr: 'SCS02', merchantType: '企业', operatingName: '通道切换乐刷B', contactPerson: '人8002', contactPhone: '13800008002', aggregatedMerchantId: '5728491036288002', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13800008002', channel: '乐刷', auditStatus: '审核通过', thirdPartyMerchantId: '800008002', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-06-10 10:31:00', wechatPush: '绑定', legalPerson: '人8002', channelSwitchDemo: true },
@@ -692,6 +695,7 @@ const CHANNEL_OPTIONS = [
   { value: '平安自收单', label: '平安自收单' },
   { value: '华夏自收单-GT', label: '华夏自收单-GT' },
   { value: '18费率通道', label: '18费率通道' },
+  { value: '国通-GY', label: '国通-GY' },
 ];
 
 
@@ -914,6 +918,10 @@ export default function MerchantList() {
   ) => {
     const submitTime = formatNow();
     const m = merchants.find((x) => x.id === id);
+    if (m && (m.channel === '国通-GY' || target === '国通-GY')) {
+      showToast(m.channel === '国通-GY' ? '「国通-GY」通道不支持切换至其他通道' : '不支持切换至「国通-GY」通道', 'error');
+      return;
+    }
     // 重新入网：生成切换通道商户记录，审核状态按渠道展示「待审核 / 待签约」
     if (m && opts?.reOnboard) {
       const auditStatus = routeReOnboardSubmit({ ...m, thirdPartyMerchantNo: m.thirdPartyMerchantId }, target, operator, submitTime, opts?.activity, opts?.notify ?? '管理后台');
@@ -982,9 +990,13 @@ export default function MerchantList() {
     showToast('提交成功，已发消息通知商户配合后续事宜。', 'success');
   };
   const handleConfirmBatch = (ids: string[], target: string, activity?: string, notify?: '展业端' | '商户端') => {
+    if (target === '国通-GY') {
+      showToast('不支持切换至「国通-GY」通道', 'error');
+      return;
+    }
     // 信任批量弹窗「匹配成功」已校验过的 id（口径与 checkChannelSwitchEligibility 一致：
     // 审核通过 / 待签约 / 终审驳回 / 预检驳回 / 待提交 / 未提交 等均可发起，不再二次限制为「审核通过」）
-    const eligible = merchants.filter((m) => ids.includes(m.id));
+    const eligible = merchants.filter((m) => ids.includes(m.id) && m.channel !== '国通-GY');
     if (eligible.length === 0) {
       showToast('所选商户均不符合通道切换条件，请检查审核状态', 'error');
       return;
@@ -1027,7 +1039,7 @@ export default function MerchantList() {
     const targetById = new Map<string, string>();
     rows.forEach((row) => {
       const m = byId.get(row.id);
-      if (!m) return;
+      if (!m || m.channel === '国通-GY' || row.target === '国通-GY') return;
       // 导入批量切换不判断目标通道是否已入网，统一按「重新入网」流程落库
       const payload = { ...m, thirdPartyMerchantNo: m.thirdPartyMerchantId };
       routeReOnboardSubmit(payload, row.target, operator, submitTime, row.activity, '管理后台');
@@ -4047,9 +4059,9 @@ export function buildAllMerchants(): Merchant[] {
       }));
       // 支付通道切换演示字段：每 7 个商户有 1 个处于切换中，便于演示冻结/徽标/筛选
       const SWITCH_CHANNELS = ['易生', '乐刷', '富友', '兴业自收单', '华夏自收单-GT', '平安自收单'];
-      // 重新入网演示商户固定为「无进行中变更」，并展示已入网 2 个通道
+      // 重新入网演示商户与国通-GY商户固定为「无进行中变更」
       const isReOnboardDemo = REONBOARD_DEMO_MERCHANT_IDS.has(m.id);
-      const inSwitch = !isReOnboardDemo && i % 7 === 3;
+      const inSwitch = !isReOnboardDemo && m.channel !== '国通-GY' && i % 7 === 3;
       const chgStatus: Merchant['channelChangeStatus'] = inSwitch
         ? (['待审核', '待商户确认'] as const)[i % 2]
         : '无';

@@ -342,6 +342,7 @@ const getChannelBadgeClass = (channel: string): string => {
     case '哆鑫宝特殊费率': return 'bg-[#1d4ed8] text-white';
     case '兴业自收单': return 'bg-[#0284c7] text-white';
     case '国通': return 'bg-[#4f46e5] text-white';
+    case '国通-GY': return 'bg-[#0d9488] text-white';
     case '拉卡拉': return 'bg-[#0891b2] text-white';
     case '易生':
     case '易生-YCB': return 'bg-[#059669] text-white';

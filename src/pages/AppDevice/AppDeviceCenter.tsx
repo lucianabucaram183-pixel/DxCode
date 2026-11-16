@@ -1812,6 +1812,7 @@ export default function AppDeviceCenter({ initialTab = 'list' }: AppDeviceCenter
                   options={[
                     { value: '', label: '全部支付渠道' },
                     { value: '国通', label: '国通' },
+                    { value: '国通-GY', label: '国通-GY' },
                     { value: '易生', label: '易生' },
                   ]}
                 />

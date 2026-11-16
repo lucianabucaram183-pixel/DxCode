@@ -24,7 +24,7 @@ const MOCK_DATA: DeviceAchievement[] = Array.from({ length: 50 }, (_, i) => {
   return {
     id: String(i + 1), openTime: `2026-0${(i % 6) + 1}-${String((i % 28) + 1).padStart(2, '0')} 10:00:00`,
     deviceType: deviceTypes[i % 4], codeId: `CODE${String(4000 + i)}`, deviceSn: `SN${String(200000 + i)}`,
-    channel: ['易生', '乐刷', '富友', '银盛', '国通', '华夏自收单-GT'][i % 6],
+    channel: ['易生', '乐刷', '富友', '银盛', '国通', '国通-GY', '华夏自收单-GT'][i % 7],
     aggregatedMerchantId: `AGG${String(4000 + i)}`, merchantName: `达标商户${i + 1}`,
     operatingName: `经营名称${i + 1}`, merchantStatus: i % 6 === 5 ? '已清除' : '正常',
     salesAccount: `sales_${i + 1}`, salesPerson: `业务员${i + 1}`,
@@ -45,6 +45,7 @@ const CHANNEL_OPTIONS = [
   { value: '全部', label: '全部' }, { value: '易生', label: '易生' }, { value: '乐刷', label: '乐刷' },
   { value: '富友', label: '富友' }, { value: '银盛', label: '银盛' }, { value: '国通', label: '国通' },
   { value: '华夏自收单-GT', label: '华夏自收单-GT' },
+  { value: '国通-GY', label: '国通-GY' },
 ];
 
 const DEVICE_TYPE_OPTIONS = [

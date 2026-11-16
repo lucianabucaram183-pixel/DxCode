@@ -125,6 +125,7 @@ export const Field: React.FC<{ label: string; value: React.ReactNode }> = ({ lab
 const CHANNEL_PROFILE: Record<string, { city: string; email: string; fee: string; settle: string; yunshan: string; debitCap: string; bank: string; branch: string }> = {
   '易生': { city: '北京市-朝阳区-望京街道', email: '', fee: '0.38%', settle: 'D1', yunshan: '分 1000 上/下', debitCap: '20 元', bank: '建设银行某支行', branch: '建设银行北京望京支行' },
   '国通': { city: '北京市-朝阳区-望京街道', email: 'test@guotong.com', fee: '0.38%', settle: 'D1', yunshan: '分 1000 上/下', debitCap: '20 元', bank: '工商银行某支行', branch: '工商银行北京望京支行' },
+  '国通-GY': { city: '北京市-朝阳区-望京街道', email: 'test@guotong-gy.com', fee: '0.38%', settle: 'D1', yunshan: '分 1000 上/下', debitCap: '20 元', bank: '工商银行某支行', branch: '工商银行北京望京支行' },
   '银盛': { city: '北京市-朝阳区-望京街道', email: 'test@yinsheng.com', fee: '0.38%', settle: 'T1', yunshan: '分 1000 上/下', debitCap: '20 元', bank: '招商银行某支行', branch: '招商银行北京望京支行' },
   '拉卡拉': { city: '杭州市-西湖区-文三路', email: 'test@lakala.com', fee: '0.38%', settle: 'D1', yunshan: '分 1000 上/下', debitCap: '', bank: '招商银行某支行', branch: '招商银行杭州文三路支行' },
   '平安自收单': { city: '北京市-朝阳区-望京街道', email: 'test@pingan.com', fee: '0.38%', settle: 'D1', yunshan: '不分档', debitCap: '', bank: '平安银行郑州分行', branch: '平安银行郑州分行' },
@@ -139,6 +140,12 @@ const ATTACH: Record<string, { name: string; optional?: boolean }[]> = {
     { name: '业务确认书' }, { name: '特殊行业许可证', optional: true }, { name: '持清算授权书', optional: true },
   ],
   '国通': [
+    { name: '门头照' }, { name: '内部/店内环境照' }, { name: '收银台照' },
+    { name: '门牌号', optional: true }, { name: '尽调材料一', optional: true }, { name: '尽调材料二', optional: true },
+    { name: '尽调材料三', optional: true }, { name: '业务确认书' }, { name: '手持告知书/政策告知书' },
+    { name: '特殊行业许可证', optional: true }, { name: '结算人站照', optional: true },
+  ],
+  '国通-GY': [
     { name: '门头照' }, { name: '内部/店内环境照' }, { name: '收银台照' },
     { name: '门牌号', optional: true }, { name: '尽调材料一', optional: true }, { name: '尽调材料二', optional: true },
     { name: '尽调材料三', optional: true }, { name: '业务确认书' }, { name: '手持告知书/政策告知书' },
@@ -197,7 +204,7 @@ function EnrollModuleView({ moduleKey, channel, nature, values, onPreview }: {
     }));
   } else {
     const imgs = IMAGE_MATERIALS
-      .filter((m) => imgModuleOf(m.key) === moduleKey && (m.key !== 'handHeldIdCardImg' || ['易生', '国通', '银盛'].includes(channel)))
+      .filter((m) => imgModuleOf(m.key) === moduleKey && (m.key !== 'handHeldIdCardImg' || ['易生', '国通', '国通-GY', '银盛'].includes(channel)))
       .map((m) => ({ key: m.key, label: m.label }));
     const fldImgs = fieldList
       .filter((f) => f.module === moduleKey && f.type === 'image' && visible(f))
@@ -248,33 +255,41 @@ const ChangeRecordsModal: React.FC<{ merchant: Merchant; onClose: () => void }> 
   const [expanded, setExpanded] = useState<string | null>(null);
   const ch = merchant.channel || '易生';
   const idTail = merchant.aggregatedMerchantId?.slice(-6) || '000';
-  const demoRecs: ChangeRec[] = [
-    {
-      no: `CHG${idTail}002`, type: '通道切换', from: '随行付', to: ch,
-      status: merchant.channelChangeStatus && merchant.channelChangeStatus !== '无' ? merchant.channelChangeStatus : '已完成',
-      entry: '单户', operator: '张三', time: '2026-11-03 10:24', auditor: '李四',
-      diff: [
-        { field: '主通道', old: '随行付', now: ch },
-        { field: '微信费率', old: '0.38%', now: '0.36%' },
-        { field: '结算周期', old: 'T1', now: 'D1' },
-        { field: '账户类型', old: '对私法人', now: '对公' },
-      ],
-    },
-    {
-      no: `CHG${idTail}001`, type: '切换失败', from: '易生', to: '平安自收单',
-      status: '已失败', entry: '单户', operator: '王五', time: '2024-03-12 09:10', auditor: '赵六',
-      fail: '报备失败（微信渠道）',
-    },
-    {
-      no: `CHG${idTail}003`, type: '活动标签变更', from: ch, to: ch,
-      status: '已完成', entry: '单户', operator: '张三', time: '2025-08-20 14:02', auditor: '李四',
-      diff: [{ field: '报名银行活动', old: '无', now: '平安银行郑州分行活动' }],
-    },
-    {
-      no: `ENROLL${idTail}001`, type: '入网通道(历史)', from: '-', to: '易生',
-      status: '已完成', entry: '单户', operator: '系统', time: '2023-05-01 11:00', auditor: '系统',
-    },
-  ];
+  const demoRecs: ChangeRec[] = ch === '国通-GY'
+    ? [
+        {
+          no: `CHG${idTail}003`, type: '活动标签变更', from: ch, to: ch,
+          status: '已完成', entry: '单户', operator: '张三', time: '2025-08-20 14:02', auditor: '李四',
+          diff: [{ field: '报名银行活动', old: '无', now: '平安银行郑州分行活动' }],
+        },
+      ]
+    : [
+        {
+          no: `CHG${idTail}002`, type: '通道切换', from: '随行付', to: ch,
+          status: merchant.channelChangeStatus && merchant.channelChangeStatus !== '无' ? merchant.channelChangeStatus : '已完成',
+          entry: '单户', operator: '张三', time: '2026-11-03 10:24', auditor: '李四',
+          diff: [
+            { field: '主通道', old: '随行付', now: ch },
+            { field: '微信费率', old: '0.38%', now: '0.36%' },
+            { field: '结算周期', old: 'T1', now: 'D1' },
+            { field: '账户类型', old: '对私法人', now: '对公' },
+          ],
+        },
+        {
+          no: `CHG${idTail}001`, type: '切换失败', from: '易生', to: '平安自收单',
+          status: '已失败', entry: '单户', operator: '王五', time: '2024-03-12 09:10', auditor: '赵六',
+          fail: '报备失败（微信渠道）',
+        },
+        {
+          no: `CHG${idTail}003`, type: '活动标签变更', from: ch, to: ch,
+          status: '已完成', entry: '单户', operator: '张三', time: '2025-08-20 14:02', auditor: '李四',
+          diff: [{ field: '报名银行活动', old: '无', now: '平安银行郑州分行活动' }],
+        },
+        {
+          no: `ENROLL${idTail}001`, type: '入网通道(历史)', from: '-', to: '易生',
+          status: '已完成', entry: '单户', operator: '系统', time: '2023-05-01 11:00', auditor: '系统',
+        },
+      ];
 
   // 合并「商户资料变更记录」中该商户的真实操作留痕（业务员分配、结算人变更、商户号变更等），置顶展示
   const realRecs: ChangeRec[] = readStatusUpdateRecords()
@@ -375,27 +390,32 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
   const nature = merchant.merchantNature || merchant.merchantType || '个体户';
   const isPersonal = nature === '个人';
 
-  // 入网通道（主从结构）：按商户模拟 1~6 个通道（文档六通道宇宙）
+  // 入网通道（主从结构）：国通-GY 不支持切换通道，仅展示本通道；其余商户模拟 1~6 个通道
+  const isNonSwitchableMain = merchant.channel === '国通-GY';
   const ALL_CHANNELS = ['易生', '国通', '银盛', '拉卡拉', '平安自收单', '兴业自收单'];
   const hashStr = (s: string) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
-  const ENROLL_TABS = (() => {
-    const seed = hashStr(merchant.id || merchant.aggregatedMerchantId || 'x');
-    const count = (seed % 6) + 1; // 1~6
-    const start = seed % 6;
-    const list = Array.from({ length: count }, (_, i) => ALL_CHANNELS[(start + i) % 6]);
-    const main = merchant.channel;
-    if (main && !list.includes(main)) {
-      list.unshift(main);
-      if (list.length > 6) list.length = 6;
-    }
-    return list;
-  })();
-  // 下拉排序：主通道 → 已入网的其他通道 → 未入网通道
-  const ORDERED_CHANNELS = [
-    ...(merchant.channel && ALL_CHANNELS.includes(merchant.channel) ? [merchant.channel as string] : []),
-    ...ENROLL_TABS.filter((c) => c !== merchant.channel),
-    ...ALL_CHANNELS.filter((c) => !ENROLL_TABS.includes(c)),
-  ];
+  const ENROLL_TABS = isNonSwitchableMain
+    ? ['国通-GY']
+    : (() => {
+        const seed = hashStr(merchant.id || merchant.aggregatedMerchantId || 'x');
+        const count = (seed % 6) + 1; // 1~6
+        const start = seed % 6;
+        const list = Array.from({ length: count }, (_, i) => ALL_CHANNELS[(start + i) % 6]);
+        const main = merchant.channel;
+        if (main && !list.includes(main)) {
+          list.unshift(main);
+          if (list.length > 6) list.length = 6;
+        }
+        return list;
+      })();
+  // 下拉排序：主通道 → 已入网的其他通道 → 未入网通道（国通-GY 仅保留自身）
+  const ORDERED_CHANNELS = isNonSwitchableMain
+    ? ['国通-GY']
+    : [
+        ...(merchant.channel && ALL_CHANNELS.includes(merchant.channel) ? [merchant.channel as string] : []),
+        ...ENROLL_TABS.filter((c) => c !== merchant.channel),
+        ...ALL_CHANNELS.filter((c) => !ENROLL_TABS.includes(c)),
+      ];
 
   const [activeChannel, setActiveChannel] = useState<string>(
     merchant.channel && ENROLL_TABS.includes(merchant.channel) ? (merchant.channel as string) : ENROLL_TABS[0],

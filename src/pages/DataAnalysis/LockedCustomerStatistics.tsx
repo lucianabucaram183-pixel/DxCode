@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
+import * as XLSX from 'xlsx';
 import { Search, Download, RefreshCw } from 'lucide-react';
 import Pagination from '../../components/ui/Pagination';
 import MultiSelect from '../../components/ui/MultiSelect';
@@ -37,7 +38,7 @@ const MOCK_DATA: LockedCustomer[] = Array.from({ length: 45 }, (_, i) => ({
   auditStatus: AUDIT_STATUSES[i % AUDIT_STATUSES.length],
   merchantType: MERCHANT_TYPES[i % MERCHANT_TYPES.length],
   region: ['北京市朝阳区', '上海市浦东新区', '广州市天河区'][i % 3],
-  channel: ['易生', '乐刷', '富友', '银盛', '国通', '华夏自收单-GT'][i % 6],
+  channel: ['易生', '乐刷', '富友', '银盛', '国通', '国通-GY', '华夏自收单-GT'][i % 7],
   bankActivity: ['是', '否'][i % 2],
   legalPerson: `法人${i + 1}`,
   legalPhone: `139${String(20000000 + i).padStart(8, '0')}`,
@@ -53,6 +54,7 @@ const CHANNEL_OPTIONS = [
   { value: '乐刷', label: '乐刷' }, { value: '富友', label: '富友' },
   { value: '银盛', label: '银盛' }, { value: '国通', label: '国通' },
   { value: '华夏自收单-GT', label: '华夏自收单-GT' },
+  { value: '国通-GY', label: '国通-GY' },
 ];
 
 const STATUS_OPTIONS = [
@@ -127,6 +129,28 @@ export default function LockedCustomerStatistics() {
 
   const paginatedData = filteredData.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const totalPages = Math.ceil(filteredData.length / pageSize);
+
+  const handleExport = useCallback(() => {
+    const headers = [
+      '序号', '商户名称', '聚合商户号', '创建时间', '商户状态', '商户类型', '商户审核状态',
+      '商户所属区域', '所属通道', '报名银行活动名称', '法人姓名', '法人手机号',
+      '所属团队名称', '所属业务员姓名', '所属业务员账号', '所属连长姓名', '所属营长姓名',
+    ];
+    const wsData = [
+      headers,
+      ...filteredData.map((item) => [
+        item.id, item.merchantName, item.aggregatedMerchantId, item.createTime,
+        item.merchantStatus, item.merchantType, item.auditStatus, item.region,
+        item.channel, item.bankActivity, item.legalPerson, item.legalPhone,
+        item.teamName, item.salesPerson, item.salesAccount, item.companyCommander,
+        item.battalionCommander,
+      ]),
+    ];
+    const ws = XLSX.utils.aoa_to_sheet(wsData);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '锁客数据统计');
+    XLSX.writeFile(wb, '锁客数据统计.xlsx');
+  }, [filteredData]);
 
   const stats = [
     { label: '锁客商户总数', value: MOCK_DATA.length, color: 'text-blue-600' },
@@ -243,7 +267,7 @@ export default function LockedCustomerStatistics() {
                 '终审驳回商户 = 最终审核未通过被驳回的商户数量。',
                 '可按商户名称、聚合商户号、所属通道、所属团队等条件精确筛选。',
               ]} />
-              <button className="flex items-center gap-1 px-3 py-1.5 text-sm text-white bg-primary-500 rounded-lg hover:bg-primary-600">
+              <button onClick={handleExport} className="flex items-center gap-1 px-3 py-1.5 text-sm text-white bg-primary-500 rounded-lg hover:bg-primary-600">
                 <Download className="w-4 h-4" />
                 导出 Excel
               </button>

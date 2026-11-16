@@ -28,6 +28,7 @@ import {
 // ─── 通道选项 ───
 const ALL_CHANNEL_OPTIONS = [
   '国通',
+  '国通-GY',
   '银盛',
   '拉卡拉',
   '乐刷',
@@ -50,6 +51,7 @@ const NON_API_CHANNEL_OPTIONS = [
   '兴业自收单',
   '银盛',
   '华夏自收单-GT',
+  '国通-GY',
 ];
 
 // 商户状态选项

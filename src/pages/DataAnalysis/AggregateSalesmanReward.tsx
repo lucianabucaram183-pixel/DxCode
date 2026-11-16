@@ -63,6 +63,8 @@ const CHANNEL_OPTIONS = [
   { value: '乐刷', label: '乐刷' },
   { value: '富友', label: '富友' },
   { value: '银盛', label: '银盛' },
+  { value: '国通', label: '国通' },
+  { value: '国通-GY', label: '国通-GY' },
 ];
 
 const SALES_TYPE_OPTIONS = [

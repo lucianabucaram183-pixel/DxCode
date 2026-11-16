@@ -117,8 +117,8 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
     [channels, currentTypes],
   );
 
-  // 国通通道开通 D0 需逐户人脸识别，不支持批量申请
-  const isGuotongD0 = channels.includes('国通') && target === 'D0';
+  // 国通 / 国通-GY 通道开通 D0 需逐户人脸识别，不支持批量申请
+  const isGuotongD0 = (channels.includes('国通') || channels.includes('国通-GY')) && target === 'D0';
   /** 仅 D0 需要资格核验；非 D0 周期无需校验，直接变更（不展示不满足清单） */
   const isD0 = target === 'D0';
 

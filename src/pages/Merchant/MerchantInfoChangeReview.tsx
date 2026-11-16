@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import * as XLSX from 'xlsx';
 import { Search, RotateCcw, X, Inbox, AlertCircle, CheckCircle2, Download, CheckSquare } from 'lucide-react';
 import M3Select from '../../components/ui/M3Select';
 import DateRangePicker from '../../components/ui/DateRangePicker';
@@ -435,6 +436,30 @@ const MOCK_BASIC_INFO_CHANGE_RECORDS: InfoChangeReviewRecord[] = [
       { field: '法人身份证人像面照片', before: '原图片', after: '已更换新图片' },
     ],
   },
+  {
+    id: 'basic-06',
+    merchantId: '909',
+    merchantName: '金华市义乌小商品商行（国通-GY测试）',
+    operatingName: '义乌小商品商行',
+    aggregatedMerchantId: '9182736452918909',
+    merchantNature: '个体户',
+    channel: '国通-GY',
+    thirdPartyMerchantId: '800000909',
+    submitTime: '2026-10-23 09:30:00',
+    submitter: '系统管理员',
+    changeType: '变更基础信息',
+    activityBefore: '—',
+    activityAfter: '—',
+    source: '管理后台',
+    auditStatus: '待审核',
+    auditTime: '—',
+    finalStatus: '—',
+    thirdPartyUpdateTime: '—',
+    changes: [
+      { field: '结算人手机号', before: '13800000909', after: '13900000909' },
+      { field: '结算卡开户行', before: '中国工商银行义乌支行', after: '中国建设银行义乌支行' },
+    ],
+  },
 ];
 
 const auditStatusOptions = [
@@ -463,6 +488,7 @@ const channelOptions = [
   { value: '拉卡拉', label: '拉卡拉' },
   { value: '易生', label: '易生' },
   { value: '国通', label: '国通' },
+  { value: '国通-GY', label: '国通-GY' },
   { value: '银盛', label: '银盛' },
   { value: '18费率通道', label: '18费率通道' },
 ];
@@ -827,7 +853,7 @@ export default function MerchantInfoChangeReview() {
   /** 对单条记录执行平台审核结果（含申请存储 / 变更记录表联动），单笔与批量审核共用 */
   const applyAuditRecord = (record: InfoChangeReviewRecord, pass: boolean, opinion: string, now: string) => {
     // 国通通道：审核通过后先生成人脸识别链接，待商户识别通过后再由提交人再次申请提交通道
-    const isGuotong = record.channel === '国通';
+    const isGuotong = record.channel === '国通' || record.channel === '国通-GY';
     const faceLink = isGuotong
       ? `https://face.example.com/verify?serial=GT-FACE-${Math.random().toString(36).slice(2, 10).toUpperCase()}&merchant=${record.merchantId}`
       : undefined;
@@ -982,6 +1008,35 @@ export default function MerchantInfoChangeReview() {
     updateSettlementApplicationStatus(toAppId(record.id), { finalStatus: '审核中' });
   };
 
+  /** 导出当前筛选的信息变更审核记录 */
+  const handleExport = () => {
+    const exportList = selectedIds.size > 0 ? filteredData.filter((r) => selectedIds.has(r.id)) : filteredData;
+    const rows = exportList.map((r) => ({
+      商户ID: r.merchantId,
+      商户名称: r.merchantName,
+      经营名称: r.operatingName,
+      聚合商户号: r.aggregatedMerchantId,
+      商户性质: r.merchantNature,
+      所属通道: r.channel,
+      三方商户号: r.thirdPartyMerchantId,
+      提交时间: r.submitTime,
+      变更类型: r.changeType,
+      变更前报名活动: r.activityBefore || '—',
+      变更后报名活动: r.activityAfter || '—',
+      录入源: r.source,
+      提交人: r.submitter,
+      审核状态: r.auditStatus,
+      审核时间: r.auditTime || '—',
+      审核人: r.auditor || '—',
+      终审状态: r.finalStatus || '—',
+      三方更新时间: r.thirdPartyUpdateTime || '—',
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '商户信息变更审核');
+    XLSX.writeFile(wb, `商户信息变更审核_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  };
+
   const columns: { key: string; title: string; width?: number; align?: string }[] = [
     { key: 'merchantId', title: '商户ID', width: 80 },
     { key: 'merchantName', title: '商户名称', width: 200 },
@@ -1082,7 +1137,10 @@ export default function MerchantInfoChangeReview() {
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs">
         {/* 工具栏：导出 / 批量审核 */}
         <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-100">
-          <button className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-primary-500 hover:bg-primary-600 active:scale-[0.98] transition-all flex items-center shadow-xs cursor-pointer">
+          <button
+            onClick={handleExport}
+            className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-primary-500 hover:bg-primary-600 active:scale-[0.98] transition-all flex items-center shadow-xs cursor-pointer"
+          >
             <Download size={14} className="mr-1.5" /> 导出
           </button>
           <button className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-primary-500 hover:bg-primary-600 active:scale-[0.98] transition-all flex items-center shadow-xs cursor-pointer">

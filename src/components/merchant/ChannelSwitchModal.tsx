@@ -10,8 +10,11 @@ import M3Select from '../../components/ui/M3Select';
 import { saveMerchantOverride, CHANNEL_SWITCH_CHANGED_EVENT } from '../../utils/merchantStorage';
 import { isReOnboardTarget } from '../../utils/reonboardChannels';
 
-/** 可选目标通道全集 */
+/** 可选目标通道全集（国通-GY 不支持切换出/入，故不在此全集中） */
 export const CHANNELS = ['易生', '国通', '银盛', '拉卡拉', '兴业自收单', '平安自收单'];
+
+/** 禁止通道双向切换的通道名单（不支持切换其他通道，也不支持其他通道切入） */
+export const NON_SWITCHABLE_CHANNELS = ['国通-GY'];
 
 export interface SwitchEligibilityCtx {
   /** 是否为管理员/超管（管理员可发起任意归属商户的切换） */
@@ -29,6 +32,9 @@ export function checkChannelSwitchEligibility(
   ctx: SwitchEligibilityCtx,
   recent: Set<string>,
 ): { ok: boolean; reason?: string } {
+  if (NON_SWITCHABLE_CHANNELS.includes(m.channel)) {
+    return { ok: false, reason: `「${m.channel}」通道不支持切换至其他通道` };
+  }
   if (m.merchantStatus !== '正常') return { ok: false, reason: `商户状态为「${m.merchantStatus}」，不可切换` };
   if ((m.transactionStatus || '关停') !== '开启') return { ok: false, reason: `交易状态为「${m.transactionStatus || '关停'}」，需先开启交易` };
   if (!SWITCH_ALLOWED_AUDIT.includes(m.auditStatus)) return { ok: false, reason: `当前审核状态为「${m.auditStatus}」，不可发起通道切换` };
@@ -724,8 +730,14 @@ function getBatchBlockReason(m: Merchant): string {
  */
 export function checkTargetChannelSupport(
   target: string,
-  merchant: { merchantType?: string; merchantNature?: string },
+  merchant: { merchantType?: string; merchantNature?: string; channel?: string },
 ): string | null {
+  if (merchant.channel && NON_SWITCHABLE_CHANNELS.includes(merchant.channel)) {
+    return `「${merchant.channel}」通道不支持切换至其他通道`;
+  }
+  if (NON_SWITCHABLE_CHANNELS.includes(target)) {
+    return `不支持切换至「${target}」通道`;
+  }
   const BLOCK_PERSONAL = ['拉卡拉', '平安自收单', '平安', '兴业自收单', '兴业'];
   const INDIVIDUAL_ONLY = ['平安自收单', '平安', '兴业自收单', '兴业'];
   const type = (merchant.merchantType || merchant.merchantNature || '').trim();
@@ -1003,7 +1015,12 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
   const hasIssue = issueCount > 0;
 
   const demoResults = (): ParseResult => {
-    const eligible = allMerchants.filter((m) => eligibleAudits.includes(m.auditStatus) && m.channel !== (fixedTarget?.channel || ''));
+    const eligible = allMerchants.filter(
+      (m) =>
+        eligibleAudits.includes(m.auditStatus) &&
+        !NON_SWITCHABLE_CHANNELS.includes(m.channel) &&
+        m.channel !== (fixedTarget?.channel || ''),
+    );
     const t0 = fixedTarget ? fixedTarget.channel : (eligible[0] ? CHANNELS[(CHANNELS.indexOf(eligible[0].channel) + 1) % CHANNELS.length] : CHANNELS[0]);
     const matchedM = eligible.slice(0, 8);
     const others = allMerchants.filter((m) => !matchedM.includes(m));
@@ -1068,12 +1085,20 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
       }
       // 目标通道：优先取「目标通道」列，缺失时按通道名匹配并排除当前通道（原通道列）
       const target = pickByHeader(cols, '目标通道')
-        || cols.find((c) => targetOptions.includes(c) && c !== merch.channel);
+        || cols.find((c) => (targetOptions.includes(c) || NON_SWITCHABLE_CHANNELS.includes(c)) && c !== merch.channel);
+      if (NON_SWITCHABLE_CHANNELS.includes(merch.channel)) {
+        ab.push({ m: merch, target: target || '—', reason: `「${merch.channel}」通道不支持切换至其他通道` });
+        return;
+      }
       if (!target) {
         ab.push({ m: merch, target: '（未填写目标通道）', reason: fixedTarget ? `目标通道须为「${fixedTarget.fileValue}」` : '未匹配到目标通道' });
         return;
       }
       const appliedTarget = fixedTarget ? fixedTarget.channel : target;
+      if (NON_SWITCHABLE_CHANNELS.includes(appliedTarget)) {
+        ab.push({ m: merch, target: appliedTarget, reason: `不支持切换至「${appliedTarget}」通道` });
+        return;
+      }
       if (!eligibleAudits.includes(merch.auditStatus)) {
         ab.push({ m: merch, target: appliedTarget, reason: `商户审核状态为「${merch.auditStatus}」，不在使用范围（须为${eligibleAudits.join('、')}）` });
         return;
@@ -1138,7 +1163,7 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
     const header = fixedTarget
       ? ['聚合商户号', '三方商户号', '商户名称', '目标通道', '报名活动']
       : ['聚合商户号', '商户名称', '原通道', '原通道报名活动', '目标通道', '报名活动'];
-    const samples = allMerchants.filter((m) => eligibleAudits.includes(m.auditStatus));
+    const samples = allMerchants.filter((m) => eligibleAudits.includes(m.auditStatus) && !NON_SWITCHABLE_CHANNELS.includes(m.channel));
     const rows = (samples.length > 0 ? samples : allMerchants).slice(0, 3).map((m) => {
       const targetChannel = fixedTarget?.fileValue || CHANNELS[(CHANNELS.indexOf(m.channel) + 1) % CHANNELS.length];
       const agg = m.aggregatedMerchantId || m.id;

@@ -281,6 +281,33 @@ const MOCK_RECORDS: ClearRecord[] = [
     salesmanName: '郑勇',
     rejectReason: '存在未结清交易，需结清后方可申请清除',
   },
+  {
+    id: '11',
+    merchantId: 'S1011',
+    createTime: '2026-09-28 14:20:00',
+    merchantName: '郑州市郑东新区国通GY精选超市',
+    operatingName: '国通GY精选超市',
+    aggregatedMerchantId: '9182736453918911',
+    auditStatus: '待审核',
+    merchantAuditStatus: '审核通过',
+    channel: '国通-GY',
+    merchantNature: '个体户',
+    settlementType: '对私法人',
+    thirdPartyMerchantId: 'GY800000011',
+    operator: '系统管理员',
+    operatorAccount: '13800138011',
+    clearType: '商户主动停业',
+    clearReason: '门店迁址停业申请清除（国通-GY通道示例）',
+    source: '管理后台',
+    auditPerson: '—',
+    auditTime: '—',
+    clearTime: '—',
+    deviceBinding: '无绑定任何设备',
+    serviceFeeRefund: '无需退款',
+    serviceFeeRefundTime: '—',
+    orgStructure: '华中大区 / 郑州分公司 / 直销一组',
+    salesmanName: '张晓峰',
+  },
 ];
 
 const auditStatusOptions = [
@@ -304,6 +331,7 @@ const channelOptions = [
   { value: '兴业自收单', label: '兴业自收单' },
   { value: '平安自收单', label: '平安自收单' },
   { value: '华夏自收单', label: '华夏自收单' },
+  { value: '国通-GY', label: '国通-GY' },
 ];
 
 const sourceOptions = [

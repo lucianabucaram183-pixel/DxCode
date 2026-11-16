@@ -129,6 +129,7 @@ const BUSINESS_INFO_TEMPLATE: FieldDef[] = [
 const BUSINESS_INFO_REQUIRED: Record<string, string[]> = {
   易生: ['licenseLegalPerson', 'businessLicense', 'licenseExpiry', 'registeredName', 'category2', 'registeredCapital', 'registeredRegion', 'registeredAddress'],
   国通: ['licenseLegalPerson', 'businessLicense', 'licenseExpiry', 'registeredName', 'category2', 'registeredCapital', 'registeredAddress'],
+  '国通-GY': ['licenseLegalPerson', 'businessLicense', 'licenseExpiry', 'registeredName', 'category2', 'registeredCapital', 'registeredAddress'],
   银盛: ['licenseLegalPerson', 'businessLicense', 'licenseExpiry', 'registeredName', 'category2', 'registeredCapital', 'registeredAddress'],
   拉卡拉: ['licenseLegalPerson', 'businessLicense', 'licenseExpiry', 'registeredName', 'category2', 'registeredCapital', 'registeredAddress'],
   平安自收单: ['licenseLegalPerson', 'businessLicense', 'licenseExpiry', 'registeredName', 'registeredCapital', 'registeredAddress'],
@@ -148,7 +149,7 @@ export function getChannelFieldList(channel: string, nature: string): FieldDef[]
   const isHuaxiaGT = channel === '华夏自收单-GT';
   const isYisheng = channel === '易生';
   const isYinsheng = channel === '银盛';
-  const isGuotong = channel === '国通';
+  const isGuotong = channel === '国通' || channel === '国通-GY';
   const isLakala = channel === '拉卡拉';
   const isXingye = channel === '兴业自收单';
   const isPingAn = channel === '平安自收单';
@@ -275,7 +276,7 @@ export function getChannelFieldList(channel: string, nature: string): FieldDef[]
   rate.push(f('settlementCycle', '结算周期', { type: 'select', options: cycleOpts, required: true }));
   rate.push(f('wechatRate', '微信费率', { disabled: true }));
   rate.push(f('alipayRate', '支付宝费率', { disabled: true }));
-  if (['国通', '银盛', '易生', '拉卡拉'].includes(channel)) {
+  if (['国通', '国通-GY', '银盛', '易生', '拉卡拉'].includes(channel)) {
     rate.push(f('unionpayDebitUnder1000', '云闪付1000以下借记卡费率', { disabled: true }));
     rate.push(f('unionpayDebitUnderCap', '云闪付1000以下借记卡封顶', { disabled: true }));
     rate.push(f('unionpayCreditUnder1000', '云闪付1000以下信用卡费率', { disabled: true }));
@@ -805,6 +806,21 @@ export const CHANNEL_ATTACHMENTS: Record<string, AttachmentItem[]> = {
     { key: 'policyNoticeImg', label: '手持告知书/政策告知书', optional: true },
   ],
   '国通': [
+    { key: 'storefrontImg', label: '门头照' },
+    { key: 'interiorImg', label: '店内环境照' },
+    { key: 'cashierImg', label: '收银台照' },
+    { key: 'doorPlateImg', label: '门牌号', optional: true },
+    { key: 'businessConfirmImg', label: '业务确认书' },
+    { key: 'surveyMaterial1Img', label: '尽调材料一', optional: true },
+    { key: 'surveyMaterial2Img', label: '尽调材料二', optional: true },
+    { key: 'surveyMaterial3Img', label: '尽调材料三', optional: true },
+    { key: 'policyNoticeImg', label: '手持告知书/政策告知书' },
+    { key: 'specialLicenseImg', label: '特殊行业许可证', optional: true },
+    { key: 'clearingAuthImg', label: '持清算授权书', optional: true },
+    { key: 'settlerCashierImg', label: '结算人站收银台照', optional: true },
+    { key: 'settlerStorefrontImg', label: '结算人站门头照', optional: true },
+  ],
+  '国通-GY': [
     { key: 'storefrontImg', label: '门头照' },
     { key: 'interiorImg', label: '店内环境照' },
     { key: 'cashierImg', label: '收银台照' },
@@ -2167,7 +2183,7 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
   const isHuaxiaGT = merchant.channel === '华夏自收单-GT';
   const isYisheng = merchant.channel === '易生';
   const isYinsheng = merchant.channel === '银盛';
-  const isGuotong = merchant.channel === '国通';
+  const isGuotong = merchant.channel === '国通' || merchant.channel === '国通-GY';
   const isLakala = merchant.channel === '拉卡拉';
   const isXingye = merchant.channel === '兴业自收单';
   const [activeTab, setActiveTab] = useState<TabKey>(isHuaxiaGT ? 'subject' : 'basic');

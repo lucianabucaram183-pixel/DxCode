@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
+import * as XLSX from 'xlsx';
 import { Search, Download, RefreshCw } from 'lucide-react';
 import Pagination from '../../components/ui/Pagination';
 import MultiSelect from '../../components/ui/MultiSelect';
@@ -34,7 +35,7 @@ interface NetworkEntry {
 
 const MOCK_DATA: NetworkEntry[] = Array.from({ length: 45 }, (_, i) => ({
   id: String(i + 1),
-  channel: ['易生', '乐刷', '富友', '银盛', '国通', '中投', '拉卡拉', '华夏自收单-GT'][i % 8],
+  channel: ['易生', '乐刷', '富友', '银盛', '国通', '国通-GY', '中投', '拉卡拉', '华夏自收单-GT'][i % 9],
   onboardingTime: `2026-0${(i % 6) + 1}-${String((i % 28) + 1).padStart(2, '0')} 10:00:00`,
   merchantName: `测试商户${i + 1}`,
   thirdPartyMerchantId: `TP${String(800000000 + i)}`,
@@ -69,6 +70,7 @@ const CHANNEL_OPTIONS = [
   { value: '中投', label: '中投' },
   { value: '拉卡拉', label: '拉卡拉' },
   { value: '华夏自收单-GT', label: '华夏自收单-GT' },
+  { value: '国通-GY', label: '国通-GY' },
 ];
 
 const MERCHANT_TYPE_OPTIONS = [
@@ -181,6 +183,31 @@ export default function NetworkEntryStatistics() {
 
   const paginatedData = filteredData.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const totalPages = Math.ceil(filteredData.length / pageSize);
+
+  const handleExport = useCallback(() => {
+    const headers = [
+      '序号', '所属通道', '入网时间', '商户名称', '三方商户号', '微信子商户号',
+      '支付宝子商户号', '银联商户号', '聚合商户号', 'MCC', '商户类型', '商户区域',
+      '报名银行活动', '开户支行名称', '商户状态', '商户经营地址', '结算人姓名',
+      '结算人手机号', '所属团队', '所属业务员姓名', '所属业务员账号',
+      '所属连长姓名', '所属营长姓名', '所属团长姓名',
+    ];
+    const wsData = [
+      headers,
+      ...filteredData.map((item) => [
+        item.id, item.channel, item.onboardingTime, item.merchantName, item.thirdPartyMerchantId,
+        item.wechatSubMerchantId, item.alipaySubMerchantId, item.unionpayMerchantId,
+        item.aggregatedMerchantId, item.mcc, item.merchantType, item.merchantRegion,
+        item.bankActivity, item.bankBranch, item.merchantStatus, item.merchantAddress,
+        item.settlementPerson, item.settlementPhone, item.teamName, item.salesPerson,
+        item.salesAccount, item.companyCommander, item.battalionCommander, item.regimentCommander,
+      ]),
+    ];
+    const ws = XLSX.utils.aoa_to_sheet(wsData);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '全平台入网数据');
+    XLSX.writeFile(wb, '全平台入网数据.xlsx');
+  }, [filteredData]);
 
   const stats = [
     { label: '总商户数', value: MOCK_DATA.length, color: 'text-blue-600' },
@@ -310,7 +337,7 @@ export default function NetworkEntryStatistics() {
                 '报名银行活动反映商户参与的银行营销活动类型。',
                 '所属团队和业务员信息用于按组织架构筛选查看数据。',
               ]} />
-              <button className="flex items-center gap-1 px-3 py-1.5 text-sm text-white bg-primary-500 rounded-lg hover:bg-primary-600">
+              <button onClick={handleExport} className="flex items-center gap-1 px-3 py-1.5 text-sm text-white bg-primary-500 rounded-lg hover:bg-primary-600">
                 <Download className="w-4 h-4" />
                 导出 Excel
               </button>

@@ -161,7 +161,7 @@ export interface ActivityTagItem {
   key: string;
   tagName: string; // 标签名称
   tagCode: string; // 标签编码
-  supportedChannel: string; // 支持通道 (单选: 国通, 易生, 银盛, 乐刷, 富友, 拉卡拉, 中投, 兴业自收单)
+  supportedChannel: string; // 支持通道 (单选: 国通, 国通-GY, 易生, 银盛, 乐刷, 富友, 拉卡拉, 中投, 兴业自收单, 华夏自收单-GT)
   channelActivityCode?: string; // 通道活动编号
   headOfficeBankCode?: string; // 总行联行号
   bankBranches?: string[]; // 银行合作分行 (多选)
@@ -209,7 +209,7 @@ export interface MerchantSubsidyItem {
   key: string;
   thirdPartyMerchantNo: string; // 三方商户号
   merchantName: string; // 商户名称
-  channel: string; // 所属通道 (国通, 银盛, 拉卡拉, 乐刷, 易生, 富友, 中投, 兴业自收单)
+  channel: string; // 所属通道 (国通, 国通-GY, 银盛, 拉卡拉, 乐刷, 易生, 富友, 中投, 兴业自收单, 华夏自收单-GT)
   subsidyCycleStartTime: string; // 补贴周期起始
   subsidyCycleEndTime: string; // 补贴周期结束
   subsidyEffectiveTime: string; // 商户补贴生效 (商户活动生效时间)

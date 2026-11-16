@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
+import * as XLSX from 'xlsx';
 import { Search, Download, RefreshCw } from 'lucide-react';
 import Pagination from '../../components/ui/Pagination';
 import MultiSelect from '../../components/ui/MultiSelect';
@@ -55,7 +56,7 @@ const MOCK_DATA: MerchantTransactionStat[] = Array.from({ length: 48 }, (_, i) =
   const hasTx = i % 4 !== 0;
   return {
     id: String(i + 1),
-    channel: ['易生', '乐刷', '富友', '银盛', '国通', '中投', '拉卡拉'][i % 7],
+    channel: ['易生', '乐刷', '富友', '银盛', '国通', '国通-GY', '中投', '拉卡拉'][i % 8],
     onboardingTime: `2025-0${(i % 8) + 1}-${String((i % 28) + 1).padStart(2, '0')} 09:30:00`,
     aggregatedMerchantId: `AGG${String(3000 + i)}`,
     thirdPartyMerchantId: `TP${String(820000000 + i)}`,
@@ -190,6 +191,30 @@ export default function MerchantTransactionStats() {
 
   const paginatedData = filteredData.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const totalPages = Math.ceil(filteredData.length / pageSize);
+
+  const handleExport = useCallback(() => {
+    const headers = [
+      '序号', '所属通道', '入网时间', '聚合商户号', '三方商户号', '银联商户号',
+      '商户名称', '经营名称', '商户状态', '商户类型', '行业大类', 'MCC', '商户ID',
+      '设备类型', '设备SN', '录入人姓名', '法人手机号', '所属业务员账号', '所属业务员姓名',
+      '所属组长姓名', '所属营长姓名', '所属团队名称', '交易月份', '交易总笔数', '交易总金额',
+    ];
+    const wsData = [
+      headers,
+      ...filteredData.map((item) => [
+        item.id, item.channel, item.onboardingTime, item.aggregatedMerchantId, item.thirdPartyMerchantId,
+        item.unionpayMerchantId, item.merchantName, item.operatingName, item.merchantStatus,
+        item.merchantType, item.industryCategory, item.mcc, item.merchantId, item.deviceType,
+        item.deviceSn, item.entryPerson, item.legalPhone, item.salesAccount, item.salesPerson,
+        item.groupLeader, item.battalionCommander, item.teamName, item.transactionMonth,
+        item.transactionCount, item.transactionAmount,
+      ]),
+    ];
+    const ws = XLSX.utils.aoa_to_sheet(wsData);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '商户交易统计表');
+    XLSX.writeFile(wb, '商户交易统计表.xlsx');
+  }, [filteredData]);
 
   const stats = [
     { label: '商户总数', value: MOCK_DATA.length, color: 'text-blue-600' },
@@ -339,7 +364,7 @@ export default function MerchantTransactionStats() {
                 '支持按交易月份、所属通道、行业大类、MCC、设备类型、所属团队等条件筛选。',
                 '支持导出 Excel 用于线下分析。',
               ]} />
-              <button className="flex items-center gap-1 px-3 py-1.5 text-sm text-white bg-primary-500 rounded-lg hover:bg-primary-600">
+              <button onClick={handleExport} className="flex items-center gap-1 px-3 py-1.5 text-sm text-white bg-primary-500 rounded-lg hover:bg-primary-600">
                 <Download className="w-4 h-4" />
                 导出 Excel
               </button>

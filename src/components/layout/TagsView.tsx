@@ -4,6 +4,7 @@ import { useTagsStore } from '../../store/useTagsStore';
 import { X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { menuItems, MenuItem } from '../../constants/menu';
+import { isRedirectPath } from '../../constants/routeRedirects';
 
 // Map paths to names fallback map
 const routeNames: Record<string, string> = {
@@ -27,6 +28,9 @@ const routeNames: Record<string, string> = {
   '/report': '报表统计',
   '/channel': '通道管理',
   '/qr-code/provider-auth': '服务商认证二维码',
+  '/qr-code/batch-empty-code': '批量生成空码',
+  '/qr-code/batch-export': '批量导出二维码',
+  '/qr-code/merchant-qr': '生成商户二维码',
   '/risk': '风控管理',
   '/risk/fence': '电子围栏配置',
   '/risk/interception': '交易拦截记录',
@@ -115,6 +119,11 @@ export default function TagsView() {
   const { visitedViews, addVisitedView, delVisitedView } = useTagsStore();
 
   useEffect(() => {
+    // 跳过容器/重定向路由，避免标签栏出现无法打开的中间父级页签
+    if (isRedirectPath(location.pathname)) {
+      return;
+    }
+
     // Determine the name of the current route
     let name = resolveMenuName(location.pathname);
     

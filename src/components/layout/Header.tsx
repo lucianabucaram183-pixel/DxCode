@@ -4,6 +4,7 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { Menu, Bell, LogOut, User, Megaphone, Sun, Moon, Palette, Check, ChevronRight, Users } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { menuItems, MenuItem } from '../../constants/menu';
+import { isRedirectPath, resolveFirstLeafPath } from '../../constants/routeRedirects';
 import { DEMO_ACCOUNTS } from '../../constants/demoAccounts';
 
 const COLOR_OPTIONS = [
@@ -35,9 +36,19 @@ function getBreadcrumbPath(currentPath: string): { name: string; path?: string }
 
   const foundNodes = search(menuItems, currentPath, []);
   if (foundNodes && foundNodes.length > 0) {
-    // 去除与目标路径相同的祖先节点，避免面包屑重复展示
+    // 去除与目标路径相同的祖先节点，避免面包屑重复展示；并将纯容器父节点解析为其默认首子页路径
     const crumbs = foundNodes.filter((n, idx) => idx === foundNodes.length - 1 || n.path !== currentPath);
-    return [{ name: '首页', path: '/' }, ...crumbs.map((n) => ({ name: n.name, path: n.path }))];
+    return [
+      { name: '首页', path: '/' },
+      ...crumbs.map((n, idx) => {
+        const isLast = idx === crumbs.length - 1;
+        const resolvedPath =
+          !isLast && n.children && n.children.length > 0 && isRedirectPath(n.path)
+            ? resolveFirstLeafPath(n)
+            : n.path;
+        return { name: n.name, path: resolvedPath };
+      }),
+    ];
   }
 
   // Direct Fallbacks for App Device Center / Smart Operations

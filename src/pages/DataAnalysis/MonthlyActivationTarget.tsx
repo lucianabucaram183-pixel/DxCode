@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
+import * as XLSX from 'xlsx';
 import { Search, Download, RefreshCw } from 'lucide-react';
 import Pagination from '../../components/ui/Pagination';
 import MultiSelect from '../../components/ui/MultiSelect';
@@ -42,7 +43,7 @@ const MOCK_DATA: MonthlyActivationRecord[] = Array.from({ length: 42 }, (_, i) =
   return {
     id: String(i + 1),
     month: `2026-${String((i % 10) + 1).padStart(2, '0')}`,
-    channel: ['易生', '乐刷', '富友', '银盛', '国通', '中投'][i % 6],
+    channel: ['易生', '乐刷', '富友', '银盛', '国通', '国通-GY', '中投'][i % 7],
     onboardingTime: `2026-0${(i % 6) + 1}-${String((i % 28) + 1).padStart(2, '0')} 10:00:00`,
     aggregatedMerchantId: `AGG${String(2000 + i)}`,
     thirdPartyMerchantId: `TP${String(810000000 + i)}`,
@@ -156,6 +157,29 @@ export default function MonthlyActivationTarget() {
   const paginatedData = filteredData.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const totalPages = Math.ceil(filteredData.length / pageSize);
 
+  const handleExport = useCallback(() => {
+    const headers = [
+      '序号', '所属通道', '入网时间', '聚合商户号', '三方商户号', '商户名称', '经营名称',
+      '商户状态', '设备类型', '设备SN', '所属业务员账号', '所属业务员姓名',
+      '所属连长姓名', '所属营长姓名', '所属团长姓名', '所属团队名称',
+      '达标月份', '激活时间', '激活数量', '服务费金额', '是否达标',
+    ];
+    const wsData = [
+      headers,
+      ...filteredData.map((item) => [
+        item.id, item.channel, item.onboardingTime, item.aggregatedMerchantId, item.thirdPartyMerchantId,
+        item.merchantName, item.operatingName, item.merchantStatus, item.deviceType, item.deviceSn,
+        item.salesAccount, item.salesPerson, item.companyCommander, item.battalionCommander,
+        item.regimentCommander, item.teamName, item.month, item.activationTime,
+        item.activationCount, item.serviceFee, item.reachedStandard,
+      ]),
+    ];
+    const ws = XLSX.utils.aoa_to_sheet(wsData);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '每月商户激活达标信息表');
+    XLSX.writeFile(wb, '每月商户激活达标信息表.xlsx');
+  }, [filteredData]);
+
   const stats = [
     { label: '总记录数', value: MOCK_DATA.length, color: 'text-blue-600' },
     { label: '已达标数', value: MOCK_DATA.filter(m => m.reachedStandard === '已达标').length, color: 'text-green-600' },
@@ -266,7 +290,7 @@ export default function MonthlyActivationTarget() {
                 '支持按达标月份、入网时间范围、所属通道、设备类型、所属团队等条件筛选。',
                 '支持导出 Excel 用于线下核对。',
               ]} />
-              <button className="flex items-center gap-1 px-3 py-1.5 text-sm text-white bg-primary-500 rounded-lg hover:bg-primary-600">
+              <button onClick={handleExport} className="flex items-center gap-1 px-3 py-1.5 text-sm text-white bg-primary-500 rounded-lg hover:bg-primary-600">
                 <Download className="w-4 h-4" />
                 导出 Excel
               </button>

@@ -55,6 +55,7 @@ import AppDeviceCenter from './pages/AppDevice/AppDeviceCenter';
 import SoftwareMarket from './pages/AppDevice/SoftwareMarket';
 import ProductArchive from './pages/Ops/ProductArchive';
 import ProductAudit from './pages/Ops/ProductAudit';
+import SpeakerBroadcastConfigPage from './pages/Ops/SpeakerBroadcastConfigPage';
 import DeviceList from './pages/Inventory/DeviceList';
 import SoftwareList from './pages/Inventory/SoftwareList';
 import HardwareList from './pages/Inventory/HardwareList';
@@ -73,6 +74,10 @@ import BankPolicyEditPage from './pages/BankActivity/BankPolicyEditPage';
 import ActivityTagsPage from './pages/BankActivity/ActivityTagsPage';
 import MerchantSubsidiesPage from './pages/BankActivity/MerchantSubsidiesPage';
 import QuotaChangeRecordsPage from './pages/BankActivity/QuotaChangeRecordsPage';
+import ProviderAuthQrPage from './pages/QrCode/ProviderAuthQrPage';
+import BatchEmptyCodePage from './pages/QrCode/BatchEmptyCodePage';
+import BatchExportQrPage from './pages/QrCode/BatchExportQrPage';
+import MerchantQrPage from './pages/QrCode/MerchantQrPage';
 
 // Protected Route Component
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -126,11 +131,14 @@ export default function App() {
             <Route path="info-change-review" element={<MerchantInfoChangeReview />} />
           </Route>
           {/* 审核管理：批量审核表 */}
+          <Route path="audit" element={<Navigate to="/merchant/initial-review" replace />} />
           <Route path="audit/batch-review-records" element={<BatchAuditTable />} />
           <Route path="audit/merchant-precheck" element={<MerchantPreCheckPage />} />
           <Route path="audit/merchant-precheck/review/:id" element={<PreCheckReviewPage />} />
           <Route path="report" element={<DataCockpit />} />
           <Route path="channel" element={<Placeholder />} />
+          <Route path="ops" element={<Navigate to="/ops/deposit/mode" replace />} />
+          <Route path="ops/training" element={<Navigate to="/school" replace />} />
           <Route path="ops/deposit">
             <Route index element={<Navigate to="mode" replace />} />
             <Route path="mode" element={<DepositModeConfig />} />
@@ -142,6 +150,7 @@ export default function App() {
           </Route>
           <Route path="ops/product-archive" element={<ProductArchive />} />
           <Route path="ops/product-audit" element={<ProductAudit />} />
+          <Route path="ops/speaker-broadcast" element={<SpeakerBroadcastConfigPage />} />
           <Route path="app-device">
             <Route index element={<Navigate to="list" replace />} />
             <Route path="list" element={<AppDeviceCenter initialTab="list" />} />
@@ -168,7 +177,10 @@ export default function App() {
 
           <Route path="qr-code">
             <Route index element={<Navigate to="provider-auth" replace />} />
-            <Route path="provider-auth" element={<Placeholder />} />
+            <Route path="provider-auth" element={<ProviderAuthQrPage />} />
+            <Route path="batch-empty-code" element={<BatchEmptyCodePage />} />
+            <Route path="batch-export" element={<BatchExportQrPage />} />
+            <Route path="merchant-qr" element={<MerchantQrPage />} />
           </Route>
           <Route path="team">
             <Route index element={<TeamManagement />} />

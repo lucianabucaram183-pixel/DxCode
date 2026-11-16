@@ -51,6 +51,7 @@ import {
   TrendingUp,
   BadgeDollarSign,
   HandCoins,
+  Volume2,
 } from 'lucide-react';
 
 export interface MenuItem {
@@ -142,12 +143,16 @@ export const menuItems: MenuItem[] = [
       },
       { path: '/ops/product-archive', name: '产品档案', icon: Boxes },
       { path: '/ops/product-audit', name: '产品档案审核', icon: ClipboardCheck },
+      { path: '/ops/speaker-broadcast', name: '音箱播报配置', icon: Volume2 },
       { 
         path: '/qr-code', 
         name: '聚合码管理', 
         icon: QrCode,
         children: [
           { path: '/qr-code/provider-auth', name: '服务商认证二维码', icon: ScanLine },
+          { path: '/qr-code/batch-empty-code', name: '批量生成空码', icon: Plus },
+          { path: '/qr-code/batch-export', name: '批量导出二维码', icon: Download },
+          { path: '/qr-code/merchant-qr', name: '生成商户二维码', icon: QrCode },
         ]
       },
       {

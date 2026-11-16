@@ -207,6 +207,11 @@ function buildSeedRecords(): StatusUpdateRecord[] {
     mk('seed-refund-01', { name: '成都市武侯区果乐多超市', abbr: 'R401', channel: '乐刷', aggId: '8844005500660077', thirdPartyId: 'LS8800004401', codeId: 'LS88004401', source: '管理后台' }, '退款密码重置', '系统管理员', '2026-09-27 14:45:00', '已执行', '正常', [
       { field: '退款密码', oldValue: '—', newValue: '已重置' },
     ]),
+    // 5. 国通-GY：基础信息变更记录
+    mk('seed-gtgy-01', { name: '郑州市高新区国通GY优品便利店', abbr: 'GY909', channel: '国通-GY', aggId: '9182736453918909', thirdPartyId: 'GY800000909', codeId: 'GY88000909', source: '管理后台' }, '变更基础信息', '系统管理员', '2026-09-28 10:20:00', '审核通过', '正常', [
+      { field: '经营名称', oldValue: '国通GY便利店', newValue: '国通GY优品便利店' },
+      { field: '联系邮箱', oldValue: 'old_gy@example.com', newValue: 'new_gy@example.com' },
+    ]),
   ].map((r) => {
     if (r.id === 'seed-12') return { ...r, rejectReason: '商户营业执照经营范围与申报类目不符，需补充特殊资质' };
     if (r.id === 'seed-14') return { ...r, rejectReason: '商户经营场所门头照片不清晰，需补充提交' };
@@ -345,7 +350,7 @@ const MerchantOperationLog: React.FC = () => {
   const [pageSize, setPageSize] = useState(10);
 
   const channelOptions = useMemo(() => {
-    const set = new Set<string>(['兴业自收单', '华夏自收单-GT']);
+    const set = new Set<string>(['兴业自收单', '华夏自收单-GT', '国通-GY']);
     records.forEach((r) => {
       if (r.channel) set.add(r.channel);
     });

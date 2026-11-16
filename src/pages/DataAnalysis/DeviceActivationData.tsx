@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
+import * as XLSX from 'xlsx';
 import { Search, Download, RefreshCw } from 'lucide-react';
 import Pagination from '../../components/ui/Pagination';
 import MultiSelect from '../../components/ui/MultiSelect';
@@ -22,7 +23,7 @@ const MOCK_DATA: DeviceActivation[] = Array.from({ length: 60 }, (_, i) => {
   return {
     id: String(i + 1), openTime: `2026-0${(i % 6) + 1}-${String((i % 28) + 1).padStart(2, '0')} 10:00:00`,
     deviceType: deviceTypes[i % 4], codeId: `CODE${String(3000 + i)}`, deviceSn: `SN${String(100000 + i)}`,
-    channel: ['易生', '乐刷', '富友', '银盛', '国通', '中投', '拉卡拉', '华夏自收单-GT'][i % 8],
+    channel: ['易生', '乐刷', '富友', '银盛', '国通', '国通-GY', '中投', '拉卡拉', '华夏自收单-GT'][i % 9],
     aggregatedMerchantId: `AGG${String(3000 + i)}`, thirdPartyMerchantId: `TP${String(800100000 + i)}`,
     merchantName: `激活商户${i + 1}`, operatingName: `经营名称${i + 1}`,
     merchantStatus: i % 5 === 4 ? '已清除' : '正常',
@@ -42,6 +43,7 @@ const CHANNEL_OPTIONS = [
   { value: '富友', label: '富友' }, { value: '银盛', label: '银盛' }, { value: '国通', label: '国通' },
   { value: '中投', label: '中投' }, { value: '拉卡拉', label: '拉卡拉' },
   { value: '华夏自收单-GT', label: '华夏自收单-GT' },
+  { value: '国通-GY', label: '国通-GY' },
 ];
 
 const DEVICE_TYPE_OPTIONS = [
@@ -145,6 +147,29 @@ export default function DeviceActivationData() {
 
   const paginatedData = filteredData.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const totalPages = Math.ceil(filteredData.length / pageSize);
+
+  const handleExport = useCallback(() => {
+    const headers = [
+      '序号', '设备开通时间', '设备类型', '码牌ID', '设备SN', '所属通道',
+      '聚合商户号', '三方商户号', '商户名称', '经营名称', '商户状态',
+      '所属业务员账号', '所属业务员姓名', '所属连长姓名', '所属营长姓名', '所属团长姓名',
+      '所属团队名称', '是否缴纳服务费', '是否扫激活', '扫激活时间', '是否碰激活', '碰激活时间',
+    ];
+    const wsData = [
+      headers,
+      ...filteredData.map((item) => [
+        item.id, item.openTime, item.deviceType, item.codeId, item.deviceSn, item.channel,
+        item.aggregatedMerchantId, item.thirdPartyMerchantId, item.merchantName, item.operatingName,
+        item.merchantStatus, item.salesAccount, item.salesPerson, item.companyCommander,
+        item.battalionCommander, item.regimentCommander, item.teamName, item.serviceFeePaid,
+        item.scanActivated, item.scanActivationTime || '-', item.touchActivated, item.touchActivationTime || '-',
+      ]),
+    ];
+    const ws = XLSX.utils.aoa_to_sheet(wsData);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '团队设备激活数据');
+    XLSX.writeFile(wb, '团队设备激活数据.xlsx');
+  }, [filteredData]);
 
   return (
     <div className="space-y-4">
@@ -286,7 +311,7 @@ export default function DeviceActivationData() {
                 '可筛选所属通道、设备类型、开通时间范围、是否激活等条件。',
                 '数据支持按团队和业务员维度进行筛选查看。',
               ]} />
-              <button className="flex items-center gap-1 px-3 py-1.5 text-sm text-white bg-primary-500 rounded-lg hover:bg-primary-600">
+              <button onClick={handleExport} className="flex items-center gap-1 px-3 py-1.5 text-sm text-white bg-primary-500 rounded-lg hover:bg-primary-600">
                 <Download className="w-4 h-4" />
                 导出 Excel
               </button>

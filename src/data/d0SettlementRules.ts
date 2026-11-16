@@ -6,7 +6,7 @@
 export type SettlementType = 'D0' | 'D1' | 'T1';
 
 /** 支持变更 D0 结算的 4 个通道；其余通道不做 / 不支持 */
-export const SUPPORTED_D0_CHANNELS = ['拉卡拉', '易生', '国通', '银盛'] as const;
+export const SUPPORTED_D0_CHANNELS = ['拉卡拉', '易生', '国通', '国通-GY', '银盛'] as const;
 
 /** 全部结算周期（所有通道统一支持 D0 / D1 / T1） */
 export const ALL_SETTLEMENT_TYPES: SettlementType[] = ['D0', 'D1', 'T1'];
@@ -36,6 +36,7 @@ export const D0_RULES: Record<string, ChannelD0Rule> = {
   拉卡拉: { channelName: '拉卡拉', canOpenD0: true, needFaceVerify: false, autoCloseOnSettlePersonChange: false },
   易生: { channelName: '易生', canOpenD0: true, needFaceVerify: false, autoCloseOnSettlePersonChange: false },
   国通: { channelName: '国通', canOpenD0: true, needFaceVerify: true, autoCloseOnSettlePersonChange: true },
+  '国通-GY': { channelName: '国通-GY', canOpenD0: true, needFaceVerify: true, autoCloseOnSettlePersonChange: true },
   银盛: { channelName: '银盛', canOpenD0: true, needFaceVerify: false, autoCloseOnSettlePersonChange: false },
   // 本次不做 / 不支持 D0 的通道
   乐刷: { channelName: '乐刷', canOpenD0: false, needFaceVerify: false, autoCloseOnSettlePersonChange: false },
@@ -538,6 +539,25 @@ export const CHANNEL_FEE_PROFILES: Record<string, ChannelFeeProfile> = {
       yunshanFlash1000DebitCap: '20',
       yunshanFlash1000CreditRate: '0.38',
       yunshanFlashOver1000DebitRate: '0.38',
+      yunshanFlashOver1000DebitCap: '20',
+      yunshanFlashOver1000CreditRate: '0.60',
+    },
+  },
+  '国通-GY': {
+    channel: '国通-GY',
+    fixedRateSummary: '0.38%（D0 加价 +0.01%）',
+    flexibleRateSummary: '北 0.24~0.38% / 南 0.25~0.38%（D0 加价 +0.01%）',
+    d0Surcharge: 0.01,
+    fixedRateDetail:
+      '支付宝/微信 0.38%｜云闪付 借记≤1000 0.38% / >1000 0.46%｜贷记≤1000 0.38% / >1000 0.60%｜D0 费率 0.01%',
+    remark: '待确认——原终端费率即 0.38%，加 D0 后为 0.39%',
+    fields: {
+      wechatRate: '0.38',
+      alipayRate: '0.38',
+      yunshanFlash1000DebitRate: '0.38',
+      yunshanFlash1000DebitCap: '20',
+      yunshanFlash1000CreditRate: '0.38',
+      yunshanFlashOver1000DebitRate: '0.46',
       yunshanFlashOver1000DebitCap: '20',
       yunshanFlashOver1000CreditRate: '0.60',
     },

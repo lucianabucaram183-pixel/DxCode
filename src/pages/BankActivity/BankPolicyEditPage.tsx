@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useBankActivityStore } from '../../store/useBankActivityStore';
 import { BankPolicyItem, TieredAssessment } from '../../types/bankActivity';
 import DateRangePicker from '../../components/ui/DateRangePicker';
+import M3Select from '../../components/ui/M3Select';
 import {
   FileSpreadsheet,
   ArrowLeft,
@@ -173,18 +174,23 @@ export default function BankPolicyEditPage() {
             <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
               所属通道
             </label>
-            <select
+            <M3Select
               value={form.channel || '国通'}
-              onChange={(e) => setForm({ ...form, channel: e.target.value })}
-              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500"
-            >
-              <option value="国通">国通</option>
-              <option value="易生">易生</option>
-              <option value="银盛">银盛</option>
-              <option value="乐刷">乐刷</option>
-              <option value="富友">富友</option>
-              <option value="拉卡拉">拉卡拉</option>
-            </select>
+              onChange={(val) => setForm({ ...form, channel: val as string })}
+              searchable={false}
+              options={[
+                { value: '国通', label: '国通' },
+                { value: '国通-GY', label: '国通-GY' },
+                { value: '易生', label: '易生' },
+                { value: '银盛', label: '银盛' },
+                { value: '乐刷', label: '乐刷' },
+                { value: '富友', label: '富友' },
+                { value: '拉卡拉', label: '拉卡拉' },
+                { value: '中投', label: '中投' },
+                { value: '兴业自收单', label: '兴业自收单' },
+                { value: '华夏自收单-GT', label: '华夏自收单-GT' },
+              ]}
+            />
           </div>
 
           <div>

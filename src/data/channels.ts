@@ -11,4 +11,5 @@ export const CHANNELS = [
   { id: '10', name: '平安自收单', code: 'PINGAN' },
   { id: '11', name: '华夏自收单-GT', code: 'HUAXIA_GT' },
   { id: '12', name: '18费率通道', code: 'RATE18' },
+  { id: '13', name: '国通-GY', code: 'GUOTONG_GY' },
 ];

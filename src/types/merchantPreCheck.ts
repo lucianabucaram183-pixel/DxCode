@@ -29,7 +29,8 @@ export type PreCheckChannel =
   | '拉卡拉'
   | '平安自收单'
   | '华夏自收单-GT'
-  | '哆鑫宝特殊费率';
+  | '哆鑫宝特殊费率'
+  | '国通-GY';
 
 export type QuickTimeRange = '本日' | '本周' | '本月' | '本年';
 

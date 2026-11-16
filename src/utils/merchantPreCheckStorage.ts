@@ -516,6 +516,38 @@ export const INITIAL_PRECHECK_RECORDS: MerchantPreCheckItem[] = [
     preCheckStatus: '预检中',
     channel: '拉卡拉',
   }),
+
+  // 13. 国通-GY（仅支持正常入网，不支持切换通道）
+  createPreCheckItem({
+    id: 'MPC-1230619',
+    merchantId: '1230619',
+    merchantName: '郑州市高新区国通GY智能零售店',
+    contactPerson: '周文涛',
+    contactPhone: '13837186619',
+    submitTime: '2026.10.26 10:15:20',
+    entryType: '正常入网',
+    deviceType: '碰一下云音箱',
+    qrCodeId: '610001',
+    bankActivity: '不报名',
+    merchantStatus: '正常',
+    preCheckStatus: '待预检',
+    channel: '国通-GY',
+  }),
+  createPreCheckItem({
+    id: 'MPC-1230620',
+    merchantId: '1230620',
+    merchantName: '开封市龙亭区宋韵文旅文创馆',
+    contactPerson: '梁雪梅',
+    contactPhone: '15037896620',
+    submitTime: '2026.10.26 14:40:10',
+    entryType: '正常入网',
+    deviceType: '哆鑫宝碰码牌',
+    qrCodeId: '610002',
+    bankActivity: '—',
+    merchantStatus: '正常',
+    preCheckStatus: '预检中',
+    channel: '国通-GY',
+  }),
 ];
 
 export const getPreCheckRecords = (): MerchantPreCheckItem[] => {

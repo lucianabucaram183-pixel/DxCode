@@ -35,6 +35,7 @@ const CHANNEL_OPTIONS: PreCheckChannel[] = [
   '平安自收单',
   '华夏自收单-GT',
   '哆鑫宝特殊费率',
+  '国通-GY',
 ];
 
 export default function MerchantPreCheckPage() {
@@ -126,6 +127,8 @@ export default function MerchantPreCheckPage() {
         return 'bg-[#0284c7] text-white';
       case '国通':
         return 'bg-[#4f46e5] text-white';
+      case '国通-GY':
+        return 'bg-[#0d9488] text-white';
       case '拉卡拉':
         return 'bg-[#0891b2] text-white';
       case '易生':
