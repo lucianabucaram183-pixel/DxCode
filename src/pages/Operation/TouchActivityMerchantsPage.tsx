@@ -21,9 +21,11 @@ import {
   ArrowRight,
   ShieldCheck,
   Check,
+  UserCheck,
 } from 'lucide-react';
 import {
   useTouchMerchantViewModel,
+  REGISTRATION_STATUS_OPTIONS,
   TASK_STATUS_OPTIONS,
   BRANCH_OPTIONS,
   OPS_CENTER_OPTIONS,
@@ -52,7 +54,8 @@ export default function TouchActivityMerchantsPage() {
     handleSearch,
     handleReset,
     handleFilterChange,
-    handleDateRangeChange,
+    handleRegistrationDateRangeChange,
+    handleTaskCompletedDateRangeChange,
     toggleSelectAll,
     toggleSelectOne,
     openSingleAddModal,
@@ -64,6 +67,7 @@ export default function TouchActivityMerchantsPage() {
     handleDownloadTemplate,
     handleFileSelect,
     handleConfirmBatchImport,
+    handleRegisterMerchant,
     openDetail,
     closeDetail,
     openSingleDelete,
@@ -140,10 +144,10 @@ export default function TouchActivityMerchantsPage() {
         <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-between">
           <div>
             <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              已达标商户
+              已报名商户
             </div>
             <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">
-              {summary.completedMerchants}
+              {summary.registeredMerchants}
               <span className="text-xs font-normal text-slate-400 ml-1">户</span>
             </div>
           </div>
@@ -155,10 +159,10 @@ export default function TouchActivityMerchantsPage() {
         <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-between">
           <div>
             <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              动销进行中
+              未报名商户
             </div>
             <div className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">
-              {summary.inProgressMerchants}
+              {summary.unregisteredMerchants}
               <span className="text-xs font-normal text-slate-400 ml-1">户</span>
             </div>
           </div>
@@ -286,6 +290,19 @@ export default function TouchActivityMerchantsPage() {
             />
           </div>
 
+          {/* 报名状态（单选） */}
+          <div className="space-y-1.5">
+            <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
+              报名状态
+            </label>
+            <M3Select
+              value={filters.registrationStatus || '全部'}
+              onChange={(val) => handleFilterChange('registrationStatus', String(val))}
+              options={REGISTRATION_STATUS_OPTIONS}
+              placeholder="全部报名状态"
+            />
+          </div>
+
           {/* 任务达标状态 */}
           <div className="space-y-1.5">
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
@@ -307,8 +324,21 @@ export default function TouchActivityMerchantsPage() {
             <DateRangePicker
               startDate={filters.registrationStart}
               endDate={filters.registrationEnd}
-              onChange={handleDateRangeChange}
+              onChange={handleRegistrationDateRangeChange}
               placeholder="请选择报名日期"
+            />
+          </div>
+
+          {/* 任务完成时间（时间控件） */}
+          <div className="space-y-1.5">
+            <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
+              任务完成时间
+            </label>
+            <DateRangePicker
+              startDate={filters.taskCompletedStart}
+              endDate={filters.taskCompletedEnd}
+              onChange={handleTaskCompletedDateRangeChange}
+              placeholder="请选择任务完成日期"
             />
           </div>
         </div>
@@ -413,6 +443,7 @@ export default function TouchActivityMerchantsPage() {
                 <th className="py-3.5 px-4 whitespace-nowrap">所属分公司</th>
                 <th className="py-3.5 px-4 whitespace-nowrap">所属运营中心</th>
                 <th className="py-3.5 px-4 whitespace-nowrap">所属集团</th>
+                <th className="py-3.5 px-4 whitespace-nowrap">报名状态</th>
                 <th className="py-3.5 px-4 whitespace-nowrap">报名时间</th>
                 <th className="py-3.5 px-4 whitespace-nowrap">任务完成度 (x/Y)</th>
                 <th className="py-3.5 px-4 whitespace-nowrap">任务完成时间</th>
@@ -423,7 +454,7 @@ export default function TouchActivityMerchantsPage() {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {paginatedMerchants.length === 0 ? (
                 <tr>
-                  <td colSpan={14} className="py-12 text-center text-slate-400 dark:text-slate-500">
+                  <td colSpan={15} className="py-12 text-center text-slate-400 dark:text-slate-500">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <div className="w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
                         <Store size={24} />
@@ -501,6 +532,26 @@ export default function TouchActivityMerchantsPage() {
                         {item.groupName}
                       </td>
 
+                      {/* 报名状态 */}
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        {item.registrationStatus === '已报名' ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                            已报名
+                            {item.registrationSource && (
+                              <span className="text-[10px] text-emerald-600/80 dark:text-emerald-400/80 font-normal">
+                                ({item.registrationSource})
+                              </span>
+                            )}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                            未报名
+                          </span>
+                        )}
+                      </td>
+
                       {/* 报名时间 */}
                       <td className="py-3.5 px-4 whitespace-nowrap text-xs font-mono text-slate-600 dark:text-slate-400">
                         {item.registrationTime}
@@ -530,6 +581,16 @@ export default function TouchActivityMerchantsPage() {
                       {/* 操作 */}
                       <td className="py-3.5 px-4 whitespace-nowrap text-center">
                         <div className="inline-flex items-center gap-1.5">
+                          {item.registrationStatus === '未报名' && (
+                            <button
+                              onClick={() => handleRegisterMerchant(item.id, 'APP')}
+                              title="点击完成APP报名"
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer"
+                            >
+                              <UserCheck size={16} />
+                            </button>
+                          )}
+
                           <button
                             onClick={() => openDetail(item)}
                             title="查看详情"
@@ -971,6 +1032,53 @@ export default function TouchActivityMerchantsPage() {
                   <span className="text-xs text-slate-400">所属集团</span>
                   <div className="font-medium text-slate-800 dark:text-slate-200 mt-0.5">
                     {detailModal.data.groupName}
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 col-span-2">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="text-xs text-slate-400">报名状态</span>
+                      <div className="mt-1 flex items-center gap-2">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                            detailModal.data.registrationStatus === '已报名'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800'
+                              : 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800'
+                          }`}
+                        >
+                          {detailModal.data.registrationStatus}
+                        </span>
+                        {detailModal.data.registrationSource && (
+                          <span className="text-xs text-slate-500">
+                            报名渠道：{detailModal.data.registrationSource}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {detailModal.data.registrationStatus === '未报名' && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-slate-400">渠道模拟报名：</span>
+                        <button
+                          onClick={() => {
+                            handleRegisterMerchant(detailModal.data!.id, 'APP');
+                            closeDetail();
+                          }}
+                          className="px-2.5 py-1 text-xs font-medium rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition shadow-xs cursor-pointer"
+                        >
+                          APP报名
+                        </button>
+                        <button
+                          onClick={() => {
+                            handleRegisterMerchant(detailModal.data!.id, '服务号');
+                            closeDetail();
+                          }}
+                          className="px-2.5 py-1 text-xs font-medium rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white transition shadow-xs cursor-pointer"
+                        >
+                          服务号报名
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
                 <div className="p-3 rounded-xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900">

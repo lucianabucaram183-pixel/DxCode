@@ -6,6 +6,7 @@ import {
   TouchActivityMerchantFilters,
   TouchMerchantImportRow,
   TouchMerchantStatSummary,
+  RegistrationStatus,
 } from '../types/touchMerchant';
 
 export const INITIAL_TOUCH_MERCHANT_FILTERS: TouchActivityMerchantFilters = {
@@ -16,10 +17,19 @@ export const INITIAL_TOUCH_MERCHANT_FILTERS: TouchActivityMerchantFilters = {
   branchCompany: '',
   operationCenter: '',
   groupName: '',
+  registrationStatus: '全部',
   taskStatus: '全部',
   registrationStart: '',
   registrationEnd: '',
+  taskCompletedStart: '',
+  taskCompletedEnd: '',
 };
+
+export const REGISTRATION_STATUS_OPTIONS = [
+  { value: '全部', label: '全部报名状态' },
+  { value: '未报名', label: '未报名' },
+  { value: '已报名', label: '已报名' },
+];
 
 export const TASK_STATUS_OPTIONS = [
   { value: '全部', label: '全部达标状态' },
@@ -50,6 +60,7 @@ export function useTouchMerchantViewModel() {
   const merchants = useTouchMerchantStore((state) => state.merchants);
   const addMerchant = useTouchMerchantStore((state) => state.addMerchant);
   const batchAddMerchants = useTouchMerchantStore((state) => state.batchAddMerchants);
+  const registerMerchant = useTouchMerchantStore((state) => state.registerMerchant);
   const removeMerchant = useTouchMerchantStore((state) => state.removeMerchant);
   const batchRemoveMerchants = useTouchMerchantStore((state) => state.batchRemoveMerchants);
   const checkDeviceSn = useTouchMerchantStore((state) => state.checkDeviceSn);
@@ -160,6 +171,13 @@ export function useTouchMerchantViewModel() {
           return false;
         }
       }
+      // 报名状态筛选（单选：全部、未报名、已报名）
+      if (appliedFilters.registrationStatus && appliedFilters.registrationStatus !== '全部') {
+        if (item.registrationStatus !== appliedFilters.registrationStatus) {
+          return false;
+        }
+      }
+      // 任务达标状态筛选
       if (appliedFilters.taskStatus && appliedFilters.taskStatus !== '全部') {
         if (appliedFilters.taskStatus === '已达标') {
           if (item.taskCompletionCurrent < item.taskCompletionTarget) return false;
@@ -174,13 +192,27 @@ export function useTouchMerchantViewModel() {
           if (item.taskCompletionCurrent > 0) return false;
         }
       }
+      // 报名时间范围
       if (appliedFilters.registrationStart) {
+        if (!item.registrationTime || item.registrationTime === '—') return false;
         const regDate = item.registrationTime.slice(0, 10);
         if (regDate < appliedFilters.registrationStart) return false;
       }
       if (appliedFilters.registrationEnd) {
+        if (!item.registrationTime || item.registrationTime === '—') return false;
         const regDate = item.registrationTime.slice(0, 10);
         if (regDate > appliedFilters.registrationEnd) return false;
+      }
+      // 任务完成时间范围
+      if (appliedFilters.taskCompletedStart) {
+        if (!item.taskCompletedTime || item.taskCompletedTime === '—') return false;
+        const compDate = item.taskCompletedTime.slice(0, 10);
+        if (compDate < appliedFilters.taskCompletedStart) return false;
+      }
+      if (appliedFilters.taskCompletedEnd) {
+        if (!item.taskCompletedTime || item.taskCompletedTime === '—') return false;
+        const compDate = item.taskCompletedTime.slice(0, 10);
+        if (compDate > appliedFilters.taskCompletedEnd) return false;
       }
       return true;
     });
@@ -195,6 +227,12 @@ export function useTouchMerchantViewModel() {
   // ─── 统计摘要 ───
   const summary: TouchMerchantStatSummary = useMemo(() => {
     const totalMerchants = merchants.length;
+    const registeredMerchants = merchants.filter(
+      (m) => m.registrationStatus === '已报名'
+    ).length;
+    const unregisteredMerchants = merchants.filter(
+      (m) => m.registrationStatus === '未报名'
+    ).length;
     const completedMerchants = merchants.filter(
       (m) => m.taskCompletionCurrent >= m.taskCompletionTarget
     ).length;
@@ -205,6 +243,8 @@ export function useTouchMerchantViewModel() {
 
     return {
       totalMerchants,
+      registeredMerchants,
+      unregisteredMerchants,
       completedMerchants,
       inProgressMerchants,
       completionRate: `${rate}%`,
@@ -233,11 +273,19 @@ export function useTouchMerchantViewModel() {
     []
   );
 
-  const handleDateRangeChange = useCallback((start: string, end: string) => {
+  const handleRegistrationDateRangeChange = useCallback((start: string, end: string) => {
     setFilters((prev) => ({
       ...prev,
       registrationStart: start,
       registrationEnd: end,
+    }));
+  }, []);
+
+  const handleTaskCompletedDateRangeChange = useCallback((start: string, end: string) => {
+    setFilters((prev) => ({
+      ...prev,
+      taskCompletedStart: start,
+      taskCompletedEnd: end,
     }));
   }, []);
 
@@ -318,8 +366,8 @@ export function useTouchMerchantViewModel() {
     }
 
     const mInfo = check.merchantInfo || {};
-    const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
 
+    // 新增加的信息默认未报名，报名时间为 —
     addMerchant({
       deviceSn: cleanSn,
       merchantName: mInfo.merchantName || `碰一下云音箱商户(${cleanSn.slice(-4)})`,
@@ -329,13 +377,15 @@ export function useTouchMerchantViewModel() {
       branchCompany: mInfo.branchCompany || '广东分公司',
       operationCenter: mInfo.operationCenter || '深圳运营中心',
       groupName: mInfo.groupName || '多鑫创联华南集团',
-      registrationTime: now,
+      registrationStatus: '未报名',
+      registrationSource: '—',
+      registrationTime: '—',
       taskCompletionCurrent: 0,
       taskCompletionTarget: 5,
       taskCompletionText: '0/5',
       taskCompletedTime: '—',
       deviceType: '碰一下云音箱',
-      remark: '单个录入碰一下支付活动商户',
+      remark: '单个录入碰一下支付活动商户（待商户在APP或服务号完成报名）',
     });
 
     closeSingleAddModal();
@@ -367,12 +417,12 @@ export function useTouchMerchantViewModel() {
       {
         '设备SN': 'SN-TOUCH-668802',
         '支付宝子商户号': '20888800000090',
-        '说明（导入时可忽略）': '【示例有效数据】必须为碰一下云音箱设备SN',
+        '说明（导入时可忽略）': '【示例有效数据】必须为碰一下云音箱设备SN，导入后默认未报名',
       },
       {
         '设备SN': 'SN-TOUCH-668803',
         '支付宝子商户号': '20888800000091',
-        '说明（导入时可忽略）': '【示例有效数据】设备类型为碰一下云音箱',
+        '说明（导入时可忽略）': '【示例有效数据】设备类型为碰一下云音箱，导入后默认未报名',
       },
       {
         '设备SN': 'SN-POS-880002',
@@ -472,8 +522,8 @@ export function useTouchMerchantViewModel() {
     const validRows = batchImportModal.previewRows.filter((r) => r.status === 'valid');
     if (validRows.length === 0) return;
 
-    const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
-    const newItems = validRows.map((r, idx) => {
+    // 批量导入的数据同样默认未报名，报名时间为 —
+    const newItems = validRows.map((r) => {
       const info = r.matchedMerchant || {};
       const snSuffix = r.deviceSn.slice(-4);
       return {
@@ -488,19 +538,46 @@ export function useTouchMerchantViewModel() {
         branchCompany: info.branchCompany || '广东分公司',
         operationCenter: info.operationCenter || '深圳运营中心',
         groupName: info.groupName || '多鑫创联华南集团',
-        registrationTime: now,
+        registrationStatus: '未报名' as RegistrationStatus,
+        registrationSource: '—' as const,
+        registrationTime: '—',
         taskCompletionCurrent: 0,
         taskCompletionTarget: 5,
         taskCompletionText: '0/5',
         taskCompletedTime: '—',
         deviceType: '碰一下云音箱',
-        remark: '批量表格导入碰一下支付活动商户',
+        remark: '批量表格导入碰一下支付活动商户（待商户在APP或服务号完成报名）',
       };
     });
 
     batchAddMerchants(newItems);
     closeBatchImportModal();
   }, [batchImportModal, batchAddMerchants, closeBatchImportModal]);
+
+  // ─── 模拟APP/服务号报名 ───
+  const handleRegisterMerchant = useCallback(
+    (id: string, source: 'APP' | '服务号' = 'APP') => {
+      registerMerchant(id, source);
+      if (detailModal.data?.id === id) {
+        const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
+        setDetailModal((prev) =>
+          prev.data
+            ? {
+                ...prev,
+                data: {
+                  ...prev.data,
+                  registrationStatus: '已报名',
+                  registrationSource: source,
+                  registrationTime: now,
+                  dataUpdateTime: now,
+                },
+              }
+            : prev
+        );
+      }
+    },
+    [registerMerchant, detailModal]
+  );
 
   // ─── 查看详情 ───
   const openDetail = useCallback((item: TouchActivityMerchantItem) => {
@@ -555,6 +632,8 @@ export function useTouchMerchantViewModel() {
       所属分公司: item.branchCompany,
       所属运营中心: item.operationCenter,
       所属集团: item.groupName,
+      报名状态: item.registrationStatus,
+      报名渠道: item.registrationSource || '—',
       报名时间: item.registrationTime,
       '任务完成度(x/Y)': item.taskCompletionText,
       任务完成时间: item.taskCompletedTime,
@@ -574,6 +653,8 @@ export function useTouchMerchantViewModel() {
       { wch: 16 },
       { wch: 16 },
       { wch: 20 },
+      { wch: 14 },
+      { wch: 14 },
       { wch: 22 },
       { wch: 16 },
       { wch: 22 },
@@ -605,7 +686,8 @@ export function useTouchMerchantViewModel() {
     handleSearch,
     handleReset,
     handleFilterChange,
-    handleDateRangeChange,
+    handleRegistrationDateRangeChange,
+    handleTaskCompletedDateRangeChange,
     toggleSelectAll,
     toggleSelectOne,
     openSingleAddModal,
@@ -617,6 +699,7 @@ export function useTouchMerchantViewModel() {
     handleDownloadTemplate,
     handleFileSelect,
     handleConfirmBatchImport,
+    handleRegisterMerchant,
     openDetail,
     closeDetail,
     openSingleDelete,

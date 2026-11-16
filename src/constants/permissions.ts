@@ -266,6 +266,7 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
       { key: 'branchCompany', name: '所属分公司' },
       { key: 'operationCenter', name: '所属运营中心' },
       { key: 'groupName', name: '所属集团' },
+      { key: 'registrationStatus', name: '报名状态' },
       { key: 'registrationTime', name: '报名时间' },
       { key: 'taskCompletionText', name: '任务完成度' },
       { key: 'taskCompletedTime', name: '任务完成时间' },

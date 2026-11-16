@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { TouchActivityMerchantItem } from '../types/touchMerchant';
+import { TouchActivityMerchantItem, RegistrationStatus } from '../types/touchMerchant';
 import { useInventoryStore } from './useInventoryStore';
 
 interface CheckDeviceSnResult {
@@ -14,6 +14,7 @@ interface TouchMerchantState {
   merchants: TouchActivityMerchantItem[];
   addMerchant: (merchant: Omit<TouchActivityMerchantItem, 'id' | 'dataUpdateTime'>) => void;
   batchAddMerchants: (merchants: Array<Omit<TouchActivityMerchantItem, 'id' | 'dataUpdateTime'>>) => void;
+  registerMerchant: (id: string, source?: 'APP' | '服务号') => void;
   removeMerchant: (id: string) => void;
   batchRemoveMerchants: (ids: string[]) => void;
   checkDeviceSn: (deviceSn: string) => CheckDeviceSnResult;
@@ -31,6 +32,8 @@ const DEFAULT_TOUCH_MERCHANTS: TouchActivityMerchantItem[] = [
     branchCompany: '广东分公司',
     operationCenter: '深圳运营中心',
     groupName: '多鑫创联华南集团',
+    registrationStatus: '已报名',
+    registrationSource: 'APP',
     registrationTime: '2026-11-01 10:15:20',
     taskCompletionCurrent: 5,
     taskCompletionTarget: 5,
@@ -50,6 +53,8 @@ const DEFAULT_TOUCH_MERCHANTS: TouchActivityMerchantItem[] = [
     branchCompany: '广东分公司',
     operationCenter: '深圳运营中心',
     groupName: '多鑫创联华南集团',
+    registrationStatus: '已报名',
+    registrationSource: '服务号',
     registrationTime: '2026-11-03 14:22:00',
     taskCompletionCurrent: 4,
     taskCompletionTarget: 5,
@@ -69,6 +74,8 @@ const DEFAULT_TOUCH_MERCHANTS: TouchActivityMerchantItem[] = [
     branchCompany: '湖北分公司',
     operationCenter: '武汉运营中心',
     groupName: '多鑫创联华中集团',
+    registrationStatus: '已报名',
+    registrationSource: 'APP',
     registrationTime: '2026-11-05 09:10:45',
     taskCompletionCurrent: 3,
     taskCompletionTarget: 5,
@@ -88,14 +95,16 @@ const DEFAULT_TOUCH_MERCHANTS: TouchActivityMerchantItem[] = [
     branchCompany: '浙江分公司',
     operationCenter: '杭州运营中心',
     groupName: '多鑫创联华东集团',
-    registrationTime: '2026-11-06 11:35:10',
-    taskCompletionCurrent: 5,
+    registrationStatus: '未报名',
+    registrationSource: '—',
+    registrationTime: '—',
+    taskCompletionCurrent: 0,
     taskCompletionTarget: 5,
-    taskCompletionText: '5/5',
-    taskCompletedTime: '2026-11-12 18:25:30',
-    dataUpdateTime: '2026-11-14 12:45:00',
+    taskCompletionText: '0/5',
+    taskCompletedTime: '—',
+    dataUpdateTime: '2026-11-15 09:30:00',
     deviceType: '碰一下云音箱',
-    remark: '考核周期内提早达标',
+    remark: '新录入商户，等待商户在APP或服务号完成活动报名',
   },
   {
     id: 'tm-005',
@@ -107,14 +116,16 @@ const DEFAULT_TOUCH_MERCHANTS: TouchActivityMerchantItem[] = [
     branchCompany: '北京分公司',
     operationCenter: '北京运营中心',
     groupName: '多鑫创联北方集团',
-    registrationTime: '2026-11-08 16:48:00',
-    taskCompletionCurrent: 1,
+    registrationStatus: '未报名',
+    registrationSource: '—',
+    registrationTime: '—',
+    taskCompletionCurrent: 0,
     taskCompletionTarget: 5,
-    taskCompletionText: '1/5',
+    taskCompletionText: '0/5',
     taskCompletedTime: '—',
-    dataUpdateTime: '2026-11-14 14:10:05',
+    dataUpdateTime: '2026-11-15 14:10:05',
     deviceType: '碰一下云音箱',
-    remark: '新安装设备，业务员需跟进辅导商户收单',
+    remark: '新安装设备，业务员需辅导商户通过APP或服务号完成报名',
   },
   {
     id: 'tm-006',
@@ -126,6 +137,8 @@ const DEFAULT_TOUCH_MERCHANTS: TouchActivityMerchantItem[] = [
     branchCompany: '四川分公司',
     operationCenter: '成都运营中心',
     groupName: '多鑫创联西南集团',
+    registrationStatus: '已报名',
+    registrationSource: 'APP',
     registrationTime: '2026-11-09 13:20:00',
     taskCompletionCurrent: 5,
     taskCompletionTarget: 5,
@@ -388,6 +401,9 @@ export const useTouchMerchantStore = create<TouchMerchantState>()(
         const newItem: TouchActivityMerchantItem = {
           ...data,
           id: `tm-${Date.now()}`,
+          registrationStatus: '未报名', // 新增加的信息默认未报名
+          registrationSource: '—',
+          registrationTime: '—',        // 默认未报名时报名时间为 —
           dataUpdateTime: now,
         };
         set((state) => ({
@@ -400,10 +416,30 @@ export const useTouchMerchantStore = create<TouchMerchantState>()(
         const formatted = newItems.map((item, idx) => ({
           ...item,
           id: `tm-${Date.now()}-${idx}`,
+          registrationStatus: '未报名' as RegistrationStatus, // 新增加的信息默认未报名
+          registrationSource: '—' as const,
+          registrationTime: '—',                            // 默认未报名时报名时间为 —
           dataUpdateTime: now,
         }));
         set((state) => ({
           merchants: [...formatted, ...state.merchants],
+        }));
+      },
+
+      registerMerchant: (id, source = 'APP') => {
+        const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
+        set((state) => ({
+          merchants: state.merchants.map((m) =>
+            m.id === id
+              ? {
+                  ...m,
+                  registrationStatus: '已报名',
+                  registrationSource: source,
+                  registrationTime: now,
+                  dataUpdateTime: now,
+                }
+              : m
+          ),
         }));
       },
 
