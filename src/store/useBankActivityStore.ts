@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { BANK_ACTIVITY_TAGS_DATA } from '../data/bankActivityTagsData';
 import {
   ActivityMerchantItem,
   ActivityMerchantChangeHistory,
@@ -600,8 +601,9 @@ const INITIAL_POLICIES: BankPolicyItem[] = [
   },
 ];
 
-// 初始标签数据
+// 初始标签数据（以用户导入的226条真实银行活动名称与通道级状态为核心数据源，结合测试示范标签）
 const INITIAL_TAGS: ActivityTagItem[] = [
+  ...BANK_ACTIVITY_TAGS_DATA,
   {
     id: 'TAG_001',
     key: 'TAG_001',
@@ -1833,7 +1835,7 @@ export const useBankActivityStore = create<BankActivityState>()(
       },
     }),
     {
-      name: 'dxcl_bank_activity_storage_v9',
+      name: 'dxcl_bank_activity_storage_v10',
       merge: (persistedState, currentState) => {
         const persisted = (persistedState as Partial<BankActivityState>) || {};
         const mergeByKey = <T extends { key: string }>(saved: T[] | undefined, seed: T[]): T[] => {

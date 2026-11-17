@@ -68,10 +68,13 @@ import TeamManagement from './pages/TeamManagement/TeamManagement';
 import MemberOperationLog from './pages/MemberOperationLog';
 import TransferAudit from './pages/TeamManagement/TransferAudit';
 import ActivityMerchantsPage from './pages/BankActivity/ActivityMerchantsPage';
+import GuyueMerchantsPage from './pages/BankActivity/GuyueMerchantsPage';
 import BankPoliciesPage from './pages/BankActivity/BankPoliciesPage';
 import BankPolicyDetailPage from './pages/BankActivity/BankPolicyDetailPage';
 import BankPolicyEditPage from './pages/BankActivity/BankPolicyEditPage';
 import ActivityTagsPage from './pages/BankActivity/ActivityTagsPage';
+import GtgyTransactionDetailsPage from './pages/Transaction/GtgyTransactionDetailsPage';
+import TransactionDataMonitorPage from './pages/Transaction/TransactionDataMonitorPage';
 import MerchantSubsidiesPage from './pages/BankActivity/MerchantSubsidiesPage';
 import QuotaChangeRecordsPage from './pages/BankActivity/QuotaChangeRecordsPage';
 import ProviderAuthQrPage from './pages/QrCode/ProviderAuthQrPage';
@@ -108,6 +111,7 @@ export default function App() {
           <Route path="bank-activity">
             <Route index element={<Navigate to="merchants" replace />} />
             <Route path="merchants" element={<ActivityMerchantsPage />} />
+            <Route path="guyue-merchants" element={<GuyueMerchantsPage />} />
             <Route path="policies" element={<BankPoliciesPage />} />
             <Route path="policies/detail/:id" element={<BankPolicyDetailPage />} />
             <Route path="policies/edit/:id" element={<BankPolicyEditPage />} />
@@ -117,7 +121,14 @@ export default function App() {
           </Route>
 
           <Route path="product" element={<Navigate to="/value-added/products" replace />} />
-          <Route path="order" element={<Placeholder />} />
+          <Route path="order" element={<Navigate to="/transaction/gtgy-details" replace />} />
+          
+          {/* 交易管理 */}
+          <Route path="transaction">
+            <Route index element={<Navigate to="data-monitor" replace />} />
+            <Route path="data-monitor" element={<TransactionDataMonitorPage />} />
+            <Route path="gtgy-details" element={<GtgyTransactionDetailsPage />} />
+          </Route>
           <Route path="merchant">
             <Route index element={<Navigate to="list" replace />} />
             <Route path="list" element={<MerchantList />} />

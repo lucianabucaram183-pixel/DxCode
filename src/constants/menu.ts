@@ -38,6 +38,7 @@ import {
   Award,
   Percent,
   ArrowRightLeft,
+  Sprout,
   Boxes,
   Plus,
   Download,
@@ -47,6 +48,7 @@ import {
   Tag,
   History,
   FileSpreadsheet,
+  Activity,
   CalendarCheck2,
   TrendingUp,
   BadgeDollarSign,
@@ -79,6 +81,7 @@ export const menuItems: MenuItem[] = [
     icon: Landmark,
     children: [
       { path: '/bank-activity/merchants', name: '活动商户', icon: Store },
+      { path: '/bank-activity/guyue-merchants', name: '谷雨计划活动报名商户', icon: Sprout },
       { path: '/bank-activity/policies', name: '银行政策', icon: FileSpreadsheet },
       { path: '/bank-activity/tags', name: '活动标签', icon: Tag },
       { path: '/bank-activity/subsidies', name: '商户补贴', icon: CircleDollarSign },
@@ -109,11 +112,19 @@ export const menuItems: MenuItem[] = [
     ]
   },
   { 
+    path: '/transaction', 
+    name: '交易管理', 
+    icon: Receipt,
+    children: [
+      { path: '/transaction/data-monitor', name: '谷雨计划数据监控', icon: Activity },
+      { path: '/transaction/gtgy-details', name: '国通-GY交易明细表', icon: FileSpreadsheet },
+    ]
+  },
+  { 
     path: '/data-analysis', 
     name: '数据分析', 
     icon: BarChart3,
     children: [
-      { path: '/order', name: '交易明细', icon: ShoppingCart },
       { path: '/data-analysis/network-entry', name: '入网统计表', icon: FileText },
       { path: '/data-analysis/locked-customer', name: '锁客数据统计表', icon: UserCheck },
       { path: '/data-analysis/device-activation', name: '团队设备激活数据', icon: Smartphone },
