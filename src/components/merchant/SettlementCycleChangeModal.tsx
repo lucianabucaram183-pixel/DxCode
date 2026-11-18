@@ -19,7 +19,7 @@ import {
   FEE_FIELDS,
   D0_RULES,
   isSignRequiredChannel,
-  getYinShengBatchBlockReason,
+  isYinShengSignRequiredMerchant,
   type SettlementType,
 } from '../../data/d0SettlementRules';
 
@@ -180,7 +180,7 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
    * 该商户是否为「需签约」商户（银盛首次变更 D0 / 灵活费率）。
    * 仅这类商户在单户变更时展示签约提醒；其余银盛商户不展示。
    */
-  const needSignMerchant = !!getYinShengBatchBlockReason(merchant, target);
+  const needSignMerchant = isYinShengSignRequiredMerchant(merchant, target);
   const [copied, setCopied] = useState(false);
   const [checking, setChecking] = useState(false);
   const [submitting, setSubmitting] = useState(false);

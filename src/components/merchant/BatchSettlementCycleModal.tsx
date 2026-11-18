@@ -33,7 +33,7 @@ interface BlockedRow {
   platformBlocks: string[];
 }
 
-/** 银盛「需单户变更」清单行（首次开通 D0 / 灵活费率，自动排除，不参与本次批量） */
+/** 银盛「需单户变更」清单行（首次开通 D0，自动排除，不参与本次批量） */
 interface SingleOnlyRow {
   merchantName: string;
   aggregatedMerchantId: string;
@@ -147,8 +147,8 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
   const isD0 = target === 'D0';
 
   /**
-   * 银盛差异化：逐户判定「需单户变更」的商户（首次变更为 D0 / 灵活费率）。
-   * 这部分商户自动排除，不参与本次批量，仅在下方清单中明示。
+   * 银盛差异化：逐户判定「需单户变更」的商户（首次变更为 D0）。
+   * 这部分商户自动排除，不参与本次批量，仅在下方清单中明示；灵活费率商户可正常批量。
    */
   const singleOnly = useMemo<SingleOnlyRow[]>(() => {
     const rows: SingleOnlyRow[] = [];
@@ -405,7 +405,7 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
             </div>
           )}
 
-          {/* 银盛「需单户变更」清单（首次开通 D0 / 灵活费率）：默认展开，可收起 */}
+          {/* 银盛「需单户变更」清单（首次开通 D0）：默认展开，可收起 */}
           {singleOnly.length > 0 && (
             <div className="rounded-2xl p-5 border border-amber-100 space-y-3">
               <div className="flex items-center justify-between">
