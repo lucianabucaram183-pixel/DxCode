@@ -662,12 +662,12 @@ export default function RefundAuditView({ type, title }: RefundAuditViewProps) {
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">退款成功时间</label>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">审核时间</label>
             <DateRangePicker
               startDate={refundDateRange[0]}
               endDate={refundDateRange[1]}
               onChange={(start, end) => setRefundDateRange([start, end])}
-              placeholder="请选择退款成功时间范围"
+              placeholder="请选择审核时间范围"
             />
           </div>
         </div>
