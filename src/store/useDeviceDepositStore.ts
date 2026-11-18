@@ -161,7 +161,7 @@ const initialRecords: DeviceDepositRecordItem[] = [
     auditStatus: '待审核',
     refundStatus: '未退款',
     refundType: '多鑫退款',
-    refundMethod: '线下多鑫转账',
+    refundMethod: '多鑫转账',
     refundReason: '缴费超过180天无法线上原路退回，商户申请打款至法人结算银行卡',
     refundApplyTime: '2026-08-21 09:15:20',
     refundApplicant: '周美玲',
@@ -523,7 +523,7 @@ const initialRecords: DeviceDepositRecordItem[] = [
     refundStatus: '已退款',
     refundType: '多鑫退款',
     refundReason: '商户搬迁关店，设备完成注销与回库验收',
-    refundMethod: '线下多鑫转账',
+    refundMethod: '多鑫转账',
     isDeviceUnbound: true,
     payerOpenid: 'alipay_uid_20880012',
     refundApplyTime: '2026-08-08 09:10:00',
@@ -676,7 +676,7 @@ const initialRecords: DeviceDepositRecordItem[] = [
     advanceVoucher: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=60',
     advanceReason: '团队先行垫付押金，申请财务核销',
     refundReason: '团队退款申请，凭证不全被财务驳回',
-    refundMethod: '线下多鑫转账',
+    refundMethod: '多鑫转账',
     refundApplyTime: '2026-08-12 10:00:00',
     refundApplicant: '周美玲',
     auditor: '赵审计',
@@ -724,7 +724,7 @@ const initialRecords: DeviceDepositRecordItem[] = [
     advanceVoucher: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=60',
     advanceReason: '团队财务先行垫付服务费，申请财务核销',
     refundReason: '商户合同到期退回机具，团队已先行垫付',
-    refundMethod: '线下多鑫转账',
+    refundMethod: '多鑫转账',
     refundOrderNo: 'TXD202608230017',
     isDeviceUnbound: true,
     payerOpenid: 'union_uid_620009',
@@ -1043,7 +1043,7 @@ const refundAuditDemoRecords: DeviceDepositRecordItem[] = decoratedInitialRecord
     ...r,
     // 退款申请信息
     refundType: isTeam ? '团队退款' : '多鑫退款',
-    refundMethod: isTeam ? '团队转账' : Math.floor(i / 2) % 2 === 1 ? '线下多鑫转账' : '线上原路退回',
+    refundMethod: isTeam ? '团队转账' : Math.floor(i / 2) % 2 === 1 ? '多鑫转账' : '线上原路退回',
     refundReason: isTeam ? '商户合同到期退机，团队已先行垫付押金' : '商户停止经营，申请退还设备押金',
     refundApplyTime: applyTime,
     refundUpdateTime: applyTime,
@@ -1108,9 +1108,9 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
         }
 
         const isTeamAdvance = payload.refundType === '团队退款';
-        const isOffline = payload.refundMethod === '线下多鑫转账' || payload.refundMethod === '团队转账';
+        const isOffline = payload.refundMethod === '多鑫转账' || payload.refundMethod === '团队转账';
 
-        // 多鑫退款且为线下多鑫转账校验
+        // 多鑫退款且为多鑫转账校验
         if (!isTeamAdvance && isOffline) {
           if (!payload.accountName || !payload.accountName.trim()) {
             return { success: false, message: '线下转账请填写收款账户名！' };
@@ -1206,7 +1206,7 @@ export const useDeviceDepositStore = create<DeviceDepositState>()(
                     auditOpinion: autoAuditOpinion,
                     refundTime: now,
                   }),
-              // 线下多鑫转账信息 (常规多鑫退款有效，团队退款不填)
+              // 多鑫转账信息 (常规多鑫退款有效，团队退款不填)
               bankName: isTeamAdvance ? undefined : payload.bankName,
               bankCardNo: isTeamAdvance ? undefined : payload.bankCardNo,
               accountName: isTeamAdvance ? undefined : payload.accountName,

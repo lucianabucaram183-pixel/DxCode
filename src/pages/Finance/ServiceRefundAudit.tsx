@@ -99,7 +99,7 @@ const auditStageBadgeClass = (stage: RefundAuditStage): string => {
 
 const REFUND_METHOD_OPTIONS: { value: RefundMethodOption; label: string }[] = [
   { value: '线上原路退回', label: '线上原路退回' },
-  { value: '线下多鑫转账', label: '线下多鑫转账' },
+  { value: '多鑫转账', label: '多鑫转账' },
   { value: '个人已垫付', label: '个人已垫付' },
   { value: '团队转账', label: '团队转账' },
 ];
@@ -221,8 +221,8 @@ export default function ServiceRefundAudit() {
   const [selectedRefundMethods, setSelectedRefundMethods] = useState<string[]>([]);
   // 审核状态 = 三级审批阶段（团队客服待审核 / 团队客服已驳回 / 多鑫客服待审核 / …）
   const [selectedAuditStatuses, setSelectedAuditStatuses] = useState<string[]>([]);
-  // 用户账号：默认取当前登录账号的用户账号（审批人即用户账号）
-  const [auditorAccountFilter, setAuditorAccountFilter] = useState(currentUserAccount || '');
+  // 审核人：缺省为空（不默认按当前登录账号过滤），支持按审核人的用户名称/账号搜索
+  const [auditorAccountFilter, setAuditorAccountFilter] = useState('');
   const [selectedRefundSources, setSelectedRefundSources] = useState<string[]>([]);
   const [selectedTeams, setSelectedTeams] = useState<string[]>([]);
   const [branchOfficeFilter, setBranchOfficeFilter] = useState('');
@@ -317,7 +317,7 @@ export default function ServiceRefundAudit() {
       if (selectedRefundMethods.length > 0) {
         const matchesMethod = selectedRefundMethods.some((m) => {
           if (m === '线上原路退回') return r.refundMethod === '线上原路退回' || r.refundMethod === '线上原路退回';
-          if (m === '线下多鑫转账') return r.refundMethod === '线下多鑫转账' || r.refundMethod === '线下多鑫转账';
+          if (m === '多鑫转账') return r.refundMethod === '多鑫转账' || r.refundMethod === '多鑫转账';
           return r.refundMethod === m;
         });
         if (!matchesMethod) return false;
@@ -325,7 +325,7 @@ export default function ServiceRefundAudit() {
       if (selectedAuditStatuses.length > 0 && !selectedAuditStatuses.includes(getAuditStage(r))) {
         return false;
       }
-      // 用户账号：审批人（审核人 / 审批链审批人）取值用户账号；仍在待审核的单据始终展示（尚未归属审批人）
+      // 审核人：按审核人姓名 / 用户账号 / 审批链审批人模糊匹配；仍在待审核的单据始终展示（尚未归属审批人）
       if (auditorAccountFilter.trim()) {
         const keyword = auditorAccountFilter.trim().toLowerCase();
         const chainOperators = (r.approvalChain || []).map((n) => n.operator || '');
@@ -384,35 +384,24 @@ export default function ServiceRefundAudit() {
     return filteredRecords.slice(start, start + pageSize);
   }, [filteredRecords, currentPage, pageSize]);
 
-  // 统计指标计算
+  // 统计指标计算：按审核状态分别汇总（三级待审核阶段 + 待审核退款类型分布 + 退款总申请）
   const auditStats = useMemo(() => {
-    const pendingItems = filteredRecords.filter((r) => isPendingAuditStage(getAuditStage(r)));
-    const pendingCount = pendingItems.length;
-    const pendingAmount = pendingItems.reduce((sum, r) => {
-      const amt = r.refundType === '团队退款' && r.advanceAmount ? r.advanceAmount : r.payAmount;
-      return sum + amt;
-    }, 0);
-
-    const approvedItems = filteredRecords.filter((r) => getAuditStage(r) === '多鑫财务已通过');
-    const approvedCount = approvedItems.length;
-    const approvedAmount = approvedItems.reduce((sum, r) => sum + (r.refundAmount || r.payAmount), 0);
-
-    const rejectedItems = filteredRecords.filter((r) => isRejectedAuditStage(getAuditStage(r)));
-    const rejectedCount = rejectedItems.length;
-
-    const teamAdvanceItems = pendingItems.filter((r) => r.refundType === '团队退款');
-    const teamAdvancePendingCount = teamAdvanceItems.length;
-    const teamAdvancePendingAmount = teamAdvanceItems.reduce((sum, r) => sum + (r.advanceAmount || r.payAmount), 0);
+    const refundAmountOf = (r: DeviceDepositRecordItem) =>
+      r.refundType === '团队退款' && r.advanceAmount ? r.advanceAmount : r.refundAmount || r.payAmount;
+    const summarize = (items: DeviceDepositRecordItem[]) => ({
+      count: items.length,
+      amount: items.reduce((sum, r) => sum + refundAmountOf(r), 0),
+    });
+    const byStage = (stage: RefundAuditStage) => (r: DeviceDepositRecordItem) => getAuditStage(r) === stage;
+    const isPending = (r: DeviceDepositRecordItem) => isPendingAuditStage(getAuditStage(r));
 
     return {
-      pendingCount,
-      pendingAmount,
-      approvedCount,
-      approvedAmount,
-      rejectedCount,
-      teamAdvancePendingCount,
-      teamAdvancePendingAmount,
-      totalCount: filteredRecords.length,
+      teamCsPending: summarize(filteredRecords.filter(byStage('团队客服待审核'))),
+      dxCsPending: summarize(filteredRecords.filter(byStage('多鑫客服待审核'))),
+      dxFinancePending: summarize(filteredRecords.filter(byStage('多鑫财务待审核'))),
+      teamRefundPending: summarize(filteredRecords.filter((r) => r.refundType === '团队退款' && isPending(r))),
+      dxRefundPending: summarize(filteredRecords.filter((r) => r.refundType !== '团队退款' && isPending(r))),
+      total: summarize(filteredRecords),
     };
   }, [filteredRecords]);
 
@@ -440,7 +429,7 @@ export default function ServiceRefundAudit() {
     setSelectedRefundTypes([]);
     setSelectedRefundMethods([]);
     setSelectedAuditStatuses([]);
-    setAuditorAccountFilter(currentUserAccount || '');
+    setAuditorAccountFilter('');
     setSelectedRefundSources([]);
     setSelectedTeams([]);
     setApplyDateRange(['', '']);
@@ -554,7 +543,7 @@ export default function ServiceRefundAudit() {
     const data = filteredRecords.map((r, idx) => {
       const displayMethod =
         r.refundMethod === '线上原路退回' ? '线上原路退回' :
-        r.refundMethod === '线下多鑫转账' ? '线下多鑫转账' :
+        r.refundMethod === '多鑫转账' ? '多鑫转账' :
         r.refundMethod || '—';
 
       const displayType =
@@ -636,112 +625,106 @@ export default function ServiceRefundAudit() {
       {/* ────────────────────────────────────────────────────────────────────────── */}
       {/* 1. 统计指标卡片 (首屏直出，去顶层标题，极简 MD3 风格) */}
       {/* ────────────────────────────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        {/* 卡片 1: 待审核退款 */}
-        <div className="bg-gradient-to-br from-amber-50/90 to-orange-50/50 dark:from-amber-950/40 dark:to-orange-950/20 rounded-2xl p-4 border border-amber-200/80 dark:border-amber-900/40 shadow-xs space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="font-bold text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
-              <Clock size={15} className="text-amber-600" />
-              待审核退款
+      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+        {/* 卡片 1: 团队客服待审核 */}
+        <div className="bg-white dark:bg-zinc-900 rounded-2xl p-3.5 border border-amber-200/80 dark:border-amber-900/40 shadow-xs space-y-2 transition-all hover:shadow-md hover:-translate-y-0.5">
+          <div className="flex items-center gap-2">
+            <span className="w-7 h-7 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+              <Users size={14} />
             </span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300">
-              待处理
-            </span>
+            <span className="font-bold text-slate-700 dark:text-zinc-200 text-[11px] leading-tight">团队客服待审核</span>
           </div>
-          <div className="flex items-baseline justify-between pt-1 font-mono">
-            <div>
-              <div className="text-[11px] text-amber-800/70 dark:text-amber-400">待审核笔数</div>
-              <div className="text-xl font-black text-amber-700 dark:text-amber-300">
-                {auditStats.pendingCount} <span className="text-xs font-normal">笔</span>
-              </div>
-            </div>
-            <div className="text-right">
-              <div className="text-[11px] text-amber-800/70 dark:text-amber-400">待审核总金额</div>
-              <div className="text-lg font-black text-amber-800 dark:text-amber-200 truncate">
-                ¥ {auditStats.pendingAmount.toFixed(2)}
-              </div>
-            </div>
+          <div className="flex items-baseline justify-between gap-1 font-mono">
+            <span className="text-xl font-black text-slate-900 dark:text-white">
+              {auditStats.teamCsPending.count}
+              <span className="text-[10px] font-normal text-slate-400 ml-0.5">笔</span>
+            </span>
+            <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 truncate">¥{auditStats.teamCsPending.amount.toFixed(2)}</span>
           </div>
         </div>
 
-        {/* 卡片 2: 团队退款待审 */}
-        <div className="bg-gradient-to-br from-purple-50/90 to-fuchsia-50/40 dark:from-purple-950/40 dark:to-fuchsia-950/20 rounded-2xl p-4 border border-purple-200/80 dark:border-purple-900/40 shadow-xs space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="font-bold text-purple-900 dark:text-purple-300 flex items-center gap-1.5">
-              <Users size={15} className="text-purple-600" />
-              团队退款待审
+        {/* 卡片 2: 多鑫客服待审核 */}
+        <div className="bg-white dark:bg-zinc-900 rounded-2xl p-3.5 border border-sky-200/80 dark:border-sky-900/40 shadow-xs space-y-2 transition-all hover:shadow-md hover:-translate-y-0.5">
+          <div className="flex items-center gap-2">
+            <span className="w-7 h-7 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+              <UserCheck size={14} />
             </span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/15 text-purple-700 dark:text-purple-300">
-              需凭证核验
-            </span>
+            <span className="font-bold text-slate-700 dark:text-zinc-200 text-[11px] leading-tight">多鑫客服待审核</span>
           </div>
-          <div className="flex items-baseline justify-between pt-1 font-mono">
-            <div>
-              <div className="text-[11px] text-purple-800/70 dark:text-purple-400">垫付待审笔数</div>
-              <div className="text-xl font-black text-purple-700 dark:text-purple-300">
-                {auditStats.teamAdvancePendingCount} <span className="text-xs font-normal">笔</span>
-              </div>
-            </div>
-            <div className="text-right">
-              <div className="text-[11px] text-purple-800/70 dark:text-purple-400">垫付待审金额</div>
-              <div className="text-lg font-black text-purple-800 dark:text-purple-200 truncate">
-                ¥ {auditStats.teamAdvancePendingAmount.toFixed(2)}
-              </div>
-            </div>
+          <div className="flex items-baseline justify-between gap-1 font-mono">
+            <span className="text-xl font-black text-slate-900 dark:text-white">
+              {auditStats.dxCsPending.count}
+              <span className="text-[10px] font-normal text-slate-400 ml-0.5">笔</span>
+            </span>
+            <span className="text-[11px] font-bold text-sky-600 dark:text-sky-400 truncate">¥{auditStats.dxCsPending.amount.toFixed(2)}</span>
           </div>
         </div>
 
-        {/* 卡片 3: 已审核通过 */}
-        <div className="bg-white dark:bg-zinc-900 rounded-2xl p-4 border border-slate-200/80 dark:border-zinc-800 shadow-xs space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5">
-              <CheckCircle size={15} className="text-emerald-500" />
-              已审核通过
+        {/* 卡片 3: 多鑫财务待审核 */}
+        <div className="bg-white dark:bg-zinc-900 rounded-2xl p-3.5 border border-violet-200/80 dark:border-violet-900/40 shadow-xs space-y-2 transition-all hover:shadow-md hover:-translate-y-0.5">
+          <div className="flex items-center gap-2">
+            <span className="w-7 h-7 rounded-xl bg-violet-500/10 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
+              <FileCheck size={14} />
             </span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-              已出账
-            </span>
+            <span className="font-bold text-slate-700 dark:text-zinc-200 text-[11px] leading-tight">多鑫财务待审核</span>
           </div>
-          <div className="flex items-baseline justify-between pt-1 font-mono">
-            <div>
-              <div className="text-[11px] text-slate-500 dark:text-zinc-400">通过笔数</div>
-              <div className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400">
-                {auditStats.approvedCount} <span className="text-xs font-normal text-slate-400">笔</span>
-              </div>
-            </div>
-            <div className="text-right">
-              <div className="text-[11px] text-slate-500 dark:text-zinc-400">通过总金额</div>
-              <div className="text-lg font-extrabold text-emerald-700 dark:text-emerald-300 truncate">
-                ¥ {auditStats.approvedAmount.toFixed(2)}
-              </div>
-            </div>
+          <div className="flex items-baseline justify-between gap-1 font-mono">
+            <span className="text-xl font-black text-slate-900 dark:text-white">
+              {auditStats.dxFinancePending.count}
+              <span className="text-[10px] font-normal text-slate-400 ml-0.5">笔</span>
+            </span>
+            <span className="text-[11px] font-bold text-violet-600 dark:text-violet-400 truncate">¥{auditStats.dxFinancePending.amount.toFixed(2)}</span>
           </div>
         </div>
 
-        {/* 卡片 4: 退款总申请 */}
-        <div className="bg-white dark:bg-zinc-900 rounded-2xl p-4 border border-slate-200/80 dark:border-zinc-800 shadow-xs space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5">
-              <Receipt size={15} className="text-blue-500" />
-              退款总申请
+        {/* 卡片 4: 团队退款待审核 */}
+        <div className="bg-white dark:bg-zinc-900 rounded-2xl p-3.5 border border-teal-200/80 dark:border-teal-900/40 shadow-xs space-y-2 transition-all hover:shadow-md hover:-translate-y-0.5">
+          <div className="flex items-center gap-2">
+            <span className="w-7 h-7 rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
+              <Layers size={14} />
             </span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400">
-              全量单据
-            </span>
+            <span className="font-bold text-slate-700 dark:text-zinc-200 text-[11px] leading-tight">团队退款待审核</span>
           </div>
-          <div className="flex items-baseline justify-between pt-1 font-mono">
-            <div>
-              <div className="text-[11px] text-slate-500 dark:text-zinc-400">已驳回笔数</div>
-              <div className="text-xl font-extrabold text-rose-600 dark:text-rose-400">
-                {auditStats.rejectedCount} <span className="text-xs font-normal text-slate-400">笔</span>
-              </div>
-            </div>
-            <div className="text-right">
-              <div className="text-[11px] text-slate-500 dark:text-zinc-400">当前筛选总计</div>
-              <div className="text-lg font-extrabold text-slate-900 dark:text-white">
-                {auditStats.totalCount} <span className="text-xs font-normal text-slate-400">单</span>
-              </div>
-            </div>
+          <div className="flex items-baseline justify-between gap-1 font-mono">
+            <span className="text-xl font-black text-slate-900 dark:text-white">
+              {auditStats.teamRefundPending.count}
+              <span className="text-[10px] font-normal text-slate-400 ml-0.5">笔</span>
+            </span>
+            <span className="text-[11px] font-bold text-teal-600 dark:text-teal-400 truncate">¥{auditStats.teamRefundPending.amount.toFixed(2)}</span>
+          </div>
+        </div>
+
+        {/* 卡片 5: 多鑫退款待审核 */}
+        <div className="bg-white dark:bg-zinc-900 rounded-2xl p-3.5 border border-indigo-200/80 dark:border-indigo-900/40 shadow-xs space-y-2 transition-all hover:shadow-md hover:-translate-y-0.5">
+          <div className="flex items-center gap-2">
+            <span className="w-7 h-7 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+              <CreditCard size={14} />
+            </span>
+            <span className="font-bold text-slate-700 dark:text-zinc-200 text-[11px] leading-tight">多鑫退款待审核</span>
+          </div>
+          <div className="flex items-baseline justify-between gap-1 font-mono">
+            <span className="text-xl font-black text-slate-900 dark:text-white">
+              {auditStats.dxRefundPending.count}
+              <span className="text-[10px] font-normal text-slate-400 ml-0.5">笔</span>
+            </span>
+            <span className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 truncate">¥{auditStats.dxRefundPending.amount.toFixed(2)}</span>
+          </div>
+        </div>
+
+        {/* 卡片 6: 退款总申请 */}
+        <div className="bg-gradient-to-br from-slate-50 to-white dark:from-zinc-900 dark:to-zinc-950 rounded-2xl p-3.5 border border-slate-300/80 dark:border-zinc-700 shadow-xs space-y-2 transition-all hover:shadow-md hover:-translate-y-0.5">
+          <div className="flex items-center gap-2">
+            <span className="w-7 h-7 rounded-xl bg-slate-900/5 dark:bg-white/10 text-slate-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
+              <Receipt size={14} />
+            </span>
+            <span className="font-bold text-slate-900 dark:text-white text-[11px] leading-tight">退款总申请</span>
+          </div>
+          <div className="flex items-baseline justify-between gap-1 font-mono">
+            <span className="text-xl font-black text-slate-900 dark:text-white">
+              {auditStats.total.count}
+              <span className="text-[10px] font-normal text-slate-400 ml-0.5">笔</span>
+            </span>
+            <span className="text-[11px] font-bold text-slate-600 dark:text-zinc-300 truncate">¥{auditStats.total.amount.toFixed(2)}</span>
           </div>
         </div>
       </div>
@@ -823,7 +806,7 @@ export default function ServiceRefundAudit() {
             />
           </div>
 
-          {/* 6. 退款方式 (线上原路退回 / 线下多鑫转账) */}
+          {/* 6. 退款方式 (线上原路退回 / 多鑫转账) */}
           <div>
             <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">退款方式</label>
             <MultiSelect
@@ -927,7 +910,7 @@ export default function ServiceRefundAudit() {
             />
           </div>
 
-          {/* 13. 审核人（默认当前登录账号的用户账号） */}
+          {/* 13. 审核人（缺省为空，按审核人的用户名称搜索） */}
           <div>
             <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">审核人</label>
             <div className="relative">
@@ -935,8 +918,8 @@ export default function ServiceRefundAudit() {
                 type="text"
                 value={auditorAccountFilter}
                 onChange={(e) => setAuditorAccountFilter(e.target.value)}
-                placeholder="输入审核人账号筛选单据..."
-                className="w-full pl-8 pr-3 py-2 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 text-xs font-mono placeholder:text-slate-400"
+                placeholder="搜索审核人的用户名称"
+                className="w-full pl-8 pr-3 py-2 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 text-xs placeholder:text-slate-400"
               />
               <Search size={13} className="absolute left-2.5 top-2.5 text-slate-400" />
             </div>
@@ -1104,7 +1087,7 @@ export default function ServiceRefundAudit() {
 
                   const displayRefundMethod =
                     r.refundMethod === '线上原路退回' ? '线上原路退回' :
-                    r.refundMethod === '线下多鑫转账' ? '线下多鑫转账' :
+                    r.refundMethod === '多鑫转账' ? '多鑫转账' :
                     r.refundMethod || '—';
 
                   const displayRefundType =
@@ -1331,7 +1314,7 @@ export default function ServiceRefundAudit() {
       </div>
 
       {/* ────────────────────────────────────────────────────────────────────────── */}
-      {/* 详情弹窗 (5.1 + 5.2 兼容多鑫退款、团队退款、线上原路退回、线下多鑫转账) */}
+      {/* 详情弹窗 (5.1 + 5.2 兼容多鑫退款、团队退款、线上原路退回、多鑫转账) */}
       {/* ────────────────────────────────────────────────────────────────────────── */}
       {detailItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 animate-in fade-in duration-150">
@@ -1458,7 +1441,7 @@ export default function ServiceRefundAudit() {
                   <div className="flex items-center justify-between">
                     <span className="text-slate-500 dark:text-zinc-400">退款方式</span>
                     <span className="font-semibold text-slate-800 dark:text-zinc-200">
-                      {detailItem.refundMethod === '线上原路退回' ? '线上原路退回' : detailItem.refundMethod === '线下多鑫转账' ? '线下多鑫转账' : detailItem.refundMethod || '—'}
+                      {detailItem.refundMethod === '线上原路退回' ? '线上原路退回' : detailItem.refundMethod === '多鑫转账' ? '多鑫转账' : detailItem.refundMethod || '—'}
                     </span>
                   </div>
 
@@ -1475,8 +1458,8 @@ export default function ServiceRefundAudit() {
                     </span>
                   </div>
 
-                  {/* 线下多鑫转账 / 团队退款：收款账户名、银行卡号、开户银行 */}
-                  {detailItem.refundMethod === '线下多鑫转账' && (
+                  {/* 多鑫转账 / 团队退款：收款账户名、银行卡号、开户银行 */}
+                  {detailItem.refundMethod === '多鑫转账' && (
                     <>
                       <div className="flex items-center justify-between">
                         <span className="text-slate-500 dark:text-zinc-400">收款账户名</span>
