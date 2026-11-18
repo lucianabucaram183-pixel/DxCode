@@ -785,6 +785,8 @@ export interface InfoChangeReviewRecordItem {
   applyReason?: string;
   faceLink?: string;
   faceVerified?: boolean;
+  /** 是否需商户签约后生效（银盛通道单户提交时为 true，批量提交不带该标记） */
+  signRequired?: boolean;
   /** 签约链接（银盛通道变更结算周期） */
   signUrl?: string;
   /** 签约状态：待签约 / 已签约 / 签约失败 */
