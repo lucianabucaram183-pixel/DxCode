@@ -25,6 +25,36 @@ export function isSignRequiredChannel(channel?: string): boolean {
   return !!channel && (SIGN_REQUIRED_CHANNELS as readonly string[]).includes(channel);
 }
 
+/**
+ * 批量变更结算周期：银盛通道「需单户变更」逐户判定。
+ * 命中任一条件的银盛商户不可批量操作，只能单户变更：
+ * 1) 首次变更为 D0（从未开通过 D0）→ 需逐户商户签约，不支持批量操作；
+ * 2) 灵活费率商户 → 不支持批量变更结算周期。
+ * 非银盛通道不适用，返回 null（可批量）。判定优先级：先判首次 D0，再判灵活费率。
+ */
+export function getYinShengBatchBlockReason(
+  merchant: {
+    belongingChannel?: string;
+    /** 商户列表使用的通道字段名（与 belongingChannel 二选一，优先 belongingChannel） */
+    channel?: string;
+    /** 是否曾开通过 D0（未提供视为从未开通，即首次变更为 D0） */
+    d0EverOpened?: boolean;
+    /** 商户费率类型：固定费率 / 灵活费率 */
+    rateType?: 'fixed' | 'flexible';
+  },
+  target?: string,
+): string | null {
+  const channel = merchant.belongingChannel || merchant.channel || '';
+  if (!channel.includes('银盛')) return null;
+  if (target === 'D0' && merchant.d0EverOpened !== true) {
+    return '首次变更D0需单户变更并签约';
+  }
+  if (merchant.rateType === 'flexible') {
+    return '灵活费率商户需单户变更并签约';
+  }
+  return null;
+}
+
 /** 签约链接前缀（mock，仅用于演示「把链接发给商户签约」） */
 export const SIGN_LINK_BASE = 'https://sign.example.com/yinsheng';
 

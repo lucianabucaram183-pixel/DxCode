@@ -419,6 +419,10 @@ export const MOCK_MERCHANTS: Merchant[] = [
   // ===== [TEST-DATA] 银盛「变更结算方式」专项场景数据 =====
   // 场景 非首次开通D0：银盛仅限 1 次机会开通 D0，该商户已开通过 → 点击变更直接提示不可再次申请
   { id: '330', createTime: '2026-09-01 14:00:00', merchantName: '银盛场景-非首次开通D0', merchantAbbr: 'S330', merchantType: '企业', operatingName: '银盛非首次开通D0', contactPerson: '人330', contactPhone: '13600000330', aggregatedMerchantId: '9182736452918330', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13600000330', channel: '银盛', auditStatus: '审核通过', thirdPartyMerchantId: '800000330', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-01 14:30:00', lastTransactionTime: '2026-09-18 11:00:00', wechatPush: '绑定', legalPerson: '人330', settlementType: 'D1', d0Status: '已开通', d0EverOpened: true },
+  // 场景 批量变更-非首次D0+灵活费率：曾开通过 D0 且为灵活费率 → 批量变更时进「需单户变更」清单（灵活费率原因）
+  { id: '3417', createTime: '2026-05-04 10:04:00', merchantName: '银盛批量-非首次D0灵活费率', merchantAbbr: 'S3417', merchantType: '企业', operatingName: '银盛批量灵活费率', contactPerson: '人3417', contactPhone: '13600003417', aggregatedMerchantId: '9182736452919417', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13600003417', channel: '银盛', auditStatus: '审核通过', thirdPartyMerchantId: '800003417', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-04-01 10:34:00', lastTransactionTime: '2026-10-20 11:04:00', wechatPush: '绑定', legalPerson: '人3417', settlementType: 'D1', d0Status: '已关闭', d0EverOpened: true, rateType: 'flexible' },
+  // 场景 批量变更-非首次D0+固定费率：曾开通过 D0 且为固定费率 → 批量变更 D0 时可正常批量提交
+  { id: '3418', createTime: '2026-05-04 10:05:00', merchantName: '银盛批量-非首次D0固定费率', merchantAbbr: 'S3418', merchantType: '企业', operatingName: '银盛批量固定费率', contactPerson: '人3418', contactPhone: '13600003418', aggregatedMerchantId: '9182736452919418', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13600003418', channel: '银盛', auditStatus: '审核通过', thirdPartyMerchantId: '800003418', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-04-01 10:35:00', lastTransactionTime: '2026-10-20 11:05:00', wechatPush: '绑定', legalPerson: '人3418', settlementType: 'D1', d0Status: '已关闭', d0EverOpened: true, rateType: 'fixed' },
   // ===== [TEST-DATA] 易生渠道「商户基本信息变更」专项数据（审核通过 → 操作列可见「变更」）=====
   { id: '901', createTime: '2026-10-19 10:00:00', merchantName: '商户信息变更易生', merchantAbbr: 'S901', merchantType: '个人', operatingName: '商户信息变更易生经营部', contactPerson: '张易生', contactPhone: '13900000901', aggregatedMerchantId: '8392017564839901', merchantNature: '个人', accountType: '对私法人', duoxinbaoAccount: '13900000901', salesPersonPhone: '13900000901', channel: '易生', auditStatus: '审核通过', thirdPartyMerchantId: '800000901', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-01 10:30:00', wechatPush: '绑定', legalPerson: '张易生', settlementType: 'T1' },
   { id: '902', createTime: '2026-10-19 10:01:00', merchantName: '普通商户信息变更易生', merchantAbbr: 'S902', merchantType: '企业', operatingName: '普通商户信息变更易生经营部', contactPerson: '李易生', contactPhone: '13900000902', aggregatedMerchantId: '8392017564839902', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13900000902', salesPersonPhone: '13900000902', channel: '易生', auditStatus: '审核通过', thirdPartyMerchantId: '800000902', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-01 10:35:00', wechatPush: '绑定', legalPerson: '李易生', settlementType: 'T1' },
@@ -4112,9 +4116,13 @@ export default function MerchantList() {
           <BatchSettlementCycleModal
             merchants={batchSettleModal}
             onClose={() => setBatchSettleModal(null)}
-            onSubmitted={(updatedList) => {
+            onSubmitted={(_updatedList, summary) => {
               // 申请已提交，等待三方审核通过后才生效，列表结算周期保持原值
-              showToast(`已提交 ${updatedList.length} 户结算周期变更申请，等待通道审核（仅展示）`, 'success');
+              let msg = `已提交 ${summary.directCount} 户直接变更、${summary.applyCount} 户申请`;
+              if (summary.excludedCount > 0) {
+                msg += `；${summary.excludedCount} 户需单户变更，未提交，如需处理请使用单户变更结算周期功能`;
+              }
+              showToast(msg, 'success');
             }}
           />
         )}

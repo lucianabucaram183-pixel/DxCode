@@ -4,6 +4,7 @@ import { useAppDeviceStore } from '../../store/useAppDeviceStore';
 import { useMenuStore } from '../../store/useMenuStore';
 import { usePermission } from '../../hooks/usePermission';
 import Pagination from '../../components/ui/Pagination';
+import DateRangePicker from '../../components/ui/DateRangePicker';
 import {
   Search,
   RotateCcw,
@@ -238,6 +239,10 @@ export default function RefundAuditView({ type, title }: RefundAuditViewProps) {
   const [applicantInput, setApplicantInput] = useState('');
   const [auditStatus, setAuditStatus] = useState('all');
   const [refundStatus, setRefundStatus] = useState('all');
+  /** 申请退款时间范围（YYYY-MM-DD 起 / 止） */
+  const [applyDateRange, setApplyDateRange] = useState<[string, string]>(['', '']);
+  /** 退款成功时间范围（退款成功时间即审核人操作完成时间） */
+  const [refundDateRange, setRefundDateRange] = useState<[string, string]>(['', '']);
 
   // 所属团队多选 Filter
   const [selectedTeams, setSelectedTeams] = useState<string[]>([]);
@@ -296,9 +301,19 @@ export default function RefundAuditView({ type, title }: RefundAuditViewProps) {
       if (refundStatus !== 'all' && r.refundStatus !== refundStatus) return false;
       if (selectedTeams.length > 0 && (!r.teamName || !selectedTeams.includes(r.teamName))) return false;
 
+      // 申请退款时间范围（按申请时间日期过滤）
+      const applyDate = (r.applyTime || '').slice(0, 10);
+      if (applyDateRange[0] && (!applyDate || applyDate < applyDateRange[0])) return false;
+      if (applyDateRange[1] && (!applyDate || applyDate > applyDateRange[1])) return false;
+
+      // 退款成功时间范围（退款成功时间即审核人操作完成时间；未退款成功的记录不命中）
+      const refundDate = (r.refundTime || '').slice(0, 10);
+      if (refundDateRange[0] && (!refundDate || refundDate < refundDateRange[0])) return false;
+      if (refundDateRange[1] && (!refundDate || refundDate > refundDateRange[1])) return false;
+
       return true;
     });
-  }, [categoryRecords, merchantNameInput, merchantNoInput, deviceNoInput, applicantInput, auditStatus, refundStatus, selectedTeams]);
+  }, [categoryRecords, merchantNameInput, merchantNoInput, deviceNoInput, applicantInput, auditStatus, refundStatus, selectedTeams, applyDateRange, refundDateRange]);
 
   const paginatedRecords = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
@@ -330,6 +345,8 @@ export default function RefundAuditView({ type, title }: RefundAuditViewProps) {
     setApplicantInput('');
     setAuditStatus('all');
     setRefundStatus('all');
+    setApplyDateRange(['', '']);
+    setRefundDateRange(['', '']);
     setSelectedTeams([]);
     setSelectedIds([]);
     setCurrentPage(1);
@@ -633,6 +650,26 @@ export default function RefundAuditView({ type, title }: RefundAuditViewProps) {
               <option value="failed">退款失败</option>
             </select>
           </div>
+
+          <div>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">申请退款时间</label>
+            <DateRangePicker
+              startDate={applyDateRange[0]}
+              endDate={applyDateRange[1]}
+              onChange={(start, end) => setApplyDateRange([start, end])}
+              placeholder="请选择申请退款时间范围"
+            />
+          </div>
+
+          <div>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">退款成功时间</label>
+            <DateRangePicker
+              startDate={refundDateRange[0]}
+              endDate={refundDateRange[1]}
+              onChange={(start, end) => setRefundDateRange([start, end])}
+              placeholder="请选择退款成功时间范围"
+            />
+          </div>
         </div>
 
         {/* 需求 4.1: 把导出退款明细按钮放到筛选区域 [重置] 按钮后方 */}
@@ -720,6 +757,7 @@ export default function RefundAuditView({ type, title }: RefundAuditViewProps) {
                 <th className="px-4 py-3.5">所属团队</th>
                 <th className="px-4 py-3.5">审核状态</th>
                 <th className="px-4 py-3.5">退款状态</th>
+                <th className="px-4 py-3.5">审核人/时间</th>
                 <th className="px-4 py-3.5 text-right">操作</th>
               </tr>
             </thead>
@@ -765,6 +803,16 @@ export default function RefundAuditView({ type, title }: RefundAuditViewProps) {
                       <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${REFUND_STATUS_MAP[r.refundStatus].color}`}>
                         {REFUND_STATUS_MAP[r.refundStatus].label}
                       </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      {r.auditor ? (
+                        <>
+                          <div className="font-medium">{r.auditor}</div>
+                          <div className="text-[11px] text-slate-400 font-mono">{r.auditTime || '—'}</div>
+                        </>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-1.5">
