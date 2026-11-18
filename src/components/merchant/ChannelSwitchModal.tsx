@@ -9,9 +9,33 @@ import Cascader from '../../components/ui/Cascader';
 import M3Select from '../../components/ui/M3Select';
 import { saveMerchantOverride, CHANNEL_SWITCH_CHANGED_EVENT } from '../../utils/merchantStorage';
 import { isReOnboardTarget } from '../../utils/reonboardChannels';
+import { hasChannelRatePolicy } from '../../data/d0SettlementRules';
+import { SWITCH_LIMIT_TIP, isChannelSwitchLimitReached } from '../../utils/channelSwitchLimit';
 
-/** 可选目标通道全集 */
+/** 可选目标通道全集（同时也是可发起切换的当前通道范围：银盛 / 易生 / 国通 / 拉卡拉 / 兴业 / 平安） */
 export const CHANNELS = ['易生', '国通', '银盛', '拉卡拉', '兴业自收单', '平安自收单'];
+
+/** 当前通道不在可切换范围时的统一提示 */
+export const CHANNEL_RANGE_TIP = '不在可切换通道范围内';
+
+/** 通道名称归一：兼容文件/接口中的银行全称与简称写法 */
+export function normalizeChannelName(channel?: string): string {
+  const raw = (channel || '').trim();
+  const alias: Record<string, string> = {
+    兴业银行: '兴业自收单',
+    兴业: '兴业自收单',
+    平安银行: '平安自收单',
+    平安: '平安自收单',
+    华夏银行: '华夏自收单-GT',
+  };
+  return alias[raw] || raw;
+}
+
+/** 是否在可切换通道范围内（兼容「兴业 / 平安」简称写法） */
+export function isSwitchableChannel(channel?: string): boolean {
+  if (!(channel || '').trim()) return false;
+  return CHANNELS.includes(normalizeChannelName(channel));
+}
 
 export interface SwitchEligibilityCtx {
   /** 是否为管理员/超管（管理员可发起任意归属商户的切换） */
@@ -27,13 +51,16 @@ export interface SwitchEligibilityCtx {
 export function checkChannelSwitchEligibility(
   m: Merchant,
   ctx: SwitchEligibilityCtx,
-  recent: Set<string>,
+  _recent?: Set<string>,
 ): { ok: boolean; reason?: string } {
+  // 可切换通道范围：仅银盛 / 易生 / 国通 / 拉卡拉 / 兴业 / 平安
+  if (!isSwitchableChannel(m.channel)) return { ok: false, reason: CHANNEL_RANGE_TIP };
   if (m.merchantStatus !== '正常') return { ok: false, reason: `商户状态为「${m.merchantStatus}」，不可切换` };
   if ((m.transactionStatus || '关停') !== '开启') return { ok: false, reason: `交易状态为「${m.transactionStatus || '关停'}」，需先开启交易` };
   if (!SWITCH_ALLOWED_AUDIT.includes(m.auditStatus)) return { ok: false, reason: `当前审核状态为「${m.auditStatus}」，不可发起通道切换` };
-  if (m.channelChangeStatus && m.channelChangeStatus !== '无') return { ok: false, reason: `该商户通道变更进行中（${m.channelChangeStatus}），不可重复发起` };
-  if (recent.has(m.id)) return { ok: false, reason: '24 小时内已发起过通道切换，请稍后再试' };
+  if (m.channelChangeStatus && m.channelChangeStatus !== '无') return { ok: false, reason: '该商户通道变更进行中，不可重复发起' };
+  // 同一商户 24h 内「发起 + 重提」累计 ≤3 次（持久化统计，刷新不重置）
+  if (isChannelSwitchLimitReached(m.id)) return { ok: false, reason: SWITCH_LIMIT_TIP };
   if (!ctx.isAdmin && m.owner && m.owner !== ctx.ownerName) return { ok: false, reason: `仅归属人（${m.owner}）可发起切换` };
   return { ok: true };
 }
@@ -274,7 +301,8 @@ export function ChannelSwitchModal({ merchant, ctx, recent, onClose, onConfirmSw
     window.dispatchEvent(new CustomEvent(CHANNEL_SWITCH_CHANGED_EVENT));
   };
   const eligibility = isRO ? { ok: false, reason: '' } : checkChannelSwitchEligibility(merchant, ctx as SwitchEligibilityCtx, recent as Set<string>);
-  const supportErr = isRO ? null : checkTargetChannelSupport(target, merchant);
+  // 目标通道校验：范围（6 家）/ 与当前通道不同 / 进件类型 / 费率政策
+  const supportErr = isRO ? null : checkTargetChannelBlockReason(target, merchant);
   /** 本次提交是否按「重新入网」处理（目标通道需仍为已入网通道，避免改选通道后口径错乱） */
   const reOnboardSubmit = !isRO && isReOnboardMode && isReOnboardTarget(merchant, target);
   /** 目标通道由「选择通道」上一步带入，不可在本页修改 */
@@ -740,6 +768,86 @@ export function checkTargetChannelSupport(
   return null;
 }
 
+/** 导入模板「审核状态」列允许的取值（与系统「审核通过」等价） */
+const IMPORT_AUDIT_PASS = ['审核通过', '已通过', '通过'];
+
+/**
+ * 目标通道校验（发起 / 导入共用）：通道范围（6 家）→ 与当前通道不同 → 进件类型 → 费率政策
+ * 返回拦截原因；通过返回 null。
+ */
+export function checkTargetChannelBlockReason(
+  target: string,
+  merchant: { merchantType?: string; merchantNature?: string; channel?: string },
+): string | null {
+  const normalized = normalizeChannelName(target);
+  if (!isSwitchableChannel(normalized)) {
+    return `目标通道「${target}」不在可切换范围内（仅限银盛、易生、国通、拉卡拉、兴业、平安）`;
+  }
+  if (merchant.channel && normalized === normalizeChannelName(merchant.channel)) {
+    return `目标通道「${target}」与当前通道一致，需重新确认目标通道`;
+  }
+  const supportErr = checkTargetChannelSupport(normalized, merchant);
+  if (supportErr) return supportErr;
+  // 目标通道未配置费率政策时阻断发起
+  if (!hasChannelRatePolicy(normalized)) return '目标通道未配置费率政策';
+  return null;
+}
+
+/**
+ * 导入通道切换数据：逐行校验（与单户发起口径一致）
+ * 顺序：通道范围 → 目标通道 → 审核状态 → 商户状态 → 交易状态 → 通道变更状态 → 24h 次数 → 进件类型 → 费率政策
+ */
+export function validateChannelSwitchImportRow(
+  m: Merchant,
+  targetInput: string,
+  fileAuditStatus?: string,
+  expectedAudits: string[] = ['审核通过'],
+): { ok: boolean; target: string; reason?: string } {
+  const target = normalizeChannelName(targetInput);
+  if (!isSwitchableChannel(m.channel)) {
+    return {
+      ok: false,
+      target,
+      reason: `当前通道「${m.channel}」不在可切换范围内（仅限银盛、易生、国通、拉卡拉、兴业、平安）`,
+    };
+  }
+  if (!isSwitchableChannel(target)) {
+    return {
+      ok: false,
+      target,
+      reason: `目标通道「${targetInput}」不在可切换范围内（仅限银盛、易生、国通、拉卡拉、兴业、平安）`,
+    };
+  }
+  if (target === normalizeChannelName(m.channel)) {
+    return { ok: false, target, reason: `目标通道「${targetInput}」与当前通道一致，需重新确认目标通道` };
+  }
+  if (!expectedAudits.includes(m.auditStatus)) {
+    return {
+      ok: false,
+      target,
+      reason: `商户审核状态为「${m.auditStatus}」，不可切换（须为${expectedAudits.join('、')}）`,
+    };
+  }
+  if (expectedAudits.includes('审核通过') && fileAuditStatus && !IMPORT_AUDIT_PASS.includes(fileAuditStatus)) {
+    return { ok: false, target, reason: `文件审核状态为「${fileAuditStatus}」，不可切换（须为审核通过/已通过）` };
+  }
+  if (m.merchantStatus !== '正常') {
+    return { ok: false, target, reason: `商户状态为「${m.merchantStatus}」，不可切换` };
+  }
+  if ((m.transactionStatus || '关停') !== '开启') {
+    return { ok: false, target, reason: `交易状态为「${m.transactionStatus || '关停'}」，需先开启交易` };
+  }
+  if (m.channelChangeStatus && m.channelChangeStatus !== '无') {
+    return { ok: false, target, reason: '该商户通道变更进行中，不可重复发起' };
+  }
+  if (isChannelSwitchLimitReached(m.id)) {
+    return { ok: false, target, reason: SWITCH_LIMIT_TIP };
+  }
+  const targetErr = checkTargetChannelBlockReason(targetInput, m);
+  if (targetErr) return { ok: false, target, reason: targetErr };
+  return { ok: true, target };
+}
+
 /** P08 批量切换通道任务 */
 export function BatchChannelSwitchModal({ merchants, ctx, recent, onClose, onConfirmBatch }: BatchProps) {
   const targets = CHANNELS;
@@ -747,7 +855,8 @@ export function BatchChannelSwitchModal({ merchants, ctx, recent, onClose, onCon
   const [activity, setActivity] = useState('');
   const rows = merchants.map((m) => {
     const el = checkChannelSwitchEligibility(m, ctx, recent);
-    const supportErr = checkTargetChannelSupport(target, m);
+    // 未选择目标通道前不做目标通道校验
+    const supportErr = target ? checkTargetChannelBlockReason(target, m) : null;
     const blockReason = getBatchBlockReason(m) || (el.ok ? '' : el.reason) || supportErr || '';
     return { m, el, supportErr, blockReason };
   });
@@ -932,27 +1041,53 @@ export interface CsvImportConfig {
   eligibleAudits: string[];
   /** 限定目标通道：文件目标通道列取值 fileValue（兼容系统通道名），落库为 channel */
   fixedTarget?: { fileValue: string; channel: string };
+  /** 导入数据与列表匹配的字段（默认聚合商户号） */
+  matchField?: '聚合商户号' | '三方商户号';
+  /**
+   * 应用方式：
+   * - submit（默认）按重新入网链路发起通道切换
+   * - update 回写列表数据（目标通道 / 报名活动 / 审核状态）
+   */
+  applyMode?: 'submit' | 'update';
 }
 
 /** 商户列表通用导入：审核通过商户、目标通道不限 */
 export const CSV_IMPORT_DEFAULT: CsvImportConfig = {
-  scopeText: '审核状态为审核通过的商户可通过后台管理平台发起通道切换。',
+  scopeText:
+    '仅「审核状态=审核通过」「商户状态=正常」「交易状态=开启」「无进行中通道变更」，且 24 小时内发起+重提未超过 3 次的商户可发起切换；目标通道仅限银盛、易生、国通、拉卡拉、兴业、平安，需与当前通道不同并已配置费率政策。',
   eligibleAudits: ['审核通过'],
 };
 
-/** 切换通道商户列表专用：导入兴业变更通道数据（目标通道=兴业银行，审核状态=终审中） */
+/** 切换通道商户列表专用：导入兴业变更通道数据（按三方商户号匹配，回写目标通道 / 报名活动 / 审核状态） */
 export const CSV_IMPORT_XINGYE: CsvImportConfig = {
   title: '导入兴业变更通道数据',
-  scopeText: '目标通道为兴业银行，商户审核状态为终审中。',
+  scopeText: '按「三方商户号 + 商户名称」匹配切换通道商户列表，回写目标通道（兴业银行）、报名活动与审核状态。',
   eligibleAudits: ['终审中'],
   fixedTarget: { fileValue: '兴业银行', channel: '兴业自收单' },
+  matchField: '三方商户号',
+  applyMode: 'update',
 };
 
-/** 导入匹配成功后逐行回传的数据（含每家目标通道，用于发起通道切换） */
+/** 导入回写时「审核状态」列允许的取值 */
+const IMPORT_WRITEBACK_AUDIT_STATUSES = [
+  '未提交', '待签约', '终审中', '终审转人工', '终审驳回', '终审拒绝', '已终止', '审核通过',
+];
+
+/** 回写审核状态归一：兼容「已通过 / 通过 / 待审核」等写法 */
+const normalizeWriteBackAuditStatus = (v: string): string => {
+  const raw = (v || '').trim();
+  if (IMPORT_AUDIT_PASS.includes(raw)) return '审核通过';
+  if (raw === '待审核') return '终审中';
+  return raw;
+};
+
+/** 导入匹配成功后逐行回传的数据（含每家目标通道，用于发起通道切换 / 回写列表） */
 export interface CsvApplyRow {
   id: string;
   target: string;
   activity?: string;
+  /** 回写模式下的审核状态 */
+  auditStatus?: string;
 }
 interface CsvProps {
   allMerchants: Merchant[];
@@ -962,7 +1097,7 @@ interface CsvProps {
   config?: CsvImportConfig;
 }
 
-interface MatchedRow { m: Merchant; target: string; activity?: string }
+interface MatchedRow { m: Merchant; target: string; activity?: string; auditStatus?: string }
 interface AbnormalRow { m: Merchant; target: string; reason: string }
 interface UnmatchedRow { key: string; reason: string }
 type ParseResult = {
@@ -979,7 +1114,10 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
   const cfg = config;
   const eligibleAudits = cfg.eligibleAudits;
   const fixedTarget = cfg.fixedTarget;
-  const targetOptions = fixedTarget ? [fixedTarget.fileValue, fixedTarget.channel] : CHANNELS;
+  /** 匹配字段：聚合商户号（默认）/ 三方商户号 */
+  const matchField = cfg.matchField || '聚合商户号';
+  /** 回写模式：不发起切换，仅回写目标通道 / 报名活动 / 审核状态 */
+  const isWriteBack = cfg.applyMode === 'update';
   const [step, setStep] = useState(1);
   const [fileName, setFileName] = useState('');
   const [parsing, setParsing] = useState(false);
@@ -1003,14 +1141,44 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
   const hasIssue = issueCount > 0;
 
   const demoResults = (): ParseResult => {
-    const eligible = allMerchants.filter((m) => eligibleAudits.includes(m.auditStatus) && m.channel !== (fixedTarget?.channel || ''));
-    const t0 = fixedTarget ? fixedTarget.channel : (eligible[0] ? CHANNELS[(CHANNELS.indexOf(eligible[0].channel) + 1) % CHANNELS.length] : CHANNELS[0]);
-    const matchedM = eligible.slice(0, 8);
-    const others = allMerchants.filter((m) => !matchedM.includes(m));
-    const abnormalM = others.slice(0, 8);
+    // 回写模式（如兴业变更通道）：按三方商户号匹配列表，回写目标通道 / 报名活动 / 审核状态
+    if (isWriteBack) {
+      const withNo = allMerchants.filter((m) => !!m.thirdPartyMerchantId);
+      const pool = withNo.length > 0 ? withNo : allMerchants;
+      return {
+        matched: pool.slice(0, 8).map((m) => ({
+          m,
+          target: fixedTarget?.channel || normalizeChannelName(m.channel),
+          activity: m.signupActivity || '—',
+          auditStatus: '终审中',
+        })),
+        abnormal: pool.slice(8, 10).map((m) => ({
+          m,
+          target: fixedTarget?.fileValue || '—',
+          reason: `商户名称与系统不一致（系统：${m.merchantName}）`,
+        })),
+        unmatched: [{ key: '示例商户X（三方商户号不存在）', reason: `未匹配到${matchField}对应的商户` }],
+      };
+    }
+    // 模拟导入同样走真实校验，保证"可导入"的数据与发起条件一致
+    const seed = allMerchants.find((m) => isSwitchableChannel(m.channel)) || allMerchants[0];
+    const seedChannel = normalizeChannelName(seed?.channel);
+    const t0 = fixedTarget?.fileValue || CHANNELS.find((c) => c !== seedChannel) || CHANNELS[0];
+    const checked = allMerchants.map((m) => ({
+      m,
+      res: validateChannelSwitchImportRow(m, t0, m.auditStatus, eligibleAudits),
+    }));
+    const matched = checked
+      .filter((c) => c.res.ok)
+      .slice(0, 8)
+      .map(({ m, res }) => ({ m, target: res.target, activity: m.signupActivity || '—' }));
+    const abnormal = checked
+      .filter((c) => !c.res.ok)
+      .slice(0, 8)
+      .map(({ m, res }) => ({ m, target: res.target || normalizeChannelName(t0), reason: res.reason || '不满足切换条件' }));
     return {
-      matched: matchedM.map((m) => ({ m, target: t0, activity: m.signupActivity || '—' })),
-      abnormal: abnormalM.map((m, i) => ({ m, target: t0, reason: i % 2 === 0 ? '商户审核状态不在使用范围' : '未匹配到目标通道' })),
+      matched,
+      abnormal,
       unmatched: [
         { key: '示例商户A（统一社会信用代码不一致）', reason: '未匹配到聚合商户号对应的商户' },
         { key: '示例商户B（系统内无对应商户）', reason: '未匹配到聚合商户号对应的商户' },
@@ -1043,7 +1211,7 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
     // 表头索引：模板含「原通道 / 原通道报名活动」等列，按表头定位可避免原通道被误判为目标通道
     const headerCells = rawRows
       .map((r) => r.map((c) => (c == null ? '' : String(c).trim())))
-      .find((cols) => cols.includes('聚合商户号'));
+      .find((cols) => cols.includes('聚合商户号') || cols.includes('三方商户号'));
     // 表头名归一化：忽略「（选填）/(必填)」等后缀与空白，兼容用户手工调整表头
     const normalizeHeader = (s: string): string =>
       s.replace(/[（(]\s*选填\s*[)）]/g, '').replace(/[（(]\s*必填\s*[)）]/g, '').replace(/\s/g, '');
@@ -1058,36 +1226,69 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
     rawRows.forEach((r) => {
       const cols = r.map((c) => (c == null ? '' : String(c).trim()));
       if (cols.every((c) => c === '')) return;
-      if (cols.includes('聚合商户号')) return; // 跳过表头行
-      const aggToken = pickByHeader(cols, '聚合商户号')
-        || cols.find((c) => allMerchants.some((x) => x.aggregatedMerchantId === c || x.id === c));
-      const merch = allMerchants.find((x) => aggToken && (x.aggregatedMerchantId === aggToken || x.id === aggToken));
+      if (cols.includes('聚合商户号') || cols.includes('三方商户号')) return; // 跳过表头行
+      const matchToken = pickByHeader(cols, matchField)
+        || cols.find((c) => allMerchants.some((x) => x.thirdPartyMerchantId === c || x.aggregatedMerchantId === c || x.id === c));
+      const merch = allMerchants.find((x) => matchToken && (
+        matchField === '三方商户号'
+          ? x.thirdPartyMerchantId === matchToken
+          : x.aggregatedMerchantId === matchToken || x.id === matchToken
+      ));
       if (!merch) {
-        um.push({ key: cols.filter(Boolean).join(' / ') || cols.join(' / '), reason: '未匹配到聚合商户号对应的商户' });
+        um.push({ key: cols.filter(Boolean).join(' / ') || cols.join(' / '), reason: `未匹配到${matchField}对应的商户` });
         return;
       }
-      // 目标通道：优先取「目标通道」列，缺失时按通道名匹配并排除当前通道（原通道列）
-      const target = pickByHeader(cols, '目标通道')
-        || cols.find((c) => targetOptions.includes(c) && c !== merch.channel);
-      if (!target) {
-        ab.push({ m: merch, target: '（未填写目标通道）', reason: fixedTarget ? `目标通道须为「${fixedTarget.fileValue}」` : '未匹配到目标通道' });
+      // 商户名称校验：文件中填写了商户名称但与系统不一致时归入匹配异常
+      const nameInFile = pickByHeader(cols, '商户名称');
+      if (nameInFile && nameInFile !== merch.merchantName) {
+        ab.push({ m: merch, target: pickByHeader(cols, '目标通道') || '—', reason: `商户名称与系统不一致（系统：${merch.merchantName}）` });
         return;
       }
-      const appliedTarget = fixedTarget ? fixedTarget.channel : target;
-      if (!eligibleAudits.includes(merch.auditStatus)) {
-        ab.push({ m: merch, target: appliedTarget, reason: `商户审核状态为「${merch.auditStatus}」，不在使用范围（须为${eligibleAudits.join('、')}）` });
+      // 目标通道：优先取「目标通道」列；缺失时按通道名匹配并排除当前通道
+      const targetRaw = pickByHeader(cols, '目标通道')
+        || cols.find((c) => isSwitchableChannel(c) && normalizeChannelName(c) !== normalizeChannelName(merch.channel));
+      if (!targetRaw) {
+        ab.push({ m: merch, target: '（未填写目标通道）', reason: fixedTarget ? `目标通道须为「${fixedTarget.fileValue}」` : '未填写目标通道' });
         return;
       }
-      if (appliedTarget === merch.channel) {
-        ab.push({ m: merch, target: appliedTarget, reason: `目标通道「${fixedTarget?.fileValue || appliedTarget}」与当前通道一致，需重新确认目标通道` });
+      // 固定目标通道导入（如兴业变更通道）：文件中的目标通道必须匹配
+      if (fixedTarget && normalizeChannelName(targetRaw) !== fixedTarget.channel) {
+        ab.push({ m: merch, target: targetRaw, reason: `目标通道须为「${fixedTarget.fileValue}」` });
         return;
       }
       // 报名活动：优先取「报名活动」列；否则取行内除聚合商户号/三方商户号/商户名称/原通道/原通道报名活动/目标通道/审核状态外的首个非空列
       const activity = pickByHeader(cols, '报名活动')
-        || cols.find((c) => c && c !== aggToken && c !== target && c !== merch.merchantName
+        || cols.find((c) => c && c !== matchToken && c !== targetRaw && c !== merch.merchantName
           && c !== merch.auditStatus && c !== merch.thirdPartyMerchantId
           && c !== merch.channel && c !== merch.signupActivity && c !== '—') || '';
-      m.push({ m: merch, target: appliedTarget, activity });
+      // 回写模式（如兴业变更通道）：仅校验目标通道与审核状态，不发起切换
+      if (isWriteBack) {
+        const auditRaw = pickByHeader(cols, '审核状态');
+        if (!auditRaw) {
+          ab.push({ m: merch, target: targetRaw, reason: '未填写审核状态' });
+          return;
+        }
+        const auditStatus = normalizeWriteBackAuditStatus(auditRaw);
+        if (!IMPORT_WRITEBACK_AUDIT_STATUSES.includes(auditStatus)) {
+          ab.push({ m: merch, target: targetRaw, reason: `审核状态「${auditRaw}」不在允许范围（${IMPORT_WRITEBACK_AUDIT_STATUSES.join(' / ')}）` });
+          return;
+        }
+        m.push({ m: merch, target: fixedTarget?.channel || normalizeChannelName(targetRaw), activity, auditStatus });
+        return;
+      }
+      // 统一校验：通道范围 / 目标通道（排除当前通道）/ 审核状态 / 商户状态 / 交易状态
+      //           / 通道变更状态 / 24h 发起次数 / 进件类型 / 目标通道费率政策
+      const res = validateChannelSwitchImportRow(
+        merch,
+        fixedTarget ? fixedTarget.fileValue : targetRaw,
+        pickByHeader(cols, '审核状态'),
+        eligibleAudits,
+      );
+      if (!res.ok) {
+        ab.push({ m: merch, target: res.target || targetRaw, reason: res.reason || '不满足切换条件' });
+        return;
+      }
+      m.push({ m: merch, target: res.target, activity });
     });
     return { matched: m, abnormal: ab, unmatched: um };
   };
@@ -1133,19 +1334,22 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
   };
 
   const downloadTemplate = () => {
-    // 模板不再包含「审核状态」列；兴业变更通道导入在聚合商户号后新增「三方商户号」列；
-    // 商户列表通用模板在「目标通道」前新增「原通道」「原通道报名活动」两列
-    const header = fixedTarget
-      ? ['聚合商户号', '三方商户号', '商户名称', '目标通道', '报名活动']
-      : ['聚合商户号', '商户名称', '原通道', '原通道报名活动', '目标通道', '报名活动'];
-    const samples = allMerchants.filter((m) => eligibleAudits.includes(m.auditStatus));
+    // 模板列：{匹配字段}、商户名称、目标通道、报名活动、审核状态
+    const header = [matchField, '商户名称', '目标通道', '报名活动', '审核状态'];
+    const samples = isWriteBack
+      ? allMerchants.filter((m) => !!m.thirdPartyMerchantId)
+      : allMerchants.filter((m) => eligibleAudits.includes(m.auditStatus) && isSwitchableChannel(m.channel));
     const rows = (samples.length > 0 ? samples : allMerchants).slice(0, 3).map((m) => {
-      const targetChannel = fixedTarget?.fileValue || CHANNELS[(CHANNELS.indexOf(m.channel) + 1) % CHANNELS.length];
-      const agg = m.aggregatedMerchantId || m.id;
-      const origActivity = m.signupActivity || '—';
-      return fixedTarget
-        ? [agg, m.thirdPartyMerchantId || '', m.merchantName, targetChannel, origActivity]
-        : [agg, m.merchantName, m.channel, origActivity, targetChannel, origActivity];
+      const targetChannel =
+        fixedTarget?.fileValue ||
+        CHANNELS.find((c) => c !== normalizeChannelName(m.channel)) ||
+        CHANNELS[0];
+      const matchKey = matchField === '三方商户号'
+        ? (m.thirdPartyMerchantId || '')
+        : (m.aggregatedMerchantId || m.id);
+      const activity = m.signupActivity || '—';
+      const audit = isWriteBack ? (m.channelSwitchAuditStatus || '终审中') : m.auditStatus;
+      return [matchKey, m.merchantName, targetChannel, activity, audit];
     });
     const ws = XLSX.utils.aoa_to_sheet([header, ...rows]);
     const wb = XLSX.utils.book_new();
@@ -1162,9 +1366,12 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
   /** 导出异常明细：匹配异常 + 未匹配（含异常原因） */
   const exportMatchDetail = () => exportRows(
     '异常明细',
-    ['聚合商户号', '商户名称', '报名活动', '所属区域', '团队', '运营中心', '分公司', '匹配结果', '异常原因'],
+    [matchField, '商户名称', '报名活动', '所属区域', '团队', '运营中心', '分公司', '匹配结果', '异常原因'],
     [
-      ...abnormal.map(({ m, reason }) => [m.aggregatedMerchantId || m.id, m.merchantName, m.signupActivity || '—', m.merchantRegion || '—', m.teamName || '—', m.operatingCenter || '—', m.branchCompany || '—', '失败', reason]),
+      ...abnormal.map(({ m, reason }) => [
+        matchField === '三方商户号' ? (m.thirdPartyMerchantId || '—') : (m.aggregatedMerchantId || m.id),
+        m.merchantName, m.signupActivity || '—', m.merchantRegion || '—', m.teamName || '—', m.operatingCenter || '—', m.branchCompany || '—', '失败', reason,
+      ]),
       ...unmatched.map((r) => [r.key, '—', '—', '—', '—', '—', '—', '失败', r.reason]),
     ],
   );
@@ -1189,11 +1396,9 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
               <Info size={15} /> 使用范围
             </div>
             <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">{cfg.scopeText}</p>
-            {!fixedTarget && (
-              <p className="mt-1.5 text-xs text-slate-500 leading-relaxed">
-                模板中的「原通道」「原通道报名活动」为选填项，可留空；留空时以系统内商户当前的通道与活动为准。
-              </p>
-            )}
+            <p className="mt-1.5 text-xs text-slate-500 leading-relaxed">
+              模板列：{matchField}、商户名称、目标通道、报名活动、审核状态（必填）；系统内校验不通过的商户将归入「匹配异常」。
+            </p>
           </div>
 
           {/* 下载模板（无单独标题，紧贴使用范围） */}
@@ -1278,23 +1483,45 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
                   <table className="min-w-full text-sm">
                     <thead className="bg-slate-50 text-xs text-slate-500">
                       <tr>
-                        <th className="px-4 py-2.5 text-left font-medium">聚合商户号</th>
+                        <th className="px-4 py-2.5 text-left font-medium">{matchField}</th>
                         <th className="px-4 py-2.5 text-left font-medium">商户名称</th>
-                        <th className="px-4 py-2.5 text-left font-medium">所属区域</th>
-                        <th className="px-4 py-2.5 text-left font-medium">报名活动</th>
-                        <th className="px-4 py-2.5 text-left font-medium">团队</th>
+                        {isWriteBack ? (
+                          <>
+                            <th className="px-4 py-2.5 text-left font-medium">目标通道</th>
+                            <th className="px-4 py-2.5 text-left font-medium">报名活动</th>
+                            <th className="px-4 py-2.5 text-left font-medium">审核状态</th>
+                          </>
+                        ) : (
+                          <>
+                            <th className="px-4 py-2.5 text-left font-medium">所属区域</th>
+                            <th className="px-4 py-2.5 text-left font-medium">报名活动</th>
+                            <th className="px-4 py-2.5 text-left font-medium">团队</th>
+                          </>
+                        )}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-50">
                       {matched.length === 0 ? (
                         <tr><td colSpan={5} className="px-4 py-4 text-center text-xs text-slate-400">暂无</td></tr>
-                      ) : matchedList.map(({ m, activity }) => (
+                      ) : matchedList.map(({ m, target, activity, auditStatus }) => (
                         <tr key={m.id} className="text-slate-700">
-                          <td className="px-4 py-3 font-mono text-xs">{m.aggregatedMerchantId || m.id}</td>
+                          <td className="px-4 py-3 font-mono text-xs">
+                            {matchField === '三方商户号' ? (m.thirdPartyMerchantId || '—') : (m.aggregatedMerchantId || m.id)}
+                          </td>
                           <td className="px-4 py-3">{m.merchantName}</td>
-                          <td className="px-4 py-3 text-xs">{m.merchantRegion || '—'}</td>
-                          <td className="px-4 py-3 text-xs">{activity || '—'}</td>
-                          <td className="px-4 py-3 text-xs">{m.teamName || '—'}</td>
+                          {isWriteBack ? (
+                            <>
+                              <td className="px-4 py-3 text-xs">{fixedTarget?.fileValue || target || '—'}</td>
+                              <td className="px-4 py-3 text-xs">{activity || '—'}</td>
+                              <td className="px-4 py-3 text-xs font-semibold text-primary-600">{auditStatus || '—'}</td>
+                            </>
+                          ) : (
+                            <>
+                              <td className="px-4 py-3 text-xs">{m.merchantRegion || '—'}</td>
+                              <td className="px-4 py-3 text-xs">{activity || '—'}</td>
+                              <td className="px-4 py-3 text-xs">{m.teamName || '—'}</td>
+                            </>
+                          )}
                         </tr>
                       ))}
                     </tbody>
@@ -1324,7 +1551,7 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
                   <table className="min-w-full text-sm">
                     <thead className="bg-slate-50 text-xs text-slate-500">
                       <tr>
-                        <th className="px-4 py-2.5 text-left font-medium">聚合商户号</th>
+                        <th className="px-4 py-2.5 text-left font-medium">{matchField}</th>
                         <th className="px-4 py-2.5 text-left font-medium">商户名称</th>
                         <th className="px-4 py-2.5 text-left font-medium">所属区域</th>
                         <th className="px-4 py-2.5 text-left font-medium">报名活动</th>
@@ -1337,7 +1564,9 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
                         <tr><td colSpan={6} className="px-4 py-4 text-center text-xs text-slate-400">暂无</td></tr>
                       ) : abnormalList.map(({ m, reason }) => (
                         <tr key={m.id} className="text-slate-700">
-                          <td className="px-4 py-3 font-mono text-xs">{m.aggregatedMerchantId || m.id}</td>
+                          <td className="px-4 py-3 font-mono text-xs">
+                            {matchField === '三方商户号' ? (m.thirdPartyMerchantId || '—') : (m.aggregatedMerchantId || m.id)}
+                          </td>
                           <td className="px-4 py-3">{m.merchantName}</td>
                           <td className="px-4 py-3 text-xs">{m.merchantRegion || '—'}</td>
                           <td className="px-4 py-3 text-xs">{m.signupActivity || '—'}</td>
@@ -1368,7 +1597,9 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
               <div className="rounded-2xl bg-slate-50 border border-slate-100 p-4">
                 <div className="text-sm font-semibold text-slate-800 mb-2">确认导入清单（{applyIds.length} 户）</div>
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  匹配成功 {matched.length} 户，发起“批量切换通道”。
+                  {isWriteBack
+                    ? `匹配成功 ${matched.length} 户，回写目标通道、报名活动与审核状态。`
+                    : `匹配成功 ${matched.length} 户，发起“批量切换通道”。`}
                 </p>
               </div>
               {issueCount > 0 && (
@@ -1402,7 +1633,7 @@ export function CsvSelectModal({ allMerchants, onClose, onApply, config = CSV_IM
                 下一步（{applyIds.length} 户）
               </button>
             ) : (
-              <button className={`${BTN} ${BTN_PRIMARY}`} disabled={applyIds.length === 0} onClick={() => { onApply(matched.map((r) => ({ id: r.m.id, target: r.target, activity: r.activity }))); setStep(4); }}>
+              <button className={`${BTN} ${BTN_PRIMARY}`} disabled={applyIds.length === 0} onClick={() => { onApply(matched.map((r) => ({ id: r.m.id, target: r.target, activity: r.activity, auditStatus: r.auditStatus }))); setStep(4); }}>
                 确认导入（{applyIds.length} 户）
               </button>
             )}

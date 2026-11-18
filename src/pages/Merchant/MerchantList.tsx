@@ -16,11 +16,12 @@ import UpdateThirdPartyMerchantModal from '../../components/merchant/UpdateThird
 import ClearMerchantModal from '../../components/merchant/ClearMerchantModal';
 import MerchantResetPasswordModal from '../../components/merchant/MerchantResetPasswordModal';
 import { useAuthStore } from '../../store/useAuthStore';
-import { ChannelSwitchModal, BatchChannelSwitchModal, CsvSelectModal, checkChannelSwitchEligibility, type SwitchEligibilityCtx } from '../../components/merchant/ChannelSwitchModal';
+import { ChannelSwitchModal, BatchChannelSwitchModal, CsvSelectModal, checkChannelSwitchEligibility, validateChannelSwitchImportRow, CHANNEL_RANGE_TIP, type SwitchEligibilityCtx } from '../../components/merchant/ChannelSwitchModal';
 import ChannelPickModal from '../../components/merchant/ChannelPickModal';
 import { useBatchAuditStore, nextBatchAuditId, type BatchAuditApplication, type BatchActivityChangeDetail } from '../../utils/batchAudit';
 import BatchActivityChangeModal from '../../components/merchant/BatchActivityChangeModal';
 import { routeChannelSwitchSubmit, routeReOnboardSubmit, routeDirectSwitchSubmit, switchReOnboardAudit } from '../../utils/channelSwitchSubmit';
+import { SWITCH_LIMIT_TIP, isChannelSwitchLimitReached } from '../../utils/channelSwitchLimit';
 import { hasReOnboardChannel } from '../../utils/reonboardChannels';
 import { usePermission } from '../../hooks/usePermission';
 import { useClearRecordsStore } from '../../utils/clearRecords';
@@ -50,9 +51,9 @@ import { buildSignUrl, type SettlementType } from '../../data/d0SettlementRules'
 import SignLinkModal from '../../components/merchant/SignLinkModal';
 import * as XLSX from 'xlsx';
 
-/** 分配商户弹窗：商户明细列表每页最多展示条数（超过则分页） */
+/** 商户转移弹窗：商户明细列表每页最多展示条数（超过则分页） */
 const ASSIGN_PAGE_SIZE = 10;
-/** 分配商户：可选全部组织人员的角色（其余操作人仅限本组织及以下组织） */
+/** 商户转移：可选全部组织人员的角色（其余操作人仅限本组织及以下组织） */
 const ASSIGN_FULL_SCOPE_ROLES = ['多鑫平台人员', '系统管理员', '超级管理员'];
 
 /** 批量清除商户自定义图标（用户提供 SVG） */
@@ -734,7 +735,7 @@ const BRANCH_COMPANY_OPTIONS = [
 const MERCHANT_STATUS_OPTIONS = [
   { value: '全部', label: '全部' },
   { value: '正常', label: '正常' },
-  { value: '已迁移', label: '已迁移' },
+  { value: '已清除', label: '已清除' },
 ];
 
 const TRANSACTION_STATUS_OPTIONS = [
@@ -928,6 +929,11 @@ export default function MerchantList() {
   ) => {
     const submitTime = formatNow();
     const m = merchants.find((x) => x.id === id);
+    // 24h 内「发起 + 重提」累计已达 3 次：提交前再校验一次，避免绕过菜单置灰
+    if (m && isChannelSwitchLimitReached(m.id)) {
+      showToast(SWITCH_LIMIT_TIP, 'error');
+      return;
+    }
     // 重新入网：生成切换通道商户记录，审核状态按渠道展示「待审核 / 待签约」
     if (m && opts?.reOnboard) {
       const auditStatus = routeReOnboardSubmit({ ...m, thirdPartyMerchantNo: m.thirdPartyMerchantId }, target, operator, submitTime, opts?.activity, opts?.notify ?? '管理后台');
@@ -998,9 +1004,12 @@ export default function MerchantList() {
   const handleConfirmBatch = (ids: string[], target: string, activity?: string, notify?: '展业端' | '商户端') => {
     // 信任批量弹窗「匹配成功」已校验过的 id（口径与 checkChannelSwitchEligibility 一致：
     // 审核通过 / 待签约 / 终审驳回 / 预检驳回 / 待提交 / 未提交 等均可发起，不再二次限制为「审核通过」）
-    const eligible = merchants.filter((m) => ids.includes(m.id));
+    const selected = merchants.filter((m) => ids.includes(m.id));
+    // 24h 内「发起 + 重提」累计已达 3 次的商户：提交前再校验一次并跳过
+    const limited = selected.filter((m) => isChannelSwitchLimitReached(m.id));
+    const eligible = selected.filter((m) => !isChannelSwitchLimitReached(m.id));
     if (eligible.length === 0) {
-      showToast('所选商户均不符合通道切换条件，请检查审核状态', 'error');
+      showToast(limited.length > 0 ? SWITCH_LIMIT_TIP : '所选商户均不符合通道切换条件，请检查审核状态', 'error');
       return;
     }
     const submitTime = formatNow();
@@ -1028,7 +1037,12 @@ export default function MerchantList() {
     window.dispatchEvent(new CustomEvent(CHANNEL_SWITCH_CHANGED_EVENT));
     setRecentSwitchIds((prev) => { const n = new Set(prev); eligible.forEach((m) => n.add(m.id)); return n; });
     // 批量切换不进入批量审核：提交后直接生成切换通道商户记录（待审核），走通道变更审核流
-    showToast(`已提交 ${switched.length} 户通道切换申请，已生成切换通道记录并通知商户配合后续事宜。`, 'success');
+    showToast(
+      limited.length > 0
+        ? `已提交 ${switched.length} 户通道切换申请；${limited.length} 户${SWITCH_LIMIT_TIP}，已跳过。`
+        : `已提交 ${switched.length} 户通道切换申请，已生成切换通道记录并通知商户配合后续事宜。`,
+      limited.length > 0 ? 'error' : 'success',
+    );
   };
   const handleCsvApply = (rows: { id: string; target: string; activity?: string }[]) => {
     if (rows.length === 0) {
@@ -1038,17 +1052,30 @@ export default function MerchantList() {
     const byId = new Map<string, Merchant>(merchants.map((m) => [m.id, m] as [string, Merchant]));
     const submitTime = formatNow();
     const switched: string[] = [];
+    const skipped: string[] = [];
     const targetById = new Map<string, string>();
     rows.forEach((row) => {
       const m = byId.get(row.id);
       if (!m) return;
+      // 提交前按统一规则复核（弹窗解析后数据可能变化，避免绕过条件）
+      const check = validateChannelSwitchImportRow(m, row.target);
+      if (!check.ok) {
+        skipped.push(`${m.merchantName}：${check.reason || '不满足切换条件'}`);
+        return;
+      }
       // 导入批量切换不判断目标通道是否已入网，统一按「重新入网」流程落库
       const payload = { ...m, thirdPartyMerchantNo: m.thirdPartyMerchantId };
-      routeReOnboardSubmit(payload, row.target, operator, submitTime, row.activity, '管理后台');
+      routeReOnboardSubmit(payload, check.target, operator, submitTime, row.activity, '管理后台');
       switched.push(row.id);
-      targetById.set(row.id, row.target);
+      targetById.set(row.id, check.target);
     });
-    if (switched.length === 0) return;
+    if (switched.length === 0) {
+      showToast(`导入失败：${skipped.length} 条单据不满足切换条件（${skipped.slice(0, 2).join('；')}）`, 'error');
+      return;
+    }
+    if (skipped.length > 0) {
+      showToast(`已提交 ${switched.length} 条，跳过 ${skipped.length} 条不满足切换条件（${skipped.slice(0, 2).join('；')}）`, 'error');
+    }
     // 即时反馈：主列表标记「待审核」
     setMerchants((prev) => prev.map((m) => (switched.includes(m.id)) ? {
       ...m,
@@ -1064,7 +1091,9 @@ export default function MerchantList() {
     setRecentSwitchIds((prev) => { const n = new Set(prev); switched.forEach((i) => n.add(i)); return n; });
     // 广播事件，通知「切换通道商户」页（若已挂载）重新读取 override
     window.dispatchEvent(new CustomEvent(CHANNEL_SWITCH_CHANGED_EVENT));
-    showToast('提交成功，已发消息通知商户配合后续事宜。', 'success');
+    if (skipped.length === 0) {
+      showToast('提交成功，已发消息通知商户配合后续事宜。', 'success');
+    }
   };
 
   // 结算周期选项固定为全部 / D0 / D1 / T1（不再与所属通道联动）
@@ -1120,14 +1149,14 @@ export default function MerchantList() {
     const hit = baMerchants.find((m) => m.thirdPartyMerchantNo === no);
     return hit?.activityTag || fallback || '—';
   };
-  // 分配商户：在职人员接收列表 + 弹窗状态
+  // 商户转移：在职人员接收列表 + 弹窗状态
   const teamMembers = useOrgStore((s) => s.teamMembers);
   const organizations = useOrgStore((s) => s.organizations);
   // 注意：currentUser 由下方 usePermission() 提供（含 roles 等），此处仅取 authUser 用于登录账号/角色判定
   const authUser = useAuthStore((s) => s.user);
   const [assignOpen, setAssignOpen] = useState(false);
   const [assignReceiver, setAssignReceiver] = useState<string>('');
-  // 分配商户弹窗：商户明细列表当前页码
+  // 商户转移弹窗：商户明细列表当前页码
   const [assignPage, setAssignPage] = useState(1);
   // 业务接收人范围：多鑫平台人员 / 系统管理员 / 超级管理员可选全部在职人员；
   // 其他操作人仅可选自己所在组织及以下组织（分公司 / 运营中心 / 集团链路）的人员
@@ -1150,7 +1179,7 @@ export default function MerchantList() {
       m.parentGroup === myOrg.orgName
     );
   }, [teamMembers, organizations, authUser]);
-  // 分配商户：选中商户基本信息（聚合商户号 / 商户名称 / 所属区域 / 所属团队 / 所属运营中心 / 所属分公司）
+  // 商户转移：选中商户基本信息（聚合商户号 / 商户名称 / 所属区域 / 所属团队 / 所属运营中心 / 所属分公司）
   const assignRows = useMemo(
     () => merchants
       .filter((m) => selectedIds.has(m.id))
@@ -1169,7 +1198,7 @@ export default function MerchantList() {
   const curAssignPage = Math.min(assignPage, assignTotalPages);
   const assignPageRows = assignRows.slice((curAssignPage - 1) * ASSIGN_PAGE_SIZE, curAssignPage * ASSIGN_PAGE_SIZE);
 
-  // 分配商户：导出分配明细（选中商户基本信息 + 当前已选业务接收人）
+  // 商户转移：导出转移明细（选中商户基本信息 + 当前已选业务接收人）
   const handleExportAssignDetail = () => {
     if (assignRows.length === 0) return;
     const receiver = teamMembers.find((m) => m.id === assignReceiver);
@@ -1188,8 +1217,8 @@ export default function MerchantList() {
     const ws = XLSX.utils.aoa_to_sheet(wsData);
     ws['!cols'] = [{ wch: 20 }, { wch: 30 }, { wch: 20 }, { wch: 16 }, { wch: 20 }, { wch: 20 }, { wch: 22 }];
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, '分配明细');
-    XLSX.writeFile(wb, '分配商户-分配明细.xlsx');
+    XLSX.utils.book_append_sheet(wb, ws, '转移明细');
+    XLSX.writeFile(wb, '商户转移-转移明细.xlsx');
   };
   const handleAssignMerchants = () => {
     if (!assignReceiver) { showToast('请选择业务接收人', 'error'); return; }
@@ -1201,7 +1230,7 @@ export default function MerchantList() {
     setMerchants((prev) => prev.map((m) => (ids.includes(m.id)
       ? { ...m, salesPerson: receiver.name, salesPersonAccount: receiver.account, teamName: receiver.orgName }
       : m)));
-    // 确认分配后逐户写入「商户资料变更记录」（业务员 / 团队归属变更明细）
+    // 确认转移后逐户写入「商户资料变更记录」（业务员 / 团队归属变更明细）
     const assigned = merchants.filter((m) => ids.includes(m.id));
     assigned.forEach((m) => {
       appendStatusUpdateRecord({
@@ -1215,8 +1244,8 @@ export default function MerchantList() {
         aggregatedMerchantId: m.aggregatedMerchantId,
         channel: m.channel,
         source: '管理后台',
-        optType: '业务员分配',
-        operationType: '业务员分配',
+        optType: '商户转移',
+        operationType: '商户转移',
         operator,
         operationTime: now,
         auditStatus: '已变更',
@@ -1228,7 +1257,7 @@ export default function MerchantList() {
     });
     setAssignOpen(false);
     setAssignReceiver('');
-    showToast(`已将 ${ids.length} 家商户分配给 ${receiver.name}（${receiver.account}）`, 'success');
+    showToast(`已将 ${ids.length} 家商户转移给 ${receiver.name}（${receiver.account}）`, 'success');
   };
   // 勾选变化后清除跨通道提示
   useEffect(() => { setChannelTip(null); }, [selectedIds]);
@@ -2552,7 +2581,7 @@ export default function MerchantList() {
                 title: '基础规则',
                 items: [
                   '商户列表展示所有已创建的商户信息，支持按多种条件筛选和查看详情。',
-                  '商户状态分为：正常、已迁移；交易状态分为：开启、关停。',
+                  '商户状态分为：正常、已清除；交易状态分为：开启、关停。',
                   '业务员信息显示业务员账号和姓名，支持按账号或姓名模糊搜索。',
                   '所属团队为多选项筛选，支持搜索团队名称快速定位。',
                   '点击"详情"按钮可查看商户完整信息，包括主体信息、结算信息、费率信息、附件信息和设备信息。',
@@ -2756,18 +2785,18 @@ export default function MerchantList() {
               )}
             </div>
 
-            {/* 分配商户：icon + tooltip */}
+            {/* 商户转移：icon + tooltip */}
             <div className="group relative inline-flex">
               <button
                 onClick={() => {
-                  if (selectedIds.size === 0) { showToast('请先勾选要分配的商户', 'error'); return; }
+                  if (selectedIds.size === 0) { showToast('请先勾选要转移的商户', 'error'); return; }
                   setAssignReceiver('');
                   setAssignPage(1);
                   setAssignOpen(true);
                 }}
                 disabled={selectedIds.size === 0}
                 className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white/0 text-slate-700 transition-all duration-150 hover:bg-slate-500/10 active:bg-slate-500/15 active:scale-[0.96] focus:outline-none focus:ring-2 focus:ring-slate-300 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                aria-label="分配商户"
+                aria-label="商户转移"
               >
                 <UserPlus size={18} />
                 {selectedIds.size > 0 && (
@@ -2777,7 +2806,7 @@ export default function MerchantList() {
                 )}
               </button>
               <span className="absolute top-full left-1/2 mt-2 -translate-x-1/2 px-2 py-1 rounded bg-gray-800 text-white text-xs whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
-                分配商户
+                商户转移
               </span>
             </div>
 
@@ -3039,16 +3068,49 @@ export default function MerchantList() {
                               className="w-48 bg-white border border-gray-200 rounded-xl shadow-2xl z-[9999] py-1 text-center overflow-y-auto overscroll-contain divide-y divide-gray-100 animate-in fade-in zoom-in-95 duration-100"
                             >
                               <div className="flex flex-col">
-                                {/* 不可切换时直接隐藏该菜单项（不再置灰展示） */}
-                                {checkChannelSwitchEligibility(item, switchCtx, recentSwitchIds).ok && (
-                                  <button
-                                    title="发起通道切换"
-                                    onClick={() => { setPickSwitchMerchant(item); setOpenMenuId(null); }}
-                                    className="w-full px-4 py-2 text-sm text-left cursor-pointer hover:bg-gray-50 text-primary-600"
-                                  >
-                                    切换通道
-                                  </button>
-                                )}
+                                {/* 不可切换时隐藏；通道不在可切换范围 / 24h 内已达 3 次时按钮置灰、不可点击 */}
+                                {(() => {
+                                  const el = checkChannelSwitchEligibility(item, switchCtx, recentSwitchIds);
+                                  if (el.ok) {
+                                    return (
+                                      <button
+                                        title="发起通道切换"
+                                        onClick={() => { setPickSwitchMerchant(item); setOpenMenuId(null); }}
+                                        className="w-full px-4 py-2 text-sm text-left cursor-pointer hover:bg-gray-50 text-primary-600"
+                                      >
+                                        切换通道
+                                      </button>
+                                    );
+                                  }
+                                  if (el.reason === CHANNEL_RANGE_TIP) {
+                                    return (
+                                      <button
+                                        type="button"
+                                        aria-disabled="true"
+                                        tabIndex={-1}
+                                        title={`该商户所属通道「${item.channel}」不支持切换通道`}
+                                        className="w-full px-4 py-2 text-sm text-left text-gray-300 cursor-not-allowed select-none"
+                                      >
+                                        切换通道
+                                      </button>
+                                    );
+                                  }
+                                  // 同一商户 24h 内「发起 + 重提」累计已达 3 次
+                                  if (el.reason === SWITCH_LIMIT_TIP) {
+                                    return (
+                                      <button
+                                        type="button"
+                                        aria-disabled="true"
+                                        tabIndex={-1}
+                                        title={SWITCH_LIMIT_TIP}
+                                        className="w-full px-4 py-2 text-sm text-left text-gray-300 cursor-not-allowed select-none"
+                                      >
+                                        切换通道
+                                      </button>
+                                    );
+                                  }
+                                  return null;
+                                })()}
                                 <button
                                   onClick={() => {
                                     setOpenMenuId(null);
@@ -3307,7 +3369,7 @@ export default function MerchantList() {
                                   </>
                                 )}
                                 {hasButton('btn:merchant:toggle-transaction') &&
-                                  item.merchantStatus !== '热区已关停' && item.merchantStatus !== '已迁移' && (
+                                  item.merchantStatus !== '热区已关停' && item.merchantStatus !== '已清除' && (
                                   item.transactionStatus === '开启' ? (
                                     <button
                                       onClick={() => {
@@ -3764,13 +3826,13 @@ export default function MerchantList() {
           </div>
         )}
 
-        {/* 分配商户弹窗 */}
+        {/* 商户转移弹窗 */}
         {assignOpen && (
           <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[100] p-4 animate-in fade-in duration-200">
             <div className="bg-white rounded-[28px] shadow-2xl w-[760px] max-w-full border border-gray-100 animate-in zoom-in-95 duration-200">
               <div className="flex items-center justify-between px-7 py-3.5 border-b border-gray-100">
                 <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                  <UserPlus size={18} className="text-blue-600" /> 分配商户
+                  <UserPlus size={18} className="text-blue-600" /> 商户转移
                 </h3>
                 <button
                   onClick={() => setAssignOpen(false)}
@@ -3859,7 +3921,7 @@ export default function MerchantList() {
                   {assignableReceivers.length === 0 && (
                     <p className="text-xs text-amber-600 mt-2">当前没有可用的在职人员</p>
                   )}
-                  <p className="text-xs text-gray-400 mt-2">分配后，所选商户的业务员将更新为接收人，团队归属同步更新为接收人所属团队。</p>
+                  <p className="text-xs text-gray-400 mt-2">转移后，所选商户的业务员将更新为接收人，团队归属同步更新为接收人所属团队。</p>
                 </div>
               </div>
 
@@ -3879,7 +3941,7 @@ export default function MerchantList() {
                       : 'bg-gray-200 text-gray-400 cursor-not-allowed shadow-none'
                   }`}
                 >
-                  确认分配
+                  确认转移
                 </button>
               </div>
             </div>
@@ -4230,17 +4292,10 @@ export function buildAllMerchants(): Merchant[] {
         sn: m.deviceInfo ? (k === 0 ? m.deviceInfo : `${m.deviceInfo}-${k + 1}`) : `SN${m.id.padStart(6, '0')}${k > 0 ? `-${k + 1}` : ''}`,
         type,
       }));
-      // 支付通道切换演示字段：每 7 个商户有 1 个处于切换中，便于演示冻结/徽标/筛选
-      const SWITCH_CHANNELS = ['易生', '乐刷', '富友', '兴业自收单', '华夏自收单-GT', '平安自收单'];
-      // 重新入网演示商户固定为「无进行中变更」，并展示已入网 2 个通道
+      // 支付通道切换演示字段：通道变更状态统一为「无」（不再模拟「切换中」数据）
+      // 重新入网演示商户展示已入网 2 个通道
       const isReOnboardDemo = REONBOARD_DEMO_MERCHANT_IDS.has(m.id);
-      const inSwitch = !isReOnboardDemo && i % 7 === 3;
-      const chgStatus: Merchant['channelChangeStatus'] = inSwitch
-        ? (['待审核', '待商户确认'] as const)[i % 2]
-        : '无';
-      const tgtChannel = inSwitch
-        ? SWITCH_CHANNELS[(SWITCH_CHANNELS.indexOf(m.channel) + 1) % SWITCH_CHANNELS.length]
-        : undefined;
+      const chgStatus: Merchant['channelChangeStatus'] = '无';
       return {
         ...m,
         ...buildMerchantDetailFields(m, i),
@@ -4261,9 +4316,9 @@ export function buildAllMerchants(): Merchant[] {
         serviceFeeAmount: m.serviceFeeAmount ?? 99,
         // —— 支付通道切换演示字段 ——
         channelChangeStatus: chgStatus,
-        targetChannel: tgtChannel,
-        channelChangeStep: chgStatus === '无' ? undefined : `切换中·${tgtChannel}`,
-        enrolledChannelCount: isReOnboardDemo ? 2 : (chgStatus === '无' ? 1 : 2),
+        targetChannel: undefined,
+        channelChangeStep: undefined,
+        enrolledChannelCount: isReOnboardDemo ? 2 : 1,
         firstEntryTime: m.onboardingTime || m.createTime,
         owner: m.salesPerson || `业务员${(i % 10) + 1}`,
       };

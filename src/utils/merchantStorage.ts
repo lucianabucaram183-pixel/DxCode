@@ -240,6 +240,10 @@ export function readStatusUpdateRecords(): StatusUpdateRecord[] {
       ) {
         return { ...r, operationType: '商户号变更', optType: '商户号变更' };
       }
+      // 「分配商户」已更名为「商户转移」，历史记录统一归一到新变更类型
+      if (r.operationType === '业务员分配') {
+        return { ...r, operationType: '商户转移', optType: '商户转移' };
+      }
       return r;
     });
   } catch (e) {

@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Wallet, CheckCircle2, Info, RotateCcw, Save, ShieldCheck, Check, Users, Bot } from 'lucide-react';
+import { Wallet, CheckCircle2, Info, RotateCcw, Save, ShieldCheck, Check, Users, Bot, UserCog } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { usePermission } from '../../hooks/usePermission';
+import { useRoleUserStore } from '../../store/useRoleUserStore';
+import MultiSelect from '../../components/ui/MultiSelect';
 import {
   useDepositRefundSettingsStore,
   DEPOSIT_REFUND_METHODS,
@@ -31,21 +33,28 @@ const METHOD_METAS: Record<DepositRefundMethod, MethodMeta> = {
 };
 
 export default function DepositRefundSettings() {
-  const { refundMethods, manualAuditByCs, updatedAt, operator, saveSettings, resetSettings } =
+  const { refundMethods, manualAuditByCs, auditRoles, updatedAt, operator, saveSettings, resetSettings } =
     useDepositRefundSettingsStore();
   const { user } = useAuthStore();
   const { hasButton } = usePermission();
   const canSave = hasButton('btn:system:deposit-refund-setting:save');
   const canReset = hasButton('btn:system:deposit-refund-setting:reset');
 
+  const roles = useRoleUserStore((state) => state.roles);
+  /** 审核角色可选项（来源：角色管理中的全部角色） */
+  const roleOptions = useMemo(() => roles.map((r) => ({ value: r.name, label: r.name })), [roles]);
+
   const [draftMethods, setDraftMethods] = useState<DepositRefundMethod[]>(refundMethods);
   const [draftManualAudit, setDraftManualAudit] = useState(manualAuditByCs);
+  // 多鑫客服审核节点的审核角色（可多选）
+  const [draftAuditRoles, setDraftAuditRoles] = useState<string[]>(auditRoles || []);
   const [toast, setToast] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
   useEffect(() => {
     setDraftMethods(refundMethods);
     setDraftManualAudit(manualAuditByCs);
-  }, [refundMethods, manualAuditByCs]);
+    setDraftAuditRoles(auditRoles || []);
+  }, [refundMethods, manualAuditByCs, auditRoles]);
 
   useEffect(() => {
     if (!toast) return;
@@ -70,17 +79,25 @@ export default function DepositRefundSettings() {
   const hasChanged = useMemo(() => {
     const sameMethods =
       draftMethods.length === refundMethods.length && draftMethods.every((m) => refundMethods.includes(m));
-    return !sameMethods || draftManualAudit !== manualAuditByCs;
-  }, [draftMethods, refundMethods, draftManualAudit, manualAuditByCs]);
+    // 系统自动审核时不比较审核角色（保存时会被清空）
+    const effectiveRoles = draftManualAudit ? draftAuditRoles : [];
+    const savedRoles = auditRoles || [];
+    const sameRoles =
+      effectiveRoles.length === savedRoles.length && effectiveRoles.every((r) => savedRoles.includes(r));
+    return !sameMethods || draftManualAudit !== manualAuditByCs || !sameRoles;
+  }, [draftMethods, refundMethods, draftManualAudit, manualAuditByCs, draftAuditRoles, auditRoles]);
 
   const handleSave = () => {
-    const res = saveSettings({ refundMethods: draftMethods, manualAuditByCs: draftManualAudit }, user?.username);
+    const res = saveSettings(
+      { refundMethods: draftMethods, manualAuditByCs: draftManualAudit, auditRoles: draftAuditRoles },
+      user?.username
+    );
     setToast({ text: res.message, type: res.success ? 'success' : 'error' });
   };
 
   const handleReset = () => {
     resetSettings(user?.username);
-    setToast({ text: '已恢复默认设置（多鑫退款 + 团队退款，多鑫客服人工审核）', type: 'success' });
+    setToast({ text: '已恢复默认设置（多鑫退款 + 团队退款，多鑫客服人工审核，未指定审核角色）', type: 'success' });
   };
 
   return (
@@ -170,8 +187,8 @@ export default function DepositRefundSettings() {
           </div>
         </section>
 
-        {/* 配置二：多鑫客服人工审核 */}
-        <section className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-xs overflow-hidden">
+        {/* 配置二：多鑫客服人工审核（不使用 overflow-hidden，避免裁剪「审核角色」下拉面板） */}
+        <section className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-xs">
           <div className="px-5 py-4 border-b border-slate-100 dark:border-zinc-800">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
@@ -219,6 +236,47 @@ export default function DepositRefundSettings() {
                   }`}
                 />
               </button>
+            </div>
+
+            {/* 审核角色：可多选，所选角色均可参与「多鑫客服审核」节点 */}
+            <div
+              className={`rounded-xl border p-3 space-y-2 transition-colors ${
+                draftManualAudit
+                  ? 'border-slate-200 dark:border-zinc-700 bg-slate-50/60 dark:bg-zinc-800/40'
+                  : 'border-dashed border-slate-200 dark:border-zinc-700 bg-slate-50/40 dark:bg-zinc-800/20'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-zinc-200">
+                    <UserCog size={13} className="text-primary-600 dark:text-primary-400" />
+                    审核角色
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1 leading-relaxed">
+                    {draftManualAudit
+                      ? '可多选，所选角色的用户均可参与该节点审核。'
+                      : '系统自动审核，无需配置审核角色。'}
+                  </div>
+                </div>
+                <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold border bg-primary-50 text-primary-700 border-primary-200 dark:bg-primary-950/60 dark:text-primary-300 dark:border-primary-800">
+                  可多选
+                </span>
+              </div>
+
+              <MultiSelect
+                options={roleOptions}
+                value={draftAuditRoles}
+                onChange={setDraftAuditRoles}
+                placeholder={draftManualAudit ? '请选择参与该节点审核的角色' : '系统自动审核，未配置角色'}
+                searchable
+                disabled={!draftManualAudit}
+              />
+
+              {draftManualAudit && draftAuditRoles.length === 0 && (
+                <p className="text-[11px] text-amber-600 dark:text-amber-400 leading-relaxed">
+                  未选择角色时，该审核节点不做角色限制。
+                </p>
+              )}
             </div>
 
             <div className="pt-3 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between text-[11px] text-slate-400 dark:text-zinc-500">

@@ -82,12 +82,12 @@ const REFUND_STATUS_OPTIONS: { value: RefundStatusOption; label: RefundStatusOpt
   { value: '已退款', label: '已退款' },
 ];
 
-// 退款方式选项：线上原路退回、线下多鑫转账
+// 退款方式选项：线上原路退回、多鑫转账
 const REFUND_METHOD_OPTIONS: { value: RefundMethodOption; label: string }[] = [
   { value: '线上原路退回', label: '线上原路退回' },
-  { value: '线下多鑫转账', label: '线下多鑫转账' },
+  { value: '多鑫转账', label: '多鑫转账' },
   { value: '个人已垫付', label: '个人已垫付' },
-  { value: '线下团队转账', label: '线下团队转账' },
+  { value: '团队转账', label: '团队转账' },
 ];
 /** 商户审核状态筛选项 */
 const MERCHANT_AUDIT_STATUS_OPTIONS: { value: MerchantAuditStatusOption; label: string }[] = [
@@ -176,7 +176,7 @@ export default function DeviceDepositRecordsPage() {
   const [isWithin180Days, setIsWithin180Days] = useState(true);
   const [diffDaysCount, setDiffDaysCount] = useState(0);
 
-  // 商户线下多鑫转账打款结算账户 (仅多鑫退款模式且选择线下多鑫转账时使用)
+  // 商户多鑫转账打款结算账户 (仅多鑫退款模式且选择多鑫转账时使用)
   const [offlineBankName, setOfflineBankName] = useState('');
   const [offlineBankCardNo, setOfflineBankCardNo] = useState('');
   const [offlineAccountName, setOfflineAccountName] = useState('');
@@ -253,8 +253,8 @@ export default function DeviceDepositRecordsPage() {
       if (selectedRefundMethods.length > 0) {
         const matchesMethod = selectedRefundMethods.some((m) => {
           if (m === '线上原路退回') return r.refundMethod === '线上原路退回';
-          if (m === '线下多鑫转账') return r.refundMethod === '线下多鑫转账';
-          if (m === '线下团队转账') return r.refundMethod === '线下团队转账';
+          if (m === '多鑫转账') return r.refundMethod === '多鑫转账';
+          if (m === '团队转账') return r.refundMethod === '团队转账';
           return r.refundMethod === m;
         });
         if (!matchesMethod) return false;
@@ -339,7 +339,7 @@ export default function DeviceDepositRecordsPage() {
     const data = filteredRecords.map((r, idx) => {
       const displayMethod =
         r.refundMethod === '线上原路退回' ? '线上原路退回' :
-        r.refundMethod === '线下多鑫转账' ? '线下多鑫转账' :
+        r.refundMethod === '多鑫转账' ? '多鑫转账' :
         r.refundMethod || '—';
 
       const displayType =
@@ -393,12 +393,12 @@ export default function DeviceDepositRecordsPage() {
     setRefundError('');
 
     if (type === '团队退款') {
-      setRefundMethod('线下团队转账');
+      setRefundMethod('团队转账');
     } else {
       if (isWithin180Days) {
         setRefundMethod('线上原路退回');
       } else {
-        setRefundMethod('线下多鑫转账');
+        setRefundMethod('多鑫转账');
       }
       if (refundTargetItem) {
         setOfflineBankName(refundTargetItem.bankName || '中国工商银行郑州金水支行');
@@ -436,9 +436,9 @@ export default function DeviceDepositRecordsPage() {
     setRefundType(defaultType);
 
     if (defaultType === '团队退款') {
-      setRefundMethod('线下团队转账');
+      setRefundMethod('团队转账');
     } else if (!within180) {
-      setRefundMethod('线下多鑫转账');
+      setRefundMethod('多鑫转账');
     } else {
       setRefundMethod('线上原路退回');
     }
@@ -515,7 +515,7 @@ export default function DeviceDepositRecordsPage() {
         return;
       }
     } else {
-      if (refundMethod === '线下多鑫转账') {
+      if (refundMethod === '多鑫转账') {
         if (!offlineBankName.trim()) {
           setRefundError('请填写开户银行！');
           return;
@@ -543,13 +543,13 @@ export default function DeviceDepositRecordsPage() {
 
     const res = applyRefund(refundTargetItem.id, {
       refundType,
-      refundMethod: refundType === '团队退款' ? '线下团队转账' : refundMethod,
+      refundMethod: refundType === '团队退款' ? '团队转账' : refundMethod,
       refundReason: refundReasonInput,
       applicant: user?.username || '当前用户',
-      bankName: refundType === '多鑫退款' && refundMethod === '线下多鑫转账' ? offlineBankName : undefined,
-      bankCardNo: refundType === '多鑫退款' && refundMethod === '线下多鑫转账' ? offlineBankCardNo : undefined,
-      accountName: refundType === '多鑫退款' && refundMethod === '线下多鑫转账' ? offlineAccountName : undefined,
-      contactPhone: refundType === '多鑫退款' && refundMethod === '线下多鑫转账' ? offlineContactPhone : undefined,
+      bankName: refundType === '多鑫退款' && refundMethod === '多鑫转账' ? offlineBankName : undefined,
+      bankCardNo: refundType === '多鑫退款' && refundMethod === '多鑫转账' ? offlineBankCardNo : undefined,
+      accountName: refundType === '多鑫退款' && refundMethod === '多鑫转账' ? offlineAccountName : undefined,
+      contactPhone: refundType === '多鑫退款' && refundMethod === '多鑫转账' ? offlineContactPhone : undefined,
       advanceTeamName: refundType === '团队退款' ? advanceTeamName : undefined,
       advanceAmount: refundType === '团队退款' ? advanceAmount : undefined,
       advanceVoucher: refundType === '团队退款' ? advanceVoucher : undefined,
@@ -945,7 +945,7 @@ export default function DeviceDepositRecordsPage() {
             />
           </div>
 
-          {/* 15. 退款方式 (改为：线上原路退回、线下多鑫转账) */}
+          {/* 15. 退款方式 (改为：线上原路退回、多鑫转账) */}
           <div>
             <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">退款方式</label>
             <MultiSelect
@@ -1126,7 +1126,7 @@ export default function DeviceDepositRecordsPage() {
                   const refundAmtVal = getDepositRecordRefundAmount(r);
                   const displayRefundMethod =
                     r.refundMethod === '线上原路退回' ? '线上原路退回' :
-                    r.refundMethod === '线下多鑫转账' ? '线下多鑫转账' :
+                    r.refundMethod === '多鑫转账' ? '多鑫转账' :
                     r.refundMethod || '—';
 
                   return (
@@ -1479,7 +1479,7 @@ export default function DeviceDepositRecordsPage() {
       )}
 
       {/* ────────────────────────────────────────────────────────────────────────── */}
-      {/* 详情弹窗 (兼容多鑫退款、团队退款、线上原路退回、线下多鑫转账，团队退款不展示打款账户) */}
+      {/* 详情弹窗 (兼容多鑫退款、团队退款、线上原路退回、多鑫转账，团队退款不展示打款账户) */}
       {/* ────────────────────────────────────────────────────────────────────────── */}
       {detailItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 animate-in fade-in duration-150">
@@ -1615,7 +1615,7 @@ export default function DeviceDepositRecordsPage() {
                   <div className="flex items-center justify-between">
                     <span className="text-slate-500 dark:text-zinc-400">退款方式</span>
                     <span className="font-semibold text-slate-800 dark:text-zinc-200">
-                      {detailItem.refundMethod === '线上原路退回' ? '线上原路退回' : detailItem.refundMethod === '线下多鑫转账' ? '线下多鑫转账' : detailItem.refundMethod || '—'}
+                      {detailItem.refundMethod === '线上原路退回' ? '线上原路退回' : detailItem.refundMethod === '多鑫转账' ? '多鑫转账' : detailItem.refundMethod || '—'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
@@ -1670,8 +1670,8 @@ export default function DeviceDepositRecordsPage() {
                     </span>
                   </div>
 
-                  {/* 仅在多鑫退款且为线下多鑫转账时展示商户结算账户，团队退款不展示 */}
-                  {detailItem.refundType !== '团队退款' && (detailItem.refundMethod === '线下多鑫转账' || detailItem.refundMethod === '线下多鑫转账') && (
+                  {/* 仅在多鑫退款且为多鑫转账时展示商户结算账户，团队退款不展示 */}
+                  {detailItem.refundType !== '团队退款' && (detailItem.refundMethod === '多鑫转账' || detailItem.refundMethod === '多鑫转账') && (
                     <div className="sm:col-span-2 p-3 bg-white dark:bg-zinc-900 rounded-xl border border-slate-200/80 dark:border-zinc-700 space-y-2 mt-1">
                       <div className="font-bold text-slate-800 dark:text-zinc-200 text-xs flex items-center gap-1.5 text-blue-600 dark:text-blue-400">
                         <Building2 size={13} />
@@ -1866,7 +1866,7 @@ export default function DeviceDepositRecordsPage() {
                   </div>
                 </div>
 
-                {/* 2. 退款方式（改为：线上原路退回 和 线下多鑫转账） */}
+                {/* 2. 退款方式（改为：线上原路退回 和 多鑫转账） */}
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
                     <label className="font-semibold text-slate-700 dark:text-zinc-300">
@@ -1880,8 +1880,8 @@ export default function DeviceDepositRecordsPage() {
                         : 'text-amber-600'
                     }`}>
                       {refundType === '团队退款'
-                        ? '团队退款仅支持线下团队转账'
-                        : `缴纳时间距今 ${diffDaysCount} 天 · ${isWithin180Days ? '支持线上原路退回' : '超180天仅支持线下多鑫转账'}`}
+                        ? '团队退款仅支持团队转账'
+                        : `缴纳时间距今 ${diffDaysCount} 天 · ${isWithin180Days ? '支持线上原路退回' : '超180天仅支持多鑫转账'}`}
                     </span>
                   </div>
 
@@ -1889,7 +1889,7 @@ export default function DeviceDepositRecordsPage() {
                     <div className="p-3 bg-purple-50/60 dark:bg-purple-950/30 rounded-xl border border-purple-200/80 dark:border-purple-800/60 flex items-center justify-between">
                       <div className="flex items-center gap-2 text-purple-900 dark:text-purple-200 font-semibold">
                         <span className="w-2.5 h-2.5 rounded-full bg-purple-600" />
-                        <span>线下团队转账</span>
+                        <span>团队转账</span>
                       </div>
                       <span className="text-[11px] text-purple-600 dark:text-purple-400 font-medium">
                         不支持线上原路退回
@@ -1919,15 +1919,15 @@ export default function DeviceDepositRecordsPage() {
 
                       <button
                         type="button"
-                        onClick={() => setRefundMethod('线下多鑫转账')}
+                        onClick={() => setRefundMethod('多鑫转账')}
                         className={`py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                          refundMethod === '线下多鑫转账'
+                          refundMethod === '多鑫转账'
                             ? 'bg-primary-50 dark:bg-primary-950/60 border-primary-500 text-primary-600 dark:text-primary-400 ring-2 ring-primary-500/20'
                             : 'bg-slate-50 dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 hover:bg-slate-100'
                         }`}
                       >
-                        <span className={`w-2 h-2 rounded-full ${refundMethod === '线下多鑫转账' ? 'bg-primary-500' : 'bg-slate-300'}`} />
-                        线下多鑫转账
+                        <span className={`w-2 h-2 rounded-full ${refundMethod === '多鑫转账' ? 'bg-primary-500' : 'bg-slate-300'}`} />
+                        多鑫转账
                       </button>
                     </div>
                   )}
@@ -1935,7 +1935,7 @@ export default function DeviceDepositRecordsPage() {
                   {refundType !== '团队退款' && !isWithin180Days && (
                     <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-400 flex items-center gap-1">
                       <AlertCircle size={12} className="shrink-0" />
-                      当前缴纳押金时间已超 180 天，三方通道限制无法线上原路退回，已自动锁定为线下多鑫转账。
+                      当前缴纳押金时间已超 180 天，三方通道限制无法线上原路退回，已自动锁定为多鑫转账。
                     </p>
                   )}
                 </div>
@@ -2098,8 +2098,8 @@ export default function DeviceDepositRecordsPage() {
                   </div>
                 )}
 
-                {/* 4. 多鑫退款且为线下多鑫转账打款结算账户区域 (收款账户名后无提示语) */}
-                {refundType === '多鑫退款' && refundMethod === '线下多鑫转账' && (
+                {/* 4. 多鑫退款且为多鑫转账打款结算账户区域 (收款账户名后无提示语) */}
+                {refundType === '多鑫退款' && refundMethod === '多鑫转账' && (
                   <div className="p-4 bg-slate-50/80 dark:bg-zinc-800/60 rounded-2xl border border-slate-200 dark:border-zinc-700 space-y-3 animate-in fade-in">
                     <div className="flex items-center justify-between pb-1.5 border-b border-slate-200/60 dark:border-zinc-700">
                       <span className="font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5 text-blue-600 dark:text-blue-400">

@@ -6,11 +6,11 @@ import MultiSelect from '../../components/ui/MultiSelect';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
 import {
-  CHANNELS,
   ChannelSwitchModal,
   CsvSelectModal,
   CSV_IMPORT_XINGYE,
   checkTargetChannelSupport,
+  normalizeChannelName,
   type SwitchEligibilityCtx,
   type CsvApplyRow,
 } from '../../components/merchant/ChannelSwitchModal';
@@ -82,6 +82,7 @@ const TD_CLS = 'px-4 py-4 whitespace-nowrap text-xs text-gray-600 border-r borde
 
 const AUDIT_STATUS_OPTIONS = [
   { value: '全部', label: '全部' },
+  { value: '未提交', label: '未提交' },
   { value: '待签约', label: '待签约' },
   { value: '终审中', label: '终审中' },
   { value: '终审转人工', label: '终审转人工' },
@@ -102,8 +103,37 @@ const bySubmitTimeDesc = (a: Merchant, b: Merchant): number => {
   if (!tb) return -1;
   return tb.localeCompare(ta);
 };
+/** 可切换通道（当前通道 / 目标通道只允许这 6 个，展示名与业务口径一致） */
+const SWITCH_CHANNEL_OPTIONS = [
+  { value: '银盛', label: '银盛' },
+  { value: '拉卡拉', label: '拉卡拉' },
+  { value: '易生', label: '易生' },
+  { value: '国通', label: '国通' },
+  { value: '兴业自收单', label: '兴业银行' },
+  { value: '平安自收单', label: '平安银行' },
+];
+const SWITCH_CHANNEL_VALUES = SWITCH_CHANNEL_OPTIONS.map((o) => o.value);
+
+/** 通道展示名（导出与导入模板统一按业务口径，如「兴业自收单」导出为「兴业银行」） */
+const channelDisplayLabel = (v?: string): string =>
+  SWITCH_CHANNEL_OPTIONS.find((o) => o.value === (v || '').trim())?.label || (v || '');
+
+/** 通道归一：不在 6 个可切换通道内的，按序号兜底映射到可切换通道 */
+const toSwitchChannel = (channel: string | undefined, seed: number): string => {
+  const normalized = normalizeChannelName(channel);
+  if (SWITCH_CHANNEL_VALUES.includes(normalized)) return normalized;
+  return SWITCH_CHANNEL_VALUES[Math.abs(seed) % SWITCH_CHANNEL_VALUES.length];
+};
+
+/** 目标通道归一，并保证与当前通道不同 */
+const toSwitchTarget = (current: string, target: string | undefined, seed: number): string => {
+  const normalized = toSwitchChannel(target, seed);
+  if (normalized !== current) return normalized;
+  return SWITCH_CHANNEL_VALUES[(SWITCH_CHANNEL_VALUES.indexOf(current) + 1) % SWITCH_CHANNEL_VALUES.length];
+};
+
 /** 切换通道商户页演示数据：覆盖 4 种审核状态（待签约 / 终审中 / 终审驳回 / 审核通过）× 6 个渠道 */
-const CS_CHANNELS = ['银盛', '易生', '拉卡拉', '国通', '平安', '兴业'];
+const CS_CHANNELS = SWITCH_CHANNEL_VALUES;
 const CS_AUDIT = ['待签约', '终审中', '终审驳回', '终审拒绝', '审核通过'];
 const CS_OPERATION_CENTERS = ['华南运营中心', '华东运营中心', '华北运营中心', '西南运营中心'];
 const CS_BRANCH_COMPANIES = ['广东分公司', '上海分公司', '北京分公司', '四川分公司'];
@@ -139,7 +169,7 @@ const buildChannelSwitchMerchants = (): Merchant[] => {
   CS_CHANNELS.forEach((channel) => {
     CS_AUDIT.forEach((auditStatus) => {
       // 终审拒绝仅平安渠道出现（其它渠道跳过）
-      if (auditStatus === '终审拒绝' && channel !== '平安') return;
+      if (auditStatus === '终审拒绝' && channel !== '平安自收单') return;
       seq += 1;
       const city = CS_CITIES[seq % CS_CITIES.length];
       const industry = CS_INDUSTRIES[seq % CS_INDUSTRIES.length];
@@ -295,6 +325,77 @@ const buildChannelSwitchMerchants = (): Merchant[] => {
       channelChangeSubmitTime: '2026-05-12 11:25:00',
       firstEntryTime: '2026-04-10 09:30:00',
     },
+    // ===== [TEST-DATA] 审核状态「未提交」演示：已入网可切换、但尚未发起通道切换（无提交人 / 提交来源 / 提交时间）=====
+    {
+      id: '8104',
+      createTime: '2026-05-26 10:10:00',
+      merchantName: '未提交-易生转国通商户D',
+      operatingName: '未提交易生D',
+      contactPerson: '人8104',
+      contactPhone: '13900008104',
+      aggregatedMerchantId: '9182736452918104',
+      merchantNature: '企业',
+      accountType: '对公',
+      duoxinbaoAccount: '13900008104',
+      channel: '易生',
+      targetChannel: '国通',
+      auditStatus: '审核通过',
+      channelSwitchAuditStatus: '未提交',
+      thirdPartyMerchantId: '83000008104',
+      merchantStatus: '正常',
+      transactionStatus: '开启',
+      onboardingTime: '2026-04-12 09:30:00',
+      wechatPush: '绑定',
+      merchantAbbr: 'NSB04',
+      merchantType: '企业',
+      legalPerson: '人8104',
+      teamName: '团队4',
+      salesPerson: '业务员4',
+      salesPersonAccount: '13900008104',
+      operatingCenter: '华南运营中心',
+      branchCompany: '广东分公司',
+      signupActivity: '无活动',
+      merchantRegion: '广东省深圳市南山区',
+      channelChangeStatus: '无',
+      channelChangeSubmitter: '',
+      channelChangeSubmitTime: '',
+      firstEntryTime: '2026-04-12 09:30:00',
+    },
+    {
+      id: '8105',
+      createTime: '2026-05-28 14:40:00',
+      merchantName: '未提交-拉卡拉转银盛商户E',
+      operatingName: '未提交拉卡拉E',
+      contactPerson: '人8105',
+      contactPhone: '13900008105',
+      aggregatedMerchantId: '9182736452918105',
+      merchantNature: '个体户',
+      accountType: '对私法人',
+      duoxinbaoAccount: '13900008105',
+      channel: '拉卡拉',
+      targetChannel: '银盛',
+      auditStatus: '审核通过',
+      channelSwitchAuditStatus: '未提交',
+      thirdPartyMerchantId: '83000008105',
+      merchantStatus: '正常',
+      transactionStatus: '开启',
+      onboardingTime: '2026-04-15 15:20:00',
+      wechatPush: '绑定',
+      merchantAbbr: 'NSB05',
+      merchantType: '个体户',
+      legalPerson: '人8105',
+      teamName: '团队5',
+      salesPerson: '业务员5',
+      salesPersonAccount: '13900008105',
+      operatingCenter: '华东运营中心',
+      branchCompany: '上海分公司',
+      signupActivity: '兴业银行',
+      merchantRegion: '上海市黄浦区',
+      channelChangeStatus: '无',
+      channelChangeSubmitter: '',
+      channelChangeSubmitTime: '',
+      firstEntryTime: '2026-04-15 15:20:00',
+    },
   );
   return list;
 };
@@ -319,18 +420,27 @@ const buildSwitchPageMerchants = (): Merchant[] => {
   const TEAMS = ['团队1', '团队2', '团队3', '团队4', '团队5', '团队6'];
   const OPS_CENTERS = ['华南运营中心', '华东运营中心', '华北运营中心', '华中运营中心'];
   const BRANCHES = ['广东分公司', '上海分公司', '北京分公司', '湖北分公司', '浙江分公司', '四川分公司'];
-  const filled = applyMerchantOverrides(merged).map((m, i) => ({
-    ...m,
-    teamName: m.teamName || TEAMS[i % TEAMS.length],
-    operatingCenter: m.operatingCenter || OPS_CENTERS[i % OPS_CENTERS.length],
-    branchCompany: m.branchCompany || BRANCHES[i % BRANCHES.length],
-    salesPerson: m.salesPerson || `业务员${(i % 10) + 1}`,
-    salesPersonAccount: m.salesPersonAccount || `1350000${String((i % 90) + 10).padStart(4, '0')}`,
-    channelChangeSubmitter: m.channelChangeSubmitter || '系统管理员',
-    channelChangeSubmitTime: m.channelChangeSubmitTime || '2026-05-20 10:00:00',
-    channelChangeSubmitSource: m.channelChangeSubmitSource || '管理后台',
-    signupActivity: m.signupActivity || '兴业银行',
-  }));
+  const filled = applyMerchantOverrides(merged).map((m, i) => {
+    // 当前通道 / 目标通道统一限定为 6 个可切换通道，且二者不能相同
+    const channel = toSwitchChannel(m.channel, i);
+    const targetChannel = m.targetChannel ? toSwitchTarget(channel, m.targetChannel, i + 1) : undefined;
+    // 「未提交」：尚未发起通道切换，提交人 / 提交来源 / 提交时间保持为空，不做兜底填充
+    const notSubmitted = m.channelSwitchAuditStatus === '未提交';
+    return {
+      ...m,
+      channel,
+      targetChannel,
+      teamName: m.teamName || TEAMS[i % TEAMS.length],
+      operatingCenter: m.operatingCenter || OPS_CENTERS[i % OPS_CENTERS.length],
+      branchCompany: m.branchCompany || BRANCHES[i % BRANCHES.length],
+      salesPerson: m.salesPerson || `业务员${(i % 10) + 1}`,
+      salesPersonAccount: m.salesPersonAccount || `1350000${String((i % 90) + 10).padStart(4, '0')}`,
+      channelChangeSubmitter: notSubmitted ? '' : m.channelChangeSubmitter || '系统管理员',
+      channelChangeSubmitTime: notSubmitted ? '' : m.channelChangeSubmitTime || '2026-05-20 10:00:00',
+      channelChangeSubmitSource: notSubmitted ? undefined : m.channelChangeSubmitSource || '管理后台',
+      signupActivity: m.signupActivity || '兴业银行',
+    };
+  });
   return filled;
 };
 
@@ -395,6 +505,8 @@ export default function ChannelSwitchMerchants() {
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const moreMenuItems = (m: Merchant): { label: string; onClick: () => void }[] => {
     const items: { label: string; onClick: () => void }[] = [];
+    // 「未提交」：尚未发起通道切换，无签约 / 审核状态更新 / 终止等操作
+    if (csAuditStatus(m) === '未提交') return items;
     if (csAuditStatus(m) === '待签约') {
       items.push(
         { label: '更新签约链接', onClick: () => setSignLinkModal(m) },
@@ -522,11 +634,11 @@ export default function ChannelSwitchMerchants() {
     () => [{ value: '全部', label: '全部' }, ...SUBMIT_SOURCE_OPTIONS],
     [],
   );
-  /** 当前通道筛选项（按列表中实际出现的通道去重） */
-  const currentChannelOptions = useMemo(() => {
-    const set = new Set(merchants.map((m) => m.channel).filter(Boolean) as string[]);
-    return [{ value: '全部', label: '全部' }, ...Array.from(set).sort().map((v) => ({ value: v, label: v }))];
-  }, [merchants]);
+  /** 当前通道筛选项：固定为 6 个可切换通道（银盛 / 拉卡拉 / 易生 / 国通 / 兴业银行 / 平安银行） */
+  const currentChannelOptions = useMemo(
+    () => [{ value: '全部', label: '全部' }, ...SWITCH_CHANNEL_OPTIONS],
+    [],
+  );
 
   /** 多选筛选联动：勾选「全部」则清空其它项；勾选具体项则移除「全部」；全部取消时回退到「全部」 */
   const handleMultiFilterChange = (current: string[], setter: (v: string[]) => void) => (next: string[]) => {
@@ -724,17 +836,15 @@ export default function ChannelSwitchMerchants() {
     showToast('已终止切换通道', 'success');
   };
 
-  // —— 导出当前筛选结果 ——
+  // —— 导出当前筛选结果（字段与「导入兴业变更通道数据」模板一致，便于回传后重新导入） ——
   const handleExport = () => {
-    const header = ['聚合商户号', '商户名称', '商户性质', '商户类型', '哆鑫宝账号', '所属区域', '当前通道', '当前通道银行活动', '目标通道', '目标活动', '业务员', '业务员账号', '所属团队', '审核状态', '提交来源', '提交人', '三方商户号'];
+    const header = ['三方商户号', '商户名称', '目标通道', '报名活动', '审核状态'];
     const rows = filteredData.map((m) => [
-      m.aggregatedMerchantId, m.merchantName, m.merchantNature, m.merchantType || '', m.duoxinbaoAccount,
-      formatRegionDisplay(m.merchantRegion),
-      m.channel, getMerchantSignupActivity(m) || '无活动',
-      m.targetChannel || m.channel, m.signupActivity || '',
-      m.salesPerson || '', m.salesPersonAccount || '', m.teamName || '',
-      csAuditStatus(m), submitSourceLabel(m.channelChangeSubmitSource), m.channelChangeSubmitter,
       m.thirdPartyMerchantId || '',
+      m.merchantName,
+      channelDisplayLabel(m.targetChannel || m.channel),
+      m.signupActivity || '',
+      csAuditStatus(m),
     ]);
     const csv = '\uFEFF' + [header, ...rows].map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
@@ -746,37 +856,27 @@ export default function ChannelSwitchMerchants() {
     showToast(`已导出 ${filteredData.length} 条记录`);
   };
 
-  // —— 导入兴业变更通道数据：经统一链路提交（写入 override + 商户预检，待审核后落地） ——
+  // —— 导入兴业变更通道数据：按「三方商户号 + 商户名称」匹配列表，回写目标通道 / 报名活动 / 审核状态 ——
   const handleXingyeImportApply = (rows: CsvApplyRow[]) => {
     if (rows.length === 0) return;
     const byId = new Map<string, Merchant>(merchants.map((m) => [m.id, m] as [string, Merchant]));
-    const submitTime = formatNow();
-    const switched: string[] = [];
-    const targetById = new Map<string, string>();
+    const patches = new Map<string, Partial<Merchant>>();
     rows.forEach((row) => {
       const m = byId.get(row.id);
       if (!m) return;
-      // 导入批量切换不判断目标通道是否已入网，统一按「重新入网」流程落库
-      const payload = { ...m, thirdPartyMerchantNo: m.thirdPartyMerchantId };
-      routeReOnboardSubmit(payload, row.target, operator, submitTime, row.activity, '管理后台');
-      switched.push(row.id);
-      targetById.set(row.id, row.target);
+      const patch: Partial<Merchant> = {
+        targetChannel: row.target || m.targetChannel || m.channel,
+        signupActivity: row.activity || m.signupActivity,
+        channelSwitchAuditStatus: row.auditStatus || m.channelSwitchAuditStatus,
+      };
+      patches.set(row.id, patch);
+      // 落库：写入商户 override，页面刷新 / 重新构建列表后仍保留回写结果
+      saveMerchantOverride({ id: row.id, ...patch });
     });
-    if (switched.length === 0) return;
-    setMerchants((prev) => prev.map((m) => (switched.includes(m.id)) ? {
-      ...m,
-      channelChangeStatus: '待审核',
-      targetChannel: targetById.get(m.id) || m.targetChannel,
-      channelChangeStep: `切换中·${targetById.get(m.id) || ''}`,
-      channelChangeSubmitter: operator,
-      channelChangeSubmitTime: submitTime,
-      channelChangeSubmitSource: '管理后台',
-      // 通道切换审核状态：仅「切换通道商户」列表展示，商户列表保持变更前通道状态
-      channelSwitchAuditStatus: switchReOnboardAudit(targetById.get(m.id) || m.targetChannel),
-    } : m));
-    setRecentSwitchIds((prev) => { const n = new Set(prev); switched.forEach((i) => n.add(i)); return n; });
+    if (patches.size === 0) return;
+    setMerchants((prev) => prev.map((m) => (patches.has(m.id) ? { ...m, ...patches.get(m.id) } : m)));
     setImportXingyeOpen(false);
-    showToast('提交成功，已发消息通知商户配合后续事宜。', 'success');
+    showToast(`已导入兴业变更通道数据 ${patches.size} 户，目标通道 / 报名活动 / 审核状态已更新。`, 'success');
   };
 
   return (
@@ -794,7 +894,7 @@ export default function ChannelSwitchMerchants() {
             <M3Select value={fCurChannel} onChange={(v) => setFCurChannel((v as string) || '全部')} options={currentChannelOptions} placeholder="选择当前通道" searchable={false} />
           </FilterItem>
           <FilterItem label="目标通道">
-            <M3Select value={fChannel} onChange={(v) => setFChannel((v as string) || '全部')} options={[{ value: '全部', label: '全部' }, ...CHANNELS.map((c) => ({ value: c, label: c }))]} placeholder="选择目标通道" searchable={false} />
+            <M3Select value={fChannel} onChange={(v) => setFChannel((v as string) || '全部')} options={[{ value: '全部', label: '全部' }, ...SWITCH_CHANNEL_OPTIONS]} placeholder="选择目标通道" searchable={false} />
           </FilterItem>
           <FilterItem label="提交时间">
             <DateRangePicker
@@ -952,8 +1052,8 @@ export default function ChannelSwitchMerchants() {
                       </td>
                       <td className={`${TD_CLS} ${REJECT_STATUSES.includes(csAuditStatus(m)) ? 'text-rose-600' : ''}`}>{csAuditStatus(m)}</td>
                       <td className={TD_CLS}>{submitSourceLabel(m.channelChangeSubmitSource)}</td>
-                      <td className={TD_CLS}>{m.channelChangeSubmitter}</td>
-                      <td className={`${TD_CLS} font-mono`}>{m.channelChangeSubmitTime}</td>
+                      <td className={TD_CLS}>{m.channelChangeSubmitter || '—'}</td>
+                      <td className={`${TD_CLS} font-mono`}>{m.channelChangeSubmitTime || '—'}</td>
                       <td className="w-56 min-w-[13rem] px-3 py-3 text-center whitespace-nowrap sticky right-0 bg-white shadow-[-2px_0_4px_rgba(0,0,0,0.02)] border-l border-gray-50">
                         <div className="flex flex-nowrap items-center justify-center gap-x-2 text-primary-600 text-xs font-semibold">
                           {csAuditStatus(m) !== '审核通过' && (

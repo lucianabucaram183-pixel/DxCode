@@ -12,6 +12,8 @@ export interface DepositRefundSettingsPayload {
   refundMethods: DepositRefundMethod[];
   /** 多鑫客服人工审核：true=需人工审核；false=系统自动完成多鑫客服审核环节 */
   manualAuditByCs: boolean;
+  /** 多鑫客服审核节点的审核角色（可多选，所选角色均可参与该节点审核） */
+  auditRoles: string[];
 }
 
 interface DepositRefundSettingsState extends DepositRefundSettingsPayload {
@@ -27,11 +29,14 @@ interface DepositRefundSettingsState extends DepositRefundSettingsPayload {
   isRefundMethodEnabled: (method?: string) => boolean;
   /** 多鑫客服是否需要人工审核（false 表示系统自动完成该审核环节） */
   isManualAuditByCs: () => boolean;
+  /** 多鑫客服审核节点的审核角色 */
+  getAuditRoles: () => string[];
 }
 
 const DEFAULT_SETTINGS: DepositRefundSettingsPayload = {
   refundMethods: ['多鑫退款', '团队退款'],
   manualAuditByCs: true,
+  auditRoles: [],
 };
 
 const nowString = () => {
@@ -44,6 +49,10 @@ const nowString = () => {
 const normalizeMethods = (methods: string[]): DepositRefundMethod[] =>
   DEPOSIT_REFUND_METHODS.filter((m) => methods.includes(m));
 
+/** 审核角色去重（保留用户选择顺序） */
+const normalizeRoles = (roles?: string[]): string[] =>
+  Array.isArray(roles) ? Array.from(new Set(roles.filter((r) => typeof r === 'string' && r.trim()))) : [];
+
 export const useDepositRefundSettingsStore = create<DepositRefundSettingsState>()(
   persist(
     (set, get) => ({
@@ -54,9 +63,13 @@ export const useDepositRefundSettingsStore = create<DepositRefundSettingsState>(
         if (methods.length === 0) {
           return { success: false, message: '押金退款方式至少需要勾选一个（多鑫退款 / 团队退款）！' };
         }
+        const manualAudit = payload.manualAuditByCs;
+        const auditRoles = normalizeRoles(payload.auditRoles);
         set({
           refundMethods: methods,
-          manualAuditByCs: payload.manualAuditByCs,
+          manualAuditByCs: manualAudit,
+          // 系统自动审核时无需配置审核角色
+          auditRoles: manualAudit ? auditRoles : [],
           updatedAt: nowString(),
           operator: operator || '当前操作人',
         });
@@ -77,7 +90,22 @@ export const useDepositRefundSettingsStore = create<DepositRefundSettingsState>(
       },
 
       isManualAuditByCs: () => get().manualAuditByCs !== false,
+
+      getAuditRoles: () => normalizeRoles(get().auditRoles),
     }),
-    { name: 'deposit-refund-settings-storage' },
+    {
+      name: 'deposit-refund-settings-storage',
+      // 兼容旧版本持久化数据（缺少 auditRoles 字段时补默认值）
+      merge: (persisted, current) => {
+        const saved = (persisted || {}) as Partial<DepositRefundSettingsState>;
+        return {
+          ...current,
+          ...saved,
+          refundMethods: normalizeMethods(saved.refundMethods?.length ? saved.refundMethods : current.refundMethods),
+          manualAuditByCs: saved.manualAuditByCs ?? current.manualAuditByCs,
+          auditRoles: normalizeRoles(saved.auditRoles ?? current.auditRoles),
+        };
+      },
+    },
   ),
 );
