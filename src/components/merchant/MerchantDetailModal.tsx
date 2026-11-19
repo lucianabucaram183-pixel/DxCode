@@ -1,8 +1,20 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X, ZoomIn, ChevronDown } from 'lucide-react';
 import { getChannelFieldList, getChangeInitValues, IMAGE_MATERIALS, CHANNEL_ATTACHMENTS, type FieldDef, type AttachmentItem, type EnrollModule } from './MerchantBasicInfoChangeModal';
 import { GENERIC_ATTACHMENTS } from './ChannelSwitchModal';
 import { readStatusUpdateRecords } from '../../utils/merchantStorage';
+
+/** 设备类型 → 操作项（首个操作直接展示为按钮，其余收进「更多」） */
+const DEVICE_TYPE_ACTIONS: Record<string, string[]> = {
+  碰一下云音箱: ['发起终端绑定', '发起终端解绑', '同步终端状态'],
+  碰一下音箱: ['发起终端绑定', '发起终端解绑', '同步终端状态'],
+  鑫如意: ['鑫如意终端绑定', '鑫如意终端解绑'],
+  扫码王: ['重新报备'],
+};
+
+/** 读取设备类型对应的操作项（未配置的类型不展示操作） */
+const getDeviceTypeActions = (type?: string): string[] => DEVICE_TYPE_ACTIONS[(type || '').trim()] || [];
 
 export interface Merchant {
   id: string;
@@ -405,6 +417,32 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
   const [showChangeRecords, setShowChangeRecords] = useState(false);
 
+  // 设备操作：演示 Toast + 「更多」下拉菜单（portal 定位，避免被表格容器裁切）
+  const [deviceToast, setDeviceToast] = useState<string | null>(null);
+  const [deviceMenu, setDeviceMenu] = useState<{
+    x: number; y: number; deviceType: string; sn: string; items: string[];
+  } | null>(null);
+  const deviceToastTimer = useRef<number | null>(null);
+
+  /** 执行设备操作（演示：仅提示，不改变数据） */
+  const runDeviceAction = (deviceType: string, sn: string, action: string) => {
+    setDeviceMenu(null);
+    setDeviceToast(`${action}：${deviceType}（${sn}）已提交（演示）`);
+    if (deviceToastTimer.current) window.clearTimeout(deviceToastTimer.current);
+    deviceToastTimer.current = window.setTimeout(() => setDeviceToast(null), 2500);
+  };
+
+  /** 打开「更多」菜单（按按钮位置固定定位） */
+  const openDeviceMenu = (
+    e: React.MouseEvent<HTMLButtonElement>,
+    deviceType: string,
+    sn: string,
+    items: string[],
+  ) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    setDeviceMenu({ x: Math.max(12, rect.right - 152), y: rect.bottom + 6, deviceType, sn, items });
+  };
+
   // 商户主数据（以参考图为准 · 随通道切换不变）
   const auditCls = merchant.auditStatus.includes('通过')
     ? 'bg-emerald-50 text-emerald-600'
@@ -572,18 +610,48 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
                   <th className="px-5 py-3 font-normal">码牌ID</th>
                   <th className="px-5 py-3 font-normal">是否缴纳押金</th>
                   <th className="px-5 py-3 font-normal">押金缴纳时间</th>
+                  <th className="px-5 py-3 font-normal">操作</th>
                 </tr>
               </thead>
               <tbody>
-                {devices.map((d, i) => (
-                  <tr key={i} className="border-t border-gray-50">
-                    <td className="px-5 py-3.5 text-gray-900">{d.type}</td>
-                    <td className="px-5 py-3.5 text-gray-900 font-mono text-xs">{d.sn}</td>
-                    <td className="px-5 py-3.5 text-gray-900 font-mono text-xs">{d.qrCodeId || '-'}</td>
-                    <td className="px-5 py-3.5 text-gray-900">{d.deposit}</td>
-                    <td className="px-5 py-3.5 text-gray-400">{d.time}</td>
-                  </tr>
-                ))}
+                {devices.map((d, i) => {
+                  const actions = getDeviceTypeActions(d.type);
+                  const [primaryAction, ...moreActions] = actions;
+                  return (
+                    <tr key={i} className="border-t border-gray-50">
+                      <td className="px-5 py-3.5 text-gray-900">{d.type}</td>
+                      <td className="px-5 py-3.5 text-gray-900 font-mono text-xs">{d.sn}</td>
+                      <td className="px-5 py-3.5 text-gray-900 font-mono text-xs">{d.qrCodeId || '-'}</td>
+                      <td className="px-5 py-3.5 text-gray-900">{d.deposit}</td>
+                      <td className="px-5 py-3.5 text-gray-400">{d.time}</td>
+                      <td className="px-5 py-3.5 whitespace-nowrap">
+                        {!primaryAction ? (
+                          <span className="text-gray-300">—</span>
+                        ) : (
+                          <div className="flex items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => runDeviceAction(d.type, d.sn, primaryAction)}
+                              className="text-xs font-medium text-primary-600 hover:text-primary-700 transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-500/20 rounded"
+                            >
+                              {primaryAction}
+                            </button>
+                            {moreActions.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={(e) => openDeviceMenu(e, d.type, d.sn, moreActions)}
+                                className="flex items-center gap-0.5 text-xs font-medium text-gray-500 hover:text-gray-800 transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-500/20 rounded"
+                              >
+                                更多
+                                <ChevronDown size={12} />
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -642,6 +710,37 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
           </div>
       )}
       {showChangeRecords && <ChangeRecordsModal merchant={merchant} onClose={() => setShowChangeRecords(false)} />}
+
+      {/* 设备操作「更多」菜单（portal 固定定位，避免被表格滚动容器裁切） */}
+      {deviceMenu && createPortal(
+        <>
+          <div className="fixed inset-0 z-[240]" onClick={() => setDeviceMenu(null)} />
+          <div
+            className="fixed z-[241] min-w-[9.5rem] rounded-2xl border border-gray-100 bg-white py-1 shadow-2xl animate-in fade-in zoom-in-95 duration-100"
+            style={{ left: deviceMenu.x, top: deviceMenu.y }}
+          >
+            {deviceMenu.items.map((item) => (
+              <button
+                key={item}
+                type="button"
+                onClick={() => runDeviceAction(deviceMenu.deviceType, deviceMenu.sn, item)}
+                className="w-full px-3 py-2 text-left text-xs text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer"
+              >
+                {item}
+              </button>
+            ))}
+          </div>
+        </>,
+        document.body,
+      )}
+
+      {/* 设备操作演示提示 */}
+      {deviceToast && createPortal(
+        <div className="fixed left-1/2 top-6 z-[250] -translate-x-1/2 rounded-xl bg-slate-900/95 px-4 py-2.5 text-xs font-medium text-white shadow-xl animate-in fade-in slide-in-from-top-3">
+          {deviceToast}
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }

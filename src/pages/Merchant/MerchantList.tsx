@@ -278,7 +278,7 @@ export const MOCK_MERCHANTS: Merchant[] = [
   { id: '7', createTime: '2026-05-27 10:06:00', merchantName: '成都锦城餐饮管理有限公司', merchantAbbr: 'S7', merchantType: '个人', operatingName: '经营7', contactPerson: '人7', contactPhone: '13900000007', aggregatedMerchantId: '9182736459182736', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13900000007', channel: '易生', auditStatus: '终审驳回', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人7' },
   // 乐刷
   { id: '8', createTime: '2026-05-27 10:07:00', merchantName: '武汉光谷信息技术有限公司', merchantAbbr: 'S8', merchantType: '企业', operatingName: '经营8', contactPerson: '人8', contactPhone: '13800000008', aggregatedMerchantId: '5647382915647382', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13800000008', channel: '乐刷', auditStatus: '终审拒绝', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人8' },
-  { id: '9', createTime: '2026-05-27 10:08:00', merchantName: '西安大唐文化旅游有限公司', merchantAbbr: 'S9', merchantType: '企业', operatingName: '经营9', contactPerson: '人9', contactPhone: '13800000009', aggregatedMerchantId: '8374609756097560', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13800000009', channel: '乐刷', auditStatus: '审核通过', thirdPartyMerchantId: '800000009', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-28 10:09:00', wechatPush: '绑定', legalPerson: '人9' },
+  { id: '9', createTime: '2026-05-27 10:08:00', merchantName: '西安大唐文化旅游有限公司', merchantAbbr: 'S9', merchantType: '企业', operatingName: '经营9', contactPerson: '人9', contactPhone: '13800000009', aggregatedMerchantId: '8374609756097560', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13800000009', channel: '乐刷', auditStatus: '审核通过', thirdPartyMerchantId: '800000009', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-28 10:09:00', wechatPush: '绑定', legalPerson: '人9', deviceTypes: ['碰一下云音箱', '鑫如意', '扫码王'] },
   { id: '10', createTime: '2026-05-27 10:09:00', merchantName: '重庆山城建设工程有限公司', merchantAbbr: 'S10', merchantType: '企业', operatingName: '经营10', contactPerson: '人10', contactPhone: '13800000010', aggregatedMerchantId: '1928374651928374', merchantNature: '企业', accountType: '对私非法人', duoxinbaoAccount: '13800000010', channel: '乐刷', auditStatus: '未提交', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人10' },
   { id: '11', createTime: '2026-05-27 10:10:00', merchantName: '天津渤海金融服务有限公司', merchantAbbr: 'S11', merchantType: '个体户', operatingName: '经营11', contactPerson: '人11', contactPhone: '13800000011', aggregatedMerchantId: '6574839206574839', merchantNature: '个体户', accountType: '对公', duoxinbaoAccount: '13800000011', channel: '乐刷', auditStatus: '待预检', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人11' },
   { id: '12', createTime: '2026-05-27 10:11:00', merchantName: '苏州园林设计研究院', merchantAbbr: 'S12', merchantType: '个体户', operatingName: '经营12', contactPerson: '人12', contactPhone: '13800000012', aggregatedMerchantId: '3849201756093849', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13800000012', channel: '乐刷', auditStatus: '预检中', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人12' },
@@ -748,7 +748,10 @@ function defaultSettlementType(_channel: string | undefined, index: number): Set
   return pool[index % pool.length];
 }
 
-const DEVICE_TYPE_VALUES = ['哆鑫宝碰码牌', '华智融云打印机', '哆鑫宝-大趋打印机', '18码牌', '碰一下云音箱', '插件', '碰一下', '扫码王', '纯码牌', '华智融云音箱', '无设备'];
+const DEVICE_TYPE_VALUES = ['哆鑫宝碰码牌', '华智融云打印机', '哆鑫宝-大趋打印机', '18码牌', '碰一下云音箱', '鑫如意', '插件', '碰一下', '扫码王', '纯码牌', '华智融云音箱', '无设备'];
+
+/** 商户详情设备信息中带操作按钮的设备类型（每个商户至少绑定其中一种，便于演示操作列） */
+const ACTIONABLE_DEVICE_TYPES = ['碰一下云音箱', '鑫如意', '扫码王'];
 
 export function ModifyPhoneModal({ merchant, onClose }: { merchant: Merchant, onClose: () => void }) {
   const [newPhone, setNewPhone] = useState('');
@@ -4091,7 +4094,7 @@ export function getMerchantsForVerify(): Merchant[] {
 export function buildAllMerchants(): Merchant[] {
   return applyMerchantOverrides(
     MOCK_MERCHANTS.map((m, i) => {
-      const deviceTypes = m.deviceTypes || (() => {
+      const baseDeviceTypes = m.deviceTypes || (() => {
         // 约每 11 个商户有 1 个无设备；其余随机绑定 1~3 种设备，用于演示"包含"筛选
         if (i % 11 === 10) return [];
         const count = (i % 3) + 1;
@@ -4101,6 +4104,10 @@ export function buildAllMerchants(): Merchant[] {
         }
         return Array.from(picked);
       })();
+      /** 保证每个商户至少绑定一种「可操作设备」（碰一下云音箱 / 鑫如意 / 扫码王），已有则不重复添加 */
+      const deviceTypes = baseDeviceTypes.some((t) => ACTIONABLE_DEVICE_TYPES.includes(t))
+        ? baseDeviceTypes
+        : [...baseDeviceTypes, ACTIONABLE_DEVICE_TYPES[i % ACTIONABLE_DEVICE_TYPES.length]];
       /** 设备台数：与 deviceTypes 保持一致（每种设备类型对应一台设备），用于演示一台商户多台设备 */
       const devices: MerchantDevice[] = deviceTypes.map((type, k) => ({
         qrCodeId: `${100000 + ((i * 7919 + k * 104729) % 900000)}`,
