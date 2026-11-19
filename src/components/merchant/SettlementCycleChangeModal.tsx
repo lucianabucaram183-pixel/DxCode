@@ -19,6 +19,7 @@ import {
   FEE_FIELDS,
   D0_RULES,
   isSignRequiredChannel,
+  isYinShengSignRequiredMerchant,
   type SettlementType,
 } from '../../data/d0SettlementRules';
 
@@ -174,6 +175,12 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
   const [faceDone, setFaceDone] = useState(false);
   const [faceSerial, setFaceSerial] = useState<string | null>(null);
   const [faceUrl, setFaceUrl] = useState<string | null>(null);
+
+  /**
+   * 该商户是否为「需签约」商户（银盛首次变更 D0 / 灵活费率）。
+   * 仅这类商户在单户变更时展示签约提醒；其余银盛商户不展示。
+   */
+  const needSignMerchant = isYinShengSignRequiredMerchant(merchant, target);
   const [copied, setCopied] = useState(false);
   const [checking, setChecking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -628,14 +635,14 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
                 <Info size={14} /> 除当前结算周期外暂无可选项（默认 D0/D1，已去重）
               </div>
             )}
-            {/* 银盛通道：变更结算周期需商户签约，签约链接在商户列表「查询变更状态」中获取 */}
-            {isSignChannel && (
+            {/* 需签约商户（银盛首次变更 D0 / 灵活费率）：变更结算周期需商户签约，签约链接在商户列表「查询变更状态」中获取 */}
+            {needSignMerchant && (
               <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2 text-xs text-amber-700 flex items-start gap-1.5">
                 <Info size={14} className="shrink-0 mt-0.5" />
                 <span>
                   {forceableFails.length > 0
-                    ? '银盛变更需要商户签约，请在审核通过后，在「查询变更状态」中获取签约链接'
-                    : '银盛变更需要商户签约，确定变更后，在「查询变更状态」中获取签约链接'}
+                    ? '变更需要商户签约，请在审核通过后，在「查询变更状态」中获取签约链接'
+                    : '变更需要商户签约，确定变更后，在「查询变更状态」中获取签约链接'}
                 </span>
               </div>
             )}

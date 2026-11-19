@@ -1,16 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { X, CheckCircle2, AlertCircle } from 'lucide-react';
+import { X, CheckCircle2, AlertCircle, ChevronUp, ChevronDown } from 'lucide-react';
 import type { Merchant } from '../../pages/Merchant/MerchantList';
 import { hasInProgressChange, hasPendingSettlementApplication, appendSettlementApplication, appendStatusUpdateRecord, formatNow } from '../../utils/merchantStorage';
 import M3Select from '../ui/M3Select';
 import Pagination from '../ui/Pagination';
-import { diagnoseD0Eligibility, getBatchTargetOptions, type SettlementType } from '../../data/d0SettlementRules';
+import { diagnoseD0Eligibility, getBatchTargetOptions, getYinShengBatchBlockReason, type SettlementType } from '../../data/d0SettlementRules';
 import * as XLSX from 'xlsx';
 
 interface Props {
   merchants: Merchant[];
   onClose: () => void;
-  onSubmitted?: (updatedList: Merchant[]) => void;
+  /** 提交完成回调：updatedList 为本次实际提交的商户；summary 为各类户数统计 */
+  onSubmitted?: (
+    updatedList: Merchant[],
+    summary: { directCount: number; applyCount: number; excludedCount: number },
+  ) => void;
 }
 
 
@@ -29,6 +33,15 @@ interface BlockedRow {
   platformBlocks: string[];
 }
 
+/** 银盛「需单户变更」清单行（首次开通 D0，自动排除，不参与本次批量） */
+interface SingleOnlyRow {
+  merchantName: string;
+  aggregatedMerchantId: string;
+  channel: string;
+  currentType: string;
+  reason: string;
+}
+
 function exportBlocked(rows: BlockedRow[], targetType: string) {
   const headers = ['商户名称', '聚合商户号', '通道', '现结算周期', '变更后的结算周期', '不满足理由'];
   const data = rows.map((r) => [r.merchantName, r.aggregatedMerchantId, r.channel, r.currentType, targetType, r.reason]);
@@ -37,6 +50,17 @@ function exportBlocked(rows: BlockedRow[], targetType: string) {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, '不满足变更条件商户');
   XLSX.writeFile(wb, `不满足D0变更条件商户_${new Date().toISOString().slice(0, 10)}.xlsx`);
+}
+
+/** 导出「需单户变更」明细（沿用不满足清单的导出格式） */
+function exportSingleOnly(rows: SingleOnlyRow[]) {
+  const headers = ['商户名称', '聚合商户号', '通道', '现结算周期', '需单户原因'];
+  const data = rows.map((r) => [r.merchantName, r.aggregatedMerchantId, r.channel, r.currentType, r.reason]);
+  const ws = XLSX.utils.aoa_to_sheet([headers, ...data]);
+  ws['!cols'] = [{ wch: 24 }, { wch: 20 }, { wch: 10 }, { wch: 12 }, { wch: 48 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '需单户变更商户');
+  XLSX.writeFile(wb, `不可批量变更商户_${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
 export default function BatchSettlementCycleModal({ merchants, onClose, onSubmitted }: Props) {
@@ -119,12 +143,41 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
 
   // 国通通道开通 D0 需逐户人脸识别，不支持批量申请
   const isGuotongD0 = channels.includes('国通') && target === 'D0';
-  /** 银盛通道变更结算周期需逐户商户签约，暂不支持批量操作（整批禁止） */
-  const hasYinSheng = channels.includes('银盛');
-  /** 所选商户中的银盛商户数量（用于提示文案） */
-  const yinShengCount = merchants.filter((m) => m.channel === '银盛').length;
   /** 仅 D0 需要资格核验；非 D0 周期无需校验，直接变更（不展示不满足清单） */
   const isD0 = target === 'D0';
+
+  /**
+   * 银盛差异化：逐户判定「需单户变更」的商户（首次变更为 D0）。
+   * 这部分商户自动排除，不参与本次批量，仅在下方清单中明示；灵活费率商户可正常批量。
+   */
+  const singleOnly = useMemo<SingleOnlyRow[]>(() => {
+    const rows: SingleOnlyRow[] = [];
+    for (const m of merchants) {
+      const reason = getYinShengBatchBlockReason(m, target);
+      if (reason) {
+        rows.push({
+          merchantName: m.merchantName,
+          aggregatedMerchantId: m.id,
+          channel: m.channel,
+          currentType: (m.settlementType as string) || 'T1',
+          reason,
+        });
+      }
+    }
+    return rows;
+  }, [merchants, target]);
+  const singleOnlyIds = useMemo(() => new Set(singleOnly.map((r) => r.aggregatedMerchantId)), [singleOnly]);
+  /** 可批量商户 = 全部所选商户剔除「需单户变更」后的部分 */
+  const batchable = useMemo(
+    () => merchants.filter((m) => !singleOnlyIds.has(m.id)),
+    [merchants, singleOnlyIds],
+  );
+
+  /** 「需单户变更」清单展开 / 收起（默认展开） */
+  const [singleOnlyOpen, setSingleOnlyOpen] = useState(true);
+  // 需单户清单分页
+  const [singleOnlyPage, setSingleOnlyPage] = useState(1);
+  const [singleOnlyPageSize, setSingleOnlyPageSize] = useState(10);
 
   // 不满足清单分页
   const [blockedPage, setBlockedPage] = useState(1);
@@ -137,14 +190,14 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
   }, [batchTargetOptions, target]);
 
   // 逐个核验（含「是否存在正在进行的变更项目」与「是否重复申请」）
-  // 非 D0 目标周期不做资格校验，所有商户均可直接变更
+  // 非 D0 目标周期不做资格校验，所有商户均可直接变更；「需单户变更」的商户不参与核验
   const { eligible, blocked } = useMemo(() => {
     if (!isD0) {
-      return { eligible: merchants, blocked: [] as BlockedRow[] };
+      return { eligible: batchable, blocked: [] as BlockedRow[] };
     }
     const eligibleList: Merchant[] = [];
     const blockedList: BlockedRow[] = [];
-    for (const m of merchants) {
+    for (const m of batchable) {
       // 重复申请校验：已有未处理完成的结算周期变更申请时不可再次申请
       if (hasPendingSettlementApplication(m.id)) {
         blockedList.push({
@@ -178,7 +231,7 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
       }
     }
     return { eligible: eligibleList, blocked: blockedList };
-  }, [merchants, isD0]);
+  }, [batchable, isD0]);
 
   // blocked 变化（或每页条数变化）时纠正当前页，避免停留在超范围页码
   useEffect(() => {
@@ -189,6 +242,17 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
   const pagedBlocked = useMemo(
     () => blocked.slice((blockedPage - 1) * blockedPageSize, blockedPage * blockedPageSize),
     [blocked, blockedPage, blockedPageSize],
+  );
+
+  // 需单户清单分页与页码纠正
+  useEffect(() => {
+    const maxPage = Math.max(1, Math.ceil(singleOnly.length / singleOnlyPageSize));
+    if (singleOnlyPage > maxPage) setSingleOnlyPage(maxPage);
+  }, [singleOnly.length, singleOnlyPageSize, singleOnlyPage]);
+
+  const pagedSingleOnly = useMemo(
+    () => singleOnly.slice((singleOnlyPage - 1) * singleOnlyPageSize, singleOnlyPage * singleOnlyPageSize),
+    [singleOnly, singleOnlyPage, singleOnlyPageSize],
   );
 
   /** 已激活且填写有效申请原因（≥5 字）的强制申请商户（未激活的不提交变更） */
@@ -202,6 +266,9 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
       ),
     [blocked, forceApply, forceApplyActive],
   );
+
+  /** 需申请的商户总数（不满足平台条件、可发起强制申请的全部商户） */
+  const forceApplyTotal = useMemo(() => blocked.filter((r) => r.forceable).length, [blocked]);
 
   /** 底部按钮计数：满足条件的商户 + 已激活且填写理由的强制申请商户 */
   const submitCount = eligible.length + forceApplyReady.length;
@@ -219,9 +286,8 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
   );
 
   const handleSubmitEligible = () => {
-    // 国通开通 D0 需逐户人脸识别，禁止批量提交
-    // 银盛变更结算周期需逐户商户签约，禁止批量提交
-    if (isGuotongD0 || hasYinSheng) return;
+    // 国通开通 D0 需逐户人脸识别，禁止批量提交（银盛「需单户变更」商户已在清单中自动排除）
+    if (isGuotongD0) return;
     setSubmitting(true);
     const now = formatNow();
     const updated: Merchant[] = [];
@@ -288,7 +354,11 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
     setSubmitting(false);
     // 广播事件，通知（KeepAlive 缓存的）商户资料变更审核 / 变更记录页同步最新数据
     window.dispatchEvent(new CustomEvent('settlement-application-changed'));
-    onSubmitted?.(updated);
+    onSubmitted?.(updated, {
+      directCount: eligible.length,
+      applyCount: forceApplyReady.length,
+      excludedCount: singleOnly.length,
+    });
     onClose();
   };
 
@@ -335,21 +405,84 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
             </div>
           )}
 
-          {/* 银盛通道变更结算周期需逐户商户签约：整批禁止批量提交 */}
-          {hasYinSheng && (
-            <div className="flex-1 flex flex-col items-center justify-center gap-2 py-10 text-center">
-              <AlertCircle className="w-6 h-6 text-amber-500" />
-              <p className="text-sm font-medium text-amber-600">
-                银盛通道变更结算周期需商户签约，暂不支持批量操作
-              </p>
-              <p className="text-xs text-gray-500">
-                所选商户中有 {yinShengCount} 个银盛通道商户，请使用单户变更结算周期功能
-              </p>
+          {/* 银盛「需单户变更」清单（首次开通 D0）：默认展开，可收起 */}
+          {singleOnly.length > 0 && (
+            <div className="rounded-2xl p-5 border border-amber-100 space-y-3">
+              <div className="flex items-center justify-between">
+                <button
+                  onClick={() => setSingleOnlyOpen((prev) => !prev)}
+                  className="text-sm font-semibold text-amber-700 flex items-center gap-2 cursor-pointer"
+                >
+                  <AlertCircle className="w-5 h-5" /> 需单户变更的商户 ({singleOnly.length})
+                  {singleOnlyOpen ? (
+                    <ChevronUp className="w-4 h-4 text-amber-600" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4 text-amber-600" />
+                  )}
+                </button>
+                <button
+                  onClick={() => exportSingleOnly(singleOnly)}
+                  className="inline-flex items-center px-4 py-2 rounded-full border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-medium transition-all"
+                >
+                  导出
+                </button>
+              </div>
+              {singleOnlyOpen && (
+                <>
+                  <div className="rounded-xl border border-gray-100 overflow-hidden">
+                    <div className="overflow-auto max-h-[260px]">
+                      <table className="w-full text-sm table-fixed">
+                        <colgroup>
+                          <col className="w-[180px]" />
+                          <col className="w-[140px]" />
+                          <col className="w-[70px]" />
+                          <col className="w-[90px]" />
+                          <col />
+                        </colgroup>
+                        <thead className="bg-gray-50 text-gray-500 sticky top-0 z-10">
+                          <tr>
+                            <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">商户名称</th>
+                            <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">聚合商户号</th>
+                            <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">所属通道</th>
+                            <th className="text-center px-4 py-2.5 font-medium whitespace-nowrap">当前结算周期</th>
+                            <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">原因</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {pagedSingleOnly.map((r, i) => (
+                            <tr key={i} className="border-t border-gray-100 align-top">
+                              <td className="px-4 py-3 text-gray-800" title={r.merchantName}>
+                                <div className="line-clamp-1">{r.merchantName}</div>
+                              </td>
+                              <td className="px-4 py-3 text-gray-600 font-mono text-xs whitespace-nowrap tabular-nums" title={r.aggregatedMerchantId}>{r.aggregatedMerchantId}</td>
+                              <td className="px-4 py-3 text-gray-700 whitespace-nowrap">{r.channel}</td>
+                              <td className="px-4 py-3 text-center">
+                                <span className="inline-block px-2.5 py-0.5 rounded-md bg-gray-100 text-gray-700 text-xs font-semibold tabular-nums">{r.currentType}</span>
+                              </td>
+                              <td className="px-4 py-3 text-amber-700 leading-relaxed" title={r.reason}>{r.reason}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                  <Pagination
+                    totalItems={singleOnly.length}
+                    pageSize={singleOnlyPageSize}
+                    currentPage={singleOnlyPage}
+                    onPageChange={setSingleOnlyPage}
+                    onPageSizeChange={(size) => {
+                      setSingleOnlyPageSize(size);
+                      setSingleOnlyPage(1);
+                    }}
+                  />
+                </>
+              )}
             </div>
           )}
 
-          {/* 下块：不满足清单（仅 D0 变更且存在不满足商户时展示；国通 D0、银盛除外） */}
-          {isD0 && !isGuotongD0 && !hasYinSheng && blocked.length > 0 && (
+          {/* 下块：不满足清单（仅 D0 变更且存在不满足商户时展示；国通 D0 除外） */}
+          {isD0 && !isGuotongD0 && blocked.length > 0 && (
           <div className="rounded-2xl p-5 border border-gray-100 space-y-3">
             <div className="flex items-center justify-between">
               <div className="text-sm font-semibold text-amber-700 flex items-center gap-2">
@@ -445,12 +578,12 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
                             <td className="px-4 py-3 text-gray-800" title={r.merchantName}>
                               <div className="line-clamp-1">{r.merchantName}</div>
                             </td>
-                            <td className="px-4 py-3 text-gray-600 font-mono text-xs whitespace-nowrap tabular-nums">{r.aggregatedMerchantId}</td>
+                            <td className="px-4 py-3 text-gray-600 font-mono text-xs whitespace-nowrap tabular-nums" title={r.aggregatedMerchantId}>{r.aggregatedMerchantId}</td>
                             <td className="px-4 py-3 text-gray-700 whitespace-nowrap">{r.channel}</td>
                             <td className="px-4 py-3 text-center">
                               <span className="inline-block px-2.5 py-0.5 rounded-md bg-gray-100 text-gray-700 text-xs font-semibold tabular-nums">{r.currentType}</span>
                             </td>
-                            <td className="px-4 py-3 text-amber-700 leading-relaxed">
+                            <td className="px-4 py-3 text-amber-700 leading-relaxed" title={r.reason}>
                               <div>{r.reason}</div>
                             </td>
                             <td className="px-4 py-3 text-center">
@@ -512,23 +645,29 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
           )}
         </div>
 
-        {/* 底部提交区 */}
-        <div className="px-7 py-4 border-t border-gray-100 flex items-center justify-end gap-4 bg-white">
-          {!isGuotongD0 && !hasYinSheng && (
-            <p className="text-xs text-gray-500">
-              包含了
+        {/* 底部提交区：左侧户数说明（随勾选与申请原因实时刷新） + 右侧确定按钮 */}
+        <div className="px-7 py-4 border-t border-gray-100 flex items-center justify-between gap-6 bg-white">
+          {!isGuotongD0 && (
+            <p className="flex-1 text-right text-xs text-gray-500 leading-relaxed min-w-0">
+              已选
+              <span className="mx-1 font-semibold text-gray-700">{merchants.length}</span>
+              户，可直接变更
               <span className="mx-1 font-semibold text-gray-700">{eligible.length}</span>
-              个可以直接变更的商户，包含了
+              户，需申请
+              <span className="mx-1 font-semibold text-gray-700">{forceApplyTotal}</span>
+              户（已填写申请原因
               <span className="mx-1 font-semibold text-gray-700">{forceApplyReady.length}</span>
-              个需要申请通过审核的商户。
+              户、填够 5 字后一并提交），不可变更
+              <span className="mx-1 font-semibold text-gray-700">{singleOnly.length}</span>
+              户
             </p>
           )}
           <button
             onClick={handleSubmitEligible}
-            disabled={submitting || submitCount === 0 || isGuotongD0 || hasYinSheng}
-            className="px-6 py-2 rounded-full bg-blue-500 hover:bg-blue-600 text-white text-sm font-semibold shadow-md shadow-blue-600/25 transition-all active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+            disabled={submitting || submitCount === 0 || isGuotongD0}
+            className="px-6 py-2 rounded-full bg-blue-500 hover:bg-blue-600 text-white text-sm font-semibold shadow-md shadow-blue-600/25 transition-all active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
           >
-            {submitting ? '发送中…' : isGuotongD0 || hasYinSheng ? '确定' : `确定 (${submitCount})`}
+            {submitting ? '发送中…' : isGuotongD0 ? '确定' : `确定 (${submitCount})`}
           </button>
         </div>
       </div>

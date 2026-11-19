@@ -96,6 +96,8 @@ const MOCK_RECORDS: InfoChangeReviewRecord[] = [
     applyKind: 'force',
     platformBlocks: ['未达到入网时间大于 90 天', '未连续交易超过 30 天'],
     applyReason: '该商户为银盛渠道重点合作商户，业务上急需 D0 实时到账，特申请豁免入网时间与连续交易限制。',
+    // 银盛单户提交：需商户签约
+    signRequired: true,
   },
   {
     id: '2',
@@ -170,6 +172,8 @@ const MOCK_RECORDS: InfoChangeReviewRecord[] = [
     applyKind: 'force',
     platformBlocks: ['未达到入网时间大于 90 天'],
     applyReason: '该商户为集团重点客户，业务上急需D0实时到账，特申请豁免入网时间限制。',
+    // 银盛单户提交：需商户签约
+    signRequired: true,
   },
   {
     id: '7',
@@ -216,6 +220,8 @@ const MOCK_RECORDS: InfoChangeReviewRecord[] = [
     auditTime: '2026-09-21 18:09:00',
     auditor: '王主管',
     auditOpinion: '该商户入网时间未满 90 天，不符合D0开通要求，驳回申请。',
+    // 银盛单户提交：需商户签约
+    signRequired: true,
     finalStatus: '—',
     thirdPartyUpdateTime: '—',
     changes: [
@@ -604,6 +610,8 @@ function applicationToRecord(app: ReturnType<typeof readSettlementApplications>[
     applyKind: app.applyKind,
     platformBlocks: app.platformBlocks,
     applyReason: app.applyReason,
+    // 是否需商户签约后生效（银盛通道单户提交；批量提交不带该标记）
+    signRequired: app.signRequired,
     // 银盛通道：签约链接与签约状态
     signUrl: app.signUrl,
     signStatus: app.signStatus,
@@ -968,8 +976,9 @@ export default function MerchantInfoChangeReview() {
   const applyAuditRecord = (record: InfoChangeReviewRecord, pass: boolean, opinion: string, now: string) => {
     // 国通通道：审核通过后先生成人脸识别链接，待商户识别通过后再由提交人再次申请提交通道
     const isGuotong = record.channel === '国通';
-    // 银盛通道：审核通过后进入「待签约」，商户签约成功即变更生效（不走三方终审）
-    const isYinSheng = (record.channel || '').includes('银盛');
+    // 是否需商户签约：按申请上的签约标记判定（银盛单户提交带标记 → 待签约；
+    // 银盛批量提交不带标记 → 与其他通道一致，流转三方终审）
+    const needSign = record.signRequired === true;
     const faceLink = isGuotong
       ? `https://face.example.com/verify?serial=GT-FACE-${Math.random().toString(36).slice(2, 10).toUpperCase()}&merchant=${record.merchantId}`
       : undefined;
@@ -981,8 +990,8 @@ export default function MerchantInfoChangeReview() {
             auditTime: now,
             auditor: '当前审核人',
             auditOpinion: pass ? undefined : opinion,
-            // 国通：通过后进入「待人脸识别」；银盛：通过后进入「待签约」；其他通道：通过后直接流转至三方终审
-            finalStatus: pass ? (isGuotong ? '待人脸识别' : isYinSheng ? '待签约' : '审核中') : '—',
+            // 国通：通过后进入「待人脸识别」；需签约（银盛单户）：通过后进入「待签约」；其他：通过后直接流转至三方终审
+            finalStatus: pass ? (isGuotong ? '待人脸识别' : needSign ? '待签约' : '审核中') : '—',
             faceLink,
             faceVerified: false,
             thirdPartyUpdateTime: '—',
@@ -994,11 +1003,11 @@ export default function MerchantInfoChangeReview() {
     const appId = toAppId(record.id);
     updateSettlementApplicationStatus(appId, {
       status: pass ? '已通过' : '已驳回',
-      finalStatus: pass ? (isGuotong ? '待人脸识别' : isYinSheng ? '待签约' : '审核中') : '—',
+      finalStatus: pass ? (isGuotong ? '待人脸识别' : needSign ? '待签约' : '审核中') : '—',
       auditor: '当前审核人',
       auditOpinion: pass ? undefined : opinion,
-      // 银盛通道：待商户签约
-      ...(isYinSheng ? { signRequired: true, signStatus: '待签约' } : {}),
+      // 需签约的申请（银盛单户）：待商户签约
+      ...(needSign ? { signRequired: true, signStatus: '待签约' } : {}),
     });
     // 平台审核通过 → 写入「商户资料变更记录表」，状态「待三方审核中」；
     // 平台审核驳回 → 写入记录表，状态「已驳回」并附驳回理由。
@@ -1027,8 +1036,8 @@ export default function MerchantInfoChangeReview() {
       recordTime: now,
     };
 
-    if (isYinSheng && pass) {
-      // 银盛通道：平台审核通过后先进入「待签约」，
+    if (needSign && pass) {
+      // 需签约的申请（银盛单户）：平台审核通过后先进入「待签约」，
       // 待商户签约成功时再写入「商户资料变更记录表」（状态「已变更」）。
     } else if (isYiShengD1ToD0) {
       // 易生通道 D1→D0：合并为一条记录，变更明细仅一项：结算周期 D1 → D0
