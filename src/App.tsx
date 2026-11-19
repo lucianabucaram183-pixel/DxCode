@@ -29,6 +29,8 @@ import UnifiedMerchantConfig from './pages/Deposit/UnifiedMerchantConfig';
 import PollingRuleConfig from './pages/Deposit/PollingRuleConfig';
 import DepositOrderManagement from './pages/Deposit/DepositOrderManagement';
 import FenceConfig from './pages/Risk/FenceConfig';
+import GuyueRiskMerchantsPage from './pages/Risk/GuyueRiskMerchantsPage';
+import GuyueRiskRecordsPage from './pages/Risk/GuyueRiskRecordsPage';
 import InterceptionRecord from './pages/Risk/InterceptionRecord';
 import AnomalyRecord from './pages/Risk/AnomalyRecord';
 import DeviceRecord from './pages/Risk/DeviceRecord';
@@ -172,7 +174,9 @@ export default function App() {
           </Route>
           <Route path="ops/app-device/*" element={<Navigate to="/app-device/list" replace />} />
           <Route path="risk">
-            <Route index element={<Navigate to="fence" replace />} />
+            <Route index element={<Navigate to="guyue-merchants" replace />} />
+            <Route path="guyue-merchants" element={<GuyueRiskMerchantsPage />} />
+            <Route path="guyue-records" element={<GuyueRiskRecordsPage />} />
             <Route path="fence" element={<FenceConfig />} />
             <Route path="interception" element={<InterceptionRecord />} />
             <Route path="anomaly" element={<AnomalyRecord />} />

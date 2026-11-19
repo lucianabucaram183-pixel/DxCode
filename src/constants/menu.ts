@@ -245,6 +245,8 @@ export const menuItems: MenuItem[] = [
     name: '风控管理', 
     icon: ShieldAlert,
     children: [
+      { path: '/risk/guyue-merchants', name: '谷雨计划风控商户表', icon: ShieldAlert },
+      { path: '/risk/guyue-records', name: '谷雨计划风控记录表', icon: History },
       { path: '/risk/fence', name: '电子围栏配置', icon: QrCode },
       { path: '/risk/interception', name: '交易拦截记录', icon: ShieldAlert },
       { path: '/risk/anomaly', name: '地址异常记录', icon: ShieldAlert },
