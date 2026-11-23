@@ -6,6 +6,7 @@ import * as XLSX from 'xlsx';
 import dayjs from 'dayjs';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import M3Select from '../../components/ui/M3Select';
+import MultiSelect from '../../components/ui/MultiSelect';
 import Pagination from '../../components/ui/Pagination';
 import { readStatusUpdateRecords, seedStatusUpdateRecords, removeStatusUpdateRecordsByType, StatusUpdateRecord, StatusUpdateChange, SEED_VERSION, SEED_VERSION_KEY, isSeedRecordId, STATUS_RECORDS_KEY } from '../../utils/merchantStorage';
 import { useTagsStore } from '../../store/useTagsStore';
@@ -61,7 +62,7 @@ const operationTypeMap: Record<string, { label: string; color: string }> = {
  * 1. 三方商户信息覆盖：明细固定 7 项（商户名称、统一社会信用代码、审核状态、
  *    三方商户号、微信子商户号、支付宝子商户号、银联商户号），前后一致也展示；
  * 2. 变更基础信息：明细仅展示有变化的字段，禁改字段（商户ID、业务员手机号、
- *    银行客户经理联系方式、所属通道、银行客户经理姓名）不参与变更；
+ *    银行客户经理联系方式、当前使用通道、银行客户经理姓名）不参与变更；
  * 3. 商户号变更：展示微信、支付宝、云闪付子商户号更新明细。
  */
 function buildSeedRecords(): StatusUpdateRecord[] {
@@ -337,7 +338,18 @@ const MerchantOperationLog: React.FC = () => {
     [detailRecordId, records],
   );
   const [merchantName, setMerchantName] = useState('');
-  const [channel, setChannel] = useState('全部');
+  const [channels, setChannels] = useState<string[]>(['全部']);
+
+  /** 多选筛选联动：勾选「全部」则清空其它项；勾选具体项则移除「全部」；全部取消时回退到「全部」 */
+  const handleMultiFilterChange = (current: string[], setter: (v: string[]) => void) => (next: string[]) => {
+    const addedAll = next.includes('全部') && !current.includes('全部');
+    if (addedAll) {
+      setter(['全部']);
+      return;
+    }
+    const picked = next.filter((v) => v !== '全部');
+    setter(picked.length > 0 ? picked : ['全部']);
+  };
   const [thirdPartyMerchantId, setThirdPartyMerchantId] = useState('');
   const [aggMerchantId, setAggMerchantId] = useState('');
   const [operationType, setOperationType] = useState('全部');
@@ -378,8 +390,8 @@ const MerchantOperationLog: React.FC = () => {
       const kw = merchantName.trim();
       result = result.filter((r) => (r.merchantName || '').includes(kw) || (r.operatingName || '').includes(kw));
     }
-    if (channel !== '全部') {
-      result = result.filter((r) => r.channel === channel);
+    if (!channels.includes('全部')) {
+      result = result.filter((r) => channels.includes(r.channel));
     }
     if (thirdPartyMerchantId.trim()) {
       const kw = thirdPartyMerchantId.trim();
@@ -409,7 +421,7 @@ const MerchantOperationLog: React.FC = () => {
 
   const handleReset = () => {
     setMerchantName('');
-    setChannel('全部');
+    setChannels(['全部']);
     setThirdPartyMerchantId('');
     setAggMerchantId('');
     setOperationType('全部');
@@ -429,7 +441,7 @@ const MerchantOperationLog: React.FC = () => {
     const exportRows = filteredData.map((r) => {
       const row: Record<string, string> = {
         商户名称: r.merchantName || '—',
-        所属通道: r.channel || '—',
+        当前使用通道: r.channel || '—',
         三方商户号: r.thirdPartyMerchantId || '—',
         聚合商户号: r.aggregatedMerchantId || '—',
         商户状态: r.merchantStatus || '—',
@@ -476,7 +488,7 @@ const MerchantOperationLog: React.FC = () => {
       render: (text: string) => <Text strong>{text || '—'}</Text>,
     },
     {
-      title: '所属通道',
+      title: '当前使用通道',
       dataIndex: 'channel',
       key: 'channel',
       width: 140,
@@ -605,8 +617,8 @@ const MerchantOperationLog: React.FC = () => {
               onChange={(e) => setMerchantName(e.target.value)}
             />
           </Field>
-          <Field label="所属通道">
-            <M3Select value={channel} onChange={(v) => setChannel((v as string) || '全部')} options={channelOptions} searchable={false} />
+          <Field label="当前使用通道">
+            <MultiSelect options={channelOptions} value={channels} onChange={handleMultiFilterChange(channels, setChannels)} placeholder="选择当前使用通道（可多选）" />
           </Field>
           <Field label="三方商户号">
             <input
@@ -765,7 +777,7 @@ const MerchantOperationLog: React.FC = () => {
                 <Text strong>{detailRecord.merchantName || '—'}</Text>
                 <br />
                 <Text type="secondary" style={{ fontSize: 12 }}>
-                  所属通道：{detailRecord.channel || '—'} ｜ 三方商户号：{detailRecord.thirdPartyMerchantId || '—'} ｜ 聚合商户号：
+                  当前使用通道：{detailRecord.channel || '—'} ｜ 三方商户号：{detailRecord.thirdPartyMerchantId || '—'} ｜ 聚合商户号：
                   {detailRecord.aggregatedMerchantId || '—'}
                 </Text>
                 <br />

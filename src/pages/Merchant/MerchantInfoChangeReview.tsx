@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Search, RotateCcw, X, Inbox, AlertCircle, CheckCircle2, Download, CheckSquare, Link2 } from 'lucide-react';
 import M3Select from '../../components/ui/M3Select';
+import MultiSelect from '../../components/ui/MultiSelect';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
 import {
@@ -10,6 +11,8 @@ import {
   updateStatusUpdateRecordAuditStatus,
   appendStatusUpdateRecord,
   readInfoChangeReviewRecords,
+  updateInfoChangeReviewRecord,
+  saveMerchantOverride,
   formatNow,
   INFO_CHANGE_REVIEW_EVENT,
 } from '../../utils/merchantStorage';
@@ -17,6 +20,7 @@ import { buildSignUrl } from '../../data/d0SettlementRules';
 import SignLinkModal from '../../components/merchant/SignLinkModal';
 import { usePermission } from '../../hooks/usePermission';
 import { useTagsStore } from '../../store/useTagsStore';
+import { useClearRecordsStore } from '../../utils/clearRecords';
 
 /** 变更前后单项明细 */
 export interface ChangeItem {
@@ -511,6 +515,8 @@ const changeTypeOptions = [
   { value: '变更报名活动', label: '变更报名活动' },
   { value: '变更结算卡', label: '变更结算卡' },
   { value: '变更基础信息', label: '变更基础信息' },
+  { value: '关停交易', label: '关停交易' },
+  { value: '清除商户', label: '清除商户' },
 ];
 
 const activityOptions = [
@@ -524,6 +530,8 @@ const changeTypeColorMap: Record<string, { bg: string; text: string; border: str
   变更报名活动: { bg: 'bg-blue-50', text: 'text-blue-700', border: 'border-blue-200' },
   变更结算卡: { bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200' },
   变更基础信息: { bg: 'bg-violet-50', text: 'text-violet-700', border: 'border-violet-200' },
+  关停交易: { bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200' },
+  清除商户: { bg: 'bg-fuchsia-50', text: 'text-fuchsia-700', border: 'border-fuchsia-200' },
 };
 
 /** MD3 风格输入框 */
@@ -653,7 +661,18 @@ export default function MerchantInfoChangeReview() {
   const [auditStatus, setAuditStatus] = useState('全部');
   const [finalStatus, setFinalStatus] = useState('全部');
   const [source, setSource] = useState('全部');
-  const [channel, setChannel] = useState('全部');
+  const [channels, setChannels] = useState<string[]>(['全部']);
+
+  /** 多选筛选联动：勾选「全部」则清空其它项；勾选具体项则移除「全部」；全部取消时回退到「全部」 */
+  const handleMultiFilterChange = (current: string[], setter: (v: string[]) => void) => (next: string[]) => {
+    const addedAll = next.includes('全部') && !current.includes('全部');
+    if (addedAll) {
+      setter(['全部']);
+      return;
+    }
+    const picked = next.filter((v) => v !== '全部');
+    setter(picked.length > 0 ? picked : ['全部']);
+  };
   const [changeType, setChangeType] = useState('全部');
   const [activityAfter, setActivityAfter] = useState('全部');
   const [updateRange, setUpdateRange] = useState<[string, string]>(['', '']);
@@ -670,7 +689,7 @@ export default function MerchantInfoChangeReview() {
     auditStatus: '全部',
     finalStatus: '全部',
     source: '全部',
-    channel: '全部',
+    channel: ['全部'] as string[],
     changeType: '全部',
     activityAfter: '全部',
     updateRange: ['', ''] as [string, string],
@@ -690,7 +709,7 @@ export default function MerchantInfoChangeReview() {
     if (f.auditStatus !== '全部') result = result.filter((r) => r.auditStatus === f.auditStatus);
     if (f.finalStatus !== '全部') result = result.filter((r) => r.finalStatus === f.finalStatus);
     if (f.source !== '全部') result = result.filter((r) => r.source === f.source);
-    if (f.channel !== '全部') result = result.filter((r) => r.channel === f.channel);
+    if (!f.channel.includes('全部')) result = result.filter((r) => f.channel.includes(r.channel));
     if (f.changeType !== '全部') result = result.filter((r) => r.changeType === f.changeType);
     if (f.activityAfter !== '全部') result = result.filter((r) => r.activityAfter === f.activityAfter);
     if (f.updateRange[0] && f.updateRange[1]) {
@@ -828,7 +847,7 @@ export default function MerchantInfoChangeReview() {
       auditStatus,
       finalStatus,
       source,
-      channel,
+      channel: channels,
       changeType,
       activityAfter,
       updateRange,
@@ -847,7 +866,7 @@ export default function MerchantInfoChangeReview() {
     setAuditStatus('全部');
     setFinalStatus('全部');
     setSource('全部');
-    setChannel('全部');
+    setChannels(['全部']);
     setChangeType('全部');
     setActivityAfter('全部');
     setUpdateRange(['', '']);
@@ -860,7 +879,7 @@ export default function MerchantInfoChangeReview() {
       auditStatus: '全部',
       finalStatus: '全部',
       source: '全部',
-      channel: '全部',
+      channel: ['全部'] as string[],
       changeType: '全部',
       activityAfter: '全部',
       updateRange: ['', ''],
@@ -974,6 +993,146 @@ export default function MerchantInfoChangeReview() {
 
   /** 对单条记录执行平台审核结果（含申请存储 / 变更记录表联动），单笔与批量审核共用 */
   const applyAuditRecord = (record: InfoChangeReviewRecord, pass: boolean, opinion: string, now: string) => {
+    // 关停交易：平台审核通过后即时生效（无三方终审），实际关停商户交易并写入变更记录表
+    if (record.changeType === '关停交易') {
+      const patch = (r: InfoChangeReviewRecord): InfoChangeReviewRecord =>
+        r.id === record.id
+          ? {
+              ...r,
+              auditStatus: pass ? '审核通过' : '审核驳回',
+              auditTime: now,
+              auditor: '当前审核人',
+              auditOpinion: pass ? undefined : opinion,
+              finalStatus: pass ? '终审通过' : '—',
+              thirdPartyUpdateTime: '—',
+            }
+          : r;
+      setRecords((prev) => sortReviewRecords(prev.map(patch)));
+      setFilteredData((prev) => sortReviewRecords(prev.map(patch)));
+      // 审核结果写回审核记录存储，避免定时同步把页面内状态覆盖回「待审核」
+      updateInfoChangeReviewRecord(record.id, {
+        auditStatus: pass ? '审核通过' : '审核驳回',
+        auditTime: now,
+        auditor: '当前审核人',
+        auditOpinion: pass ? undefined : opinion,
+        finalStatus: pass ? '终审通过' : '—',
+      });
+      if (pass) {
+        // 实际完成关停交易：持久化商户状态 + 通知商户列表即时更新
+        saveMerchantOverride({ id: record.merchantId, transactionStatus: '关停' });
+        window.dispatchEvent(new CustomEvent('close-transaction-approved', { detail: [record.merchantId] }));
+        // 同步写入「商户资料变更记录表」
+        appendStatusUpdateRecord({
+          id: 'SR-' + Date.now() + '-' + record.id,
+          merchantId: record.merchantId,
+          merchantName: record.merchantName,
+          operatingName: record.operatingName,
+          merchantNature: record.merchantNature,
+          thirdPartyMerchantId: record.thirdPartyMerchantId,
+          aggregatedMerchantId: record.aggregatedMerchantId,
+          channel: record.channel,
+          source: record.source || '管理后台',
+          operationType: '交易状态变更' as const,
+          optType: '交易状态变更',
+          operator: '当前审核人',
+          operationTime: now,
+          recordTime: now,
+          auditStatus: '已执行',
+          changes: [{ field: '交易状态', oldValue: '开启', newValue: '关停' }],
+        });
+      }
+      // 广播事件，通知「商户资料变更记录」页同步最新数据
+      window.dispatchEvent(new CustomEvent('settlement-application-changed'));
+      return;
+    }
+
+    // 清除商户：平台审核通过后即时生效（无三方终审），商户状态置为已清除并同步进「清除商户表」
+    if (record.changeType === '清除商户') {
+      const patch = (r: InfoChangeReviewRecord): InfoChangeReviewRecord =>
+        r.id === record.id
+          ? {
+              ...r,
+              auditStatus: pass ? '审核通过' : '审核驳回',
+              auditTime: now,
+              auditor: '当前审核人',
+              auditOpinion: pass ? undefined : opinion,
+              finalStatus: pass ? '终审通过' : '—',
+              thirdPartyUpdateTime: '—',
+            }
+          : r;
+      setRecords((prev) => sortReviewRecords(prev.map(patch)));
+      setFilteredData((prev) => sortReviewRecords(prev.map(patch)));
+      // 审核结果写回审核记录存储，避免定时同步把页面内状态覆盖回「待审核」
+      updateInfoChangeReviewRecord(record.id, {
+        auditStatus: pass ? '审核通过' : '审核驳回',
+        auditTime: now,
+        auditor: '当前审核人',
+        auditOpinion: pass ? undefined : opinion,
+        finalStatus: pass ? '终审通过' : '—',
+      });
+      if (pass) {
+        // 实际完成清除：商户状态置为已清除（仅商户状态，不动交易状态与微信推送）+ 通知商户列表即时更新
+        saveMerchantOverride({ id: record.merchantId, merchantStatus: '已清除' });
+        window.dispatchEvent(new CustomEvent('clear-merchant-approved', { detail: [record.merchantId] }));
+        // 同步进「清除商户表」：以审核记录 id 关联生成固定记录 id，防止重复写入
+        const store = useClearRecordsStore.getState();
+        const clearId = 'CLR-' + record.id;
+        if (!store.addedRecords.some((r) => r.id === clearId)) {
+          store.appendClearRecords([
+            {
+              id: clearId,
+              merchantId: record.merchantId,
+              createTime: record.createTime || record.submitTime,
+              merchantName: record.merchantName,
+              operatingName: record.operatingName,
+              aggregatedMerchantId: record.aggregatedMerchantId,
+              auditStatus: '审核通过',
+              merchantAuditStatus: record.merchantAuditStatus || '—',
+              channel: record.channel,
+              merchantNature: record.merchantNature,
+              settlementType: record.settlementType || '—',
+              thirdPartyMerchantId: record.thirdPartyMerchantId || '—',
+              operator: record.submitter || '—',
+              operatorAccount: record.operatorAccount || '—',
+              clearType: record.clearType || '其他',
+              clearReason: record.clearReason || record.applyReason || '—',
+              source: record.source || '管理后台',
+              auditPerson: '当前审核人',
+              auditTime: now,
+              clearTime: now,
+              deviceBinding: record.deviceBinding || '未绑定',
+              serviceFeeRefund: record.serviceFeeRefund || '已退还',
+              serviceFeeRefundTime: record.serviceFeeRefundTime || '—',
+              orgStructure: record.orgStructure || '—',
+              salesmanName: record.salesmanName || '—',
+            },
+          ]);
+        }
+        // 同步写入「商户资料变更记录表」
+        appendStatusUpdateRecord({
+          id: 'SR-' + Date.now() + '-' + record.id,
+          merchantId: record.merchantId,
+          merchantName: record.merchantName,
+          operatingName: record.operatingName,
+          merchantNature: record.merchantNature,
+          thirdPartyMerchantId: record.thirdPartyMerchantId,
+          aggregatedMerchantId: record.aggregatedMerchantId,
+          channel: record.channel,
+          source: record.source || '管理后台',
+          operationType: '清除商户',
+          optType: '清除商户',
+          operator: '当前审核人',
+          operationTime: now,
+          recordTime: now,
+          auditStatus: '已执行',
+          changes: [{ field: '商户状态', oldValue: '正常', newValue: '已清除' }],
+        });
+      }
+      // 广播事件，通知「商户资料变更记录」页同步最新数据
+      window.dispatchEvent(new CustomEvent('settlement-application-changed'));
+      return;
+    }
+
     // 国通通道：审核通过后先生成人脸识别链接，待商户识别通过后再由提交人再次申请提交通道
     const isGuotong = record.channel === '国通';
     // 是否需商户签约：按申请上的签约标记判定（银盛单户提交带标记 → 待签约；
@@ -1243,7 +1402,7 @@ export default function MerchantInfoChangeReview() {
     { key: 'operatingName', title: '经营名称', width: 160 },
     { key: 'aggregatedMerchantId', title: '聚合商户号', width: 170 },
     { key: 'merchantNature', title: '商户性质', width: 90 },
-    { key: 'channel', title: '所属通道', width: 100 },
+    { key: 'channel', title: '当前使用通道', width: 100 },
     { key: 'thirdPartyMerchantId', title: '三方商户号', width: 130 },
     { key: 'submitTime', title: '提交时间', width: 160 },
     { key: 'changeType', title: '变更类型', width: 150 },
@@ -1285,8 +1444,8 @@ export default function MerchantInfoChangeReview() {
           <Field label="录入源">
             <M3Select value={source} onChange={(v) => setSource(v as string)} options={sourceOptions} searchable={false} />
           </Field>
-          <Field label="所属通道">
-            <M3Select value={channel} onChange={(v) => setChannel(v as string)} options={channelOptions} searchable={false} />
+          <Field label="当前使用通道">
+            <MultiSelect options={channelOptions} value={channels} onChange={handleMultiFilterChange(channels, setChannels)} placeholder="选择当前使用通道（可多选）" />
           </Field>
 
           <Field label="变更类型">
@@ -1571,7 +1730,7 @@ export default function MerchantInfoChangeReview() {
             <div className="px-7 py-6 space-y-4 max-h-[70vh] overflow-y-auto">
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <div><span className="text-slate-400">商户名称：</span><span className="text-slate-800 font-semibold">{detailRecord.merchantName}</span></div>
-                <div><span className="text-slate-400">所属通道：</span><span className="text-slate-800 font-semibold">{detailRecord.channel}</span></div>
+                <div><span className="text-slate-400">当前使用通道：</span><span className="text-slate-800 font-semibold">{detailRecord.channel}</span></div>
                 <div><span className="text-slate-400">变更类型：</span><span className="text-slate-800 font-semibold">{detailRecord.changeType}</span></div>
               </div>
 
@@ -1610,6 +1769,26 @@ export default function MerchantInfoChangeReview() {
                     <div className="text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 leading-relaxed whitespace-pre-wrap">
                       {detailRecord.applyReason || '—'}
                     </div>
+                  </div>
+                </div>
+              )}
+
+              {/* 关停交易：展示申请关停原因 */}
+              {detailRecord.changeType === '关停交易' && (
+                <div className="text-xs">
+                  <div className="text-slate-400 mb-1.5">申请关停原因：</div>
+                  <div className="text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 leading-relaxed whitespace-pre-wrap">
+                    {detailRecord.applyReason || '—'}
+                  </div>
+                </div>
+              )}
+
+              {/* 清除商户：展示申请清除原因 */}
+              {detailRecord.changeType === '清除商户' && (
+                <div className="text-xs">
+                  <div className="text-slate-400 mb-1.5">申请清除原因：</div>
+                  <div className="text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 leading-relaxed whitespace-pre-wrap">
+                    {detailRecord.clearReason || detailRecord.applyReason || '—'}
                   </div>
                 </div>
               )}
@@ -1748,7 +1927,7 @@ export default function MerchantInfoChangeReview() {
             <div className="px-7 py-6 space-y-4 max-h-[70vh] overflow-y-auto">
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <div><span className="text-slate-400">商户名称：</span><span className="text-slate-800 font-semibold">{auditRecord.merchantName}</span></div>
-                <div><span className="text-slate-400">所属通道：</span><span className="text-slate-800 font-semibold">{auditRecord.channel}</span></div>
+                <div><span className="text-slate-400">当前使用通道：</span><span className="text-slate-800 font-semibold">{auditRecord.channel}</span></div>
                 <div><span className="text-slate-400">变更类型：</span><span className="text-slate-800 font-semibold">{auditRecord.changeType}</span></div>
                 <div><span className="text-slate-400">提交人：</span><span className="text-slate-800 font-semibold">{auditRecord.submitter}</span></div>
                 <div><span className="text-slate-400">提交时间：</span><span className="text-slate-800 font-semibold tabular-nums">{auditRecord.submitTime}</span></div>
@@ -1787,6 +1966,26 @@ export default function MerchantInfoChangeReview() {
                     <div className="text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 leading-relaxed whitespace-pre-wrap">
                       {auditRecord.applyReason || '—'}
                     </div>
+                  </div>
+                </div>
+              )}
+
+              {/* 关停交易：审核弹窗展示申请关停原因 */}
+              {auditRecord.changeType === '关停交易' && (
+                <div className="text-xs">
+                  <div className="text-slate-400 mb-1.5">申请关停原因：</div>
+                  <div className="text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 leading-relaxed whitespace-pre-wrap">
+                    {auditRecord.applyReason || '—'}
+                  </div>
+                </div>
+              )}
+
+              {/* 清除商户：审核弹窗展示申请清除原因 */}
+              {auditRecord.changeType === '清除商户' && (
+                <div className="text-xs">
+                  <div className="text-slate-400 mb-1.5">申请清除原因：</div>
+                  <div className="text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 leading-relaxed whitespace-pre-wrap">
+                    {auditRecord.clearReason || auditRecord.applyReason || '—'}
                   </div>
                 </div>
               )}
@@ -1850,7 +2049,7 @@ export default function MerchantInfoChangeReview() {
             <div className="px-7 py-6 space-y-4">
               <div className="text-xs space-y-2">
                 <div><span className="text-slate-400">商户名称：</span><span className="text-slate-800 font-semibold">{faceRecord.merchantName}</span></div>
-                <div><span className="text-slate-400">所属通道：</span><span className="text-slate-800 font-semibold">{faceRecord.channel}</span></div>
+                <div><span className="text-slate-400">当前使用通道：</span><span className="text-slate-800 font-semibold">{faceRecord.channel}</span></div>
               </div>
 
               <div className="text-xs text-slate-500">

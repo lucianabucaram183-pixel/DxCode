@@ -11,6 +11,10 @@ export interface BatchAuditDetailRow {
   teamName?: string;
   opsCenter?: string;
   branchOffice?: string;
+  /** 导入信息实际匹配到的通道（手动操作区为历史入网通道，可多条） */
+  matchedImportChannel?: string;
+  /** 商户当前使用通道 */
+  currentChannel?: string;
   reason: string;
 }
 

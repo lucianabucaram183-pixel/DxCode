@@ -48,6 +48,11 @@ const isReload = (() => {
 })();
 if (isReload) {
   resetMerchantDemoData();
+  // 刷新后一并回到演示初始页：重置地址栏，使面包屑与页签不再停留在上次操作的业务页面。
+  // 仅处理业务页，登录页仍按原逻辑由路由守卫决定去向。
+  if (window.location.pathname !== '/' && window.location.pathname !== '/login') {
+    window.history.replaceState(null, '', '/');
+  }
 }
 // 保留手动触发入口，便于在控制台随时还原：window.__resetDemoData()
 window.__resetDemoData = resetMerchantDemoData;

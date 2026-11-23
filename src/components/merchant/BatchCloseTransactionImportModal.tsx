@@ -7,6 +7,13 @@ import { useCloseApplyStore } from '../../utils/closeTransaction';
 import { useClearRecordsStore } from '../../utils/clearRecords';
 import { useBatchAuditStore, nextBatchAuditId, type BatchAuditDetailRow } from '../../utils/batchAudit';
 import { formatNow } from '../../utils/merchantStorage';
+import {
+  withDemoMerchants,
+  matchImportRow,
+  dedupeImportRows,
+  type ImportRegion,
+  type ImportMatchResult,
+} from '../../utils/channelImportMatch';
 import Pagination from '../ui/Pagination';
 
 interface Props {
@@ -40,7 +47,7 @@ const IMPORT_COLUMNS: (keyof ImportRow)[] = ['商户名称', '三方商户号', 
 function downloadTemplate() {
   const headers = ['商户名称', '聚合商户号', '三方商户号', '申请关停原因'];
   const required = ['（必填）', '（必填，与三方商户号二选一）', '（必填，与聚合商户号二选一）', '（必填）'];
-  const example = [['示例商户名称', '8392017564839201', '800000009', '商户主动申请关停']];
+  const example = [['示例商户名称', '8392017564839201', '900000009', '长期无交易，按三方要求关停']];
   const ws = XLSX.utils.aoa_to_sheet([headers, required, ...example]);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, '批量关停交易模版');
@@ -113,26 +120,19 @@ function parseImportRows(rawData: any[][]): ImportRow[] {
   return rows;
 }
 
-/** 单条导入记录的匹配结果：已匹配 / 异常 两类 */
-type MatchItem = {
+/** 单条导入记录的匹配结果：匹配成功 / 手动操作 / 异常 三类 */
+type MatchItem = ImportMatchResult & {
   idx: number;
   row: ImportRow;
-  matchedMerchant?: Merchant;
-  abnormalReason: string;
-  category: 'matched' | 'abnormal';
+  duplicateCount: number;
+  /** 匹配到多个商户拆行后的稳定 key */
+  displayKey?: string;
 };
 
-/** 字段级相等比较（去空格、大小写不敏感） */
-function eq(a?: string, b?: string) {
-  return (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
-}
-
 /**
- * 计算一条导入记录与系统的匹配结果：
- * - 必填：商户名称；聚合商户号 / 三方商户号 二选一；
- * - 匹配规则：商户名称必须一致，且按上传的商户号类型匹配对应字段
- *   （上传聚合商户号则匹配聚合商户号，上传三方商户号则匹配三方商户号）；
- * - 异常：找不到商户 / 已清除 / 已关停 / 已申请关停 / 已申请清除 / 必填缺失 / 字段不符。
+ * 计算一条导入记录的匹配结果：
+ * 与当前使用通道完全一致 → 匹配成功；与历史入网通道完全一致 → 手动操作；
+ * 仅部分对应或完全不匹配 → 异常；前提不满足直接异常。
  */
 function computeMatch(
   row: ImportRow,
@@ -141,71 +141,38 @@ function computeMatch(
   pendingCloseIds: Set<string>,
   pendingClearKeys?: Set<string>,
   pendingCloseKeys?: Set<string>,
-): MatchItem {
+): ImportMatchResult {
   const name = row.商户名称.trim();
   const agg = row.聚合商户号.trim();
   const three = row.三方商户号.trim();
+  const required: string[] = [];
+  if (!name) required.push('商户名称为空');
+  if (!agg && !three) required.push('聚合商户号 / 三方商户号均未填写');
+  if (!row.申请关停原因.trim()) required.push('申请关停原因为空');
 
-  // 必填校验
-  const requiredReasons: string[] = [];
-  if (!name) requiredReasons.push('商户名称为空');
-  if (!agg && !three) requiredReasons.push('聚合商户号 / 三方商户号均未填写');
-  if (!row.申请关停原因.trim()) requiredReasons.push('申请关停原因为空');
-  if (requiredReasons.length > 0) {
-    return { idx: 0, row, abnormalReason: requiredReasons.join('；'), category: 'abnormal' };
-  }
-
-  // 候选：名称一致，或上传商户号与对应字段一致
-  const candidates = allMerchants.filter((m) => {
-    if (eq(m.merchantName, name)) return true;
-    if (agg && eq(m.aggregatedMerchantId, agg)) return true;
-    if (three && eq(m.thirdPartyMerchantId, three)) return true;
-    return false;
-  });
-
-  if (candidates.length === 0) {
-    return { idx: 0, row, abnormalReason: '系统内未找到匹配商户', category: 'abnormal' };
-  }
-
-  // 优选：名称 + 上传商户号双重一致
-  const best =
-    candidates.find((m) => eq(m.merchantName, name) && ((agg && eq(m.aggregatedMerchantId, agg)) || (three && eq(m.thirdPartyMerchantId, three)))) ||
-    candidates.find((m) => eq(m.merchantName, name)) ||
-    candidates[0];
-
-  const reasons: string[] = [];
-  if (!eq(best.merchantName, name)) {
-    reasons.push('商户名称不符');
-  }
-  if (agg && !eq(best.aggregatedMerchantId, agg)) {
-    reasons.push(best.aggregatedMerchantId ? '聚合商户号不符' : '系统内该商户无聚合商户号');
-  }
-  if (three && !eq(best.thirdPartyMerchantId, three)) {
-    reasons.push(best.thirdPartyMerchantId ? '三方商户号不符' : '系统内该商户无三方商户号');
-  }
-  if ((best.merchantStatus || '').trim() === '已清除') {
-    reasons.push('该商户在系统内状态为「已清除」');
-  }
-  if (best.transactionStatus === '关停' && (best.merchantStatus || '').trim() !== '已清除') {
-    reasons.push('该商户交易状态已为「关停」');
-  }
-  const keyOf = (v?: string) => (v || '').trim().toLowerCase();
-  const hitKeys = (keys?: Set<string>) =>
-    !!keys &&
-    ((!!best.merchantName && keys.has(keyOf(best.merchantName))) ||
-      (!!best.thirdPartyMerchantId && keys.has(keyOf(best.thirdPartyMerchantId))) ||
-      (!!best.aggregatedMerchantId && keys.has(keyOf(best.aggregatedMerchantId))));
-  if (pendingCloseIds.has(best.id) || hitKeys(pendingCloseKeys)) {
-    reasons.push('该商户已申请关停，等待审核中');
-  }
-  if (pendingClearIds.has(best.id) || hitKeys(pendingClearKeys)) {
-    reasons.push('该商户已申请清除，等待审核中');
-  }
-
-  if (reasons.length > 0) {
-    return { idx: 0, row, matchedMerchant: best, abnormalReason: reasons.join('；'), category: 'abnormal' };
-  }
-  return { idx: 0, row, matchedMerchant: best, abnormalReason: '', category: 'matched' };
+  return matchImportRow(
+    row,
+    {
+      allMerchants,
+      merchantIssues: (m) => {
+        const issues: string[] = [];
+        if ((m.merchantStatus || '').trim() === '已清除') issues.push('该商户在系统内状态为「已清除」');
+        if (m.channelChangeStatus && m.channelChangeStatus !== '无') issues.push('该商户正在切换通道中，不可申请关停');
+        if (m.transactionStatus === '关停' && (m.merchantStatus || '').trim() !== '已清除') issues.push('该商户交易状态已为「关停」');
+        const keyOf = (v?: string) => (v || '').trim().toLowerCase();
+        const hitKeys = (keys?: Set<string>) =>
+          !!keys &&
+          ((!!m.merchantName && keys.has(keyOf(m.merchantName))) ||
+            (!!m.thirdPartyMerchantId && keys.has(keyOf(m.thirdPartyMerchantId))) ||
+            (!!m.aggregatedMerchantId && keys.has(keyOf(m.aggregatedMerchantId))));
+        if (pendingCloseIds.has(m.id) || hitKeys(pendingCloseKeys)) issues.push('该商户已申请关停，等待审核中');
+        if (pendingClearIds.has(m.id) || hitKeys(pendingClearKeys)) issues.push('该商户已申请清除，等待审核中');
+        return issues;
+      },
+    },
+    { third: !!three, agg: !!agg },
+    required,
+  );
 }
 
 export default function BatchCloseTransactionImportModal({ open, onClose, merchants, operator, onSubmitted }: Props) {
@@ -214,6 +181,8 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
   const [rowCount, setRowCount] = useState(0);
   const [importRows, setImportRows] = useState<ImportRow[]>([]);
   const [dragActive, setDragActive] = useState(false);
+  /** 去重后每行原始重复条数（含自身） */
+  const [duplicateCounts, setDuplicateCounts] = useState<Record<number, number>>({});
 
   /** 已匹配商户的勾选态（是否纳入本次关停申请） */
   const [checkedMap, setCheckedMap] = useState<Record<number, boolean>>({});
@@ -286,6 +255,7 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
     setRowCount(0);
     setImportRows([]);
     setCheckedMap({});
+    setDuplicateCounts({});
     setDragActive(false);
     setSubmitting(false);
     setDemoPendingClearIds([]);
@@ -303,73 +273,75 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
     window.setTimeout(() => setToast(null), 3000);
   }
 
-  /** 加载演示数据：覆盖可关停 + 各类异常（已关闭/已清除/找不到/已申请关停/已申请清除） */
+  /** 加载演示数据：每个判定情况各一条，完全匹配三条 */
   function loadDemoData() {
-    const openOnes = merchants.filter(
-      (m) => m.transactionStatus === '开启' && (m.merchantStatus || '').trim() !== '已清除',
-    );
-    const closed = merchants.find((m) => m.transactionStatus === '关停');
-    const cleared = merchants.find((m) => (m.merchantStatus || '').trim() === '已清除');
-    const rows: ImportRow[] = [];
+    const raw: ImportRow[] = [];
+    const push = (name: string, agg: string, three: string, reason = '长期无交易，按三方要求关停') =>
+      raw.push({ 商户名称: name, 聚合商户号: agg, 三方商户号: three, 申请关停原因: reason });
 
-    // 可直接关停：两个开启商户（聚合 + 三方各一）
-    if (openOnes[0]) {
-      rows.push({ 商户名称: openOnes[0].merchantName || '', 聚合商户号: openOnes[0].aggregatedMerchantId || '', 三方商户号: '', 申请关停原因: '商户主动申请关停' });
-    }
-    if (openOnes[1]) {
-      rows.push({ 商户名称: openOnes[1].merchantName || '', 聚合商户号: '', 三方商户号: openOnes[1].thirdPartyMerchantId || '', 申请关停原因: '商户主动申请关停' });
-    }
-    // 再补三条可直接关停的开启商户（交替使用聚合号 / 三方号）
-    [4, 5, 6].forEach((i, k) => {
-      const m = openOnes[i];
-      if (!m) return;
-      rows.push(
-        k % 2 === 0
-          ? { 商户名称: m.merchantName || '', 聚合商户号: m.aggregatedMerchantId || '', 三方商户号: '', 申请关停原因: '商户主动申请关停' }
-          : { 商户名称: m.merchantName || '', 聚合商户号: '', 三方商户号: m.thirdPartyMerchantId || '', 申请关停原因: '商户主动申请关停' },
-      );
-    });
-    // 已关闭异常
-    if (closed) {
-      rows.push({ 商户名称: closed.merchantName || '', 聚合商户号: closed.aggregatedMerchantId || '', 三方商户号: '', 申请关停原因: '商户主动申请关停' });
-    }
-    // 已清除异常
-    if (cleared) {
-      rows.push({ 商户名称: cleared.merchantName || '', 聚合商户号: cleared.aggregatedMerchantId || '', 三方商户号: '', 申请关停原因: '商户主动申请关停' });
-    }
-    // 找不到商户异常
-    rows.push({ 商户名称: '不存在科技有限公司', 聚合商户号: '9992017564839999', 三方商户号: '999999999', 申请关停原因: '商户主动申请关停' });
+    // === 匹配成功区（3 条）===
+    push('三亚亚热旅游开发公司', '', '900000071');
+    push('厦门鹭岛海产公司', '9966442288550041', '');
+    push('敦煌丝路文旅公司', '9926355774000032', '900000032');
 
-    // 已申请关停 / 已申请清除：以真实开启商户为对象，演示时强制视为「等待审核中」
-    const demoPendingClose = openOnes[2];
-    const demoPendingClear = openOnes[3] || openOnes[2];
-    const newPendingCloseIds: string[] = [];
-    const newPendingClearIds: string[] = [];
-    if (demoPendingClose) {
-      rows.push({ 商户名称: demoPendingClose.merchantName || '', 聚合商户号: demoPendingClose.aggregatedMerchantId || '', 三方商户号: '', 申请关停原因: '商户主动申请关停' });
-      newPendingCloseIds.push(demoPendingClose.id);
-    }
-    if (demoPendingClear) {
-      rows.push({ 商户名称: demoPendingClear.merchantName || '', 聚合商户号: demoPendingClear.aggregatedMerchantId || '', 三方商户号: '', 申请关停原因: '商户主动申请关停' });
-      newPendingClearIds.push(demoPendingClear.id);
-    }
+    // === 手动操作区（3 条，与历史入网通道完全一致；历史通道靠三方商户号定位）===
+    push('三亚亚热旅游开发公司', '', '900000001');
+    push('敦煌丝路文旅公司', '', '900000002');
+    push('三亚亚热旅游开发公司', '9918273645000071', '900000001');
 
+    // === 异常区：必填缺失（5 类组合，三项全空的行为空行会被解析过滤，现实不存在）===
+    push('', '', '900000071');
+    push('三亚亚热旅游开发公司', '', '');
+    push('三亚亚热旅游开发公司', '', '900000071', '');
+    push('', '9918273645000071', '', '');
+    push('三亚亚热旅游开发公司', '', '', '');
+
+    // === 异常区：定位与状态（6 类；系统内未找到匹配商户由下方去重演示行承担）===
+    push('西夏文旅演示已清除商户', '', '900000077');
+    push('演示切换通道中的商户', '', '900000090');
+    push('海口椰风贸易公司', '', '900000045');
+    push('南宁青秀米粉店', '', '900000055');
+    push('三亚湾海鲜大排档', '', '900000051');
+    push('长沙星沙餐饮管理有限公司', '', '900000099');
+    setDemoPendingCloseIds(['CHDEMO-GENG']);
+    setDemoPendingClearIds(['CHDEMO-DING']);
+
+    // === 异常区：整行重复去重演示（同时承担「系统内未找到匹配商户」）===
+    push('演示查无此商户', '', '900000888');
+    push('演示查无此商户', '', '900000888');
+
+    // === 异常区：名称不符（1 条）===
+    push('敦煌丝路文旅有限公 司', '', '900000002');
+
+    // === 异常区：部分匹配细分（每种各一条）===
+    // 1. 三方商户号命中历史通道、聚合商户号填错（不是该商户的）→ 聚合商户号不符
+    push('敦煌丝路文旅公司', '5555555555', '900000002');
+    // 2. 三方商户号未命中、聚合商户号命中该商户 → 三方商户号不符
+    push('三亚亚热旅游开发公司', '9918273645000071', '900000006');
+    // 3. 三方商户号与聚合商户号全部未命中 → 导入信息与所有入网通道均不匹配
+    push('三亚亚热旅游开发公司', '', '999999999');
+
+    // === 异常区：同一聚合商户号对应两条不同三方商户号（表格填写错误，2 条）===
+    push('佛山顺德家电贸易公司', '9933557788990029', '900000029');
+    push('佛山顺德家电贸易公司', '9933557788990029', '900000093', '门店搬迁，按三方要求关停');
+
+    const { rows, duplicateCounts: dups } = dedupeImportRows(raw, (r) => JSON.stringify(r));
     setFileName('演示数据.xlsx');
     setRowCount(rows.length);
     setImportRows(rows);
-    setCheckedMap(buildCheckedMap(rows));
-    setDemoPendingCloseIds(newPendingCloseIds);
-    setDemoPendingClearIds(newPendingClearIds);
-    showToast('已选择演示文件，共 ' + rows.length + ' 条数据', 'success');
+    setCheckedMap(buildCheckedMap(rows, dups));
+    showToast('已选择演示文件，共 ' + rows.length + ' 条数据（已去重 ' + (raw.length - rows.length) + ' 条）', 'success');
   }
 
-  /** 用导入行初始化勾选态：已匹配默认勾选 */
-  function buildCheckedMap(rows: ImportRow[]): Record<number, boolean> {
+  /** 用导入行初始化勾选态：匹配成功默认勾选，手动操作区默认不勾选 */
+  function buildCheckedMap(rows: ImportRow[], dupCounts?: Record<number, number>): Record<number, boolean> {
     const map: Record<number, boolean> = {};
+    const pool = withDemoMerchants(merchants);
     rows.forEach((r, i) => {
-      const item = computeMatch(r, merchants, pendingClearIds, pendingCloseIds, pendingClearKeys, pendingCloseKeys);
-      map[i] = item.category === 'matched';
+      const item = computeMatch(r, pool, pendingClearIds, pendingCloseIds, pendingClearKeys, pendingCloseKeys);
+      map[i] = item.region === 'matched';
     });
+    if (dupCounts) setDuplicateCounts(dupCounts);
     return map;
   }
 
@@ -387,15 +359,16 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
         const worksheet = workbook.Sheets[workbook.SheetNames[0]];
         rawData = XLSX.utils.sheet_to_json<any[]>(worksheet, { header: 1, defval: '' });
       }
-      const parsed = parseImportRows(rawData);
-      if (parsed.length === 0) {
+      const parsedRows = parseImportRows(rawData);
+      if (parsedRows.length === 0) {
         showToast('未能解析到有效的商户数据行，请确认文件格式！', 'error');
         return;
       }
+      const { rows: parsed, duplicateCounts: dups } = dedupeImportRows(parsedRows, (r) => JSON.stringify(r));
       setFileName(file.name);
       setRowCount(parsed.length);
       setImportRows(parsed);
-      setCheckedMap(buildCheckedMap(parsed));
+      setCheckedMap(buildCheckedMap(parsed, dups));
     } catch (err) {
       console.error('批量关停交易表格解析失败:', err);
       showToast('解析表格文件失败，请确保上传了标准的 .xlsx、.xls 或 .csv 文件！', 'error');
@@ -431,16 +404,59 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
 
   /** 计算所有导入行的匹配结果 */
   const allMatches = useMemo<MatchItem[]>(() => {
-    return importRows.map((row, idx) => {
-      const m = computeMatch(row, merchants, pendingClearIds, pendingCloseIds, pendingClearKeys, pendingCloseKeys);
-      m.idx = idx;
-      return m;
+    const pool = withDemoMerchants(merchants);
+    const items: MatchItem[] = importRows.map((row, idx) => ({
+      ...computeMatch(row, pool, pendingClearIds, pendingCloseIds, pendingClearKeys, pendingCloseKeys),
+      idx,
+      row,
+      duplicateCount: duplicateCounts[idx] || 1,
+    }));
+    // 同一聚合商户号（无聚合商户号时按三方商户号）对应多条不同信息：表格填写错误，整组直接归异常
+    const groups = new Map<string, MatchItem[]>();
+    items.forEach((item) => {
+      if (item.abnormalReasons.length > 0) return;
+      const key = (item.row.聚合商户号 || item.row.三方商户号 || '').trim();
+      if (!key) return;
+      const g = groups.get(key) || [];
+      g.push(item);
+      groups.set(key, g);
     });
-  }, [importRows, merchants, pendingClearIds, pendingCloseIds, pendingClearKeys, pendingCloseKeys]);
+    groups.forEach((g) => {
+      if (g.length < 2) return;
+      const signature = (m: MatchItem) => `${m.row.商户名称}|${m.row.申请关停原因}`;
+      if (new Set(g.map(signature)).size > 1) {
+        const noLabel = (g[0].row.聚合商户号 || '').trim() ? '聚合商户号' : '三方商户号';
+        g.forEach((m) => {
+          m.region = 'abnormal';
+          m.abnormalReasons = [`同一${noLabel}对应多条不同信息，疑似表格填写错误`];
+          m.multiMatches = undefined;
+        });
+      }
+    });
+    // 方案 A：匹配到多个商户拆成多行，每行显示该商户的匹配信息与异常原因
+    const result: MatchItem[] = [];
+    items.forEach((m) => {
+      if (m.multiMatches && m.multiMatches.length > 1) {
+        m.multiMatches.forEach((match, k) => {
+          result.push({
+            ...m,
+            abnormalReasons: [match.reason],
+            matchedImportChannels: [match.matchedImportChannel],
+            currentChannel: match.currentChannel,
+            teamName: match.teamName,
+            displayKey: `${m.idx}-multi-${k}`,
+          });
+        });
+      } else {
+        result.push({ ...m, displayKey: `${m.idx}` });
+      }
+    });
+    return result;
+  }, [importRows, merchants, pendingClearIds, pendingCloseIds, pendingClearKeys, pendingCloseKeys, duplicateCounts]);
 
   const grouped = useMemo(() => {
-    const g: Record<'matched' | 'abnormal', MatchItem[]> = { matched: [], abnormal: [] };
-    allMatches.forEach((m) => g[m.category].push(m));
+    const g: Record<ImportRegion, MatchItem[]> = { matched: [], manual: [], abnormal: [] };
+    allMatches.forEach((m) => g[m.region].push(m));
     return g;
   }, [allMatches]);
 
@@ -451,9 +467,14 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
     setCheckedMap((prev) => ({ ...prev, [idx]: checked }));
   }
 
-  /** 本次可提交关停的商户：已匹配 + 已勾选 */
-  const readyCloseItems = useMemo(() => grouped.matched.filter((m) => isChecked(m.idx)), [grouped, checkedMap]);
+  /** 本次可提交关停的商户：匹配成功区 / 手动操作区中已勾选的行 */
+  const readyCloseItems = useMemo(
+    () => [...grouped.matched, ...grouped.manual].filter((m) => isChecked(m.idx)),
+    [grouped, checkedMap],
+  );
   const closeReadyCount = readyCloseItems.length;
+  /** 手动操作区未勾选条数 */
+  const manualUncheckedCount = grouped.manual.filter((m) => !isChecked(m.idx)).length;
 
   /** 导出异常数据（含异常原因） */
   function handleExportAbnormal() {
@@ -465,7 +486,11 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
       系统匹配商户: m.matchedMerchant ? `${m.matchedMerchant.merchantName}（${m.matchedMerchant.aggregatedMerchantId || '—'}）` : '无',
       系统匹配三方商户号: m.matchedMerchant?.thirdPartyMerchantId || '无',
       系统匹配聚合商户号: m.matchedMerchant?.aggregatedMerchantId || '无',
-      异常原因: m.abnormalReason,
+      导入信息通道: m.matchedImportChannels.join('、') || '—',
+      当前使用通道: m.currentChannel,
+      所属团队: m.teamName,
+      备注: m.duplicateCount > 1 ? `导入表格中有 ${m.duplicateCount} 条相同数据` : '',
+      异常原因: m.abnormalReasons.join('；'),
     }));
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{ 提示: '暂无可导出的异常数据' }]);
@@ -495,6 +520,9 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
           merchantName: merchant.merchantName,
           thirdPartyMerchantId: merchant.thirdPartyMerchantId,
           aggregatedMerchantId: merchant.aggregatedMerchantId,
+          teamName: m.teamName,
+          matchedImportChannel: m.matchedImportChannels.join('、') || m.currentChannel,
+          currentChannel: m.currentChannel,
           reason: m.row.申请关停原因.trim() || '导入批量关停交易申请',
         };
       });
@@ -588,21 +616,24 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
               onClick={() => setInfoExpanded((v) => !v)}
               className="flex w-full items-center justify-between px-4 py-2.5 text-left transition-colors hover:bg-sky-100/50 dark:hover:bg-sky-900/25 cursor-pointer"
             >
-              <span className="text-xs font-semibold text-sky-800 dark:text-sky-300">匹配逻辑与关停说明</span>
+              <span className="text-xs font-semibold text-sky-800 dark:text-sky-300">匹配结果与关停说明</span>
               <Download size={16} className={`shrink-0 text-sky-700 transition-transform dark:text-sky-400 ${infoExpanded ? 'rotate-180' : ''}`} />
             </button>
             {infoExpanded && (
               <div className="space-y-1.5 px-4 pb-3 text-xs leading-relaxed text-slate-700 dark:text-zinc-300 border-t border-sky-100/60 dark:border-sky-900/20 pt-2">
                 <p>
-                  <span className="font-semibold text-slate-800 dark:text-zinc-200">匹配逻辑：</span>
-                  导入表格按「商户名称 + 上传的商户号」与系统商户逐一比对。上传聚合商户号则匹配聚合商户号，上传三方商户号则匹配三方商户号；
-                  商户名称与对应商户号均一致为<span className="font-semibold">已匹配数据</span>；任一项不匹配、系统内无匹配商户、商户状态为「已清除」、交易状态已为「关闭」、或已申请关停 / 清除的，列为
-                  <span className="font-semibold">异常数据</span>，不可提交，仅可导出（含异常原因）。
+                  <span className="font-semibold text-slate-800 dark:text-zinc-200">匹配结果：</span>
+                  与<span className="font-semibold">当前使用通道</span>完全一致为<span className="font-semibold">匹配成功</span>，可申请关停；
+                  与<span className="font-semibold">历史入网通道</span>完全一致为<span className="font-semibold">手动操作</span>，默认不关停，需人工勾选（支持全选）；
+                  部分对应或完全不匹配为<span className="font-semibold">异常数据</span>，不可提交，仅可导出。
+                  已清除、交易已关停、切换通道中、名称不符、已有待审核申请、必填缺失等，均归异常。
+                  整行重复数据自动去重，并在该商户资料下方说明。
                 </p>
                 <p>
                   <span className="font-semibold text-slate-800 dark:text-zinc-200">关停说明：</span>
-                  已匹配数据默认勾选，可人工取消。提交后将在<span className="font-semibold">「批量审核表」</span>生成「批量关停」申请，状态「待审核」；
-                  <span className="font-semibold">审核通过后</span>才将商户交易状态置为关闭。
+                  匹配成功区默认勾选可取消，手动操作区默认不勾选。
+                  三区均展示匹配通道、当前使用通道与所属团队，并随申请写入审核表。
+                  提交后在<span className="font-semibold">「批量审核表」</span>生成申请，<span className="font-semibold">审核通过后</span>才关闭交易。
                 </p>
               </div>
             )}
@@ -667,10 +698,15 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
           </div>
         ) : (
           <div className="space-y-6">
-            {/* 已匹配数据：勾选要提交关停申请的商户 */}
+            {/* 匹配成功区 */}
             <section>
-              <h4 className="mb-2 text-sm font-bold text-emerald-700 dark:text-emerald-300">已匹配数据（{grouped.matched.length}）· 勾选后提交关停申请</h4>
+              <h4 className="mb-2 text-sm font-bold text-emerald-700 dark:text-emerald-300">匹配成功区（{grouped.matched.length}）· 与当前使用通道完全一致</h4>
               <MatchedTable items={grouped.matched} checkedMap={checkedMap} onChecked={setChecked} />
+            </section>
+            {/* 手动操作区：与历史入网通道完全一致，默认不勾选 */}
+            <section>
+              <h4 className="mb-2 text-sm font-bold text-blue-700 dark:text-blue-300">手动操作区（{grouped.manual.length}）· 与历史入网通道完全一致，需人工确认是否关停</h4>
+              <MatchedTable items={grouped.manual} checkedMap={checkedMap} onChecked={setChecked} manual />
             </section>
             <section>
               <div className="mb-2 flex items-center justify-between">
@@ -756,6 +792,11 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
                 <li>审核通过前，商户交易状态保持不变</li>
                 <li>申请提交后不可撤回</li>
               </ul>
+              {manualUncheckedCount > 0 && (
+                <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 dark:bg-amber-900/20 dark:text-amber-300">
+                  手动操作区还有 {manualUncheckedCount} 条未确认是否关停，未勾选的本次不会提交
+                </p>
+              )}
             </div>
             <div className="mt-5 flex justify-end gap-3">
               <button
@@ -799,10 +840,12 @@ function MatchedTable({
   items,
   checkedMap,
   onChecked,
+  manual = false,
 }: {
   items: MatchItem[];
   checkedMap: Record<number, boolean>;
   onChecked: (idx: number, checked: boolean) => void;
+  manual?: boolean;
 }) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -820,12 +863,14 @@ function MatchedTable({
       <div className="rounded-2xl border border-slate-200 dark:border-zinc-700">
         <table className="w-full table-fixed text-left">
           <colgroup>
-            <col className="w-[6%]" />
-            <col className="w-[24%]" />
-            <col className="w-[16%]" />
-            <col className="w-[18%]" />
-            <col className="w-[20%]" />
-            <col className="w-[16%]" />
+            <col className="w-[4%]" />
+            <col className="w-[15%]" />
+            <col className="w-[12%]" />
+            <col className="w-[12%]" />
+            <col className="w-[14%]" />
+            <col className="w-[12%]" />
+            <col className="w-[12%]" />
+            <col className="w-[19%]" />
           </colgroup>
           <thead className="bg-[#f8faff] dark:bg-zinc-800/50 text-slate-500 dark:text-zinc-400">
             <tr>
@@ -847,16 +892,18 @@ function MatchedTable({
               <Th>商户名称</Th>
               <Th>三方商户号</Th>
               <Th>聚合商户号</Th>
+              <Th>导入信息通道</Th>
+              <Th>当前使用通道</Th>
+              <Th>所属团队</Th>
               <Th>申请关停原因</Th>
-              <Th>当前交易状态</Th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
             {pagedItems.map((m) => {
               const checked = checkedMap[m.idx] ?? false;
-              const merchant = m.matchedMerchant;
               return (
-                <tr key={m.idx} className={`text-slate-700 dark:text-zinc-300 ${checked ? 'bg-emerald-50/50 dark:bg-emerald-900/15' : ''}`}>
+                <React.Fragment key={m.displayKey ?? String(m.idx)}>
+                <tr className={`text-slate-700 dark:text-zinc-300 ${checked ? 'bg-emerald-50/50 dark:bg-emerald-900/15' : ''} ${m.duplicateCount > 1 ? '!border-b-0' : ''}`}>
                   <Td>
                     <button
                       type="button"
@@ -871,12 +918,24 @@ function MatchedTable({
                       {checked && <Check size={11} strokeWidth={3} />}
                     </button>
                   </Td>
-                  <Td className="font-medium"><Clamp2 text={m.row.商户名称} /></Td>
+                  <Td className="font-medium">
+                    <div className="flex flex-col">
+                      <Clamp2 text={m.row.商户名称} />
+                      {m.duplicateCount > 1 && (
+                        <span className="mt-0.5 text-[11px] font-normal leading-none text-slate-500 dark:text-zinc-400">
+                          导入表格中有 {m.duplicateCount} 条相同数据
+                        </span>
+                      )}
+                    </div>
+                  </Td>
                   <Td className="font-mono"><Clamp2 text={m.row.三方商户号} /></Td>
                   <Td className="font-mono"><Clamp2 text={m.row.聚合商户号} /></Td>
+                  <Td><Clamp2 text={m.matchedImportChannels.join('、') || '—'} /></Td>
+                  <Td><Clamp2 text={m.currentChannel} /></Td>
+                  <Td><Clamp2 text={m.teamName} /></Td>
                   <Td><Clamp2 text={m.row.申请关停原因} /></Td>
-                  <Td><Clamp2 text={merchant?.transactionStatus} /></Td>
                 </tr>
+                </React.Fragment>
               );
             })}
           </tbody>
@@ -915,19 +974,34 @@ function AbnormalTable({ items }: { items: MatchItem[] }) {
               <Th>商户名称</Th>
               <Th>三方商户号</Th>
               <Th>聚合商户号</Th>
-              <Th>申请关停原因</Th>
+              <Th>导入信息通道</Th>
+              <Th>当前使用通道</Th>
+              <Th>所属团队</Th>
               <Th>异常原因</Th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
             {pagedItems.map((m) => (
-              <tr key={m.idx} className="text-slate-600 dark:text-zinc-300">
-                <Td className="font-medium"><Clamp2 text={m.row.商户名称} /></Td>
-                <Td className="font-mono"><Clamp2 text={m.row.三方商户号} /></Td>
-                <Td className="font-mono"><Clamp2 text={m.row.聚合商户号} /></Td>
-                <Td><Clamp2 text={m.row.申请关停原因} /></Td>
-                <Td className="text-xs leading-relaxed text-amber-700 dark:text-amber-300"><Clamp2 text={m.abnormalReason} /></Td>
-              </tr>
+              <React.Fragment key={m.displayKey ?? String(m.idx)}>
+                <tr className="text-slate-600 dark:text-zinc-300">
+                  <Td className="font-medium">
+                    <div className="flex flex-col">
+                      <Clamp2 text={m.row.商户名称} />
+                      {m.duplicateCount > 1 && (
+                        <span className="mt-0.5 text-[11px] font-normal leading-none text-slate-500 dark:text-zinc-400">
+                          导入表格中有 {m.duplicateCount} 条相同数据
+                        </span>
+                      )}
+                    </div>
+                  </Td>
+                  <Td className="font-mono"><Clamp2 text={m.row.三方商户号} /></Td>
+                  <Td className="font-mono"><Clamp2 text={m.row.聚合商户号} /></Td>
+                  <Td><Clamp2 text={m.matchedImportChannels.join('、') || '—'} /></Td>
+                  <Td><Clamp2 text={m.currentChannel} /></Td>
+                  <Td><Clamp2 text={m.teamName} /></Td>
+                  <Td className="leading-relaxed text-amber-700 dark:text-amber-300"><Clamp2 text={m.abnormalReasons.join('；')} /></Td>
+                </tr>
+              </React.Fragment>
             ))}
           </tbody>
         </table>

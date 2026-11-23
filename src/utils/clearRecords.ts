@@ -55,14 +55,10 @@ export interface ClearRecord {
 }
 
 interface ClearRecordsState {
-  /** 本次会话新增的清除申请（纯内存，刷新后自动清空） */
+  /** 本次会话新增的清除记录（纯内存，刷新后自动清空） */
   addedRecords: ClearRecord[];
-  /** 追加清除申请（来自导入清除弹窗 / 单商户清除弹窗） */
+  /** 追加清除记录（来源：商户资料变更审核表审核通过后同步 / 批量审核表落地） */
   appendClearRecords: (items: ClearRecord[]) => void;
-  /** 审核：仅更新内存，刷新后自然回到待审核 */
-  updateClearAudit: (id: string, patch: Partial<ClearRecord>) => void;
-  /** 批量审核：仅更新内存 */
-  batchUpdateClearAudit: (ids: string[], patch: Partial<ClearRecord>) => void;
   /** 重置（关闭弹窗等场景可选调用） */
   reset: () => void;
 }
@@ -79,16 +75,6 @@ export const useClearRecordsStore = create<ClearRecordsState>((set) => ({
 
   appendClearRecords: (items) =>
     set((s) => (items.length ? { addedRecords: [...items, ...s.addedRecords] } : s)),
-
-  updateClearAudit: (id, patch) =>
-    set((s) => ({
-      addedRecords: s.addedRecords.map((r) => (r.id === id ? { ...r, ...patch } : r)),
-    })),
-
-  batchUpdateClearAudit: (ids, patch) =>
-    set((s) => ({
-      addedRecords: s.addedRecords.map((r) => (ids.includes(r.id) ? { ...r, ...patch } : r)),
-    })),
 
   reset: () => set({ addedRecords: [] }),
 }));

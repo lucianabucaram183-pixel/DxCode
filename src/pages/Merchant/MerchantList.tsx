@@ -24,7 +24,6 @@ import { routeChannelSwitchSubmit, routeReOnboardSubmit, routeDirectSwitchSubmit
 import { SWITCH_LIMIT_TIP, isChannelSwitchLimitReached } from '../../utils/channelSwitchLimit';
 import { hasReOnboardChannel } from '../../utils/reonboardChannels';
 import { usePermission } from '../../hooks/usePermission';
-import { useClearRecordsStore } from '../../utils/clearRecords';
 import { useOrgStore } from '../../store/useOrgStore';
 import {
   appendStatusUpdateRecord,
@@ -33,12 +32,15 @@ import {
   formatNow,
   readStatusUpdateRecords,
   readSettlementApplications,
+  readInfoChangeReviewRecords,
+  INFO_CHANGE_REVIEW_EVENT,
   updateSettlementApplicationSign,
   updateStatusUpdateRecordSign,
   revokeSettlementApplication,
   hasPendingChange,
   hasPendingSettlementApplication,
   CHANNEL_SWITCH_CHANGED_EVENT,
+  appendInfoChangeReviewRecord,
 } from '../../utils/merchantStorage';
 import { useBankActivityStore } from '../../store/useBankActivityStore';
 import type { MerchantDevice } from '../../utils/merchantDevices';
@@ -1119,6 +1121,19 @@ export default function MerchantList() {
     return () => window.removeEventListener('close-transaction-approved', handler as EventListener);
   }, []);
 
+  // 监听「商户资料变更审核」页审核通过清除商户申请 → 实际将商户状态置为已清除
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const ids = (e as CustomEvent<string[]>).detail || [];
+      if (ids.length === 0) return;
+      const idSet = new Set(ids);
+      setMerchants((prev) => prev.map((m) => (idSet.has(m.id) ? { ...m, merchantStatus: '已清除' } : m)));
+      showToast(`已根据审核结果清除 ${ids.length} 户商户`, 'success');
+    };
+    window.addEventListener('clear-merchant-approved', handler as EventListener);
+    return () => window.removeEventListener('clear-merchant-approved', handler as EventListener);
+  }, []);
+
   // [TEST-DATA] 保证「国通场景2（其它变更中）」商户在变更记录中存在一条进行中的记录
   useEffect(() => {
     const recs = readStatusUpdateRecords();
@@ -1301,6 +1316,10 @@ export default function MerchantList() {
     merchantName: string;
     action: 'open' | 'close';
   } | null>(null);
+  /** 单户关停交易申请：目标商户、申请原因与校验态 */
+  const [closeApplyTarget, setCloseApplyTarget] = useState<Merchant | null>(null);
+  const [closeApplyReason, setCloseApplyReason] = useState('');
+  const [closeApplyError, setCloseApplyError] = useState(false);
   const [settleCycleModal, setSettleCycleModal] = useState<Merchant | null>(null);
   const [batchSettleModal, setBatchSettleModal] = useState<Merchant[] | null>(null);
   const [csvImportOpen, setCsvImportOpen] = useState(false);
@@ -1648,6 +1667,51 @@ export default function MerchantList() {
     setOpenMenuId(null);
   };
 
+  /** 单户关停交易：提交申请（不再即时生效），生成「商户资料变更审核」待审核记录 */
+  const handleSubmitCloseApply = () => {
+    const target = closeApplyTarget;
+    if (!target) return;
+    const reason = closeApplyReason.trim();
+    if (reason.length < 5) {
+      setCloseApplyError(true);
+      return;
+    }
+    // 同一商户存在待审核的关停交易申请时，不允许重复提交
+    const duplicated = readInfoChangeReviewRecords().some(
+      (r) => r.merchantId === target.id && r.changeType === '关停交易' && r.auditStatus === '待审核',
+    );
+    if (duplicated) {
+      showToast('该商户已有待审核的关停交易申请，请勿重复提交', 'error');
+      return;
+    }
+    appendInfoChangeReviewRecord({
+      id: `close-${Date.now()}-${target.id}`,
+      merchantId: target.id,
+      merchantName: target.merchantName,
+      operatingName: target.operatingName || '',
+      aggregatedMerchantId: target.aggregatedMerchantId || '',
+      merchantNature: target.merchantNature || target.merchantType || '',
+      channel: target.channel || '',
+      thirdPartyMerchantId: target.thirdPartyMerchantId || '',
+      submitTime: nowStr(),
+      submitter: operator,
+      changeType: '关停交易',
+      activityBefore: '—',
+      activityAfter: '—',
+      source: '管理后台',
+      auditStatus: '待审核',
+      auditTime: '—',
+      finalStatus: '—',
+      thirdPartyUpdateTime: '—',
+      changes: [{ field: '交易状态', before: target.transactionStatus || '开启', after: '关停' }],
+      applyReason: reason,
+    });
+    showToast('关停交易申请已提交，待审核通过后方可关停', 'success');
+    setCloseApplyTarget(null);
+    setCloseApplyReason('');
+    setCloseApplyError(false);
+  };
+
   /** 登录密码重置：二次确认弹窗提交后写入「商户资料变更记录」 */
   const handleResetLoginPassword = (password: string, mode: 'default' | 'custom' | 'random') => {
     const target = resetPwdTarget;
@@ -1922,24 +1986,36 @@ export default function MerchantList() {
     showToast(`已导出 ${filteredData.length} 条商户数据`, 'success');
   };
 
-  /** 已申请清除、等待审核中的商户标识（名称 / 聚合商户号），用于「清除商户」重复申请拦截 */
-  const addedClearRecords = useClearRecordsStore((s) => s.addedRecords);
+  /** 审核表数据版本号：监听审核记录变更事件触发重算，用于「清除商户」重复申请拦截 */
+  const [infoChangeReviewVersion, setInfoChangeReviewVersion] = useState(0);
+  useEffect(() => {
+    const bump = () => setInfoChangeReviewVersion((v) => v + 1);
+    window.addEventListener(INFO_CHANGE_REVIEW_EVENT, bump);
+    return () => window.removeEventListener(INFO_CHANGE_REVIEW_EVENT, bump);
+  }, []);
+
+  /** 已申请清除、等待审核中的商户标识（名称 / 聚合商户号 / 三方商户号），用于「清除商户」重复申请拦截。
+   *  数据源为「商户资料变更审核表」中「清除商户」且「待审核」的申请；
+   *  审核驳回后可重新申请，审核通过后商户已清除（按钮不再显示），均无需拦截。 */
   const pendingClearKeys = useMemo(() => {
     const keys = new Set<string>();
-    addedClearRecords
-      .filter((r) => (r.auditStatus || '').trim() === '待审核')
+    readInfoChangeReviewRecords()
+      .filter((r) => r.changeType === '清除商户' && (r.auditStatus || '').trim() === '待审核')
       .forEach((r) => {
         if (r.merchantName) keys.add(r.merchantName.trim());
-        if (r.aggregatedMerchantId) keys.add(r.aggregatedMerchantId.trim());
+        if (r.aggregatedMerchantId) keys.add((r.aggregatedMerchantId || '').trim());
+        if (r.thirdPartyMerchantId) keys.add((r.thirdPartyMerchantId || '').trim());
       });
     return keys;
-  }, [addedClearRecords]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [infoChangeReviewVersion]);
 
   /** 打开单户清除弹窗：若该商户已申请清除且等待审核中，仅提示，不重复发起 */
   const openClearTarget = (item: Merchant) => {
     const hit =
       pendingClearKeys.has(item.merchantName.trim()) ||
-      pendingClearKeys.has((item.aggregatedMerchantId || '').trim());
+      pendingClearKeys.has((item.aggregatedMerchantId || '').trim()) ||
+      pendingClearKeys.has((item.thirdPartyMerchantId || '').trim());
     if (hit) {
       showToast('该商户已申请清除，等待审核中', 'error');
       setOpenMenuId(null);
@@ -3127,7 +3203,7 @@ export default function MerchantList() {
                                 >
                                   绑定微信
                                 </button>
-                                {item.auditStatus.trim() === '未提交' && (
+                                {item.auditStatus.trim() === '未提交' && item.merchantStatus !== '已清除' && (
                                   <>
                                     <button
                                       onClick={() => {
@@ -3149,7 +3225,7 @@ export default function MerchantList() {
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
                                   </>
                                 )}
-                                {item.auditStatus.trim() === '待预检' && (
+                                {item.auditStatus.trim() === '待预检' && item.merchantStatus !== '已清除' && (
                                   <>
                                     <button
                                       onClick={() => {
@@ -3184,7 +3260,7 @@ export default function MerchantList() {
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
                                   </>
                                 )}
-                                {item.auditStatus.trim() === '预检驳回' && (
+                                {item.auditStatus.trim() === '预检驳回' && item.merchantStatus !== '已清除' && (
                                   <>
                                     <button
                                       onClick={() => {
@@ -3235,7 +3311,7 @@ export default function MerchantList() {
                                     >终止入网</button>
                                   </>
                                 )}
-                                {item.auditStatus.trim() === '终审驳回' && (
+                                {item.auditStatus.trim() === '终审驳回' && item.merchantStatus !== '已清除' && (
                                   <>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">查看驳回原因</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">补充驳回原因</button>
@@ -3259,7 +3335,7 @@ export default function MerchantList() {
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
                                   </>
                                 )}
-                                {item.auditStatus.trim() === '终审拒绝' && (
+                                {item.auditStatus.trim() === '终审拒绝' && item.merchantStatus !== '已清除' && (
                                   <>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">查看拒绝原因</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">补充拒绝原因</button>
@@ -3283,7 +3359,7 @@ export default function MerchantList() {
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
                                   </>
                                 )}
-                                {item.auditStatus.trim() === '待签约' && (
+                                {item.auditStatus.trim() === '待签约' && item.merchantStatus !== '已清除' && (
                                   <>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">查询签约链接</button>
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">签约状态查询</button>
@@ -3309,7 +3385,7 @@ export default function MerchantList() {
                                     <button className="w-full px-4 py-2 hover:bg-gray-50 text-gray-700 text-sm text-left">退款密码重置</button>
                                   </>
                                 )}
-                                {item.auditStatus.trim() === '审核通过' && (
+                                {item.auditStatus.trim() === '审核通过' && item.merchantStatus !== '已清除' && (
                                   <>
                                     <button
                                       onClick={() => {
@@ -3380,11 +3456,9 @@ export default function MerchantList() {
                                   item.transactionStatus === '开启' ? (
                                     <button
                                       onClick={() => {
-                                        setConfirmModal({
-                                          id: item.id,
-                                          merchantName: item.merchantName,
-                                          action: 'close'
-                                        });
+                                        setCloseApplyReason('');
+                                        setCloseApplyError(false);
+                                        setCloseApplyTarget(item);
                                         setOpenMenuId(null);
                                       }}
                                       className="w-full px-4 py-2 hover:bg-gray-50 text-red-600 font-semibold text-sm text-left"
@@ -3672,7 +3746,8 @@ export default function MerchantList() {
           onSubmit={({ merchant, reasonText, unboundCount }) => {
             alert(
               `已提交「${merchant.merchantName}」清除申请：${reasonText}` +
-                (unboundCount > 0 ? `\n已自动解绑 ${unboundCount} 台设备` : ''),
+                (unboundCount > 0 ? `\n已自动解绑 ${unboundCount} 台设备` : '') +
+                '\n请前往「商户资料变更审核表」进行审核',
             );
           }}
         />
@@ -3684,27 +3759,89 @@ export default function MerchantList() {
           onCancel={() => setResetPwdTarget(null)}
           onConfirm={handleResetLoginPassword}
         />
-        {confirmModal && (
+        {/* 申请关停交易：提交后进入平台审核，审核通过后方可关停 */}
+        {closeApplyTarget && (
+          <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[10002] p-4 backdrop-blur-sm animate-in fade-in duration-200">
+            <div className="bg-white rounded-[28px] shadow-2xl p-6 w-[480px] max-w-full border border-gray-100 animate-in zoom-in-95 duration-200">
+              <h3 className="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
+                <span className="w-10 h-10 rounded-full bg-rose-50 flex items-center justify-center text-rose-600 shadow-sm">
+                  <AlertCircle size={22} />
+                </span>
+                <span>申请关停交易</span>
+              </h3>
+
+              <div className="bg-slate-50 rounded-2xl p-4 mb-4 text-sm text-left text-gray-600 space-y-1.5 border border-slate-100">
+                <div>
+                  <span className="text-gray-400 font-medium text-xs">商户名: </span>
+                  <span className="text-gray-800 font-semibold text-sm">{closeApplyTarget.merchantName}</span>
+                </div>
+                <div>
+                  <span className="text-gray-400 font-medium text-xs">聚合商户号: </span>
+                  <span className="text-gray-800 font-mono text-sm">{closeApplyTarget.aggregatedMerchantId || '—'}</span>
+                </div>
+                <div>
+                  <span className="text-gray-400 font-medium text-xs">所属通道: </span>
+                  <span className="text-gray-800 text-sm">{closeApplyTarget.channel || '—'}</span>
+                </div>
+                <div>
+                  <span className="text-gray-400 font-medium text-xs">当前交易状态: </span>
+                  <span className="text-gray-800 text-sm">{closeApplyTarget.transactionStatus || '开启'}</span>
+                </div>
+                <div className="pt-1 text-amber-700 text-xs leading-relaxed">
+                  关停后该商户将无法进行交易业务。提交申请后需经平台审核，审核通过后方可完成关停交易。
+                </div>
+              </div>
+
+              <div className="mb-5">
+                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                  申请关停原因 <span className="text-rose-500">*</span>
+                </label>
+                <textarea
+                  value={closeApplyReason}
+                  onChange={(e) => {
+                    setCloseApplyReason(e.target.value);
+                    if (e.target.value.trim().length >= 5) setCloseApplyError(false);
+                  }}
+                  rows={3}
+                  placeholder="请填写申请关停原因（至少 5 个字）"
+                  className={`w-full px-3.5 py-2.5 border rounded-xl text-sm outline-none transition-all resize-none ${
+                    closeApplyError
+                      ? 'border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20'
+                      : 'border-gray-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20'
+                  }`}
+                />
+                {closeApplyError && <div className="mt-1 text-xs text-rose-500">申请关停原因至少填写 5 个字</div>}
+              </div>
+
+              <div className="flex justify-end gap-3 font-medium">
+                <button
+                  onClick={() => { setCloseApplyTarget(null); setCloseApplyReason(''); setCloseApplyError(false); }}
+                  className="px-5 py-2.5 rounded-full border border-gray-300 hover:bg-slate-50 text-gray-700 text-sm font-semibold transition-all shadow-sm"
+                >
+                  取消
+                </button>
+                <button
+                  onClick={handleSubmitCloseApply}
+                  className="px-5 py-2.5 rounded-full bg-rose-500 hover:bg-rose-600 text-white text-sm font-semibold shadow-sm shadow-rose-200 transition-all"
+                >
+                  提交申请
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 开启交易：二次确认后即时生效 */}
+        {confirmModal && confirmModal.action === 'open' && (
           <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[10002] p-4 backdrop-blur-sm animate-in fade-in duration-200">
             <div className="bg-white rounded-[28px] shadow-2xl p-6 w-[440px] max-w-full text-center md:text-left border border-gray-100 animate-in zoom-in-95 duration-200">
               <h3 className="text-xl font-bold text-gray-900 mb-3 flex items-center justify-center md:justify-start gap-2">
-                {confirmModal.action === 'close' ? (
-                  <>
-                    <span className="w-10 h-10 rounded-full bg-rose-50 flex items-center justify-center text-rose-600 shadow-sm">
-                      <AlertCircle size={22} />
-                    </span>
-                    <span>确认关停交易？</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600 shadow-sm">
-                      <CheckCircle2 size={22} />
-                    </span>
-                    <span>确认开启交易？</span>
-                  </>
-                )}
+                <span className="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600 shadow-sm">
+                  <CheckCircle2 size={22} />
+                </span>
+                <span>确认开启交易？</span>
               </h3>
-              
+
               <div className="bg-slate-50 rounded-2xl p-4 mb-5 text-sm text-left text-gray-600 space-y-1.5 border border-slate-100">
                 <div>
                   <span className="text-gray-400 font-medium text-xs">商户名: </span>
@@ -3712,37 +3849,23 @@ export default function MerchantList() {
                 </div>
                 <div>
                   <span className="text-gray-400 font-medium text-xs">确认提示: </span>
-                  <span className="text-gray-700 text-sm">
-                    {confirmModal.action === 'close' 
-                      ? '关停后该商户将无法进行交易业务，请确认是否操作。' 
-                      : '开启后将恢复该商户的交易业务，请确认是否操作。'}
-                  </span>
+                  <span className="text-gray-700 text-sm">开启后将恢复该商户的交易业务，请确认是否操作。</span>
                 </div>
               </div>
-              
+
               <div className="flex justify-end gap-3 font-medium">
-                <button 
-                  onClick={() => setConfirmModal(null)} 
+                <button
+                  onClick={() => setConfirmModal(null)}
                   className="px-5 py-2.5 rounded-full border border-gray-300 hover:bg-slate-50 text-gray-700 text-sm font-semibold transition-all shadow-sm"
                 >
                   取消
                 </button>
-                <button 
+                <button
                   onClick={() => {
-                    const { id, action } = confirmModal;
-                    if (action === 'close') {
-                      // 关停交易仅变更交易状态（开启 → 关停），商户状态保持不变（正常 / 已清除）
-                      handleStatusChange(id, '正常', '关停');
-                    } else {
-                      handleStatusChange(id, '正常', '开启');
-                    }
+                    handleStatusChange(confirmModal.id, '正常', '开启');
                     setConfirmModal(null);
                   }}
-                  className={`px-5 py-2.5 rounded-full text-white text-sm font-semibold shadow-sm transition-all ${
-                    confirmModal.action === 'close' 
-                      ? 'bg-rose-500 hover:bg-rose-600 shadow-rose-200' 
-                      : 'bg-emerald-500 hover:bg-emerald-600 shadow-emerald-200'
-                  }`}
+                  className="px-5 py-2.5 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-semibold shadow-sm shadow-emerald-200 transition-all"
                 >
                   确认
                 </button>

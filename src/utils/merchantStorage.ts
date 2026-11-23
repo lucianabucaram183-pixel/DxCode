@@ -64,6 +64,7 @@ export interface StatusUpdateRecord {
 export const STATUS_RECORDS_KEY = 'dxcl_merchant_status_update_records_v2';
 const MERCHANT_OVERRIDES_KEY = 'dxcl_merchant_edit_overrides';
 const SETTLEMENT_APPLICATIONS_KEY = 'dxcl_settlement_change_applications';
+const INFO_CHANGE_REVIEW_KEY = 'dxcl_merchant_info_change_review_records';
 
 /** 商户资料变更记录种子数据版本号；升级时触发旧记录清空与重新播种 */
 export const SEED_VERSION = 'v18-5';
@@ -551,6 +552,7 @@ export function clearStatusUpdateRecords(): void {
  * 1) 商户资料变更记录
  * 2) 结算周期变更申请
  * 3) 商户编辑覆盖（基础信息修改等）
+ * 4) 商户资料变更审核记录（变更基础信息 / 关停交易等申请与审核结果）
  * 使页面在手动刷新后回到「未做任何操作」的初始状态。
  * 保留当前种子版本标记，避免会话内后续首次进入记录页时把新写入的手动记录误清空。
  */
@@ -559,6 +561,7 @@ export function resetMerchantDemoData(): void {
     clearStatusUpdateRecords();
     localStorage.removeItem(SETTLEMENT_APPLICATIONS_KEY);
     localStorage.removeItem(MERCHANT_OVERRIDES_KEY);
+    localStorage.removeItem(INFO_CHANGE_REVIEW_KEY);
     // 关键：设置版本号，让「商户资料变更记录」页在复位后首次加载时走「幂等合并种子」分支，
     // 而不是走「版本不匹配→清空全部记录」分支，否则刚审批通过写入的手动记录会被清掉。
     localStorage.setItem(SEED_VERSION_KEY, SEED_VERSION);
@@ -791,9 +794,30 @@ export interface InfoChangeReviewRecordItem {
   signUrl?: string;
   /** 签约状态：待签约 / 已签约 / 签约失败 */
   signStatus?: string;
+  // ===== 清除商户申请扩展字段（changeType 为「清除商户」时存在，供审核通过后完整还原清除记录） =====
+  /** 清除类型 */
+  clearType?: string;
+  /** 申请清除原因 */
+  clearReason?: string;
+  /** 设备绑定情况 */
+  deviceBinding?: string;
+  /** 服务费退款情况 */
+  serviceFeeRefund?: string;
+  /** 服务费退款时间 */
+  serviceFeeRefundTime?: string;
+  /** 组织架构 */
+  orgStructure?: string;
+  /** 所属业务员 */
+  salesmanName?: string;
+  /** 申请人账号 */
+  operatorAccount?: string;
+  /** 商户入网审核状态 */
+  merchantAuditStatus?: string;
+  /** 结算方式 */
+  settlementType?: string;
+  /** 申请创建时间 */
+  createTime?: string;
 }
-
-const INFO_CHANGE_REVIEW_KEY = 'dxcl_merchant_info_change_review_records';
 
 /** 变更基础信息记录写入后的广播事件名 */
 export const INFO_CHANGE_REVIEW_EVENT = 'info-change-review-changed';

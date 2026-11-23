@@ -39,6 +39,12 @@ interface MerchantDetailRow {
   teamName?: string;
   opsCenter?: string;
   branchOffice?: string;
+  /** 导入信息实际匹配到的通道（手动操作区为历史入网通道） */
+  matchedImportChannel?: string;
+  /** 商户当前使用通道 */
+  currentChannel?: string;
+  /** 所属团队（明细表展示列，与 teamName 同源） */
+  detailTeamName?: string;
   reason: string;
 }
 
@@ -201,6 +207,13 @@ const DETAIL_MAP: Record<string, MerchantDetailRow[]> = {
 /** 通用明细列定义（key 为明细对象字段名） */
 interface ColumnDef { key: string; title: string; mono?: boolean; }
 
+/** 导入类申请明细的三项附加展示列 */
+const CHANNEL_IMPORT_DETAIL_COLUMNS: ColumnDef[] = [
+  { key: 'matchedImportChannel', title: '匹配导入信息的通道' },
+  { key: 'currentChannel', title: '商户当前使用通道' },
+  { key: 'detailTeamName', title: '所属团队' },
+];
+
 /** 按申请类型返回明细表列定义 */
 function getDetailColumns(type: string): ColumnDef[] {
   if (type === '批量清除商户') {
@@ -210,6 +223,16 @@ function getDetailColumns(type: string): ColumnDef[] {
       { key: 'aggregatedMerchantId', title: '聚合商户号', mono: true },
       { key: 'legalPerson', title: '法人姓名' },
       { key: 'salesPerson', title: '所属业务员姓名' },
+      ...CHANNEL_IMPORT_DETAIL_COLUMNS,
+      { key: 'reason', title: '申请原因' },
+    ];
+  }
+  if (type === '批量关停') {
+    return [
+      { key: 'merchantName', title: '商户名称' },
+      { key: 'thirdPartyMerchantId', title: '三方商户号', mono: true },
+      { key: 'aggregatedMerchantId', title: '聚合商户号', mono: true },
+      ...CHANNEL_IMPORT_DETAIL_COLUMNS,
       { key: 'reason', title: '申请原因' },
     ];
   }
@@ -651,7 +674,9 @@ export default function BatchAuditTable() {
   const allDetailRows: Array<Record<string, string>> = (
     (isActivity ? activityRows : detailRows) as Array<Record<string, string>>
   ).map((r) => {
-    if (!isActivity) return r;
+    if (!isActivity) {
+      return { detailTeamName: r.teamName || '—', matchedImportChannel: r.matchedImportChannel || '—', currentChannel: r.currentChannel || '—', ...r };
+    }
     const row = { ...r };
     if (isApproved) {
       row.merchantConfirm = row.merchantConfirm || '待确认';
