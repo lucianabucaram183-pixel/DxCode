@@ -33,7 +33,7 @@ interface AggregateReward {
 const DEVICE_TYPES = ['华智融云音响', '碰一下云音箱', '扫码王', '纯码牌'];
 const BIZ_TYPES = ['聚合激活', '聚合达标', '聚合分润'];
 const POLICIES = ['标准政策A', '标准政策B', '特批政策C', '激励政策D'];
-const SALES_LEVELS = ['初级', '中级', '高级', '资深'];
+const SALES_LEVELS = ['鑫战友', '分公司', '运营中心', '集团'];
 
 const MOCK_DATA: AggregateReward[] = Array.from({ length: 50 }, (_, i) => {
   const deviceType = DEVICE_TYPES[i % 4];
@@ -53,8 +53,8 @@ const MOCK_DATA: AggregateReward[] = Array.from({ length: 50 }, (_, i) => {
     salesAccount: `sales_${i + 1}`,
     salesPerson: `业务员${i + 1}`,
     salesLevel: SALES_LEVELS[i % 4],
-    companyCommander: `连长${Math.floor(i / 10) + 1}`,
-    battalionCommander: `营长${Math.floor(i / 15) + 1}`,
+    companyCommander: `分公司${Math.floor(i / 10) + 1}`,
+    battalionCommander: `运营中心${Math.floor(i / 15) + 1}`,
     regimentCommander: `团长${Math.floor(i / 20) + 1}`,
     teamName: `团队${String(Math.floor(i / 5) + 1)}`,
     policy: POLICIES[i % 4],
@@ -212,7 +212,7 @@ export default function AggregateRewardPage() {
   const exportToExcel = () => {
     const headers = [
       '序号', '商户名称', '聚合商户号', '入网时间', '设备开通时间', '设备类型', '设备SN',
-      '所属业务员账号', '所属业务员姓名', '业务员级别', '所属连长姓名', '所属营长姓名',
+      '所属业务员账号', '所属业务员姓名', '业务员级别', '所属分公司', '所属运营中心',
       '所属团长姓名', '所属团队名称', '所属政策', '最新奖励日期', '最新奖励时间',
       '业务类型', '是否碰激活', '碰激活时间', '总奖励金额',
     ];
@@ -406,8 +406,8 @@ export default function AggregateRewardPage() {
               <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">所属业务员账号</th>
               <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">所属业务员姓名</th>
               <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">业务员级别</th>
-              <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">所属连长姓名</th>
-              <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">所属营长姓名</th>
+              <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">所属分公司</th>
+              <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">所属运营中心</th>
               <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">所属团长姓名</th>
               <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">所属团队名称</th>
               <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">所属政策</th>
@@ -498,8 +498,8 @@ export default function AggregateRewardPage() {
                 { label: '所属业务员账号', value: detailItem.salesAccount },
                 { label: '所属业务员姓名', value: detailItem.salesPerson },
                 { label: '业务员级别', value: detailItem.salesLevel },
-                { label: '所属连长', value: detailItem.companyCommander },
-                { label: '所属营长', value: detailItem.battalionCommander },
+                { label: '所属分公司', value: detailItem.companyCommander },
+                { label: '所属运营中心', value: detailItem.battalionCommander },
                 { label: '所属团长', value: detailItem.regimentCommander },
                 { label: '所属团队', value: detailItem.teamName },
                 { label: '所属政策', value: detailItem.policy },

@@ -27,7 +27,7 @@ const MOCK_DATA: DeviceActivation[] = Array.from({ length: 60 }, (_, i) => {
     merchantName: `激活商户${i + 1}`, operatingName: `经营名称${i + 1}`,
     merchantStatus: i % 5 === 4 ? '已清除' : '正常',
     salesAccount: `sales_${i + 1}`, salesPerson: `业务员${i + 1}`,
-    companyCommander: `连长${Math.floor(i / 10) + 1}`, battalionCommander: `营长${Math.floor(i / 15) + 1}`,
+    companyCommander: `分公司${Math.floor(i / 10) + 1}`, battalionCommander: `运营中心${Math.floor(i / 15) + 1}`,
     regimentCommander: `团长${Math.floor(i / 20) + 1}`, teamName: `团队${String(Math.floor(i / 6) + 1)}`,
     serviceFeePaid: i % 4 === 0 ? '否' : '是',
     scanActivated: scanActivated ? '是' : '否',
@@ -248,20 +248,20 @@ export default function DeviceActivationData() {
             </div>
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">所属营长:</label>
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">所属运营中心:</label>
             <input type="text" placeholder="请输入账号/姓名" value={filters.battalionCommander}
               onChange={(e) => handleFilterChange('battalionCommander', e.target.value)}
               className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500" />
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">所属连长:</label>
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">所属分公司:</label>
             <input type="text" placeholder="请输入账号/姓名" value={filters.companyCommander}
               onChange={(e) => handleFilterChange('companyCommander', e.target.value)}
               className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500" />
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">所属业务员:</label>
-            <input type="text" placeholder="请输入账号/姓名" value={filters.salesPerson}
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">所属业务员姓名:</label>
+            <input type="text" placeholder="请输入姓名" value={filters.salesPerson}
               onChange={(e) => handleFilterChange('salesPerson', e.target.value)}
               className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500" />
           </div>
@@ -313,9 +313,8 @@ export default function DeviceActivationData() {
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">商户状态</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属业务员账号</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属业务员姓名</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属连长姓名</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属营长姓名</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属团长姓名</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属分公司</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属运营中心</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属团队名称</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">是否缴纳服务费</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">是否扫激活</th>
@@ -344,7 +343,6 @@ export default function DeviceActivationData() {
                 <td className="px-4 py-2.5">{item.salesPerson}</td>
                 <td className="px-4 py-2.5">{item.companyCommander}</td>
                 <td className="px-4 py-2.5">{item.battalionCommander}</td>
-                <td className="px-4 py-2.5">{item.regimentCommander}</td>
                 <td className="px-4 py-2.5">{item.teamName}</td>
                 <td className="px-4 py-2.5">{item.serviceFeePaid}</td>
                 <td className="px-4 py-2.5">

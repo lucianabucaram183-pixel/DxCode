@@ -123,7 +123,7 @@ export default function MerchantTransactionStats() {
     industryCategory: '全部',
     mcc: '',
     merchantType: ['全部'],
-    deviceType: '全部',
+    deviceType: ['全部'],
     salesAccount: '',
     battalionCommander: '',
     regimentCommander: '',
@@ -154,7 +154,7 @@ export default function MerchantTransactionStats() {
       industryCategory: '全部',
       mcc: '',
       merchantType: ['全部'],
-      deviceType: '全部',
+      deviceType: ['全部'],
       salesAccount: '',
       battalionCommander: '',
       regimentCommander: '',
@@ -179,7 +179,7 @@ export default function MerchantTransactionStats() {
       if (filters.teamName.length > 0 && !filters.teamName.includes('全部') && !filters.teamName.includes(item.teamName)) return false;
       if (filters.merchantStatus !== '全部' && item.merchantStatus !== filters.merchantStatus) return false;
       if (filters.industryCategory !== '全部' && item.industryCategory !== filters.industryCategory) return false;
-      if (filters.deviceType !== '全部' && item.deviceType !== filters.deviceType) return false;
+      if (filters.deviceType.length > 0 && !filters.deviceType.includes('全部') && !filters.deviceType.includes(item.deviceType)) return false;
       if (filters.transactionMonth !== '全部' && item.transactionMonth !== filters.transactionMonth) return false;
 
       if (onlyZeroTx && item.transactionCount > 0) return false;
@@ -263,12 +263,10 @@ export default function MerchantTransactionStats() {
           <div className="flex items-center space-x-2">
             <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备类型:</label>
             <div className="flex-1">
-              <M3Select
-                value={filters.deviceType}
-                onChange={(v) => handleFilterChange('deviceType', (v as string) || '全部')}
+              <MultiSelect
                 options={DEVICE_TYPE_OPTIONS}
-                placeholder="请选择设备类型"
-                searchable={false}
+                value={filters.deviceType}
+                onChange={(values) => handleMultiFilterChange('deviceType', values)}
               />
             </div>
           </div>

@@ -54,8 +54,8 @@ const MOCK_DATA: NetworkEntry[] = Array.from({ length: 45 }, (_, i) => ({
   teamName: `团队${String(Math.floor(i / 5) + 1)}`,
   salesPerson: `业务员${i + 1}`,
   salesAccount: `sales_${i + 1}`,
-  companyCommander: `连长${Math.floor(i / 10) + 1}`,
-  battalionCommander: `营长${Math.floor(i / 15) + 1}`,
+  companyCommander: `分公司${Math.floor(i / 10) + 1}`,
+  battalionCommander: `运营中心${Math.floor(i / 15) + 1}`,
   regimentCommander: `团长${Math.floor(i / 20) + 1}`,
 }));
 
@@ -112,6 +112,7 @@ export default function NetworkEntryStatistics() {
     teamName: ['全部'],
     salesAccount: '',
     companyCommander: '',
+    battalionCommander: '',
     onboardingDateStart: '',
     onboardingDateEnd: '',
   });
@@ -143,6 +144,7 @@ export default function NetworkEntryStatistics() {
       teamName: ['全部'],
       salesAccount: '',
       companyCommander: '',
+      battalionCommander: '',
       onboardingDateStart: '',
       onboardingDateEnd: '',
     });
@@ -158,6 +160,7 @@ export default function NetworkEntryStatistics() {
       if (filters.teamName.length > 0 && !filters.teamName.includes('全部') && !filters.teamName.includes(item.teamName)) return false;
       if (filters.salesAccount && !item.salesAccount.includes(filters.salesAccount)) return false;
       if (filters.companyCommander && !item.companyCommander.includes(filters.companyCommander)) return false;
+      if (filters.battalionCommander && !item.battalionCommander.includes(filters.battalionCommander)) return false;
 
       const channelFilter = filters.channel;
       if (channelFilter.length > 0 && !channelFilter.includes('全部')) {
@@ -266,9 +269,15 @@ export default function NetworkEntryStatistics() {
               className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500" />
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">所属连长姓名:</label>
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">所属分公司:</label>
             <input type="text" placeholder="请输入" value={filters.companyCommander}
               onChange={(e) => handleFilterChange('companyCommander', e.target.value)}
+              className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500" />
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">所属运营中心:</label>
+            <input type="text" placeholder="请输入" value={filters.battalionCommander}
+              onChange={(e) => handleFilterChange('battalionCommander', e.target.value)}
               className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500" />
           </div>
           <div className="flex items-center space-x-2">
@@ -355,9 +364,8 @@ export default function NetworkEntryStatistics() {
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属团队</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属业务员姓名</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属业务员账号</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属连长姓名</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属营长姓名</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属团长姓名</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属分公司</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属运营中心</th>
             </tr>
           </thead>
           <tbody>
@@ -394,7 +402,6 @@ export default function NetworkEntryStatistics() {
                 <td className="px-4 py-2.5">{item.salesAccount}</td>
                 <td className="px-4 py-2.5">{item.companyCommander}</td>
                 <td className="px-4 py-2.5">{item.battalionCommander}</td>
-                <td className="px-4 py-2.5">{item.regimentCommander}</td>
               </tr>
             ))}
           </tbody>

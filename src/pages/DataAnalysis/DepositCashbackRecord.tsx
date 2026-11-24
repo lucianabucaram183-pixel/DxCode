@@ -13,7 +13,7 @@ interface DepositCashback {
   depositAmount: number; salesAccount: string; salesPerson: string;
   companyCommander: string; battalionCommander: string; regimentCommander: string;
   teamName: string; monthlyAmounts: string; monthlyPassed: string;
-  reachedStandard: string; appliedWithdrawal: string; taskStatus: string;
+  reachedStandard: string; appliedWithdrawal: string; withdrawn: string; taskStatus: string;
 }
 
 const MOCK_DATA: DepositCashback[] = Array.from({ length: 40 }, (_, i) => {
@@ -34,11 +34,12 @@ const MOCK_DATA: DepositCashback[] = Array.from({ length: 40 }, (_, i) => {
     merchantName: `返现商户${i + 1}`, operatingName: `经营名称${i + 1}`, merchantAbbr: `M${i + 1}`,
     legalPhone: `139${String(30000000 + i).padStart(8, '0')}`, depositAmount: [299, 399, 499, 0][i % 4],
     salesAccount: `sales_${i + 1}`, salesPerson: `业务员${i + 1}`,
-    companyCommander: `连长${Math.floor(i / 10) + 1}`, battalionCommander: `营长${Math.floor(i / 15) + 1}`,
+    companyCommander: `分公司${Math.floor(i / 10) + 1}`, battalionCommander: `运营中心${Math.floor(i / 15) + 1}`,
     regimentCommander: `团长${Math.floor(i / 20) + 1}`, teamName: `团队${String(Math.floor(i / 5) + 1)}`,
     monthlyAmounts: amounts.join(','), monthlyPassed: passedFlags.join(','),
     reachedStandard: passedFlags.every((f) => f === '是') ? '是' : '否',
-    appliedWithdrawal: allPassed && i % 2 === 0 ? '是' : '否', taskStatus: getStatus(),
+    appliedWithdrawal: allPassed && i % 2 === 0 ? '是' : '否',
+    withdrawn: allPassed && i % 2 === 0 && i % 10 === 0 ? '是' : '否', taskStatus: getStatus(),
   };
 });
 
@@ -77,7 +78,7 @@ export default function DepositCashbackRecord() {
     teamName: ['全部'], merchantName: '', aggregatedMerchantId: '', salesAccount: '',
     salesPerson: '', companyCommander: '', battalionCommander: '',
     openDateStart: '', openDateEnd: '',
-    reachedStandard: '全部', appliedWithdrawal: '全部', taskStatus: ['全部'],
+    reachedStandard: '全部', appliedWithdrawal: '全部', withdrawn: '全部', taskStatus: ['全部'],
   });
 
   const handleFilterChange = (key: string, value: any) => {
@@ -100,7 +101,7 @@ export default function DepositCashbackRecord() {
       teamName: ['全部'], merchantName: '', aggregatedMerchantId: '', salesAccount: '',
       salesPerson: '', companyCommander: '', battalionCommander: '',
       openDateStart: '', openDateEnd: '',
-      reachedStandard: '全部', appliedWithdrawal: '全部', taskStatus: ['全部'],
+      reachedStandard: '全部', appliedWithdrawal: '全部', withdrawn: '全部', taskStatus: ['全部'],
     });
     setCurrentPage(1);
   };
@@ -132,6 +133,7 @@ export default function DepositCashbackRecord() {
 
       if (filters.reachedStandard !== '全部' && item.reachedStandard !== filters.reachedStandard) return false;
       if (filters.appliedWithdrawal !== '全部' && item.appliedWithdrawal !== filters.appliedWithdrawal) return false;
+      if (filters.withdrawn !== '全部' && item.withdrawn !== filters.withdrawn) return false;
 
       if (filters.openDateStart && item.openTime < filters.openDateStart) return false;
       if (filters.openDateEnd && item.openTime > filters.openDateEnd + ' 23:59:59') return false;
@@ -158,8 +160,8 @@ export default function DepositCashbackRecord() {
     const headers = ['序号', '设备开通时间', '设备类型', '码牌ID', '设备SN', '所属通道',
       '聚合商户号', '三方商户号', '商户名称', '经营名称', '商户简称', '法人手机号',
       '押金金额', '所属业务员账号', '所属业务员姓名',
-      '所属连长姓名', '所属营长姓名', '所属团长姓名', '所属团队名称',
-      '每月交易金额', '每月是否达标', '是否达到返现标准', '是否申请提现',
+      '所属分公司', '所属运营中心', '所属团长姓名', '所属团队名称',
+      '每月交易金额', '每月是否达标', '是否达到返现标准', '是否申请提现', '是否已提现',
       '任务状态', '任务说明'];
     const wsData = [headers];
     filteredData.forEach(item => {
@@ -169,7 +171,7 @@ export default function DepositCashbackRecord() {
         item.merchantAbbr, item.legalPhone, item.depositAmount,
         item.salesAccount, item.salesPerson, item.companyCommander, item.battalionCommander,
         item.regimentCommander, item.teamName,
-        item.monthlyAmounts, item.monthlyPassed, item.reachedStandard, item.appliedWithdrawal,
+        item.monthlyAmounts, item.monthlyPassed, item.reachedStandard, item.appliedWithdrawal, item.withdrawn,
         item.taskStatus, getTaskDescription(item.taskStatus),
       ]);
     });
@@ -246,6 +248,14 @@ export default function DepositCashbackRecord() {
             </select>
           </div>
           <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">是否已提现:</label>
+            <select value={filters.withdrawn}
+              onChange={(e) => handleFilterChange('withdrawn', e.target.value)}
+              className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500 bg-white">
+              {YES_NO_FILTER.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          </div>
+          <div className="flex items-center space-x-2">
             <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">任务状态:</label>
             <div className="flex-1">
               <MultiSelect options={TASK_STATUS_OPTIONS} value={filters.taskStatus}
@@ -266,13 +276,13 @@ export default function DepositCashbackRecord() {
             </div>
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">所属营长:</label>
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">所属运营中心:</label>
             <input type="text" placeholder="请输入账号/姓名" value={filters.battalionCommander}
               onChange={(e) => handleFilterChange('battalionCommander', e.target.value)}
               className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500" />
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">所属连长:</label>
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">所属分公司:</label>
             <input type="text" placeholder="请输入账号/姓名" value={filters.companyCommander}
               onChange={(e) => handleFilterChange('companyCommander', e.target.value)}
               className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500" />
@@ -333,14 +343,15 @@ export default function DepositCashbackRecord() {
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">押金金额</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属业务员账号</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属业务员姓名</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属连长姓名</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属营长姓名</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属分公司</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属运营中心</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属团长姓名</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属团队名称</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">每月交易金额</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">每月是否达标</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">是否达到返现标准</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">是否申请提现</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">是否已提现</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">任务状态</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">任务说明</th>
             </tr>
@@ -367,10 +378,15 @@ export default function DepositCashbackRecord() {
                 <td className="px-4 py-2.5">{item.battalionCommander}</td>
                 <td className="px-4 py-2.5">{item.regimentCommander}</td>
                 <td className="px-4 py-2.5">{item.teamName}</td>
-                <td className="px-4 py-2.5 max-w-[200px] text-xs text-gray-600">{item.monthlyAmounts}</td>
-                <td className="px-4 py-2.5 max-w-[120px] text-xs text-gray-600">{item.monthlyPassed}</td>
+                <td className="px-4 py-2.5 text-xs text-gray-600">
+                  <div className="w-[170px] break-all leading-5">{item.monthlyAmounts.replace(/,/g, ', ')}</div>
+                </td>
+                <td className="px-4 py-2.5 text-xs text-gray-600">
+                  <div className="w-[90px] break-all leading-5">{item.monthlyPassed.replace(/,/g, ', ')}</div>
+                </td>
                 <td className="px-4 py-2.5"><span className={`inline-flex px-2 py-0.5 rounded text-xs font-medium ${item.reachedStandard === '是' ? 'bg-green-50 text-green-700' : 'bg-yellow-50 text-yellow-700'}`}>{item.reachedStandard}</span></td>
                 <td className="px-4 py-2.5">{item.appliedWithdrawal}</td>
+                <td className="px-4 py-2.5"><span className={`inline-flex px-2 py-0.5 rounded text-xs font-medium ${item.withdrawn === '是' ? 'bg-green-50 text-green-700' : 'bg-gray-50 text-gray-600'}`}>{item.withdrawn}</span></td>
                 <td className="px-4 py-2.5"><span className={`inline-flex px-2 py-0.5 rounded text-xs font-medium ${statusColors[item.taskStatus] || 'bg-gray-50 text-gray-600'}`}>{item.taskStatus}</span></td>
                 <td className="px-4 py-2.5 text-gray-500">{getTaskDescription(item.taskStatus)}</td>
               </tr>

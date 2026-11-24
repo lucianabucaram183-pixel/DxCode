@@ -77,6 +77,7 @@ export default function DeviceList() {
   const [filterMerchantName, setFilterMerchantName] = useState('');
   const [inboundDateRange, setInboundDateRange] = useState({ startDate: '', endDate: '' });
   const [outboundDateRange, setOutboundDateRange] = useState({ startDate: '', endDate: '' });
+  const [activationDateRange, setActivationDateRange] = useState({ startDate: '', endDate: '' });
 
   // Dropdown & Expand Open States
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
@@ -140,6 +141,7 @@ export default function DeviceList() {
     setFilterMerchantName('');
     setInboundDateRange({ startDate: '', endDate: '' });
     setOutboundDateRange({ startDate: '', endDate: '' });
+    setActivationDateRange({ startDate: '', endDate: '' });
     setCurrentPage(1);
   };
 
@@ -163,6 +165,8 @@ export default function DeviceList() {
       if (inboundDateRange.endDate && d.inboundDate > inboundDateRange.endDate) return false;
       if (outboundDateRange.startDate && d.outboundDate < outboundDateRange.startDate) return false;
       if (outboundDateRange.endDate && d.outboundDate > outboundDateRange.endDate) return false;
+      if (activationDateRange.startDate && (d.activationDate === '—' || d.activationDate < activationDateRange.startDate)) return false;
+      if (activationDateRange.endDate && (d.activationDate === '—' || d.activationDate > activationDateRange.endDate)) return false;
 
       return true;
     });
@@ -181,7 +185,8 @@ export default function DeviceList() {
     filterMerchantNo,
     filterMerchantName,
     inboundDateRange,
-    outboundDateRange
+    outboundDateRange,
+    activationDateRange
   ]);
 
   const paginatedDevices = useMemo(() => {
@@ -727,6 +732,15 @@ export default function DeviceList() {
                 onChange={(s, e) => setOutboundDateRange({ startDate: s, endDate: e })}
               />
             </div>
+
+            <div className="sm:col-span-2">
+              <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">设备开通时间范围</label>
+              <DateRangePicker
+                startDate={activationDateRange.startDate}
+                endDate={activationDateRange.endDate}
+                onChange={(s, e) => setActivationDateRange({ startDate: s, endDate: e })}
+              />
+            </div>
           </div>
         )}
 
@@ -803,6 +817,7 @@ export default function DeviceList() {
                 <th className="px-4 py-3.5 whitespace-nowrap text-center">序号</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">入库日期</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">出库日期</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">设备开通时间</th>
                 <th className="px-4 py-3.5 font-mono whitespace-nowrap">设备SN</th>
                 <th className="px-4 py-3.5 font-mono whitespace-nowrap">码牌ID</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">操作人</th>
@@ -832,6 +847,7 @@ export default function DeviceList() {
                     <td className="px-4 py-3 text-center text-slate-400 font-mono whitespace-nowrap">{seq}</td>
                     <td className="px-4 py-3 text-slate-400 font-mono whitespace-nowrap">{d.inboundDate}</td>
                     <td className="px-4 py-3 text-slate-400 font-mono whitespace-nowrap">{d.outboundDate}</td>
+                    <td className="px-4 py-3 text-slate-400 font-mono whitespace-nowrap">{d.activationDate}</td>
                     <td className="px-4 py-3 font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">{d.deviceSn}</td>
                     <td className="px-4 py-3 font-mono text-slate-600 dark:text-zinc-400 whitespace-nowrap">{d.qrCardId}</td>
                     <td className="px-4 py-3 whitespace-nowrap">{d.operator}</td>

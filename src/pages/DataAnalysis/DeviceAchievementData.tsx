@@ -28,7 +28,7 @@ const MOCK_DATA: DeviceAchievement[] = Array.from({ length: 50 }, (_, i) => {
     aggregatedMerchantId: `AGG${String(4000 + i)}`, merchantName: `达标商户${i + 1}`,
     operatingName: `经营名称${i + 1}`, merchantStatus: i % 6 === 5 ? '已清除' : '正常',
     salesAccount: `sales_${i + 1}`, salesPerson: `业务员${i + 1}`,
-    companyCommander: `连长${Math.floor(i / 10) + 1}`, battalionCommander: `营长${Math.floor(i / 15) + 1}`,
+    companyCommander: `分公司${Math.floor(i / 10) + 1}`, battalionCommander: `运营中心${Math.floor(i / 15) + 1}`,
     regimentCommander: `团长${Math.floor(i / 20) + 1}`, teamName: `团队${String(Math.floor(i / 5) + 1)}`,
     stage1Count: s1 ? Math.floor(Math.random() * 30 + 15) : Math.floor(Math.random() * 15),
     stage1Amount: s1 ? Math.floor(Math.random() * 30000 + 15000) : Math.floor(Math.random() * 15000),
@@ -165,7 +165,7 @@ export default function DeviceAchievementData() {
   const handleExport = useCallback(() => {
     const headers = ['序号', '设备开通时间', '设备类型', '码牌ID', '设备SN', '所属通道',
       '聚合商户号', '商户名称', '经营名称', '商户状态', '所属业务员账号', '所属业务员姓名',
-      '所属连长姓名', '所属营长姓名', '所属团长姓名', '所属团队名称',
+      '所属分公司', '所属运营中心', '所属团长姓名', '所属团队名称',
       '第一阶段有效笔数', '第一阶段交易量', '第一阶段是否达标', '第一阶段达标时间',
       '第二阶段有效笔数', '第二阶段交易量', '第二阶段是否达标', '第二阶段达标时间',
       '第三阶段有效笔数', '第三阶段交易量', '第三阶段是否达标', '第三阶段达标时间',
@@ -292,20 +292,20 @@ export default function DeviceAchievementData() {
             </div>
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">所属营长:</label>
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">所属运营中心:</label>
             <input type="text" placeholder="请输入账号/姓名" value={filters.battalionCommander}
               onChange={(e) => handleFilterChange('battalionCommander', e.target.value)}
               className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500" />
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">所属连长:</label>
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">所属分公司:</label>
             <input type="text" placeholder="请输入账号/姓名" value={filters.companyCommander}
               onChange={(e) => handleFilterChange('companyCommander', e.target.value)}
               className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500" />
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">所属业务员:</label>
-            <input type="text" placeholder="请输入账号/姓名" value={filters.salesPerson}
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">所属业务员姓名:</label>
+            <input type="text" placeholder="请输入姓名" value={filters.salesPerson}
               onChange={(e) => handleFilterChange('salesPerson', e.target.value)}
               className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500" />
           </div>
@@ -356,8 +356,8 @@ export default function DeviceAchievementData() {
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">商户状态</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属业务员账号</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属业务员姓名</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属连长姓名</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属营长姓名</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属分公司</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属运营中心</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属团长姓名</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属团队名称</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">第一阶段有效笔数</th>

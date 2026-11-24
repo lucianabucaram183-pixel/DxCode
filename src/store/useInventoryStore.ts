@@ -19,6 +19,7 @@ export interface DeviceItem {
   id: string; // ID / 内部序号
   inboundDate: string; // 入库日期
   outboundDate: string; // 出库日期
+  activationDate: string; // 设备开通时间
   deviceSn: string; // 设备SN
   qrCardId: string; // 码牌ID
   operator: string; // 操作人
@@ -206,6 +207,7 @@ const generateMockDevices = (): DeviceItem[] => {
       id: `DEV-${1000 + i}`,
       inboundDate: `2026-07-${((i % 28) + 1).toString().padStart(2, '0')}`,
       outboundDate: isBound ? `2026-07-${((i % 28) + 2).toString().padStart(2, '0')}` : '—',
+      activationDate: isActivated ? `2026-08-${((i % 28) + 1).toString().padStart(2, '0')}` : '—',
       deviceSn: `SN-POS-88${pad}`,
       qrCardId: `QR-${9000 + i}`,
       operator: i % 2 === 0 ? '张管理员' : '李管理员',
