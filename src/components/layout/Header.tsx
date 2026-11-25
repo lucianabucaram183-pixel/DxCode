@@ -14,7 +14,7 @@ const COLOR_OPTIONS = [
   { id: 'rose', name: '玫瑰粉', bgClass: 'bg-rose-500' }
 ] as const;
 
-function getBreadcrumbPath(currentPath: string): { name: string; path?: string }[] {
+function getBreadcrumbPath(currentPath: string, searchStr = ''): { name: string; path?: string }[] {
   if (currentPath === '/' || currentPath === '') {
     return [{ name: '首页', path: '/' }];
   }
@@ -73,6 +73,19 @@ function getBreadcrumbPath(currentPath: string): { name: string; path?: string }
     ];
   }
 
+  // ─── 政策配置新增/查看/审核子路由面包屑 ───
+  if (currentPath.startsWith('/policy-config/edit/')) {
+    const isPromotion = currentPath.endsWith('/promotion');
+    const mode = new URLSearchParams(searchStr).get('mode');
+    const sectionPath = isPromotion ? '/policy-config/promotion' : '/policy-config/fixed';
+    return [
+      { name: '首页', path: '/' },
+      { name: '政策配置', path: sectionPath },
+      { name: isPromotion ? '促销政策' : '固定政策', path: sectionPath },
+      { name: mode === 'audit' ? '政策审核' : mode === 'view' ? '政策详情' : '新增政策' },
+    ];
+  }
+
   // ─── 商户预检详情（预检详情）子路由面包屑 ───
   if (currentPath.includes('/merchant-precheck/review/') || currentPath.includes('/initial-review/review/')) {
     return [
@@ -95,7 +108,7 @@ export default function Header() {
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [showAccountSwitcher, setShowAccountSwitcher] = useState(false);
 
-  const breadcrumbs = getBreadcrumbPath(location.pathname);
+  const breadcrumbs = getBreadcrumbPath(location.pathname, location.search);
 
   const handleLogout = () => {
     logout();

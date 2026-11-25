@@ -84,6 +84,17 @@ export const menuItems: MenuItem[] = [
       { path: '/bank-activity/quota-changes', name: '额度包变更记录', icon: History },
     ],
   },
+  {
+    path: '/policy-config',
+    name: '政策配置',
+    icon: Percent,
+    children: [
+      { path: '/policy-config/fixed', name: '固定政策', icon: FileSpreadsheet },
+      { path: '/policy-config/fixed-audit', name: '固定政策审核', icon: ClipboardCheck },
+      { path: '/policy-config/promotion', name: '促销政策', icon: Tag },
+      { path: '/policy-config/promotion-audit', name: '促销政策审核', icon: ListChecks },
+    ],
+  },
   { 
     path: '/audit', 
     name: '审核管理', 

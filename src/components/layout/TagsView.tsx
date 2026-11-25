@@ -125,6 +125,10 @@ export default function TagsView() {
       name = '政策详情';
     } else if (location.pathname.startsWith('/bank-activity/policies/edit/')) {
       name = location.pathname.endsWith('/new') ? '新增银行政策' : '编辑银行政策';
+    } else if (location.pathname.startsWith('/policy-config/edit/')) {
+      const policyName = location.pathname.endsWith('/promotion') ? '促销政策' : '固定政策';
+      const mode = new URLSearchParams(location.search).get('mode');
+      name = `${mode === 'audit' ? '审核' : mode === 'view' ? '查看' : '新增'}${policyName}`;
     } else if (location.pathname.includes('/merchant-precheck/review/') || location.pathname.includes('/initial-review/review/')) {
       name = '预检详情';
     }
