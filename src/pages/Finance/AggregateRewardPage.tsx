@@ -228,8 +228,8 @@ export default function AggregateRewardPage() {
     });
     const ws = XLSX.utils.aoa_to_sheet(wsData);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, '聚合业务奖励发放');
-    XLSX.writeFile(wb, '聚合业务奖励发放.xlsx');
+    XLSX.utils.book_append_sheet(wb, ws, '聚合业务奖励统计');
+    XLSX.writeFile(wb, '聚合业务奖励统计.xlsx');
   };
 
   return (
@@ -334,8 +334,8 @@ export default function AggregateRewardPage() {
           </div>
           <div className="lg:col-span-2 flex items-center justify-end pr-6">
             <div className="flex items-center gap-2">
-              <RuleInfoModal title="聚合业务奖励发放规则说明" rules={[
-                '聚合业务奖励发放模块管理聚合支付业务相关的各类奖励发放记录。',
+              <RuleInfoModal title="聚合业务奖励统计规则说明" rules={[
+                '聚合业务奖励统计模块管理聚合支付业务相关的各类奖励发放记录。',
                 '【统计规则说明】',
                 '激活奖励总金额/总数量 = 所有"聚合激活"类型奖励的合计。',
                 '各设备类型激活金额/数量 = 按设备类型（碰一下云音箱/云音响/纯码牌/扫码王）分类统计的激活奖励。',

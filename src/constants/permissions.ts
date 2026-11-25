@@ -597,7 +597,7 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
   },
   {
     path: '/data-analysis/deposit-cashback',
-    name: '商户设备押金返现数据',
+    name: '商户达标返现统计',
     module: '数据分析',
     buttons: [
       { key: 'btn:analysis:cashback:export', name: '导出返现报表' },
@@ -693,60 +693,6 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
       { key: 'transactionAmount', name: '交易总金额' },
     ],
   },
-  {
-    path: '/data-analysis/aggregate-salesman-reward',
-    name: '聚合业务员奖励统计',
-    module: '数据分析',
-    buttons: [
-      { key: 'btn:analysis:reward-stats:export', name: '导出奖励统计' },
-    ],
-    fields: [
-      { key: 'merchantName', name: '商户名称' },
-      { key: 'aggregatedMerchantId', name: '聚合商户号' },
-      { key: 'onboardingTime', name: '入网时间' },
-      { key: 'deviceNo', name: '机具号' },
-      { key: 'salesAccount', name: '所属业务员账号' },
-      { key: 'salesPerson', name: '所属业务员姓名' },
-      { key: 'salesType', name: '业务员类型' },
-      { key: 'groupLeader', name: '所属组长姓名' },
-      { key: 'battalionCommander', name: '所属营长姓名' },
-      { key: 'teamName', name: '所属团队名称' },
-      { key: 'opsCenter', name: '所属运营中心' },
-      { key: 'rewardDate', name: '播报奖励日期' },
-      { key: 'deviceType', name: '设备类型' },
-      { key: 'bizType', name: '业务类型' },
-      { key: 'activationMethod', name: '激活方式' },
-      { key: 'activationCount', name: '激活总数量' },
-      { key: 'totalRewardAmount', name: '总奖励金额' },
-    ],
-  },
-  {
-    path: '/data-analysis/cashback-stats',
-    name: '商户达标返现统计表',
-    module: '数据分析',
-    buttons: [
-      { key: 'btn:analysis:cashback-stats:export', name: '导出达标返现统计' },
-    ],
-    fields: [
-      { key: 'merchantName', name: '商户名称' },
-      { key: 'merchantAbbr', name: '商户简称' },
-      { key: 'legalPhone', name: '法人手机号' },
-      { key: 'deviceType', name: '设备类型' },
-      { key: 'deviceNo', name: '机具号' },
-      { key: 'onboardingTime', name: '入网时间' },
-      { key: 'salesAccount', name: '所属业务员账号' },
-      { key: 'salesPerson', name: '所属业务员姓名' },
-      { key: 'groupLeader', name: '所属组长姓名' },
-      { key: 'battalionCommander', name: '所属营长姓名' },
-      { key: 'regimentCommander', name: '所属团长姓名' },
-      { key: 'teamName', name: '所属团队名称' },
-      { key: 'monthlyTransactionAmount', name: '每月交易金额' },
-      { key: 'monthlyReached', name: '每月是否达标' },
-      { key: 'reachedCashbackStandard', name: '是否达到返现标准' },
-      { key: 'appliedWithdrawal', name: '是否申请提现' },
-    ],
-  },
-
   // ─── 6. 运维管理 ───
   {
     path: '/ops/deposit/mode',
@@ -1474,9 +1420,9 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
     ],
   },
   {
-    path: '/finance/aggregate-reward',
-    name: '聚合业务奖励发放',
-    module: '财务管理',
+    path: '/data-analysis/aggregate-reward',
+    name: '聚合业务奖励统计',
+    module: '数据分析',
     buttons: [
       { key: 'btn:finance:reward:grant', name: '发放奖励' },
       { key: 'btn:finance:reward:export', name: '导出奖励明细' },

@@ -16,6 +16,11 @@ interface NetworkEntry {
   unionpayMerchantId: string;
   aggregatedMerchantId: string;
   mcc: string;
+  mccName: string;
+  deviceType: string;
+  deviceSn: string;
+  qrCardId: string;
+  deviceOpenTime: string;
   merchantType: string;
   merchantRegion: string;
   bankActivity: string;
@@ -43,6 +48,11 @@ const MOCK_DATA: NetworkEntry[] = Array.from({ length: 45 }, (_, i) => ({
   unionpayMerchantId: `up_${i + 1}`,
   aggregatedMerchantId: `AGG${String(1000 + i)}`,
   mcc: ['5812', '5411', '5732', '5999'][i % 4],
+  mccName: ['餐饮服务', '食品杂货', '电子产品', '其他零售'][i % 4],
+  deviceType: ['智能POS', '传统POS', '码牌', '云音箱'][i % 4],
+  deviceSn: `SN-${String(880000 + i)}`,
+  qrCardId: `QR-${String(9000 + i)}`,
+  deviceOpenTime: `2026-0${(i % 6) + 1}-${String((i % 28) + 3).padStart(2, '0')} 11:00:00`,
   merchantType: ['企业', '个体户', '个人'][i % 3],
   merchantRegion: ['北京市朝阳区', '上海市浦东新区', '广州市天河区', '深圳市南山区'][i % 4],
   bankActivity: ['中原银行活动', '民生南京分行活动', '招商银行活动', '工商银行活动'][i % 4],
@@ -69,6 +79,11 @@ const CHANNEL_OPTIONS = [
   { value: '中投', label: '中投' },
   { value: '拉卡拉', label: '拉卡拉' },
   { value: '华夏自收单-GT', label: '华夏自收单-GT' },
+];
+
+const DEVICE_TYPE_OPTIONS = [
+  { value: '全部', label: '全部' },
+  ...[...new Set(MOCK_DATA.map(d => d.deviceType))].map(t => ({ value: t, label: t })),
 ];
 
 const MERCHANT_TYPE_OPTIONS = [
@@ -104,6 +119,13 @@ export default function NetworkEntryStatistics() {
     merchantName: '',
     aggregatedMerchantId: '',
     thirdPartyMerchantId: '',
+    mccCode: '',
+    mccName: '',
+    deviceType: ['全部'],
+    deviceSn: '',
+    qrCardId: '',
+    deviceOpenTimeStart: '',
+    deviceOpenTimeEnd: '',
     channel: ['全部'],
     merchantType: ['全部'],
     merchantStatus: '全部',
@@ -156,6 +178,13 @@ export default function NetworkEntryStatistics() {
       if (filters.merchantName && !item.merchantName.includes(filters.merchantName)) return false;
       if (filters.aggregatedMerchantId && !item.aggregatedMerchantId.includes(filters.aggregatedMerchantId)) return false;
       if (filters.thirdPartyMerchantId && !item.thirdPartyMerchantId.includes(filters.thirdPartyMerchantId)) return false;
+      if (filters.mccCode && !item.mcc.includes(filters.mccCode)) return false;
+      if (filters.mccName && !item.mccName.includes(filters.mccName)) return false;
+      if (filters.deviceType.length > 0 && !filters.deviceType.includes('全部') && !filters.deviceType.includes(item.deviceType)) return false;
+      if (filters.deviceSn && !item.deviceSn.includes(filters.deviceSn)) return false;
+      if (filters.qrCardId && !item.qrCardId.includes(filters.qrCardId)) return false;
+      if (filters.deviceOpenTimeStart && item.deviceOpenTime < filters.deviceOpenTimeStart) return false;
+      if (filters.deviceOpenTimeEnd && item.deviceOpenTime > filters.deviceOpenTimeEnd + ' 23:59:59') return false;
       if (filters.merchantRegion && !item.merchantRegion.includes(filters.merchantRegion)) return false;
       if (filters.teamName.length > 0 && !filters.teamName.includes('全部') && !filters.teamName.includes(item.teamName)) return false;
       if (filters.salesAccount && !item.salesAccount.includes(filters.salesAccount)) return false;
@@ -218,6 +247,49 @@ export default function NetworkEntryStatistics() {
             <input type="text" placeholder="请输入" value={filters.thirdPartyMerchantId}
               onChange={(e) => handleFilterChange('thirdPartyMerchantId', e.target.value)}
               className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500" />
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">MCC编码:</label>
+            <input type="text" placeholder="请输入" value={filters.mccCode}
+              onChange={(e) => handleFilterChange('mccCode', e.target.value)}
+              className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500" />
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">MCC名称:</label>
+            <input type="text" placeholder="请输入" value={filters.mccName}
+              onChange={(e) => handleFilterChange('mccName', e.target.value)}
+              className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500" />
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备类型:</label>
+            <div className="flex-1">
+              <MultiSelect options={DEVICE_TYPE_OPTIONS} value={filters.deviceType}
+                onChange={(values) => handleMultiFilterChange('deviceType', values)} />
+            </div>
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备SN:</label>
+            <input type="text" placeholder="请输入" value={filters.deviceSn}
+              onChange={(e) => handleFilterChange('deviceSn', e.target.value)}
+              className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500" />
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">码牌ID:</label>
+            <input type="text" placeholder="请输入" value={filters.qrCardId}
+              onChange={(e) => handleFilterChange('qrCardId', e.target.value)}
+              className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500" />
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备开通时间:</label>
+            <div className="flex-1">
+              <DateRangePicker
+                startDate={filters.deviceOpenTimeStart}
+                endDate={filters.deviceOpenTimeEnd}
+                onChange={(start, end) => {
+                  setFilters(prev => ({ ...prev, deviceOpenTimeStart: start, deviceOpenTimeEnd: end }));
+                }}
+              />
+            </div>
           </div>
           <div className="flex items-center space-x-2">
             <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">所属通道:</label>
@@ -352,7 +424,12 @@ export default function NetworkEntryStatistics() {
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">支付宝子商户号</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">银联商户号</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">聚合商户号</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">MCC</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">MCC编码</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">MCC名称</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备类型</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备SN</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">码牌ID</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备开通时间</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">商户类型</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">商户区域</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">报名银行活动</th>
@@ -381,6 +458,11 @@ export default function NetworkEntryStatistics() {
                 <td className="px-4 py-2.5">{item.unionpayMerchantId}</td>
                 <td className="px-4 py-2.5">{item.aggregatedMerchantId}</td>
                 <td className="px-4 py-2.5">{item.mcc}</td>
+                <td className="px-4 py-2.5">{item.mccName}</td>
+                <td className="px-4 py-2.5">{item.deviceType}</td>
+                <td className="px-4 py-2.5 font-mono">{item.deviceSn}</td>
+                <td className="px-4 py-2.5 font-mono">{item.qrCardId}</td>
+                <td className="px-4 py-2.5">{item.deviceOpenTime}</td>
                 <td className="px-4 py-2.5">
                   <span className={`inline-flex px-2 py-0.5 rounded text-xs font-medium ${item.merchantType === '企业' ? 'bg-purple-50 text-purple-700' : item.merchantType === '个体户' ? 'bg-orange-50 text-orange-700' : 'bg-teal-50 text-teal-700'}`}>
                     {item.merchantType}

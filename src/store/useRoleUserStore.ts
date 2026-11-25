@@ -83,7 +83,7 @@ const getFinancePermissionsPayload = () => {
     '/finance/refund-service',
     '/finance/refund-app',
     '/finance/product-invoice',
-    '/finance/aggregate-reward',
+    '/data-analysis/aggregate-reward',
     '/finance/aggregate-withdraw-audit',
     '/data-analysis',
     '/order',
@@ -220,7 +220,7 @@ const getGroupPermissionsPayload = (): RoleItem['permissions'] => {
     '/finance/refund-service',
     '/finance/refund-app',
     '/finance/product-invoice',
-    '/finance/aggregate-reward',
+    '/data-analysis/aggregate-reward',
     '/finance/aggregate-withdraw-audit',
     '/risk',
     '/risk/fence',
@@ -278,7 +278,7 @@ const getOpCenterPermissionsPayload = (): RoleItem['permissions'] => {
     '/value-added/amap-store',
     '/value-added/taobao-flowcoin',
     '/finance',
-    '/finance/aggregate-reward',
+    '/data-analysis/aggregate-reward',
     '/finance/aggregate-withdraw-audit',
   ];
   const buttons = [

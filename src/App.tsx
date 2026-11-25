@@ -43,8 +43,6 @@ import DeviceAchievementData from './pages/DataAnalysis/DeviceAchievementData';
 import DepositCashbackRecord from './pages/DataAnalysis/DepositCashbackRecord';
 import MonthlyActivationTarget from './pages/DataAnalysis/MonthlyActivationTarget';
 import MerchantTransactionStats from './pages/DataAnalysis/MerchantTransactionStats';
-import AggregateSalesmanReward from './pages/DataAnalysis/AggregateSalesmanReward';
-import MerchantCashbackStats from './pages/DataAnalysis/MerchantCashbackStats';
 import AggregateRewardPage from './pages/Finance/AggregateRewardPage';
 import AggregateWithdrawAudit from './pages/Finance/AggregateWithdrawAudit';
 import TeamAdvance from './pages/Finance/TeamAdvance';
@@ -179,7 +177,6 @@ export default function App() {
           <Route path="finance/refund-service" element={<ServiceRefundAudit />} />
           <Route path="finance/refund-app" element={<AppRefundAudit />} />
           <Route path="finance/product-invoice" element={<ProductInvoiceManagement />} />
-          <Route path="finance/aggregate-reward" element={<AggregateRewardPage />} />
           <Route path="finance/aggregate-withdraw-audit" element={<AggregateWithdrawAudit />} />
           <Route path="finance/team-advance" element={<TeamAdvance />} />
 
@@ -236,8 +233,7 @@ export default function App() {
             <Route path="deposit-cashback" element={<DepositCashbackRecord />} />
             <Route path="monthly-activation" element={<MonthlyActivationTarget />} />
             <Route path="merchant-transaction-stats" element={<MerchantTransactionStats />} />
-            <Route path="aggregate-salesman-reward" element={<AggregateSalesmanReward />} />
-            <Route path="cashback-stats" element={<MerchantCashbackStats />} />
+            <Route path="aggregate-reward" element={<AggregateRewardPage />} />
           </Route>
           
           <Route path="app-manage">
