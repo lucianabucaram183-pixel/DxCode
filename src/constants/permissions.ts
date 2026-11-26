@@ -317,6 +317,7 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
     module: '商户管理',
     buttons: [
       { key: 'btn:merchant:import', name: '导入三方商户信息' },
+      { key: 'btn:merchant:sync-third-party', name: '同步三方信息' },
       { key: 'btn:merchant:export', name: '导出商户数据' },
       { key: 'btn:merchant:batch-audit-status', name: '批量修改审核状态' },
       { key: 'btn:merchant:batch-settlement-cycle', name: '批量变更结算周期' },
