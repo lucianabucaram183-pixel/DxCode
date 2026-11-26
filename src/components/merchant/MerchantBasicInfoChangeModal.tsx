@@ -16,7 +16,8 @@ import {
 } from 'lucide-react';
 import type { Merchant } from '../../pages/Merchant/MerchantList';
 import { useAuthStore } from '../../store/useAuthStore';
-import { appendStatusUpdateRecord, saveMerchantOverride, formatNow, appendInfoChangeReviewRecord, updateInfoChangeReviewRecord } from '../../utils/merchantStorage';
+import { appendStatusUpdateRecord, saveMerchantOverride, formatNow, appendInfoChangeReviewRecord } from '../../utils/merchantStorage';
+import { needThirdPartyReview } from '../../constants/merchantChangeRules';
 import { getMerchantSignupActivity } from '../../utils/merchantActivity';
 import { CascaderOption } from '../ui/Cascader';
 import M3Select from '../ui/M3Select';
@@ -275,6 +276,7 @@ export function getChannelFieldList(channel: string, nature: string): FieldDef[]
   rate.push(f('settlementCycle', '结算周期', { type: 'select', options: cycleOpts, required: true }));
   rate.push(f('wechatRate', '微信费率', { disabled: true }));
   rate.push(f('alipayRate', '支付宝费率', { disabled: true }));
+  rate.push(f('douyinRate', '抖音费率', { disabled: true }));
   if (['国通', '银盛', '易生', '拉卡拉'].includes(channel)) {
     rate.push(f('unionpayDebitUnder1000', '云闪付1000以下借记卡费率', { disabled: true }));
     rate.push(f('unionpayDebitUnderCap', '云闪付1000以下借记卡封顶', { disabled: true }));
@@ -354,6 +356,7 @@ export function getChangeInitValues(merchant: Merchant): Record<string, string> 
   init.settlementCycle = 'T1';
   init.wechatRate = '0.38%';
   init.alipayRate = '0.38%';
+  init.douyinRate = '0.38%';
   init.unionpayDebitUnder1000 = '0.38%';
   init.unionpayCreditUnder1000 = '0.38%';
   init.unionpayDebitOver1000 = '0.46%';
@@ -456,6 +459,7 @@ const HUAXIA_RATE_FIELDS: FieldDef[] = [
   { key: 'settlementCycle', label: '结算周期', disabled: true },
   { key: 'wechatRate', label: '微信费率', disabled: true },
   { key: 'alipayRate', label: '支付宝费率', disabled: true },
+  { key: 'douyinRate', label: '抖音费率', disabled: true },
   { key: 'unionpayDebitUnder1000', label: '云闪付1000以下借记卡费率', disabled: true },
   { key: 'unionpayCreditUnder1000', label: '云闪付1000以下贷记卡费率', disabled: true },
   { key: 'unionpayDebitOver1000', label: '云闪付1000以上借记卡费率', disabled: true },
@@ -2616,28 +2620,12 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
     }
 
     saveMerchantOverride(updated as unknown as { id: string } & Record<string, unknown>);
-    appendStatusUpdateRecord({
-      id: `${Date.now()}-${merchant.id}`,
-      merchantId: merchant.id,
-      merchantName: updated.merchantName,
-      operatingName: updated.operatingName,
-      merchantNature: updated.merchantNature,
-      contactPerson: updated.contactPerson,
-      contactPhone: updated.contactPhone,
-      thirdPartyMerchantId: updated.thirdPartyMerchantId,
-      aggregatedMerchantId: updated.aggregatedMerchantId,
-      channel: updated.channel,
-      auditStatus: updated.auditStatus,
-      merchantStatus: updated.merchantStatus,
-      operationType: '变更基础信息',
-      operator,
-      operationTime: formatNow(),
-      changes,
-    });
 
     // 提交成功后同步在「商户资料变更审核」生成变更类型为「变更基础信息」的记录
     const reviewRecordId = `bic-${Date.now()}-${merchant.id}`;
     const submitTime = formatNow();
+    // 变更字段是否需传三方（商户主体 / 证照 / 结算账户 / 经营场所等）
+    const needThirdParty = needThirdPartyReview(changes);
     appendInfoChangeReviewRecord({
       id: reviewRecordId,
       merchantId: merchant.id,
@@ -2653,32 +2641,38 @@ export default function MerchantBasicInfoChangeModal({ merchant, onClose, onSave
       activityBefore: '—',
       activityAfter: '—',
       source: '管理后台',
-      // 基本信息变更由系统自动完成平台审核，随后流转三方终审
+      // 基本信息变更由系统自动完成平台审核，审核时间与提交时间一致
       auditStatus: '审核通过',
       auditTime: submitTime,
       auditor: '系统自动审核',
-      finalStatus: '审核中',
-      thirdPartyUpdateTime: '—',
+      // 需三方审核：终审状态「待审核」、终审时间为空；无需三方：提交即终审通过（终审时间=提交时间）
+      finalStatus: needThirdParty ? '待审核' : '终审通过',
+      thirdPartyUpdateTime: needThirdParty ? '' : submitTime,
       changes: changes.map((c) => ({ field: c.field, before: c.oldValue, after: c.newValue })),
     });
 
-    // 模拟三方审核结果回执：终审通过 / 终审驳回（驳回时在「查看驳回原因」中展示三方审核结果）
-    const merchantIdNum = Number(merchant.id) || 0;
-    const isRejected = merchantIdNum % 2 === 1;
-    const thirdPartyRejectReasons = [
-      '三方通道审核驳回：法人身份证人像面识别不清晰，无法完成身份核验，请重新上传清晰的证件照片后再次提交变更。',
-      '三方通道审核驳回：营业执照登记的经营地址与实际经营地址不一致，请补充经营场所证明材料后再次提交。',
-      '三方通道审核驳回：上传的门头照无法辨认商户名称，请重新上传清晰的门头照片后再次提交。',
-    ];
-    window.setTimeout(() => {
-      updateInfoChangeReviewRecord(reviewRecordId, {
-        finalStatus: isRejected ? '终审驳回' : '终审通过',
-        thirdPartyUpdateTime: formatNow(),
-        rejectReason: isRejected
-          ? thirdPartyRejectReasons[merchantIdNum % thirdPartyRejectReasons.length]
-          : undefined,
+    // 无需三方审核时终审即时通过，立即生成「商户资料变更记录」；
+    // 需三方审核时，待变更审核页拉取到终审通过后再生成记录。
+    if (!needThirdParty) {
+      appendStatusUpdateRecord({
+        id: `${Date.now()}-${merchant.id}`,
+        merchantId: merchant.id,
+        merchantName: updated.merchantName,
+        operatingName: updated.operatingName,
+        merchantNature: updated.merchantNature,
+        contactPerson: updated.contactPerson,
+        contactPhone: updated.contactPhone,
+        thirdPartyMerchantId: updated.thirdPartyMerchantId,
+        aggregatedMerchantId: updated.aggregatedMerchantId,
+        channel: updated.channel,
+        auditStatus: updated.auditStatus,
+        merchantStatus: updated.merchantStatus,
+        operationType: '变更基础信息',
+        operator,
+        operationTime: submitTime,
+        changes,
       });
-    }, 1200);
+    }
 
     setConfirming(false);
     onSaved?.(updated);

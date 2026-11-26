@@ -78,19 +78,27 @@ function BatchDeleteIcon({ size = 18 }: { size?: number }) {
   );
 }
 
-/** XLS 导出图标（用户提供 SVG） */
-function ExportXlsIcon({ size = 18 }: { size?: number }) {
+/** 同步三方信息图标：环形双向箭头 + 中心节点，表达与三方通道双向同步 */
+function SyncThirdPartyIcon({ size = 18, spinning = false }: { size?: number; spinning?: boolean }) {
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 1024 1024"
-      fill="currentColor"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
       xmlns="http://www.w3.org/2000/svg"
+      className={spinning ? 'animate-spin' : undefined}
     >
-      <path d="M952.624616 834.325227l-101.038842-58.337538c-20.654518-11.928622-37.555523-2.172549-37.555523 21.679594v32.848333h-192.561306c-14.085871 0-25.499405 11.413534-25.499405 25.499405s11.413534 25.499405 25.499405 25.499405h192.561306v32.848333c0 23.852143 16.901006 33.608216 37.555523 21.679594l101.038842-58.337538c20.654518-11.928622 20.654518-31.450966 0-43.379588z" />
-      <path d="M720.850325 978.101071H267.695302c-77.604889 0-140.736315-63.131427-140.736315-140.736315V302.096549c0-1.076075 0.056099-2.12665 0.066298-3.197625H286.738258c47.637988 0 86.391984-38.759095 86.391983-86.407284V46.108024c3.330222-0.101998 6.660445-0.214195 10.041666-0.214195h337.683518c77.599789 0 140.731215 63.131427 140.731216 140.731215v549.522374h45.898928V186.630144c0-102.910498-83.724746-186.630144-186.630144-186.630144H383.171907c-89.069421 0-165.169845 29.732306-220.070064 85.963594C110.195678 140.154929 81.060058 216.913237 81.060058 302.101649v535.263107c0 102.910498 83.724746 186.635244 186.635244 186.635244h453.155023c46.827107 0 89.640608-17.370195 122.443043-45.960127h-120.086898c-0.785382 0.0153-1.565663 0.061199-2.356145 0.061198zM327.236412 50.810114v161.681526c0 22.342579-18.165776 40.508355-40.493055 40.508355H130.768598c16.926505-107.709486 90.135296-182.886831 196.467814-202.189881z" />
-      <path d="M269.230366 714.886015l73.943174-105.909228 73.535184 105.909228h57.955047l-101.51823-143.082261 97.519924-136.68701h-56.353685L344.366913 535.436503 274.824936 435.116744H216.874988l97.917715 137.487692-101.916022 142.281579zM518.634945 423.126924h48.357071v291.759091h-48.357071zM703.684126 680.512817c-21.582696 0-46.363018-8.792195-69.144186-25.978794l-21.582696 32.776935c26.381684 20.782015 59.55131 31.568263 89.52841 31.568263 43.966074 0 78.334172-21.980487 78.334172-66.344351v-0.800681c0-37.963514-34.770988-51.957587-65.54877-61.545364-24.775222-7.991513-47.55639-14.386764-47.55639-29.57421v-0.800681c0-12.392711 10.786248-21.179806 29.574209-21.179806 17.58439 0 39.167086 7.588623 59.55131 19.981334l19.185753-34.368098c-22.383378-14.784555-51.156906-23.97964-77.533491-23.97964-41.96692 0-75.136546 24.377431-75.136546 64.345198v0.795581c0 40.370658 34.770988 53.161159 65.946561 61.948255 24.775222 7.593723 47.158599 13.193392 47.158599 29.579309v0.795582c-0.0051 13.988973-11.99492 22.781168-32.776935 22.781168z" />
+      <path d="M20.2 12a8.2 8.2 0 0 1-13.9 5.8" />
+      <path d="M3.8 12a8.2 8.2 0 0 1 13.9-5.8" />
+      <path d="M18.2 2.9v3.4h-3.4" />
+      <path d="M5.8 21.1v-3.4h3.4" />
+      <circle cx="12" cy="12" r="2.4" />
+      <path d="M12 9.6v-.8M12 15.2v-.8" opacity={0.55} />
     </svg>
   );
 }
@@ -1509,11 +1517,13 @@ export default function MerchantList() {
     target: Merchant,
     wechatId: string,
     alipayId: string,
-    unionpayId: string
+    unionpayId: string,
+    douyinId: string
   ) => {
     const oldWechat = (target.wechatMerchantId || '').trim();
     const oldAlipay = (target.alipayMerchantId || '').trim();
     const oldUnionpay = (target.unionpayMerchantId || target.thirdPartyMerchantId || '').trim();
+    const oldDouyin = (target.douyinMerchantId || '').trim();
 
     const changes: { field: string; oldValue: string; newValue: string }[] = [];
     if (oldWechat !== wechatId) {
@@ -1525,12 +1535,16 @@ export default function MerchantList() {
     if (oldUnionpay !== unionpayId) {
       changes.push({ field: '云闪付子商户号', oldValue: oldUnionpay || '—', newValue: unionpayId || '—' });
     }
+    if (oldDouyin !== douyinId) {
+      changes.push({ field: '抖音子商户号', oldValue: oldDouyin || '—', newValue: douyinId || '—' });
+    }
 
     const updated: Merchant = {
       ...target,
       wechatMerchantId: wechatId,
       alipayMerchantId: alipayId,
       unionpayMerchantId: unionpayId,
+      douyinMerchantId: douyinId,
       thirdPartyMerchantId: unionpayId || target.thirdPartyMerchantId,
     };
 
@@ -1566,6 +1580,7 @@ export default function MerchantList() {
     wechatId: string,
     alipayId: string,
     unionpayId: string,
+    douyinId: string,
     terminalNotice?: string
   ) => {
     const updated: Merchant = {
@@ -1574,6 +1589,7 @@ export default function MerchantList() {
       wechatMerchantId: wechatId,
       alipayMerchantId: alipayId,
       unionpayMerchantId: unionpayId,
+      douyinMerchantId: douyinId,
     };
 
     saveMerchantOverride(updated as unknown as { id: string } & Record<string, unknown>);
@@ -1605,6 +1621,13 @@ export default function MerchantList() {
         field: '银联子商户号',
         oldValue: target.unionpayMerchantId || '—',
         newValue: unionpayId || '—',
+      });
+    }
+    if ((target.douyinMerchantId || '') !== douyinId) {
+      changes.push({
+        field: '抖音子商户号',
+        oldValue: target.douyinMerchantId || '—',
+        newValue: douyinId || '—',
       });
     }
 
@@ -1944,46 +1967,33 @@ export default function MerchantList() {
     setTimeout(() => setToastMsg(null), center ? 2000 : 3000);
   };
 
-  /** 导出数据：按当前搜索条件导出列表全部字段（导出筛选结果全部行，不受分页限制） */
-  const handleExportMerchants = () => {
-    if (filteredData.length === 0) {
-      showToast('暂无数据可导出！', 'error');
+  // ===== 同步三方信息：仅支持兴业自收单通道、且需勾选审核通过的商户 =====
+  const [syncingThirdParty, setSyncingThirdParty] = useState(false);
+  /** 已勾选且审核状态为「审核通过」的商户 */
+  const selectedApprovedMerchants = useMemo(
+    () => merchants.filter((m) => selectedIds.has(m.id) && (m.auditStatus || '').trim() === '审核通过'),
+    [merchants, selectedIds],
+  );
+  const selectedApprovedCount = selectedApprovedMerchants.length;
+
+  const handleSyncThirdParty = () => {
+    if (syncingThirdParty) return;
+    if (selectedApprovedCount === 0) {
+      showToast('请先勾选审核通过的商户', 'error');
       return;
     }
-    const rows = filteredData.map((m) => ({
-      ID: m.id,
-      创建时间: m.createTime,
-      商户名称: m.merchantName,
-      经营名称: m.operatingName,
-      联系人: m.contactPerson,
-      联系电话: m.contactPhone,
-      聚合商户号: m.aggregatedMerchantId,
-      商户性质: m.merchantNature,
-      账户类型: m.accountType,
-      哆鑫宝账号: m.duoxinbaoAccount,
-      业务员信息: m.salesPerson
-        ? `${m.salesPerson}${m.salesPersonAccount ? `（${m.salesPersonAccount}）` : ''}`
-        : '-',
-      所属团队: m.teamName || '-',
-      所属运营中心: m.operatingCenter || '-',
-      所属分公司: m.branchCompany || '-',
-      所属通道: m.channel,
-      结算周期: m.settlementType || '-',
-      审核状态: m.auditStatus,
-      三方商户号: m.thirdPartyMerchantId || '-',
-      交易状态: m.transactionStatus,
-      商户状态: m.merchantStatus,
-      当前通道入网时间: m.onboardingTime || '-',
-      首次入网时间: m.firstEntryTime || '-',
-      通道变更状态: !m.channelChangeStatus || m.channelChangeStatus === '无'
-        ? '无'
-        : `切换中（目标通道 ${m.targetChannel || '-'}）`,
-    }));
-    const ws = XLSX.utils.json_to_sheet(rows);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, '商户列表');
-    XLSX.writeFile(wb, `商户列表_${formatNow().slice(0, 10)}.xlsx`);
-    showToast(`已导出 ${filteredData.length} 条商户数据`, 'success');
+    // 仅支持兴业自收单通道：选中商户中只要存在非兴业自收单，即提示检查数据
+    const targets = selectedApprovedMerchants.filter((m) => m.channel === '兴业自收单');
+    if (targets.length !== selectedApprovedCount) {
+      showToast('该功能仅支持兴业自收单通道商户，请检查数据后重试', 'error');
+      return;
+    }
+    setSyncingThirdParty(true);
+    showToast(`正在同步 ${targets.length} 个兴业自收单商户的三方信息…`);
+    window.setTimeout(() => {
+      setSyncingThirdParty(false);
+      showToast(`已同步 ${targets.length} 个兴业自收单商户的三方信息`);
+    }, 1200);
   };
 
   /** 审核表数据版本号：监听审核记录变更事件触发重算，用于「清除商户」重复申请拦截 */
@@ -2939,18 +2949,27 @@ export default function MerchantList() {
             </div>
             )}
 
-            {/* 导出数据：icon + tooltip */}
-            {hasButton('btn:merchant:export') && (
+            {/* 同步三方信息：icon + tooltip */}
+            {hasButton('btn:merchant:sync-third-party') && (
             <div className="group relative inline-flex">
+              {selectedApprovedCount > 0 && (
+                <span
+                  className="absolute -top-2 left-1/2 z-10 -translate-x-1/2 min-w-[18px] h-[18px] px-1 rounded-full bg-primary-600 text-white text-[10px] font-semibold leading-[18px] text-center ring-2 ring-white"
+                  aria-label={`已勾选审核通过商户 ${selectedApprovedCount} 个`}
+                >
+                  {selectedApprovedCount}
+                </span>
+              )}
               <button
-                onClick={handleExportMerchants}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white/0 text-slate-700 transition-all duration-150 hover:bg-slate-500/10 active:bg-slate-500/15 active:scale-[0.96] focus:outline-none focus:ring-2 focus:ring-slate-300 cursor-pointer"
-                aria-label="导出数据"
+                onClick={handleSyncThirdParty}
+                disabled={syncingThirdParty}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white/0 text-slate-700 transition-all duration-150 hover:bg-slate-500/10 active:bg-slate-500/15 active:scale-[0.96] focus:outline-none focus:ring-2 focus:ring-slate-300 cursor-pointer disabled:cursor-wait disabled:opacity-60"
+                aria-label="同步三方信息"
               >
-                <ExportXlsIcon size={18} />
+                <SyncThirdPartyIcon size={18} spinning={syncingThirdParty} />
               </button>
               <span className="absolute top-full left-1/2 mt-2 -translate-x-1/2 px-2 py-1 rounded bg-gray-800 text-white text-xs whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
-                导出数据
+                {syncingThirdParty ? '同步中…' : '同步三方信息'}
               </span>
             </div>
             )}
@@ -3053,8 +3072,14 @@ export default function MerchantList() {
                               {line}
                             </div>
                           ))}
+                          {item.douyinMerchantId && (
+                            <div className="flex items-center justify-between text-gray-600 gap-1 text-[11.5px]">
+                              <span className="text-gray-500 font-sans">抖音号：</span>
+                              <span className="text-gray-800">{item.douyinMerchantId}</span>
+                            </div>
+                          )}
                         </div>
-                      ) : (item.thirdPartyMerchantId || item.alipayMerchantId || item.wechatMerchantId || item.unionpayMerchantId) ? (
+                      ) : (item.thirdPartyMerchantId || item.alipayMerchantId || item.wechatMerchantId || item.unionpayMerchantId || item.douyinMerchantId) ? (
                         <div className="font-mono text-xs space-y-0.5 inline-block text-left w-full min-w-[190px]">
                           <div className="text-center font-medium text-gray-900 tracking-tight">
                             {item.thirdPartyMerchantId || item.unionpayMerchantId || '-'}
@@ -3070,6 +3095,10 @@ export default function MerchantList() {
                           <div className="flex items-center justify-between text-gray-600 gap-1 text-[11.5px]">
                             <span className="text-gray-500 font-sans">银联商户号：</span>
                             <span className="text-gray-800">{item.unionpayMerchantId || item.thirdPartyMerchantId || '-'}</span>
+                          </div>
+                          <div className="flex items-center justify-between text-gray-600 gap-1 text-[11.5px]">
+                            <span className="text-gray-500 font-sans">抖音号：</span>
+                            <span className="text-gray-800">{item.douyinMerchantId || '-'}</span>
                           </div>
                         </div>
                       ) : (
@@ -3582,8 +3611,8 @@ export default function MerchantList() {
           <UpdateHuaxiaSubMerchantModal
             merchant={updateSubMerchantModal}
             onClose={() => setUpdateSubMerchantModal(null)}
-            onSave={(wechatId, alipayId, unionpayId) => {
-              handleSaveSubMerchantIds(updateSubMerchantModal, wechatId, alipayId, unionpayId);
+            onSave={(wechatId, alipayId, unionpayId, douyinId) => {
+              handleSaveSubMerchantIds(updateSubMerchantModal, wechatId, alipayId, unionpayId, douyinId);
             }}
           />
         )}
@@ -3591,13 +3620,14 @@ export default function MerchantList() {
           <UpdateThirdPartyMerchantModal
             merchant={updateThirdPartyModalItem}
             onClose={() => setUpdateThirdPartyModalItem(null)}
-            onSave={(thirdPartyId, wechatId, alipayId, unionpayId, terminalNotice) => {
+            onSave={(thirdPartyId, wechatId, alipayId, unionpayId, douyinId, terminalNotice) => {
               handleSaveThirdPartyIds(
                 updateThirdPartyModalItem,
                 thirdPartyId,
                 wechatId,
                 alipayId,
                 unionpayId,
+                douyinId,
                 terminalNotice
               );
             }}

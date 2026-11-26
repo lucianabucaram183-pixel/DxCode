@@ -32,7 +32,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 /** 操作类型 → 标签映射（仅供查阅展示）
  *  注意：旧数据可能存储 operationType 为「更新三方商户号」，需兼容映射到同一展示标签。 */
 const operationTypeMap: Record<string, { label: string; color: string }> = {
-  基础信息变更: { label: '基础信息变更', color: 'blue' },
+  基础信息变更: { label: '变更基础信息', color: 'blue' },
   结算周期变更: { label: '结算周期变更', color: 'orange' },
   三方商户信息覆盖: { label: '三方商户信息覆盖', color: 'purple' },
   商户号变更: { label: '商户号变更', color: 'cyan' },
@@ -49,7 +49,7 @@ const operationTypeMap: Record<string, { label: string; color: string }> = {
   商户转移: { label: '商户转移', color: 'blue' },
   // —— 兼容旧数据（展示时统一归一到上面的新标签）——
   业务员分配: { label: '商户转移', color: 'blue' },
-  变更基础信息: { label: '基础信息变更', color: 'blue' },
+  变更基础信息: { label: '变更基础信息', color: 'blue' },
   变更结算周期: { label: '结算周期变更', color: 'orange' },
   审核状态变更记录: { label: '终止入网', color: 'green' },
   更新商户号: { label: '商户号变更', color: 'cyan' },
@@ -164,6 +164,11 @@ function buildSeedRecords(): StatusUpdateRecord[] {
       { field: '商户名称', oldValue: '柳州汽车制造配套公司', newValue: '柳州汽车制造配套有限公司' },
       { field: '经营名称', oldValue: '经营S68', newValue: '柳州汽车制造配套经营部' },
       { field: '三方商户号', oldValue: 'TP201907010', newValue: 'TP201908010' },
+    ]),
+    // 变更基础信息：三方终审通过后生成的变更记录（与变更审核页 basic-03 对应）
+    mk('seed-10b', { name: '小微商户信息变更', abbr: 'S903', channel: '银盛', aggId: '9182736452918903', thirdPartyId: '800000903' }, '变更基础信息', '系统自动审核', '2026-10-22 14:22:41', '审核通过', '正常', [
+      { field: '联系邮箱', oldValue: 'test@test.com', newValue: 'yinsheng_change@example.com' },
+      { field: '经营名称', oldValue: '小微商户信息变更经营部', newValue: '银盛变更测试经营部' },
     ]),
     // 审核状态变更记录：行级「修改审核状态」驳回，明细仅含审核状态变化；驳回原因作为独立字段
     mk('seed-12', { name: '佛山陶瓷家居公司', abbr: 'S72', channel: '兴业自收单', aggId: '9201837465920183', thirdPartyId: 'TP201908012', codeId: 'XY57000012', source: '多鑫创联App' }, '审核状态变更记录', '李审核', '2026-08-13 15:42:00', '终审驳回', '正常', [
@@ -368,7 +373,7 @@ const MerchantOperationLog: React.FC = () => {
 
   const operationTypeOptions = [
     { value: '全部', label: '全部' },
-    { value: '基础信息变更', label: '基础信息变更' },
+    { value: '变更基础信息', label: '变更基础信息' },
     { value: '结算周期变更', label: '结算周期变更' },
     { value: '三方商户信息覆盖', label: '三方商户信息覆盖' },
     { value: '商户号变更', label: '商户号变更' },
