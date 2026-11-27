@@ -10,7 +10,7 @@ interface DeviceAchievement {
   id: string; openTime: string; deviceType: string; codeId: string; deviceSn: string;
   channel: string; aggregatedMerchantId: string; merchantName: string; operatingName: string;
   merchantStatus: string; salesAccount: string; salesPerson: string; companyCommander: string;
-  battalionCommander: string; regimentCommander: string; teamName: string;
+  battalionCommander: string; teamName: string;
   stage1Count: number; stage1Amount: number; stage1Passed: string; stage1Time: string;
   stage2Count: number; stage2Amount: number; stage2Passed: string; stage2Time: string;
   stage3Count: number; stage3Amount: number; stage3Passed: string; stage3Time: string;
@@ -29,7 +29,7 @@ const MOCK_DATA: DeviceAchievement[] = Array.from({ length: 50 }, (_, i) => {
     operatingName: `经营名称${i + 1}`, merchantStatus: i % 6 === 5 ? '已清除' : '正常',
     salesAccount: `sales_${i + 1}`, salesPerson: `业务员${i + 1}`,
     companyCommander: `分公司${Math.floor(i / 10) + 1}`, battalionCommander: `运营中心${Math.floor(i / 15) + 1}`,
-    regimentCommander: `团长${Math.floor(i / 20) + 1}`, teamName: `团队${String(Math.floor(i / 5) + 1)}`,
+    teamName: `团队${String(Math.floor(i / 5) + 1)}`,
     stage1Count: s1 ? Math.floor(Math.random() * 30 + 15) : Math.floor(Math.random() * 15),
     stage1Amount: s1 ? Math.floor(Math.random() * 30000 + 15000) : Math.floor(Math.random() * 15000),
     stage1Passed: s1 ? '是' : '否', stage1Time: s1 ? `2026-0${(i % 6) + 1}-${String((i % 20) + 1).padStart(2, '0')} 23:59:59` : '',
@@ -165,7 +165,7 @@ export default function DeviceAchievementData() {
   const handleExport = useCallback(() => {
     const headers = ['序号', '设备开通时间', '设备类型', '码牌ID', '设备SN', '所属通道',
       '聚合商户号', '商户名称', '经营名称', '商户状态', '所属业务员账号', '所属业务员姓名',
-      '所属分公司', '所属运营中心', '所属团长姓名', '所属团队名称',
+      '所属分公司', '所属运营中心', '所属团队名称',
       '第一阶段有效笔数', '第一阶段交易量', '第一阶段是否达标', '第一阶段达标时间',
       '第二阶段有效笔数', '第二阶段交易量', '第二阶段是否达标', '第二阶段达标时间',
       '第三阶段有效笔数', '第三阶段交易量', '第三阶段是否达标', '第三阶段达标时间',
@@ -176,7 +176,7 @@ export default function DeviceAchievementData() {
         item.id, item.openTime, item.deviceType, item.codeId, item.deviceSn, item.channel,
         item.aggregatedMerchantId, item.merchantName, item.operatingName, item.merchantStatus,
         item.salesAccount, item.salesPerson, item.companyCommander, item.battalionCommander,
-        item.regimentCommander, item.teamName,
+        item.teamName,
         item.stage1Count, item.stage1Amount, item.stage1Passed, item.stage1Time || '-',
         item.stage2Count || '-', item.stage2Amount ? item.stage2Amount : '-', item.stage2Passed, item.stage2Time || '-',
         item.stage3Count || '-', item.stage3Amount ? item.stage3Amount : '-', item.stage3Passed, item.stage3Time || '-',
@@ -358,7 +358,6 @@ export default function DeviceAchievementData() {
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属业务员姓名</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属分公司</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属运营中心</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属团长姓名</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属团队名称</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">第一阶段有效笔数</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">第一阶段交易量</th>
@@ -393,7 +392,6 @@ export default function DeviceAchievementData() {
                 <td className="px-4 py-2.5">{item.salesPerson}</td>
                 <td className="px-4 py-2.5">{item.companyCommander}</td>
                 <td className="px-4 py-2.5">{item.battalionCommander}</td>
-                <td className="px-4 py-2.5">{item.regimentCommander}</td>
                 <td className="px-4 py-2.5">{item.teamName}</td>
                 <td className="px-4 py-2.5 text-right">{item.stage1Count}</td>
                 <td className="px-4 py-2.5 text-right">¥{item.stage1Amount.toLocaleString()}</td>

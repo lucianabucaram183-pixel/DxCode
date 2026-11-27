@@ -230,13 +230,13 @@ export default function LockedCustomerStatistics() {
               className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500" />
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">所属连长姓名:</label>
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">所属分公司:</label>
             <input type="text" placeholder="请输入" value={filters.companyCommander}
               onChange={(e) => handleFilterChange('companyCommander', e.target.value)}
               className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500" />
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">所属营长姓名:</label>
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">所属运营中心:</label>
             <input type="text" placeholder="请输入" value={filters.battalionCommander}
               onChange={(e) => handleFilterChange('battalionCommander', e.target.value)}
               className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500" />
@@ -322,8 +322,8 @@ export default function LockedCustomerStatistics() {
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属团队名称</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属业务员姓名</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属业务员账号</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属连长姓名</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属营长姓名</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属分公司</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属运营中心</th>
             </tr>
           </thead>
           <tbody>

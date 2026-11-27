@@ -21,7 +21,6 @@ interface MonthlyActivationRecord {
   salesPerson: string;
   companyCommander: string;
   battalionCommander: string;
-  regimentCommander: string;
   teamName: string;
   activationTime: string;
   activationCount: number;
@@ -55,7 +54,6 @@ const MOCK_DATA: MonthlyActivationRecord[] = Array.from({ length: 42 }, (_, i) =
     salesPerson: `业务员${i + 1}`,
     companyCommander: `连长${Math.floor(i / 10) + 1}`,
     battalionCommander: `营长${Math.floor(i / 15) + 1}`,
-    regimentCommander: `团长${Math.floor(i / 20) + 1}`,
     teamName: `团队${String(Math.floor(i / 5) + 1)}`,
     activationTime: reached ? `2026-${String((i % 10) + 1).padStart(2, '0')}-${String((i % 27) + 1).padStart(2, '0')} 14:30:00` : '—',
     activationCount: reached ? 30 + (i % 40) : i % 25,
@@ -302,9 +300,8 @@ export default function MonthlyActivationTarget() {
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备SN</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属业务员账号</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属业务员姓名</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属连长姓名</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属营长姓名</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属团长姓名</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属分公司</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属运营中心</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属团队名称</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">达标月份</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">激活时间</th>
@@ -334,7 +331,6 @@ export default function MonthlyActivationTarget() {
                 <td className="px-4 py-2.5">{item.salesPerson}</td>
                 <td className="px-4 py-2.5">{item.companyCommander}</td>
                 <td className="px-4 py-2.5">{item.battalionCommander}</td>
-                <td className="px-4 py-2.5">{item.regimentCommander}</td>
                 <td className="px-4 py-2.5">{item.teamName}</td>
                 <td className="px-4 py-2.5 whitespace-nowrap">{item.month}</td>
                 <td className="px-4 py-2.5 whitespace-nowrap">{item.activationTime}</td>

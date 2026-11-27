@@ -11,7 +11,7 @@ interface DepositCashback {
   channel: string; aggregatedMerchantId: string; thirdPartyMerchantId: string;
   merchantName: string; operatingName: string; merchantAbbr: string; legalPhone: string;
   depositAmount: number; salesAccount: string; salesPerson: string;
-  companyCommander: string; battalionCommander: string; regimentCommander: string;
+  companyCommander: string; battalionCommander: string;
   teamName: string; monthlyAmounts: string; monthlyPassed: string;
   reachedStandard: string; appliedWithdrawal: string; withdrawn: string; taskStatus: string;
 }
@@ -35,7 +35,7 @@ const MOCK_DATA: DepositCashback[] = Array.from({ length: 40 }, (_, i) => {
     legalPhone: `139${String(30000000 + i).padStart(8, '0')}`, depositAmount: [299, 399, 499, 0][i % 4],
     salesAccount: `sales_${i + 1}`, salesPerson: `业务员${i + 1}`,
     companyCommander: `分公司${Math.floor(i / 10) + 1}`, battalionCommander: `运营中心${Math.floor(i / 15) + 1}`,
-    regimentCommander: `团长${Math.floor(i / 20) + 1}`, teamName: `团队${String(Math.floor(i / 5) + 1)}`,
+    teamName: `团队${String(Math.floor(i / 5) + 1)}`,
     monthlyAmounts: amounts.join(','), monthlyPassed: passedFlags.join(','),
     reachedStandard: passedFlags.every((f) => f === '是') ? '是' : '否',
     appliedWithdrawal: allPassed && i % 2 === 0 ? '是' : '否',
@@ -160,7 +160,7 @@ export default function DepositCashbackRecord() {
     const headers = ['序号', '设备开通时间', '设备类型', '码牌ID', '设备SN', '所属通道',
       '聚合商户号', '三方商户号', '商户名称', '经营名称', '商户简称', '法人手机号',
       '押金金额', '所属业务员账号', '所属业务员姓名',
-      '所属分公司', '所属运营中心', '所属团长姓名', '所属团队名称',
+      '所属分公司', '所属运营中心', '所属团队名称',
       '每月交易金额', '每月是否达标', '是否达到返现标准', '是否申请提现', '是否已提现',
       '任务状态', '任务说明'];
     const wsData = [headers];
@@ -170,7 +170,7 @@ export default function DepositCashbackRecord() {
         item.aggregatedMerchantId, item.thirdPartyMerchantId, item.merchantName, item.operatingName,
         item.merchantAbbr, item.legalPhone, item.depositAmount,
         item.salesAccount, item.salesPerson, item.companyCommander, item.battalionCommander,
-        item.regimentCommander, item.teamName,
+        item.teamName,
         item.monthlyAmounts, item.monthlyPassed, item.reachedStandard, item.appliedWithdrawal, item.withdrawn,
         item.taskStatus, getTaskDescription(item.taskStatus),
       ]);
@@ -345,7 +345,6 @@ export default function DepositCashbackRecord() {
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属业务员姓名</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属分公司</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属运营中心</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属团长姓名</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属团队名称</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">每月交易金额</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">每月是否达标</th>
@@ -376,7 +375,6 @@ export default function DepositCashbackRecord() {
                 <td className="px-4 py-2.5">{item.salesPerson}</td>
                 <td className="px-4 py-2.5">{item.companyCommander}</td>
                 <td className="px-4 py-2.5">{item.battalionCommander}</td>
-                <td className="px-4 py-2.5">{item.regimentCommander}</td>
                 <td className="px-4 py-2.5">{item.teamName}</td>
                 <td className="px-4 py-2.5 text-xs text-gray-600">
                   <div className="w-[170px] break-all leading-5">{item.monthlyAmounts.replace(/,/g, ', ')}</div>
