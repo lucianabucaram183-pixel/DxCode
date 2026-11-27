@@ -34,6 +34,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 const operationTypeMap: Record<string, { label: string; color: string }> = {
   基础信息变更: { label: '变更基础信息', color: 'blue' },
   结算周期变更: { label: '结算周期变更', color: 'orange' },
+  费率变更: { label: '费率变更', color: 'gold' },
   三方商户信息覆盖: { label: '三方商户信息覆盖', color: 'purple' },
   商户号变更: { label: '商户号变更', color: 'cyan' },
   审核状态变更: { label: '终止入网', color: 'green' },
@@ -375,6 +376,7 @@ const MerchantOperationLog: React.FC = () => {
     { value: '全部', label: '全部' },
     { value: '变更基础信息', label: '变更基础信息' },
     { value: '结算周期变更', label: '结算周期变更' },
+    { value: '费率变更', label: '费率变更' },
     { value: '三方商户信息覆盖', label: '三方商户信息覆盖' },
     { value: '商户号变更', label: '商户号变更' },
     { value: '终止入网', label: '终止入网' },

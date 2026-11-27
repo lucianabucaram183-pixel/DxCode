@@ -58,6 +58,7 @@ const createPreCheckItem = (base: Partial<MerchantPreCheckItem> & {
     settlementPeriod: base.settlementPeriod || 'D1',
     wechatRate: base.wechatRate || '0.38',
     alipayRate: base.alipayRate || '0.38',
+    douyinRate: base.douyinRate || '0.38',
     unionpayDebitRate: base.unionpayDebitRate || '0.38',
     unionpayCreditRate: base.unionpayCreditRate || '0.6',
     pinganDebitQrRate: base.pinganDebitQrRate || '0.38',

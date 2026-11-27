@@ -427,6 +427,12 @@ export const MOCK_MERCHANTS: Merchant[] = [
   // 场景5 全部条件已满足、仅差人脸识别：入网>90天 + 连续交易>30天 + 无其它变更中，首次开通 D0
   //       → 弹窗内规则清单全部打对号，底部按钮为「获取人脸识别链接」，需完成识别后才能开通
   { id: '331', createTime: '2026-09-01 13:04:00', merchantName: '国通场景-仅差人脸识别', merchantAbbr: 'S331', merchantType: '企业', operatingName: '国通仅差人脸识别', contactPerson: '人331', contactPhone: '13500000331', aggregatedMerchantId: '9182736453918331', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500000331', channel: '国通', auditStatus: '审核通过', thirdPartyMerchantId: '800000331', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-01 13:34:00', lastTransactionTime: '2026-09-17 11:04:00', wechatPush: '绑定', legalPerson: '人331', settlementType: 'D1' },
+  // ===== [TEST-DATA] 国通「费率变更」专项数据（灵活费率 → 费率可编辑，提交后写入商户资料变更记录）=====
+  // 说明：rateType='flexible' 时「费率变更」页输入框可编辑；channelFee 表示商户当前生效费率
+  //（未配置则回退为该通道默认费率），提交后按字段前后差异生成变更明细并在记录表新增「费率变更」记录。
+  { id: '3421', createTime: '2026-05-04 15:00:00', merchantName: '国通灵活费率-费率可变更A', merchantAbbr: 'S3421', merchantType: '企业', operatingName: '国通费率变更-A', contactPerson: '人3421', contactPhone: '13500003421', aggregatedMerchantId: '9182736453919421', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500003421', channel: '国通', auditStatus: '审核通过', thirdPartyMerchantId: '800003421', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-04-01 15:00:00', lastTransactionTime: '2026-11-20 10:00:00', wechatPush: '绑定', legalPerson: '人3421', settlementType: 'D1', rateType: 'flexible', channelFee: { wechatRate: '0.37', alipayRate: '0.37', douyinRate: '0.40', yunshanFlash1000DebitRate: '0.37', yunshanFlash1000DebitCap: '20', yunshanFlash1000CreditRate: '0.37', yunshanFlashOver1000DebitRate: '0.45', yunshanFlashOver1000DebitCap: '20', yunshanFlashOver1000CreditRate: '0.59' } },
+  // 对照户：未配置 channelFee，费率取国通通道默认值（微信/支付宝/抖音 0.38 等）
+  { id: '3422', createTime: '2026-05-04 15:01:00', merchantName: '国通灵活费率-费率可变更B', merchantAbbr: 'S3422', merchantType: '企业', operatingName: '国通费率变更-B', contactPerson: '人3422', contactPhone: '13500003422', aggregatedMerchantId: '9182736453919422', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13500003422', channel: '国通', auditStatus: '审核通过', thirdPartyMerchantId: '800003422', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-04-01 15:01:00', lastTransactionTime: '2026-11-21 10:00:00', wechatPush: '绑定', legalPerson: '人3422', settlementType: 'T1', rateType: 'flexible' },
   // ===== [TEST-DATA] 银盛「变更结算方式」专项场景数据 =====
   // 场景 非首次开通D0：银盛仅限 1 次机会开通 D0，该商户已开通过 → 点击变更直接提示不可再次申请
   { id: '330', createTime: '2026-09-01 14:00:00', merchantName: '银盛场景-非首次开通D0', merchantAbbr: 'S330', merchantType: '企业', operatingName: '银盛非首次开通D0', contactPerson: '人330', contactPhone: '13600000330', aggregatedMerchantId: '9182736452918330', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13600000330', channel: '银盛', auditStatus: '审核通过', thirdPartyMerchantId: '800000330', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-01 14:30:00', lastTransactionTime: '2026-09-18 11:00:00', wechatPush: '绑定', legalPerson: '人330', settlementType: 'D1', d0Status: '已开通', d0EverOpened: true },
@@ -643,7 +649,8 @@ function buildMerchantDetailFields(m: Merchant, i: number) {
     alipayMerchantId: m.alipayMerchantId ?? (m.thirdPartyMerchantId ? `20888804${String(4980000 + i * 113).slice(0, 8)}` : undefined),
     wechatMerchantId: m.wechatMerchantId ?? (m.thirdPartyMerchantId ? `917908${String(660 + (i % 100)).padStart(3, '0')}` : undefined),
     unionpayMerchantId: m.unionpayMerchantId ?? (m.thirdPartyMerchantId ? m.thirdPartyMerchantId : undefined),
-    douyinMerchantId: m.douyinMerchantId ?? (m.thirdPartyMerchantId ? `71${String(8800000 + i * 97).slice(0, 9)}` : undefined),
+    // 抖音子商户号为国通通道特有：仅国通商户生成，其余通道不下发
+    douyinMerchantId: m.douyinMerchantId ?? (m.thirdPartyMerchantId && m.channel === '国通' ? `71${String(8800000 + i * 97).slice(0, 9)}` : undefined),
   };
 }
 
@@ -3096,10 +3103,13 @@ export default function MerchantList() {
                             <span className="text-gray-500 font-sans">银联商户号：</span>
                             <span className="text-gray-800">{item.unionpayMerchantId || item.thirdPartyMerchantId || '-'}</span>
                           </div>
-                          <div className="flex items-center justify-between text-gray-600 gap-1 text-[11.5px]">
-                            <span className="text-gray-500 font-sans">抖音号：</span>
-                            <span className="text-gray-800">{item.douyinMerchantId || '-'}</span>
-                          </div>
+                          {/* 抖音号：仅国通通道展示 */}
+                          {item.channel === '国通' && (
+                            <div className="flex items-center justify-between text-gray-600 gap-1 text-[11.5px]">
+                              <span className="text-gray-500 font-sans">抖音号：</span>
+                              <span className="text-gray-800">{item.douyinMerchantId || '-'}</span>
+                            </div>
+                          )}
                         </div>
                       ) : (
                         <div className="text-center text-gray-400">-</div>

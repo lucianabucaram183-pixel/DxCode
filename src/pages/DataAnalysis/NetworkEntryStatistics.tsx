@@ -14,6 +14,7 @@ interface NetworkEntry {
   wechatSubMerchantId: string;
   alipaySubMerchantId: string;
   unionpayMerchantId: string;
+  douyinSubMerchantId: string;
   aggregatedMerchantId: string;
   mcc: string;
   merchantType: string;
@@ -41,6 +42,7 @@ const MOCK_DATA: NetworkEntry[] = Array.from({ length: 45 }, (_, i) => ({
   wechatSubMerchantId: `wx_sub_${i + 1}`,
   alipaySubMerchantId: `alipay_sub_${i + 1}`,
   unionpayMerchantId: `up_${i + 1}`,
+  douyinSubMerchantId: `dy_sub_${i + 1}`,
   aggregatedMerchantId: `AGG${String(1000 + i)}`,
   mcc: ['5812', '5411', '5732', '5999'][i % 4],
   merchantType: ['企业', '个体户', '个人'][i % 3],
@@ -351,6 +353,7 @@ export default function NetworkEntryStatistics() {
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">微信子商户号</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">支付宝子商户号</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">银联商户号</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">抖音子商户号</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">聚合商户号</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">MCC</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">商户类型</th>
@@ -379,6 +382,7 @@ export default function NetworkEntryStatistics() {
                 <td className="px-4 py-2.5">{item.wechatSubMerchantId}</td>
                 <td className="px-4 py-2.5">{item.alipaySubMerchantId}</td>
                 <td className="px-4 py-2.5">{item.unionpayMerchantId}</td>
+                <td className="px-4 py-2.5">{item.douyinSubMerchantId}</td>
                 <td className="px-4 py-2.5">{item.aggregatedMerchantId}</td>
                 <td className="px-4 py-2.5">{item.mcc}</td>
                 <td className="px-4 py-2.5">

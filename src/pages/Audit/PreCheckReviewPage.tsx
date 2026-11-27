@@ -848,6 +848,21 @@ export const PreCheckReviewPage: React.FC = () => {
             </div>
           </div>
 
+          {/* 抖音费率(%) */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+            <label className="w-full sm:w-44 text-left sm:text-right text-xs text-slate-700 dark:text-zinc-300 font-medium shrink-0">
+              抖音费率(%)：
+            </label>
+            <div className="flex-1 max-w-2xl">
+              <input
+                type="text"
+                readOnly
+                value={record.douyinRate || '0.38'}
+                className="w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50/70 dark:bg-zinc-800/60 text-slate-600 dark:text-zinc-400 font-mono focus:outline-none"
+              />
+            </div>
+          </div>
+
           {/* 云闪付借记卡费率(%) */}
           <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
             <label className="w-full sm:w-44 text-left sm:text-right text-xs text-slate-700 dark:text-zinc-300 font-medium shrink-0">

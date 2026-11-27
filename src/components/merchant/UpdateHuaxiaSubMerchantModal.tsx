@@ -5,21 +5,23 @@ import type { Merchant } from '../../pages/Merchant/MerchantList';
 interface Props {
   merchant: Merchant;
   onClose: () => void;
-  onSave: (wechatId: string, alipayId: string, unionpayId: string) => void;
+  onSave: (wechatId: string, alipayId: string, unionpayId: string, douyinId: string) => void;
 }
 
 export default function UpdateHuaxiaSubMerchantModal({ merchant, onClose, onSave }: Props) {
   const [wechatId, setWechatId] = useState(merchant.wechatMerchantId || '');
   const [alipayId, setAlipayId] = useState(merchant.alipayMerchantId || '');
   const [unionpayId, setUnionpayId] = useState(merchant.unionpayMerchantId || merchant.thirdPartyMerchantId || '');
+  const [douyinId, setDouyinId] = useState(merchant.douyinMerchantId || '');
   const [error, setError] = useState('');
 
   const handleConfirm = () => {
     const w = wechatId.trim();
     const a = alipayId.trim();
     const u = unionpayId.trim();
+    const d = douyinId.trim();
 
-    if (!w && !a && !u) {
+    if (!w && !a && !u && !d) {
       setError('请至少填写一个子商户号');
       return;
     }
@@ -27,13 +29,14 @@ export default function UpdateHuaxiaSubMerchantModal({ merchant, onClose, onSave
     const oldW = (merchant.wechatMerchantId || '').trim();
     const oldA = (merchant.alipayMerchantId || '').trim();
     const oldU = (merchant.unionpayMerchantId || merchant.thirdPartyMerchantId || '').trim();
+    const oldD = (merchant.douyinMerchantId || '').trim();
 
-    if (w === oldW && a === oldA && u === oldU) {
+    if (w === oldW && a === oldA && u === oldU && d === oldD) {
       setError('未检测到任何变更，请修改后再保存');
       return;
     }
 
-    onSave(w, a, u);
+    onSave(w, a, u, d);
   };
 
   return (
@@ -131,6 +134,24 @@ export default function UpdateHuaxiaSubMerchantModal({ merchant, onClose, onSave
               }}
               placeholder="请输入云闪付子商户号 / 银联商户号"
               className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm text-gray-800 outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 transition font-mono"
+            />
+          </div>
+
+          {/* 抖音子商户号 */}
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1.5 flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-slate-700"></span>
+              抖音子商户号
+            </label>
+            <input
+              type="text"
+              value={douyinId}
+              onChange={(e) => {
+                setDouyinId(e.target.value);
+                if (error) setError('');
+              }}
+              placeholder="请输入抖音子商户号"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm text-gray-800 outline-none focus:border-slate-600 focus:ring-2 focus:ring-slate-500/20 transition font-mono"
             />
           </div>
 

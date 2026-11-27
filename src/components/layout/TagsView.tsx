@@ -9,7 +9,7 @@ import { menuItems, MenuItem } from '../../constants/menu';
 const routeNames: Record<string, string> = {
   '/': '首页',
   '/product': '产品管理',
-  '/order': '订单管理',
+  '/order': '交易明细',
   '/bank-activity/merchants': '活动商户',
   '/bank-activity/policies': '银行政策',
   '/bank-activity/tags': '活动标签',

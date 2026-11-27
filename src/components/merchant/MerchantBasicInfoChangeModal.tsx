@@ -276,7 +276,8 @@ export function getChannelFieldList(channel: string, nature: string): FieldDef[]
   rate.push(f('settlementCycle', '结算周期', { type: 'select', options: cycleOpts, required: true }));
   rate.push(f('wechatRate', '微信费率', { disabled: true }));
   rate.push(f('alipayRate', '支付宝费率', { disabled: true }));
-  rate.push(f('douyinRate', '抖音费率', { disabled: true }));
+  // 抖音费率：仅国通通道展示
+  if (isGuotong) rate.push(f('douyinRate', '抖音费率', { disabled: true }));
   if (['国通', '银盛', '易生', '拉卡拉'].includes(channel)) {
     rate.push(f('unionpayDebitUnder1000', '云闪付1000以下借记卡费率', { disabled: true }));
     rate.push(f('unionpayDebitUnderCap', '云闪付1000以下借记卡封顶', { disabled: true }));

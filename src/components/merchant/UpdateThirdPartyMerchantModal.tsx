@@ -16,6 +16,7 @@ interface Props {
     wechatId: string,
     alipayId: string,
     unionpayId: string,
+    douyinId: string,
     terminalNotice?: string
   ) => void;
   showToast: (msg: string, type?: 'success' | 'error' | 'warning' | 'info') => void;
@@ -56,6 +57,7 @@ export default function UpdateThirdPartyMerchantModal({
   const [wechatId, setWechatId] = useState(merchant.wechatMerchantId || '');
   const [alipayId, setAlipayId] = useState(merchant.alipayMerchantId || '');
   const [unionpayId, setUnionpayId] = useState(merchant.unionpayMerchantId || '');
+  const [douyinId, setDouyinId] = useState(merchant.douyinMerchantId || '');
 
   // 表单校验与加载态
   const [errorMsg, setErrorMsg] = useState('');
@@ -78,6 +80,7 @@ export default function UpdateThirdPartyMerchantModal({
     const wxId = wechatId.trim();
     const aliId = alipayId.trim();
     const upId = unionpayId.trim();
+    const dyId = douyinId.trim();
 
     // 1. 三方商户号为必填项校验
     if (!tpId) {
@@ -91,7 +94,7 @@ export default function UpdateThirdPartyMerchantModal({
     try {
       // 2. 判断商户如绑定设备为碰一下云音箱，则进行第 3 点和第 7 点，否则直接保存，流程结束。
       if (!touchSpeaker) {
-        onSave(tpId, wxId, aliId, upId);
+        onSave(tpId, wxId, aliId, upId, dyId);
         showToast(`商户「${merchant.merchantName}」三方商户号更新成功`, 'success');
         onClose();
         return;
@@ -124,6 +127,7 @@ export default function UpdateThirdPartyMerchantModal({
               wxId,
               aliId,
               upId,
+              dyId,
               `碰一下云音箱(SN:${speakerSn})已同步成功绑定至支付宝子商户号「${aliId}」`
             );
             showToast(
@@ -149,6 +153,7 @@ export default function UpdateThirdPartyMerchantModal({
             wxId,
             aliId,
             upId,
+            dyId,
             oldAlipayId
               ? `原支付宝子商户号已清空，碰一下云音箱(SN:${speakerSn})已在支付宝端解除绑定`
               : undefined
@@ -166,7 +171,7 @@ export default function UpdateThirdPartyMerchantModal({
       // 如果支付宝子商户号没有发生变化：
       if (!aliId) {
         // 两者皆为空，直接保存
-        onSave(tpId, wxId, aliId, upId);
+        onSave(tpId, wxId, aliId, upId, dyId);
         showToast(`商户「${merchant.merchantName}」三方商户号更新成功`, 'success');
         onClose();
         return;
@@ -176,7 +181,7 @@ export default function UpdateThirdPartyMerchantModal({
       const currentQueryRes = await queryAlipayTerminalBound(aliId, speakerSn);
       if (currentQueryRes.isBound) {
         // 如已经绑定终端，则不返回任何信息，直接保存
-        onSave(tpId, wxId, aliId, upId);
+        onSave(tpId, wxId, aliId, upId, dyId);
         showToast(`商户「${merchant.merchantName}」三方商户号更新成功`, 'success');
         onClose();
         return;
@@ -189,6 +194,7 @@ export default function UpdateThirdPartyMerchantModal({
             wxId,
             aliId,
             upId,
+            dyId,
             `碰一下云音箱(SN:${speakerSn})检测到未绑定，已自动补绑至当前支付宝子商户号「${aliId}」`
           );
           showToast(
@@ -330,6 +336,22 @@ export default function UpdateThirdPartyMerchantModal({
               onChange={(e) => setUnionpayId(e.target.value)}
               placeholder="请输入银联子商户号（选填）"
               className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-zinc-700 dark:bg-zinc-800 text-sm text-gray-900 dark:text-white outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 transition font-mono"
+            />
+          </div>
+
+          {/* 5. 抖音子商户号 (非必填) */}
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1.5 flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-slate-700 dark:bg-zinc-400"></span>
+              <span>抖音子商户号</span>
+              <span className="text-gray-400 dark:text-zinc-500 text-[11px] font-normal">(非必填)</span>
+            </label>
+            <input
+              type="text"
+              value={douyinId}
+              onChange={(e) => setDouyinId(e.target.value)}
+              placeholder="请输入抖音子商户号（选填）"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-zinc-700 dark:bg-zinc-800 text-sm text-gray-900 dark:text-white outline-none focus:border-slate-600 focus:ring-2 focus:ring-slate-500/20 transition font-mono"
             />
           </div>
 

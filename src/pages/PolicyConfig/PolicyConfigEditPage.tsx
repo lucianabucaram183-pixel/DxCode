@@ -25,8 +25,8 @@ const RATE_ITEMS = [
   { key: 'upCreditHigh', label: '商户签约【云闪付-贷记卡】1000元以上终端费率', single: false },
 ];
 
-/** 支持抖音支付的通道：在其费率设置中于支付宝费率之后追加抖音费率 */
-const DOUYIN_CHANNELS = ['国通通道', '华夏自收单-GT'];
+/** 支持抖音支付的通道：仅国通通道在费率设置中于支付宝费率之后追加抖音费率 */
+const DOUYIN_CHANNELS = ['国通通道'];
 const DOUYIN_RATE_ITEM = { key: 'douyin', label: '商户签约【抖音】终端费率', single: false };
 
 /** 政策通道名 → 测试环境费率档位 key（《各通道结算周期开通对照表》） */
@@ -222,7 +222,7 @@ export default function PolicyConfigEditPage() {
 
   const stageLabel = useMemo(() => ['第一达标阶段', '第二达标阶段', '第三达标阶段'], []);
 
-  /** 国通通道、华夏自收单-GT 在支付宝费率下方追加抖音费率 */
+  /** 国通通道在支付宝费率下方追加抖音费率 */
   const rateItems = useMemo(() => {
     if (!DOUYIN_CHANNELS.includes(activeChannel)) return RATE_ITEMS;
     const alipayIndex = RATE_ITEMS.findIndex((item) => item.key === 'alipay');

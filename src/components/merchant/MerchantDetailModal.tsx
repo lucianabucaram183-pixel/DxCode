@@ -268,6 +268,7 @@ const ChangeRecordsModal: React.FC<{ merchant: Merchant; onClose: () => void }> 
       diff: [
         { field: '主通道', old: '随行付', now: ch },
         { field: '微信费率', old: '0.38%', now: '0.36%' },
+        { field: '抖音费率', old: '0.45%', now: '0.38%' },
         { field: '结算周期', old: 'T1', now: 'D1' },
         { field: '账户类型', old: '对私法人', now: '对公' },
       ],
@@ -493,7 +494,10 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
                 <Field label="微信子商户号" value={<span className="font-mono">{channelInfo.wechat}</span>} />
                 <Field label="支付宝子商户号" value={<span className="font-mono">{channelInfo.alipay}</span>} />
                 <Field label="云闪付子商户号" value={<span className="font-mono">{channelInfo.unionpay}</span>} />
-                <Field label="抖音子商户号" value={<span className="font-mono">{channelInfo.douyin}</span>} />
+                {/* 抖音子商户号为国通通道特有，切换至其它通道时不展示 */}
+                {channel === '国通' && (
+                  <Field label="抖音子商户号" value={<span className="font-mono">{channelInfo.douyin}</span>} />
+                )}
               </div>
             </Card>
           </div>
