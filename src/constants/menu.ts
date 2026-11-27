@@ -49,7 +49,6 @@ import {
   FileSpreadsheet,
   CalendarCheck2,
   TrendingUp,
-  HandCoins,
 } from 'lucide-react';
 
 export interface MenuItem {
@@ -217,7 +216,6 @@ export const menuItems: MenuItem[] = [
       { path: '/finance/refund-app', name: '智慧经营退款', icon: AppWindow },
       { path: '/finance/product-invoice', name: '商品发票管理', icon: FileText },
       { path: '/finance/aggregate-withdraw-audit', name: '聚合商户提现审核表', icon: CreditCard },
-      { path: '/finance/team-advance', name: '团队垫付', icon: HandCoins },
     ]
   },
   { path: '/channel', name: '通道管理', icon: Network },
