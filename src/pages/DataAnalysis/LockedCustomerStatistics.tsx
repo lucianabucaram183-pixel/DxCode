@@ -15,6 +15,9 @@ interface LockedCustomer {
   merchantType: string;
   region: string;
   channel: string;
+  deviceType: string;
+  qrCardId: string;
+  deviceSn: string;
   bankActivity: string;
   legalPerson: string;
   legalPhone: string;
@@ -38,6 +41,9 @@ const MOCK_DATA: LockedCustomer[] = Array.from({ length: 45 }, (_, i) => ({
   merchantType: MERCHANT_TYPES[i % MERCHANT_TYPES.length],
   region: ['北京市朝阳区', '上海市浦东新区', '广州市天河区'][i % 3],
   channel: ['易生', '乐刷', '富友', '银盛', '国通', '华夏自收单-GT'][i % 6],
+  deviceType: ['智能POS', '传统POS', '码牌', '云音箱'][i % 4],
+  qrCardId: `QR-${String(9000 + i)}`,
+  deviceSn: `SN-${String(880000 + i)}`,
   bankActivity: ['是', '否'][i % 2],
   legalPerson: `法人${i + 1}`,
   legalPhone: `139${String(20000000 + i).padStart(8, '0')}`,
@@ -53,6 +59,11 @@ const CHANNEL_OPTIONS = [
   { value: '乐刷', label: '乐刷' }, { value: '富友', label: '富友' },
   { value: '银盛', label: '银盛' }, { value: '国通', label: '国通' },
   { value: '华夏自收单-GT', label: '华夏自收单-GT' },
+];
+
+const DEVICE_TYPE_OPTIONS = [
+  { value: '全部', label: '全部' },
+  ...[...new Set(MOCK_DATA.map(d => d.deviceType))].map(t => ({ value: t, label: t })),
 ];
 
 const STATUS_OPTIONS = [
@@ -74,6 +85,9 @@ export default function LockedCustomerStatistics() {
     merchantStatus: '全部',
     region: '',
     teamName: ['全部'],
+    deviceType: ['全部'],
+    qrCardId: '',
+    deviceSn: '',
     salesAccount: '',
     companyCommander: '',
     battalionCommander: '',
@@ -98,7 +112,8 @@ export default function LockedCustomerStatistics() {
   const handleReset = () => {
     setFilters({
       merchantName: '', aggregatedMerchantId: '', channel: ['全部'],
-      merchantStatus: '全部', region: '', teamName: ['全部'], salesAccount: '',
+      merchantStatus: '全部', region: '', teamName: ['全部'],
+      deviceType: ['全部'], qrCardId: '', deviceSn: '', salesAccount: '',
       companyCommander: '', battalionCommander: '', createDateStart: '', createDateEnd: '',
     });
     setCurrentPage(1);
@@ -110,6 +125,9 @@ export default function LockedCustomerStatistics() {
       if (filters.aggregatedMerchantId && !item.aggregatedMerchantId.includes(filters.aggregatedMerchantId)) return false;
       if (filters.region && !item.region.includes(filters.region)) return false;
       if (filters.teamName.length > 0 && !filters.teamName.includes('全部') && !filters.teamName.includes(item.teamName)) return false;
+      if (filters.deviceType.length > 0 && !filters.deviceType.includes('全部') && !filters.deviceType.includes(item.deviceType)) return false;
+      if (filters.qrCardId && !item.qrCardId.includes(filters.qrCardId)) return false;
+      if (filters.deviceSn && !item.deviceSn.includes(filters.deviceSn)) return false;
       if (filters.salesAccount && !item.salesAccount.includes(filters.salesAccount)) return false;
       if (filters.companyCommander && !item.companyCommander.includes(filters.companyCommander)) return false;
       if (filters.battalionCommander && !item.battalionCommander.includes(filters.battalionCommander)) return false;
@@ -164,6 +182,25 @@ export default function LockedCustomerStatistics() {
               <MultiSelect options={CHANNEL_OPTIONS} value={filters.channel}
                 onChange={(values) => handleMultiFilterChange('channel', values)} />
             </div>
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备类型:</label>
+            <div className="flex-1">
+              <MultiSelect options={DEVICE_TYPE_OPTIONS} value={filters.deviceType}
+                onChange={(values) => handleMultiFilterChange('deviceType', values)} />
+            </div>
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">码牌ID:</label>
+            <input type="text" placeholder="请输入" value={filters.qrCardId}
+              onChange={(e) => handleFilterChange('qrCardId', e.target.value)}
+              className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500" />
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备SN:</label>
+            <input type="text" placeholder="请输入" value={filters.deviceSn}
+              onChange={(e) => handleFilterChange('deviceSn', e.target.value)}
+              className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500" />
           </div>
           <div className="flex items-center space-x-2">
             <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">商户状态:</label>
@@ -276,6 +313,9 @@ export default function LockedCustomerStatistics() {
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">商户审核状态</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">商户所属区域</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属通道</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备类型</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">码牌ID</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备SN</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">报名银行活动名称</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">法人姓名</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">法人手机号</th>
@@ -300,6 +340,9 @@ export default function LockedCustomerStatistics() {
                 <td className="px-4 py-2.5">{item.auditStatus}</td>
                 <td className="px-4 py-2.5">{item.region}</td>
                 <td className="px-4 py-2.5">{item.channel}</td>
+                <td className="px-4 py-2.5">{item.deviceType}</td>
+                <td className="px-4 py-2.5">{item.qrCardId}</td>
+                <td className="px-4 py-2.5">{item.deviceSn}</td>
                 <td className="px-4 py-2.5">{item.bankActivity}</td>
                 <td className="px-4 py-2.5">{item.legalPerson}</td>
                 <td className="px-4 py-2.5">{item.legalPhone}</td>

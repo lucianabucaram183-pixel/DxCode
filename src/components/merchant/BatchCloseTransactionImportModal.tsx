@@ -43,12 +43,16 @@ type ImportRow = {
 
 const IMPORT_COLUMNS: (keyof ImportRow)[] = ['商户名称', '三方商户号', '聚合商户号', '申请关停原因'];
 
-/** 下载标准导入模版（表头下方标注必填/选填） */
+/** 下载标准导入模版（必填/选填标注写在表头文字后） */
 function downloadTemplate() {
-  const headers = ['商户名称', '聚合商户号', '三方商户号', '申请关停原因'];
-  const required = ['（必填）', '（必填，与三方商户号二选一）', '（必填，与聚合商户号二选一）', '（必填）'];
+  const headers = [
+    '商户名称（必填）',
+    '聚合商户号（必填，与三方商户号二选一）',
+    '三方商户号（必填，与聚合商户号二选一）',
+    '申请关停原因（必填）',
+  ];
   const example = [['示例商户名称', '8392017564839201', '900000009', '长期无交易，按三方要求关停']];
-  const ws = XLSX.utils.aoa_to_sheet([headers, required, ...example]);
+  const ws = XLSX.utils.aoa_to_sheet([headers, ...example]);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, '批量关停交易模版');
   XLSX.writeFile(wb, '批量关停交易导入模版.xlsx');

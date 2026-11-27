@@ -59,14 +59,20 @@ const IMPORT_COLUMNS: (keyof ImportRow)[] = [
   '清除原因',
 ];
 
-/** 下载标准导入模版（表头下方标注必填/选填） */
+/** 下载标准导入模版（必填/选填标注写在表头文字后） */
 function downloadTemplate() {
-  const headers = ['商户名称', '三方商户号', '聚合商户号', '法人姓名', '所属业务员姓名', '清除原因'];
-  const required = ['（必填）', '（必填）', '（选填）', '（选填）', '（选填）', '（必填）'];
+  const headers = [
+    '商户名称（必填）',
+    '三方商户号（必填）',
+    '聚合商户号（选填）',
+    '法人姓名（选填）',
+    '所属业务员姓名（选填）',
+    '清除原因（必填）',
+  ];
   const example = [
     ['示例商户名称', '900000009', '8392017564839201', '张三', '李四', '长期未交易自动清除'],
   ];
-  const ws = XLSX.utils.aoa_to_sheet([headers, required, ...example]);
+  const ws = XLSX.utils.aoa_to_sheet([headers, ...example]);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, '清除商户数据模版');
   XLSX.writeFile(wb, '清除商户数据导入模版.xlsx');

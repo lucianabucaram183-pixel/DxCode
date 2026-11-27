@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Search, Download, RefreshCw, Eye, X } from 'lucide-react';
+import { Search, Download, RefreshCw, Eye } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import Pagination from '../../components/ui/Pagination';
 import MultiSelect from '../../components/ui/MultiSelect';
@@ -94,7 +94,6 @@ export default function AggregateRewardPage() {
     openDateStart: '', openDateEnd: '',
     rewardDateStart: '', rewardDateEnd: '',
   });
-  const [detailItem, setDetailItem] = useState<AggregateReward | null>(null);
 
   const handleFilterChange = (key: string, value: any) => {
     setFilters(prev => ({ ...prev, [key]: value }));
@@ -453,7 +452,7 @@ export default function AggregateRewardPage() {
                 <td className="px-3 py-2.5 whitespace-nowrap">{item.touchActivationTime || '-'}</td>
                 <td className="px-3 py-2.5 font-medium text-green-700">¥{item.totalRewardAmount.toLocaleString()}</td>
                 <td className="px-3 py-2.5">
-                  <button onClick={() => setDetailItem(item)}
+                  <button
                     className="flex items-center gap-1 text-primary-600 hover:text-primary-800 text-xs font-medium">
                     <Eye size={14} />
                     查看明细
@@ -476,55 +475,6 @@ export default function AggregateRewardPage() {
           />
         )}
       </div>
-
-      {/* 查看明细弹框 */}
-      {detailItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={() => setDetailItem(null)}>
-          <div className="bg-white rounded-xl shadow-xl w-[520px] max-h-[80vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-              <h3 className="text-base font-semibold text-gray-800">奖励明细 - {detailItem.merchantName}</h3>
-              <button onClick={() => setDetailItem(null)} className="text-gray-400 hover:text-gray-600">
-                <X size={18} />
-              </button>
-            </div>
-            <div className="p-6 space-y-3 text-sm">
-              {[
-                { label: '商户名称', value: detailItem.merchantName },
-                { label: '聚合商户号', value: detailItem.aggregatedMerchantId },
-                { label: '入网时间', value: detailItem.onboardingTime },
-                { label: '设备开通时间', value: detailItem.openTime },
-                { label: '设备类型', value: detailItem.deviceType },
-                { label: '设备SN', value: detailItem.deviceSn },
-                { label: '所属业务员账号', value: detailItem.salesAccount },
-                { label: '所属业务员姓名', value: detailItem.salesPerson },
-                { label: '业务员级别', value: detailItem.salesLevel },
-                { label: '所属分公司', value: detailItem.companyCommander },
-                { label: '所属运营中心', value: detailItem.battalionCommander },
-                { label: '所属团长', value: detailItem.regimentCommander },
-                { label: '所属团队', value: detailItem.teamName },
-                { label: '所属政策', value: detailItem.policy },
-                { label: '最新奖励日期', value: detailItem.latestRewardDate },
-                { label: '最新奖励时间', value: detailItem.latestRewardTime },
-                { label: '业务类型', value: detailItem.bizType },
-                { label: '是否碰激活', value: detailItem.touchActivated },
-                { label: '碰激活时间', value: detailItem.touchActivationTime || '-' },
-                { label: '总奖励金额', value: `¥${detailItem.totalRewardAmount.toLocaleString()}` },
-              ].map((row, idx) => (
-                <div key={idx} className="flex border-b border-gray-50 pb-2">
-                  <span className="text-gray-500 w-32 shrink-0">{row.label}:</span>
-                  <span className="text-gray-800 font-medium">{row.value}</span>
-                </div>
-              ))}
-            </div>
-            <div className="px-6 py-4 border-t border-gray-100 flex justify-end">
-              <button onClick={() => setDetailItem(null)}
-                className="px-4 py-2 text-sm bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200">
-                关闭
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
