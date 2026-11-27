@@ -76,7 +76,6 @@ const routeNames: Record<string, string> = {
   '/finance/refund-app': '智慧经营退款',
   '/finance/product-invoice': '商品发票管理',
   '/finance/aggregate-withdraw-audit': '聚合商户提现审核表',
-  '/finance/team-advance': '团队垫付',
   '/inventory/software': '软件列表',
   '/inventory/hardware': '硬件列表',
   '/inventory/devices': '设备列表',
