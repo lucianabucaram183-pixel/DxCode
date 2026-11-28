@@ -36,7 +36,7 @@ import BannerManagement from './pages/ContentDelivery/BannerManagement';
 import AmapStoreList from './pages/Application/AmapStore/AmapStoreList';
 import TaobaoFlowCoinList from './pages/Application/TaobaoFlowCoin/TaobaoFlowCoinList';
 import ZhongyuanLoanIntentPage from './pages/ValueAdded/ZhongyuanLoanIntent/ZhongyuanLoanIntentPage';
-import TransactionDetails from './pages/DataAnalysis/TransactionDetails';
+import GtgyTransactionDetailsPage from './pages/Transaction/GtgyTransactionDetailsPage';
 import NetworkEntryStatistics from './pages/DataAnalysis/NetworkEntryStatistics';
 import LockedCustomerStatistics from './pages/DataAnalysis/LockedCustomerStatistics';
 import DeviceActivationData from './pages/DataAnalysis/DeviceActivationData';
@@ -125,7 +125,7 @@ export default function App() {
           </Route>
 
           <Route path="product" element={<Navigate to="/value-added/products" replace />} />
-          <Route path="order" element={<TransactionDetails />} />
+          <Route path="order" element={<GtgyTransactionDetailsPage />} />
           <Route path="merchant">
             <Route index element={<Navigate to="list" replace />} />
             <Route path="list" element={<MerchantList />} />
