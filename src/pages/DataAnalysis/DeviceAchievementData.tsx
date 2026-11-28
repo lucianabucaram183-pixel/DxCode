@@ -5,6 +5,7 @@ import Pagination from '../../components/ui/Pagination';
 import MultiSelect from '../../components/ui/MultiSelect';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import RuleInfoModal from '../../components/ui/RuleInfoModal';
+import { DEVICE_CATEGORY_MULTI_OPTIONS, getDeviceCategory } from '../../constants/deviceCategories';
 
 interface DeviceAchievement {
   id: string; openTime: string; deviceType: string; codeId: string; deviceSn: string;
@@ -75,7 +76,7 @@ export default function DeviceAchievementData() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(15);
   const [filters, setFilters] = useState({
-    channel: ['全部'], merchantStatus: '全部', deviceType: ['全部'],
+    channel: ['全部'], merchantStatus: '全部', deviceCategory: ['全部'], deviceType: ['全部'],
     codeId: '', deviceSn: '', teamName: ['全部'], salesAccount: '',
     salesPerson: '', companyCommander: '', battalionCommander: '',
     merchantName: '', aggregatedMerchantId: '',
@@ -100,7 +101,7 @@ export default function DeviceAchievementData() {
 
   const handleReset = () => {
     setFilters({
-      channel: ['全部'], merchantStatus: '全部', deviceType: ['全部'],
+      channel: ['全部'], merchantStatus: '全部', deviceCategory: ['全部'], deviceType: ['全部'],
       codeId: '', deviceSn: '', teamName: ['全部'], salesAccount: '',
       salesPerson: '', companyCommander: '', battalionCommander: '',
       merchantName: '', aggregatedMerchantId: '',
@@ -129,6 +130,10 @@ export default function DeviceAchievementData() {
       const typeFilter = filters.deviceType;
       if (typeFilter.length > 0 && !typeFilter.includes('全部')) {
         if (!typeFilter.includes(item.deviceType)) return false;
+      }
+      const categoryFilter = filters.deviceCategory;
+      if (categoryFilter.length > 0 && !categoryFilter.includes('全部')) {
+        if (!categoryFilter.includes(getDeviceCategory(item.deviceType))) return false;
       }
       if (filters.merchantStatus !== '全部' && item.merchantStatus !== filters.merchantStatus) return false;
 
@@ -163,7 +168,7 @@ export default function DeviceAchievementData() {
   };
 
   const handleExport = useCallback(() => {
-    const headers = ['序号', '设备开通时间', '设备类型', '码牌ID', '设备SN', '所属通道',
+    const headers = ['序号', '设备开通时间', '设备分类', '设备类型', '码牌ID', '设备SN', '所属通道',
       '聚合商户号', '商户名称', '经营名称', '商户状态', '所属业务员账号', '所属业务员姓名',
       '所属分公司', '所属运营中心', '所属团长姓名', '所属团队名称',
       '第一阶段有效笔数', '第一阶段交易量', '第一阶段是否达标', '第一阶段达标时间',
@@ -173,7 +178,7 @@ export default function DeviceAchievementData() {
     const wsData = [headers];
     filteredData.forEach(item => {
       wsData.push([
-        item.id, item.openTime, item.deviceType, item.codeId, item.deviceSn, item.channel,
+        item.id, item.openTime, getDeviceCategory(item.deviceType), item.deviceType, item.codeId, item.deviceSn, item.channel,
         item.aggregatedMerchantId, item.merchantName, item.operatingName, item.merchantStatus,
         item.salesAccount, item.salesPerson, item.companyCommander, item.battalionCommander,
         item.regimentCommander, item.teamName,
@@ -208,6 +213,13 @@ export default function DeviceAchievementData() {
               className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500 bg-white">
               {STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备分类:</label>
+            <div className="flex-1">
+              <MultiSelect options={DEVICE_CATEGORY_MULTI_OPTIONS} value={filters.deviceCategory}
+                onChange={(values) => handleMultiFilterChange('deviceCategory', values)} placeholder="全部" />
+            </div>
           </div>
           <div className="flex items-center space-x-2">
             <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备类型:</label>
@@ -346,6 +358,7 @@ export default function DeviceAchievementData() {
             <tr className="bg-gray-50 border-b border-gray-100">
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">序号</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备开通时间</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备分类</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备类型</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">码牌ID</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备SN</th>
@@ -381,6 +394,7 @@ export default function DeviceAchievementData() {
               <tr key={item.id} className="border-b border-gray-50 hover:bg-gray-50/50">
                 <td className="px-4 py-2.5 text-gray-500">{item.id}</td>
                 <td className="px-4 py-2.5 whitespace-nowrap">{item.openTime}</td>
+                <td className="px-4 py-2.5">{getDeviceCategory(item.deviceType) || '—'}</td>
                 <td className="px-4 py-2.5">{item.deviceType}</td>
                 <td className="px-4 py-2.5">{item.codeId}</td>
                 <td className="px-4 py-2.5 font-mono text-xs">{item.deviceSn}</td>

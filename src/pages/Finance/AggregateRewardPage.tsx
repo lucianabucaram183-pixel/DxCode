@@ -5,6 +5,8 @@ import Pagination from '../../components/ui/Pagination';
 import MultiSelect from '../../components/ui/MultiSelect';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import RuleInfoModal from '../../components/ui/RuleInfoModal';
+import M3Select from '../../components/ui/M3Select';
+import { DEVICE_CATEGORY_OPTIONS, DEVICE_CATEGORIES, getDeviceCategory } from '../../constants/deviceCategories';
 
 interface AggregateReward {
   id: string;
@@ -90,7 +92,7 @@ export default function AggregateRewardPage() {
   const [filters, setFilters] = useState({
     merchantName: '', aggregatedMerchantId: '', policy: '全部',
     teamName: ['全部'], salesAccount: '', salesPerson: '', salesLevel: '全部',
-    bizType: '全部', deviceType: '全部', deviceSn: '',
+    bizType: '全部', deviceCategory: '全部', deviceType: '全部', deviceSn: '',
     openDateStart: '', openDateEnd: '',
     rewardDateStart: '', rewardDateEnd: '',
   });
@@ -114,7 +116,7 @@ export default function AggregateRewardPage() {
     setFilters({
       merchantName: '', aggregatedMerchantId: '', policy: '全部',
       teamName: ['全部'], salesAccount: '', salesPerson: '', salesLevel: '全部',
-      bizType: '全部', deviceType: '全部', deviceSn: '',
+      bizType: '全部', deviceCategory: '全部', deviceType: '全部', deviceSn: '',
       openDateStart: '', openDateEnd: '',
       rewardDateStart: '', rewardDateEnd: '',
     });
@@ -134,6 +136,7 @@ export default function AggregateRewardPage() {
       if (filters.salesLevel !== '全部' && item.salesLevel !== filters.salesLevel) return false;
       if (filters.bizType !== '全部' && item.bizType !== filters.bizType) return false;
       if (filters.deviceType !== '全部' && item.deviceType !== filters.deviceType) return false;
+      if (filters.deviceCategory !== '全部' && getDeviceCategory(item.deviceType) !== filters.deviceCategory) return false;
 
       if (filters.openDateStart && item.openTime < filters.openDateStart) return false;
       if (filters.openDateEnd && item.openTime > filters.openDateEnd + ' 23:59:59') return false;
@@ -150,7 +153,14 @@ export default function AggregateRewardPage() {
     const achievementData = MOCK_DATA.filter(d => d.bizType === '聚合达标');
     const profitData = MOCK_DATA.filter(d => d.bizType === '聚合分润');
 
-    const byDevice = (type: string) => activationData.filter(d => d.deviceType === type);
+    const byCategory = (category: string) => activationData.filter(d => getDeviceCategory(d.deviceType) === category);
+
+    const categoryAmounts: Record<string, number> = {};
+    const categoryCounts: Record<string, number> = {};
+    DEVICE_CATEGORIES.forEach((category) => {
+      categoryAmounts[category] = byCategory(category).reduce((s, d) => s + d.totalRewardAmount, 0);
+      categoryCounts[category] = byCategory(category).length;
+    });
 
     const touchActivationTotal = MOCK_DATA.filter(d => d.touchActivated === '是')
       .reduce((sum, d) => sum + d.totalRewardAmount, 0);
@@ -158,14 +168,8 @@ export default function AggregateRewardPage() {
     return {
       activationTotal: activationData.reduce((s, d) => s + d.totalRewardAmount, 0),
       activationCount: activationData.length,
-      touchCloudAmount: byDevice('碰一下云音箱').reduce((s, d) => s + d.totalRewardAmount, 0),
-      cloudSoundAmount: byDevice('华智融云音响').reduce((s, d) => s + d.totalRewardAmount, 0),
-      pureCodeAmount: byDevice('纯码牌').reduce((s, d) => s + d.totalRewardAmount, 0),
-      scanKingAmount: byDevice('扫码王').reduce((s, d) => s + d.totalRewardAmount, 0),
-      touchCloudCount: byDevice('碰一下云音箱').length,
-      cloudSoundCount: byDevice('华智融云音响').length,
-      pureCodeCount: byDevice('纯码牌').length,
-      scanKingCount: byDevice('扫码王').length,
+      categoryAmounts,
+      categoryCounts,
       stage1Amount: achievementData.reduce((s, d) => s + d.totalRewardAmount, 0) * 0.5,
       stage2Amount: achievementData.reduce((s, d) => s + d.totalRewardAmount, 0) * 0.3,
       stage3Amount: achievementData.reduce((s, d) => s + d.totalRewardAmount, 0) * 0.2,
@@ -179,18 +183,21 @@ export default function AggregateRewardPage() {
 
   const activationAmountStats = [
     { label: '激活奖励总金额', value: `¥${rewardStats.activationTotal.toLocaleString()}`, color: 'text-blue-600' },
-    { label: '碰一下云音箱激活金额', value: `¥${rewardStats.touchCloudAmount.toLocaleString()}`, color: 'text-purple-600' },
-    { label: '云音响激活金额', value: `¥${rewardStats.cloudSoundAmount.toLocaleString()}`, color: 'text-orange-600' },
-    { label: '纯码牌激活金额', value: `¥${rewardStats.pureCodeAmount.toLocaleString()}`, color: 'text-teal-600' },
-    { label: '扫码王激活金额', value: `¥${rewardStats.scanKingAmount.toLocaleString()}`, color: 'text-indigo-600' },
+    // 统计口径：按设备分类统计激活奖励金额
+    ...DEVICE_CATEGORIES.map((category) => ({
+      label: `${category}激活金额`,
+      value: `¥${(rewardStats.categoryAmounts[category] || 0).toLocaleString()}`,
+      color: 'text-purple-600',
+    })),
   ];
 
   const activationQuantityStats = [
     { label: '激活奖励总数量', value: `${rewardStats.activationCount}笔`, color: 'text-green-600' },
-    { label: '碰一下云音箱激活数量', value: `${rewardStats.touchCloudCount}台`, color: 'text-purple-600' },
-    { label: '云音响激活数量', value: `${rewardStats.cloudSoundCount}台`, color: 'text-orange-600' },
-    { label: '纯码牌激活数量', value: `${rewardStats.pureCodeCount}台`, color: 'text-teal-600' },
-    { label: '扫码王激活数量', value: `${rewardStats.scanKingCount}台`, color: 'text-indigo-600' },
+    ...DEVICE_CATEGORIES.map((category) => ({
+      label: `${category}激活数量`,
+      value: `${rewardStats.categoryCounts[category] || 0}台`,
+      color: 'text-teal-600',
+    })),
   ];
 
   const achievementStats = [
@@ -211,7 +218,7 @@ export default function AggregateRewardPage() {
 
   const exportToExcel = () => {
     const headers = [
-      '序号', '商户名称', '聚合商户号', '入网时间', '设备开通时间', '设备类型', '设备SN',
+      '序号', '商户名称', '聚合商户号', '入网时间', '设备开通时间', '设备分类', '设备类型', '设备SN',
       '所属业务员账号', '所属业务员姓名', '业务员级别', '所属分公司', '所属运营中心',
       '所属团长姓名', '所属团队名称', '所属政策', '最新奖励日期', '最新奖励时间',
       '业务类型', '是否碰激活', '碰激活时间', '总奖励金额',
@@ -220,7 +227,7 @@ export default function AggregateRewardPage() {
     filteredData.forEach(item => {
       wsData.push([
         item.id, item.merchantName, item.aggregatedMerchantId, item.onboardingTime,
-        item.openTime, item.deviceType, item.deviceSn, item.salesAccount, item.salesPerson,
+        item.openTime, getDeviceCategory(item.deviceType) || '—', item.deviceType, item.deviceSn, item.salesAccount, item.salesPerson,
         item.salesLevel, item.companyCommander, item.battalionCommander, item.regimentCommander,
         item.teamName, item.policy, item.latestRewardDate, item.latestRewardTime,
         item.bizType, item.touchActivated, item.touchActivationTime || '-', item.totalRewardAmount,
@@ -256,6 +263,14 @@ export default function AggregateRewardPage() {
               className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500 bg-white">
               {POLICY_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备分类:</label>
+            <div className="flex-1">
+              <M3Select value={filters.deviceCategory}
+                onChange={(val) => handleFilterChange('deviceCategory', val as string)}
+                options={DEVICE_CATEGORY_OPTIONS} placeholder="全部" />
+            </div>
           </div>
           <div className="flex items-center space-x-2">
             <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备类型:</label>
@@ -338,7 +353,7 @@ export default function AggregateRewardPage() {
                 '聚合业务奖励统计模块管理聚合支付业务相关的各类奖励发放记录。',
                 '【统计规则说明】',
                 '激活奖励总金额/总数量 = 所有"聚合激活"类型奖励的合计。',
-                '各设备类型激活金额/数量 = 按设备类型（碰一下云音箱/云音响/纯码牌/扫码王）分类统计的激活奖励。',
+                '各设备分类激活金额/数量 = 按设备分类（碰支付音箱/碰支付码牌/纯码牌/扫码王等）分类统计的激活奖励。',
                 '一/二/三阶段达标金额/数量 = 聚合达标奖励按阶段分配的统计。',
                 '团队分润总金额 = 所有"聚合分润"类型奖励的合计。',
                 '碰激活奖励 = 通过碰一下方式激活的设备所获奖励合计。',
@@ -401,6 +416,7 @@ export default function AggregateRewardPage() {
               <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">聚合商户号</th>
               <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">入网时间</th>
               <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">设备开通时间</th>
+              <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">设备分类</th>
               <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">设备类型</th>
               <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">设备SN</th>
               <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">所属业务员账号</th>
@@ -428,6 +444,7 @@ export default function AggregateRewardPage() {
                 <td className="px-3 py-2.5">{item.aggregatedMerchantId}</td>
                 <td className="px-3 py-2.5 whitespace-nowrap">{item.onboardingTime}</td>
                 <td className="px-3 py-2.5 whitespace-nowrap">{item.openTime}</td>
+                <td className="px-3 py-2.5">{getDeviceCategory(item.deviceType) || '—'}</td>
                 <td className="px-3 py-2.5">{item.deviceType}</td>
                 <td className="px-3 py-2.5 font-mono text-xs">{item.deviceSn}</td>
                 <td className="px-3 py-2.5">{item.salesAccount}</td>
@@ -493,6 +510,7 @@ export default function AggregateRewardPage() {
                 { label: '聚合商户号', value: detailItem.aggregatedMerchantId },
                 { label: '入网时间', value: detailItem.onboardingTime },
                 { label: '设备开通时间', value: detailItem.openTime },
+                { label: '设备分类', value: getDeviceCategory(detailItem.deviceType) || '—' },
                 { label: '设备类型', value: detailItem.deviceType },
                 { label: '设备SN', value: detailItem.deviceSn },
                 { label: '所属业务员账号', value: detailItem.salesAccount },

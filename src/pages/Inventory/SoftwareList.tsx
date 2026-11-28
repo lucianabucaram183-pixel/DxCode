@@ -1,8 +1,10 @@
 import React, { useState, useMemo } from 'react';
+import * as XLSX from 'xlsx';
 import { useNavigate } from 'react-router-dom';
 import { useInventoryStore, SoftwareListItem, SoftwareUsageStatus } from '../../store/useInventoryStore';
 import Pagination from '../../components/ui/Pagination';
 import M3Select from '../../components/ui/M3Select';
+import { DEVICE_CATEGORIES, DEVICE_CATEGORY_MISMATCH_TIP, getDeviceCategory } from '../../constants/deviceCategories';
 import {
   Search,
   RotateCcw,
@@ -173,6 +175,7 @@ export default function SoftwareList() {
   const [filterProductCodeInput, setFilterProductCodeInput] = useState('');
   const [filterSoftwareNameInput, setFilterSoftwareNameInput] = useState('');
   const [filterUsageStatus, setFilterUsageStatus] = useState<string>('all');
+  const [filterCategory, setFilterCategory] = useState<string>('全部');
   
   // 按照顺序: 归属团队、归属运营中心、归属分公司 多选
   const [selectedTeams, setSelectedTeams] = useState<string[]>([]);
@@ -217,6 +220,32 @@ export default function SoftwareList() {
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const [importFailRecords, setImportFailRecords] = useState<any[]>([]);
 
+  const handleDownloadImportTemplate = () => {
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet([
+      ['设备分类', '软件类型（软件名称）', '产品编号', '入库数量'],
+      ['智慧经营', '云进销存SaaS系统', 'SW-SAAS-001', 10],
+      ['智慧经营', '慧掌柜', 'SW-HZG-002', 5],
+    ]);
+    ws['!cols'] = [{ wch: 14 }, { wch: 26 }, { wch: 20 }, { wch: 12 }];
+    XLSX.utils.book_append_sheet(wb, ws, '软件库存导入模板');
+
+    const guide = XLSX.utils.aoa_to_sheet([
+      ['字段', '是否必填', '填写说明'],
+      ['设备分类', '必填', DEVICE_CATEGORIES.join('、')],
+      ['软件类型（软件名称）', '必填', '须与设备分类匹配，软件类产品统一归属「智慧经营」'],
+      ['产品编号', '必填', '唯一，不可重复'],
+      ['入库数量', '必填', '正整数'],
+      [],
+      ['校验规则', '', DEVICE_CATEGORY_MISMATCH_TIP],
+    ]);
+    guide['!cols'] = [{ wch: 20 }, { wch: 12 }, { wch: 60 }];
+    XLSX.utils.book_append_sheet(wb, guide, '导入说明');
+
+    XLSX.writeFile(wb, '软件库存标准导入模板.xlsx');
+    showToast('软件库存标准导入模板.xlsx 下载成功！', 'info');
+  };
+
   const handleChooseImportFile = () => {
     setUploadedFileName('软件库存标准导入模板数据表_20260811.xlsx');
   };
@@ -230,9 +259,18 @@ export default function SoftwareList() {
       {
         softwareCode: 'SW-ERR-001',
         softwareName: '',
+        deviceCategory: '智慧经营',
         count: 0,
         instMchNo: 'MCH-88001',
         failReason: '软件名称与入库数量为空缺无效值',
+      },
+      {
+        softwareCode: 'SW-ERR-002',
+        softwareName: '慧徕店智能餐饮SaaS系统',
+        deviceCategory: '打印机',
+        count: 5,
+        instMchNo: 'MCH-88002',
+        failReason: DEVICE_CATEGORY_MISMATCH_TIP,
       },
     ]);
     setImportStep(2);
@@ -269,6 +307,7 @@ export default function SoftwareList() {
     setFilterProductCodeInput('');
     setFilterSoftwareNameInput('');
     setFilterUsageStatus('all');
+    setFilterCategory('全部');
     setSelectedTeams([]);
     setSelectedOpsCenters([]);
     setSelectedBranches([]);
@@ -286,6 +325,7 @@ export default function SoftwareList() {
     return softwareInventoryList.filter((item) => {
       if (filterProductCodeInput && !item.productCode.toLowerCase().includes(filterProductCodeInput.toLowerCase())) return false;
       if (filterSoftwareNameInput && !item.softwareName.toLowerCase().includes(filterSoftwareNameInput.toLowerCase())) return false;
+      if (filterCategory !== '全部' && getDeviceCategory(item.softwareName) !== filterCategory) return false;
       if (filterUsageStatus !== 'all' && (item.usageStatus || (item.activationStatus === '已激活' ? '已开通' : '未使用')) !== filterUsageStatus) return false;
       
       // 归属团队、归属运营中心、归属分公司 多选过滤
@@ -306,6 +346,7 @@ export default function SoftwareList() {
     softwareInventoryList,
     filterProductCodeInput,
     filterSoftwareNameInput,
+    filterCategory,
     filterUsageStatus,
     selectedTeams,
     selectedOpsCenters,
@@ -346,6 +387,7 @@ export default function SoftwareList() {
     }
     const headers = [
       '产品编号',
+      '设备分类',
       '产品名称',
       '使用状态',
       '商户名称',
@@ -360,6 +402,7 @@ export default function SoftwareList() {
     ];
     const rows = filteredList.map((item) => [
       item.productCode,
+      getDeviceCategory(item.softwareName) || '—',
       item.softwareName,
       item.usageStatus || (item.activationStatus === '已激活' ? '已开通' : '未使用'),
       item.merchantName || '—',
@@ -585,6 +628,15 @@ export default function SoftwareList() {
           </div>
 
           <div>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">设备分类</label>
+            <M3Select
+              value={filterCategory}
+              onChange={(val) => setFilterCategory(String(val))}
+              options={[{ value: '全部', label: '全部分类' }, ...DEVICE_CATEGORIES.map((c) => ({ value: c, label: c }))]}
+            />
+          </div>
+
+          <div>
             <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">使用状态</label>
             <M3Select
               value={filterUsageStatus}
@@ -763,6 +815,7 @@ export default function SoftwareList() {
             <thead className="bg-slate-50 dark:bg-zinc-800/50 text-slate-500 dark:text-zinc-400 font-semibold border-b border-slate-200/80 dark:border-zinc-800">
               <tr>
                 <th className="px-4 py-3.5 whitespace-nowrap font-mono">产品编号</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">设备分类</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">产品名称</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">使用状态</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">商户名称</th>
@@ -782,6 +835,11 @@ export default function SoftwareList() {
                 return (
                   <tr key={item.id} className="hover:bg-slate-50/50 dark:hover:bg-zinc-800/30 transition-colors">
                     <td className="px-4 py-3 font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">{item.productCode}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-primary-500/10 text-primary-600 border-primary-500/20">
+                        {getDeviceCategory(item.softwareName) || '—'}
+                      </span>
+                    </td>
                     <td className="px-4 py-3 font-bold text-primary-600 whitespace-nowrap">{item.softwareName}</td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <span
@@ -1009,6 +1067,7 @@ export default function SoftwareList() {
                   <thead className="bg-slate-50 dark:bg-zinc-800 text-slate-500 font-semibold border-b border-slate-200">
                     <tr>
                       <th className="p-2.5">类型</th>
+                      <th className="p-2.5">设备分类</th>
                       <th className="p-2.5">软件产品</th>
                       <th className="p-2.5 font-mono text-center">数量</th>
                       <th className="p-2.5">接收团队</th>
@@ -1019,6 +1078,7 @@ export default function SoftwareList() {
                     {pendingTransfers.map((item, idx) => (
                       <tr key={item.id}>
                         <td className="p-2.5 font-semibold text-blue-600">{item.transferType}</td>
+                        <td className="p-2.5 text-slate-600 dark:text-zinc-400">{getDeviceCategory(item.softwareName) || '智慧经营'}</td>
                         <td className="p-2.5 font-bold">{item.softwareName}</td>
                         <td className="p-2.5 font-mono font-bold text-center">{item.count} 套</td>
                         <td className="p-2.5 font-medium">{item.receiver}</td>
@@ -1082,11 +1142,14 @@ export default function SoftwareList() {
                   <div className="font-bold text-slate-800 dark:text-zinc-200">1. 下载标准导入 Excel 模板</div>
                   <button
                     type="button"
-                    onClick={() => showToast('已成功开始下载软件库存标准导入模板！', 'info')}
+                    onClick={handleDownloadImportTemplate}
                     className="inline-flex items-center gap-2 px-4 py-2 bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 text-slate-700 dark:text-zinc-300 rounded-xl font-semibold cursor-pointer"
                   >
                     <FileDown size={15} /> 下载《软件库存导入模板.xlsx》
                   </button>
+                  <div className="text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed">
+                    模板字段顺序：设备分类、软件类型（软件名称）、产品编号、入库数量；设备分类需与软件类型匹配，不匹配时提示{DEVICE_CATEGORY_MISMATCH_TIP}，无法导入。
+                  </div>
                 </div>
 
                 <div className="p-6 border-2 border-dashed border-slate-300 dark:border-zinc-700 rounded-2xl text-center space-y-2">
@@ -1107,12 +1170,13 @@ export default function SoftwareList() {
 
             {importStep === 2 && (
               <div className="space-y-3">
-                <div className="text-amber-600 font-semibold">校验发现 1 条异常错误记录，请修正：</div>
+                <div className="text-amber-600 font-semibold">校验发现 {importFailRecords.length} 条异常错误记录，请修正：</div>
                 <div className="border border-slate-200 dark:border-zinc-700 rounded-xl overflow-hidden">
                   <table className="w-full text-left">
                     <thead className="bg-slate-50 dark:bg-zinc-800 text-slate-500">
                       <tr>
                         <th className="p-2.5">产品编号</th>
+                        <th className="p-2.5">设备分类</th>
                         <th className="p-2.5">软件名称</th>
                         <th className="p-2.5 text-rose-600">错误原因</th>
                       </tr>
@@ -1121,6 +1185,7 @@ export default function SoftwareList() {
                       {importFailRecords.map((r, i) => (
                         <tr key={i} className="border-t border-slate-100">
                           <td className="p-2.5 font-mono">{r.softwareCode || '未填写'}</td>
+                          <td className="p-2.5">{r.deviceCategory || '未填写'}</td>
                           <td className="p-2.5">{r.softwareName || '未填写'}</td>
                           <td className="p-2.5 text-rose-600 font-semibold">{r.failReason}</td>
                         </tr>

@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Search, RotateCcw, Download, Plus, X, Upload } from 'lucide-react';
 import { DateRangePicker } from '../../components/DateRangePicker';
+import MultiSelect from '../../components/ui/MultiSelect';
+import { DEVICE_CATEGORY_MULTI_OPTIONS, getDeviceCategory } from '../../constants/deviceCategories';
 
 interface BannerItem {
   id: string;
@@ -94,6 +96,13 @@ export default function BannerManagement() {
   const provinceOptions = ['全部省和直辖市', '北京市', '上海市', '广东省', '浙江省', '江苏省', '河南省', '四川省'];
   const cityOptions = ['全部市', '郑州市', '洛阳市', '广州市', '深圳市', '成都市', '杭州市', '南京市'];
   const deviceOptions = ['全部', '碰一下云音箱', '华智融音响', '扫码王', '纯码牌', '18码牌'];
+
+  // 设备分类筛选：选中分类后，设备类型仅展示该分类下的设备（可选“全部”）
+  const [deviceCategoryFilters, setDeviceCategoryFilters] = useState<string[]>(['全部']);
+  const visibleDeviceOptions =
+    deviceCategoryFilters.length === 0 || deviceCategoryFilters.includes('全部')
+      ? deviceOptions
+      : deviceOptions.filter(dev => dev === '全部' || deviceCategoryFilters.includes(getDeviceCategory(dev)));
 
   // Provincial toggle
   const handleToggleProvince = (prov: string) => {
@@ -836,6 +845,21 @@ export default function BannerManagement() {
                 </div>
               </div>
 
+              {/* 设备分类（可选“全部”，选定后设备类型仅展示该分类下的设备） */}
+              <div className="relative bg-slate-50 p-5 rounded-[24px]">
+                <label className="block text-sm font-bold text-gray-800 mb-1.5">设备分类：</label>
+                <MultiSelect
+                  options={DEVICE_CATEGORY_MULTI_OPTIONS}
+                  value={deviceCategoryFilters}
+                  onChange={(vals) => {
+                    setDeviceCategoryFilters(vals);
+                    if (vals.includes('全部') || vals.length === 0) return;
+                    setSelectedDevices(prev => prev.filter(d => d === '全部' || vals.includes(getDeviceCategory(d))));
+                  }}
+                  placeholder="全部"
+                />
+              </div>
+
               {/* Supported Devices (Required Multi-select input) */}
               <div className="relative bg-slate-50 p-5 rounded-[24px]">
                 <label className="block text-sm font-bold text-gray-800 mb-1.5">
@@ -856,7 +880,7 @@ export default function BannerManagement() {
                 </div>
                 {openDeviceDropdown && (
                   <div className="absolute left-5 right-5 mt-1 bg-white border border-gray-200 rounded-2xl shadow-xl z-20 p-4 space-y-2 animate-in fade-in duration-75 max-h-48 overflow-y-auto">
-                    {deviceOptions.map(dev => {
+                    {visibleDeviceOptions.map(dev => {
                       const isChecked = selectedDevices.includes(dev);
                       return (
                         <label key={dev} className="flex items-center gap-2 px-2 py-1 hover:bg-slate-50 rounded-lg cursor-pointer text-xs text-gray-700">

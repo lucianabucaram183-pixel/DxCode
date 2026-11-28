@@ -4,6 +4,7 @@ import Pagination from '../../components/ui/Pagination';
 import MultiSelect from '../../components/ui/MultiSelect';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import RuleInfoModal from '../../components/ui/RuleInfoModal';
+import { DEVICE_CATEGORY_MULTI_OPTIONS, getDeviceCategory } from '../../constants/deviceCategories';
 
 interface DeviceActivation {
   id: string; openTime: string; deviceType: string; codeId: string; deviceSn: string;
@@ -67,7 +68,7 @@ export default function DeviceActivationData() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(15);
   const [filters, setFilters] = useState({
-    channel: ['全部'], merchantStatus: '全部', deviceType: ['全部'],
+    channel: ['全部'], merchantStatus: '全部', deviceCategory: ['全部'], deviceType: ['全部'],
     codeId: '', deviceSn: '', teamName: ['全部'], salesAccount: '',
     salesPerson: '', companyCommander: '', battalionCommander: '',
     merchantName: '', operatingName: '',
@@ -94,7 +95,7 @@ export default function DeviceActivationData() {
 
   const handleReset = () => {
     setFilters({
-      channel: ['全部'], merchantStatus: '全部', deviceType: ['全部'],
+      channel: ['全部'], merchantStatus: '全部', deviceCategory: ['全部'], deviceType: ['全部'],
       codeId: '', deviceSn: '', teamName: ['全部'], salesAccount: '',
       salesPerson: '', companyCommander: '', battalionCommander: '',
       merchantName: '', operatingName: '',
@@ -128,6 +129,10 @@ export default function DeviceActivationData() {
       const typeFilter = filters.deviceType;
       if (typeFilter.length > 0 && !typeFilter.includes('全部')) {
         if (!typeFilter.includes(item.deviceType)) return false;
+      }
+      const categoryFilter = filters.deviceCategory;
+      if (categoryFilter.length > 0 && !categoryFilter.includes('全部')) {
+        if (!categoryFilter.includes(getDeviceCategory(item.deviceType))) return false;
       }
       if (filters.merchantStatus !== '全部' && item.merchantStatus !== filters.merchantStatus) return false;
       if (filters.scanActivated !== '全部' && item.scanActivated !== filters.scanActivated) return false;
@@ -165,6 +170,13 @@ export default function DeviceActivationData() {
               className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500 bg-white">
               {STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备分类:</label>
+            <div className="flex-1">
+              <MultiSelect options={DEVICE_CATEGORY_MULTI_OPTIONS} value={filters.deviceCategory}
+                onChange={(values) => handleMultiFilterChange('deviceCategory', values)} placeholder="全部" />
+            </div>
           </div>
           <div className="flex items-center space-x-2">
             <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备类型:</label>
@@ -302,6 +314,7 @@ export default function DeviceActivationData() {
             <tr className="bg-gray-50 border-b border-gray-100">
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">序号</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备开通时间</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备分类</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备类型</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">码牌ID</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备SN</th>
@@ -328,6 +341,7 @@ export default function DeviceActivationData() {
               <tr key={item.id} className="border-b border-gray-50 hover:bg-gray-50/50">
                 <td className="px-4 py-2.5 text-gray-500">{item.id}</td>
                 <td className="px-4 py-2.5 whitespace-nowrap">{item.openTime}</td>
+                <td className="px-4 py-2.5">{getDeviceCategory(item.deviceType) || '—'}</td>
                 <td className="px-4 py-2.5">{item.deviceType}</td>
                 <td className="px-4 py-2.5">{item.codeId}</td>
                 <td className="px-4 py-2.5 font-mono text-xs">{item.deviceSn}</td>

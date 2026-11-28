@@ -4,6 +4,8 @@ import Pagination from '../../components/ui/Pagination';
 import MultiSelect from '../../components/ui/MultiSelect';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import RuleInfoModal from '../../components/ui/RuleInfoModal';
+import M3Select from '../../components/ui/M3Select';
+import { DEVICE_CATEGORY_OPTIONS, getDeviceCategory } from '../../constants/deviceCategories';
 
 interface MonthlyActivationRecord {
   id: string;
@@ -94,6 +96,7 @@ export default function MonthlyActivationTarget() {
     thirdPartyMerchantId: '',
     channel: ['全部'],
     merchantStatus: '全部',
+    deviceCategory: '全部',
     deviceType: '全部',
     teamName: ['全部'],
     salesAccount: '',
@@ -144,6 +147,7 @@ export default function MonthlyActivationTarget() {
       if (filters.teamName.length > 0 && !filters.teamName.includes('全部') && !filters.teamName.includes(item.teamName)) return false;
       if (filters.merchantStatus !== '全部' && item.merchantStatus !== filters.merchantStatus) return false;
       if (filters.deviceType !== '全部' && item.deviceType !== filters.deviceType) return false;
+      if (filters.deviceCategory !== '全部' && getDeviceCategory(item.deviceType) !== filters.deviceCategory) return false;
       if (filters.month !== '全部' && item.month !== filters.month) return false;
 
       if (filters.onboardingDateStart && item.onboardingTime < filters.onboardingDateStart) return false;
@@ -200,6 +204,14 @@ export default function MonthlyActivationTarget() {
               className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500 bg-white">
               {STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备分类:</label>
+            <div className="flex-1">
+              <M3Select value={filters.deviceCategory}
+                onChange={(val) => handleFilterChange('deviceCategory', val as string)}
+                options={DEVICE_CATEGORY_OPTIONS} placeholder="全部" />
+            </div>
           </div>
           <div className="flex items-center space-x-2">
             <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备类型:</label>
@@ -298,6 +310,7 @@ export default function MonthlyActivationTarget() {
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">商户名称</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">经营名称</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">商户状态</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备分类</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备类型</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备SN</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属业务员账号</th>
@@ -328,6 +341,7 @@ export default function MonthlyActivationTarget() {
                     {item.merchantStatus}
                   </span>
                 </td>
+                <td className="px-4 py-2.5">{getDeviceCategory(item.deviceType) || '—'}</td>
                 <td className="px-4 py-2.5">{item.deviceType}</td>
                 <td className="px-4 py-2.5">{item.deviceSn}</td>
                 <td className="px-4 py-2.5">{item.salesAccount}</td>

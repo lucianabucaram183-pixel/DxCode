@@ -3,6 +3,7 @@ import { Search, RotateCcw, Download, ChevronLeft, ChevronRight, ChevronsLeft, C
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import Cascader, { CascaderOption } from '../../components/ui/Cascader';
 import MultiSelect from '../../components/ui/MultiSelect';
+import { DEVICE_CATEGORY_MULTI_OPTIONS, getDeviceCategory } from '../../constants/deviceCategories';
 
 const regionOptions: CascaderOption[] = [
   {
@@ -67,7 +68,7 @@ export default function DeviceRecordPage() {
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
   const [filters, setFilters] = useState({ 
-    merchantId: '', merchantName: '', region: '', deviceType: [] as string[], deviceSn: '', startDate: '', endDate: '' 
+    merchantId: '', merchantName: '', region: '', deviceCategory: [] as string[], deviceType: [] as string[], deviceSn: '', startDate: '', endDate: '' 
   });
 
   const handleSearch = () => {
@@ -79,26 +80,27 @@ export default function DeviceRecordPage() {
       const matchRegion = !filters.region || filters.region.split('-').every(part => item.region.includes(part));
       
       const matchDeviceType = filters.deviceType.length === 0 || filters.deviceType.includes(item.deviceType);
+      const matchDeviceCategory = filters.deviceCategory.length === 0 || filters.deviceCategory.includes(getDeviceCategory(item.deviceType));
       const matchSn = !filters.deviceSn || item.deviceSn === filters.deviceSn;
       const matchDate = (!filters.startDate || item.interceptTime >= `${filters.startDate} 00:00:00`) && 
                         (!filters.endDate || item.interceptTime <= `${filters.endDate} 23:59:59`);
-      return matchId && matchName && matchRegion && matchDeviceType && matchSn && matchDate;
+      return matchId && matchName && matchRegion && matchDeviceType && matchDeviceCategory && matchSn && matchDate;
     });
     setFilteredData(filtered);
     setCurrentPage(1);
   };
 
   const handleReset = () => {
-    setFilters({ merchantId: '', merchantName: '', region: '', deviceType: [], deviceSn: '', startDate: '', endDate: '' });
+    setFilters({ merchantId: '', merchantName: '', region: '', deviceCategory: [], deviceType: [], deviceSn: '', startDate: '', endDate: '' });
     setFilteredData(data);
     setCurrentPage(1);
   };
 
   const exportToExcel = () => {
-    const headers = ["序号", "聚合商户号", "商户名称", "经纬度地址", "所属区域", "实际地址", "设备类型", "设备SN", "设备经纬度", "设备地址", "拦截类型", "拦截原因", "拦截时间"];
+    const headers = ["序号", "聚合商户号", "商户名称", "经纬度地址", "所属区域", "实际地址", "设备分类", "设备类型", "设备SN", "设备经纬度", "设备地址", "拦截类型", "拦截原因", "拦截时间"];
     const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + 
       [headers.join(",")].concat(
-        filteredData.map(item => `${item.id},${item.merchantId},${item.merchantName},${item.latLonAddress},${item.region},${item.actualAddress},${item.deviceType},${item.deviceSn},${item.latLong},${item.deviceAddress},${item.interceptType},${item.interceptReason},${item.interceptTime}`)
+        filteredData.map(item => `${item.id},${item.merchantId},${item.merchantName},${item.latLonAddress},${item.region},${item.actualAddress},${getDeviceCategory(item.deviceType)},${item.deviceType},${item.deviceSn},${item.latLong},${item.deviceAddress},${item.interceptType},${item.interceptReason},${item.interceptTime}`)
       ).join("\n");
       
     const encodedUri = encodeURI(csvContent);
@@ -131,6 +133,17 @@ export default function DeviceRecordPage() {
               value={filters.region}
               onChange={(val) => setFilters({...filters, region: val})}
               placeholder="省/市/县"
+            />
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-gray-600">设备分类:</span>
+          <div className="w-32">
+            <MultiSelect 
+              options={DEVICE_CATEGORY_MULTI_OPTIONS} 
+              value={filters.deviceCategory} 
+              onChange={(val) => setFilters({...filters, deviceCategory: val})} 
+              placeholder="全部"
             />
           </div>
         </div>
@@ -173,6 +186,7 @@ export default function DeviceRecordPage() {
                     <th className="p-4">经纬度地址</th>
                     <th className="p-4">所属区域</th>
                     <th className="p-4">实际地址</th>
+                    <th className="p-4">设备分类</th>
                     <th className="p-4">设备类型</th>
                     <th className="p-4">设备SN</th>
                     <th className="p-4">设备经纬度</th>
@@ -191,6 +205,7 @@ export default function DeviceRecordPage() {
                         <td className="p-4 font-mono">{item.latLonAddress}</td>
                         <td className="p-4">{item.region}</td>
                         <td className="p-4">{item.actualAddress}</td>
+                        <td className="p-4">{getDeviceCategory(item.deviceType) || '—'}</td>
                         <td className="p-4">{item.deviceType}</td>
                         <td className="p-4 font-mono">{item.deviceSn}</td>
                         <td className="p-4 font-mono">{item.latLong}</td>

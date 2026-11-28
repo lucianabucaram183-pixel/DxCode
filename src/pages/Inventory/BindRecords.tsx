@@ -3,6 +3,7 @@ import { useInventoryStore } from '../../store/useInventoryStore';
 import Pagination from '../../components/ui/Pagination';
 import M3Select from '../../components/ui/M3Select';
 import { QrCode, Search, RotateCcw, Download } from 'lucide-react';
+import { DEVICE_CATEGORIES, getDeviceCategory } from '../../constants/deviceCategories';
 
 interface BindRecordsProps {
   category?: '设备' | '硬件';
@@ -13,6 +14,7 @@ export default function BindRecords({ category = '设备' }: BindRecordsProps) {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [hardwareNameFilter, setHardwareNameFilter] = useState('');
+  const [deviceCategoryFilter, setDeviceCategoryFilter] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
@@ -30,6 +32,7 @@ export default function BindRecords({ category = '设备' }: BindRecordsProps) {
 
   const filtered = useMemo(() => {
     return categoryRecords.filter((r) => {
+      if (deviceCategoryFilter && getDeviceCategory(r.hardwareName) !== deviceCategoryFilter) return false;
       if (hardwareNameFilter && r.hardwareName !== hardwareNameFilter) return false;
       if (
         searchQuery &&
@@ -41,7 +44,7 @@ export default function BindRecords({ category = '设备' }: BindRecordsProps) {
         return false;
       return true;
     });
-  }, [categoryRecords, hardwareNameFilter, searchQuery]);
+  }, [categoryRecords, hardwareNameFilter, deviceCategoryFilter, searchQuery]);
 
   const paginated = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
@@ -67,6 +70,22 @@ export default function BindRecords({ category = '设备' }: BindRecordsProps) {
               className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-zinc-800/50 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 font-mono"
             />
           </div>
+          <span className="text-slate-500 dark:text-zinc-400 font-medium whitespace-nowrap shrink-0 sm:pt-0 pt-1">设备分类</span>
+          <div className="w-full sm:w-44">
+            <M3Select
+              value={deviceCategoryFilter}
+              onChange={(val) => {
+                setDeviceCategoryFilter(String(val));
+                setHardwareNameFilter('');
+                setCurrentPage(1);
+              }}
+              options={[
+                { value: '', label: '全部设备分类' },
+                ...DEVICE_CATEGORIES.map((c) => ({ value: c, label: c })),
+              ]}
+              placeholder="设备分类"
+            />
+          </div>
           {category === '硬件' && (
             <>
               <span className="text-slate-500 dark:text-zinc-400 font-medium whitespace-nowrap shrink-0 sm:pt-0 pt-1">硬件设备</span>
@@ -90,6 +109,7 @@ export default function BindRecords({ category = '设备' }: BindRecordsProps) {
           onClick={() => {
             setSearchQuery('');
             setHardwareNameFilter('');
+            setDeviceCategoryFilter('');
             setCurrentPage(1);
           }}
           className="px-3.5 py-2 bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-200 rounded-xl font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
@@ -120,6 +140,7 @@ export default function BindRecords({ category = '设备' }: BindRecordsProps) {
                 <th className="p-3.5 whitespace-nowrap text-center">序号</th>
                 <th className="p-3.5 font-mono whitespace-nowrap">记录流水号</th>
                 <th className="p-3.5 whitespace-nowrap font-mono">{category}SN</th>
+                <th className="p-3.5 whitespace-nowrap">设备分类</th>
                 <th className="p-3.5 whitespace-nowrap">{category}名称</th>
                 <th className="p-3.5 whitespace-nowrap">商户名称</th>
                 <th className="p-3.5 whitespace-nowrap font-mono">聚合商户号</th>
@@ -137,6 +158,7 @@ export default function BindRecords({ category = '设备' }: BindRecordsProps) {
                     <td className="p-3.5 text-center text-slate-400 font-mono">{seq}</td>
                     <td className="p-3.5 font-mono font-bold text-slate-900 dark:text-white">{r.id}</td>
                     <td className="p-3.5 font-mono font-bold text-slate-900 dark:text-white">{r.deviceSn}</td>
+                    <td className="p-3.5 text-slate-600 dark:text-zinc-400">{getDeviceCategory(r.hardwareName) || '—'}</td>
                     <td className="p-3.5 text-slate-500">{r.hardwareName || '—'}</td>
                     <td className="p-3.5 font-bold text-slate-900 dark:text-white">{r.merchantName}</td>
                     <td className="p-3.5 font-mono text-slate-500">{r.merchantNo}</td>

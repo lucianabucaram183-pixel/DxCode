@@ -4,6 +4,7 @@ import Pagination from '../../components/ui/Pagination';
 import MultiSelect from '../../components/ui/MultiSelect';
 import M3Select from '../../components/ui/M3Select';
 import RuleInfoModal from '../../components/ui/RuleInfoModal';
+import { DEVICE_CATEGORY_MULTI_OPTIONS, getDeviceCategory } from '../../constants/deviceCategories';
 
 interface MerchantTransactionStat {
   id: string;
@@ -123,6 +124,7 @@ export default function MerchantTransactionStats() {
     industryCategory: '全部',
     mcc: '',
     merchantType: ['全部'],
+    deviceCategory: ['全部'],
     deviceType: ['全部'],
     salesAccount: '',
     battalionCommander: '',
@@ -180,6 +182,7 @@ export default function MerchantTransactionStats() {
       if (filters.merchantStatus !== '全部' && item.merchantStatus !== filters.merchantStatus) return false;
       if (filters.industryCategory !== '全部' && item.industryCategory !== filters.industryCategory) return false;
       if (filters.deviceType.length > 0 && !filters.deviceType.includes('全部') && !filters.deviceType.includes(item.deviceType)) return false;
+      if (filters.deviceCategory.length > 0 && !filters.deviceCategory.includes('全部') && !filters.deviceCategory.includes(getDeviceCategory(item.deviceType))) return false;
       if (filters.transactionMonth !== '全部' && item.transactionMonth !== filters.transactionMonth) return false;
 
       if (onlyZeroTx && item.transactionCount > 0) return false;
@@ -258,6 +261,13 @@ export default function MerchantTransactionStats() {
             <div className="flex-1">
               <MultiSelect options={MERCHANT_TYPE_OPTIONS} value={filters.merchantType}
                 onChange={(values) => handleMultiFilterChange('merchantType', values)} />
+            </div>
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备分类:</label>
+            <div className="flex-1">
+              <MultiSelect options={DEVICE_CATEGORY_MULTI_OPTIONS} value={filters.deviceCategory}
+                onChange={(values) => handleMultiFilterChange('deviceCategory', values)} placeholder="全部" />
             </div>
           </div>
           <div className="flex items-center space-x-2">
@@ -374,6 +384,7 @@ export default function MerchantTransactionStats() {
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">行业大类</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">MCC</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">商户ID</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备分类</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备类型</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备SN</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">录入人姓名</th>
@@ -412,6 +423,7 @@ export default function MerchantTransactionStats() {
                 <td className="px-4 py-2.5">{item.industryCategory}</td>
                 <td className="px-4 py-2.5">{item.mcc}</td>
                 <td className="px-4 py-2.5">{item.merchantId}</td>
+                <td className="px-4 py-2.5">{getDeviceCategory(item.deviceType) || '—'}</td>
                 <td className="px-4 py-2.5">{item.deviceType}</td>
                 <td className="px-4 py-2.5">{item.deviceSn}</td>
                 <td className="px-4 py-2.5">{item.entryPerson}</td>

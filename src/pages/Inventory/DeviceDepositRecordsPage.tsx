@@ -19,6 +19,7 @@ import {
 import Pagination from '../../components/ui/Pagination';
 import MultiSelect from '../../components/ui/MultiSelect';
 import DateRangePicker from '../../components/ui/DateRangePicker';
+import { DEVICE_CATEGORY_MULTI_OPTIONS, getDeviceCategory } from '../../constants/deviceCategories';
 import * as XLSX from 'xlsx';
 import {
   CreditCard,
@@ -122,6 +123,7 @@ export default function DeviceDepositRecordsPage() {
   const [merchantNameFilter, setMerchantNameFilter] = useState('');
   const [merchantPhoneFilter, setMerchantPhoneFilter] = useState('');
   const [merchantNoFilter, setMerchantNoFilter] = useState('');
+  const [selectedDeviceCategories, setSelectedDeviceCategories] = useState<string[]>([]);
   const [selectedDeviceTypes, setSelectedDeviceTypes] = useState<string[]>([]);
   const [entryTimeRange, setEntryTimeRange] = useState<[string, string]>(['', '']);
   const [selectedSubmitSubjects, setSelectedSubmitSubjects] = useState<string[]>([]);
@@ -208,6 +210,9 @@ export default function DeviceDepositRecordsPage() {
       if (merchantNoFilter && !r.merchantNo.toLowerCase().includes(merchantNoFilter.toLowerCase().trim())) {
         return false;
       }
+      if (selectedDeviceCategories.length > 0 && !selectedDeviceCategories.includes(getDeviceCategory(r.deviceType))) {
+        return false;
+      }
       if (selectedDeviceTypes.length > 0 && !selectedDeviceTypes.includes(r.deviceType)) {
         return false;
       }
@@ -275,6 +280,7 @@ export default function DeviceDepositRecordsPage() {
     merchantNameFilter,
     merchantPhoneFilter,
     merchantNoFilter,
+    selectedDeviceCategories,
     selectedDeviceTypes,
     deviceSnFilter,
     selectedTeams,
@@ -311,6 +317,7 @@ export default function DeviceDepositRecordsPage() {
     setMerchantNameFilter('');
     setMerchantPhoneFilter('');
     setMerchantNoFilter('');
+    setSelectedDeviceCategories([]);
     setSelectedDeviceTypes([]);
     setDeviceSnFilter('');
     setSelectedTeams([]);
@@ -351,6 +358,7 @@ export default function DeviceDepositRecordsPage() {
         哆鑫宝账号: r.duoxinbaoAccount,
         哆鑫宝昵称: r.duoxinbaoNickname,
         设备SN: r.deviceSn,
+        设备分类: getDeviceCategory(r.deviceType) || '—',
         设备类型: r.deviceType,
         支付通道: r.payChannel,
         三方订单号: r.thirdPartyOrderNo,
@@ -802,6 +810,21 @@ export default function DeviceDepositRecordsPage() {
             </div>
           </div>
 
+          {/* 4. 设备分类 */}
+          <div>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">设备分类</label>
+            <MultiSelect
+              options={DEVICE_CATEGORY_MULTI_OPTIONS}
+              value={selectedDeviceCategories}
+              onChange={(vals) => {
+                setSelectedDeviceCategories(vals);
+                setSelectedDeviceTypes((prev) => prev.filter((t) => vals.length === 0 || vals.includes(getDeviceCategory(t))));
+              }}
+              placeholder="全部设备分类"
+              searchable={false}
+            />
+          </div>
+
           {/* 4. 设备类型 */}
           <div>
             <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">设备类型</label>
@@ -1090,6 +1113,7 @@ export default function DeviceDepositRecordsPage() {
                 <th className="p-3 w-32 font-mono">哆鑫宝账号</th>
                 <th className="p-3 w-32">哆鑫宝昵称</th>
                 <th className="p-3 w-32 font-mono">设备SN</th>
+                <th className="p-3 w-28">设备分类</th>
                 <th className="p-3 w-28">设备类型</th>
                 <th className="p-3 w-28">支付通道</th>
                 <th className="p-3 w-36 font-mono">三方订单号</th>
@@ -1144,6 +1168,13 @@ export default function DeviceDepositRecordsPage() {
                       {/* 3. 设备SN */}
                       <td className="p-3 font-mono font-bold text-slate-800 dark:text-zinc-200">
                         {r.deviceSn}
+                      </td>
+
+                      {/* 4. 设备分类 */}
+                      <td className="p-3">
+                        <span className="px-2 py-0.5 rounded-lg bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300 font-semibold text-[11px] border border-teal-200/60 dark:border-teal-800/60">
+                          {getDeviceCategory(r.deviceType) || '—'}
+                        </span>
                       </td>
 
                       {/* 4. 设备类型 */}
@@ -1561,6 +1592,10 @@ export default function DeviceDepositRecordsPage() {
                   <div className="flex items-center justify-between">
                     <span className="text-slate-500 dark:text-zinc-400">所属团队</span>
                     <span className="text-slate-800 dark:text-zinc-200">{detailItem.teamName}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500 dark:text-zinc-400">设备分类</span>
+                    <span className="font-semibold text-teal-600 dark:text-teal-400">{getDeviceCategory(detailItem.deviceType) || '—'}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-slate-500 dark:text-zinc-400">设备类型</span>

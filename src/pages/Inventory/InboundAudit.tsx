@@ -4,6 +4,7 @@ import { useInventoryStore, InboundAuditItem, generateHardwareBindCode } from '.
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
 import M3Select from '../../components/ui/M3Select';
+import { DEVICE_CATEGORY_OPTIONS, getDeviceCategory } from '../../constants/deviceCategories';
 import {
   Search,
   RotateCcw,
@@ -50,6 +51,7 @@ export default function InboundAudit() {
   // Filters
   const [filterSubmitter, setFilterSubmitter] = useState('');
   const [filterProductType, setFilterProductType] = useState('all');
+  const [filterCategory, setFilterCategory] = useState('全部');
   const [filterStatus, setFilterStatus] = useState('all');
   const [filterAuditor, setFilterAuditor] = useState('');
   const [dateRange, setDateRange] = useState({ startDate: '', endDate: '' });
@@ -76,6 +78,7 @@ export default function InboundAudit() {
   const handleResetFilters = () => {
     setFilterSubmitter('');
     setFilterProductType('all');
+    setFilterCategory('全部');
     setFilterStatus('all');
     setFilterAuditor('');
     setDateRange({ startDate: '', endDate: '' });
@@ -86,6 +89,7 @@ export default function InboundAudit() {
     return inboundAudits.filter((a) => {
       if (filterSubmitter && !a.submitter.toLowerCase().includes(filterSubmitter.toLowerCase())) return false;
       if (filterProductType !== 'all' && a.productType !== filterProductType) return false;
+      if (filterCategory !== '全部' && getDeviceCategory(a.productName) !== filterCategory) return false;
       if (filterStatus !== 'all' && a.status !== filterStatus) return false;
       if (filterAuditor && !(a.auditor || '').toLowerCase().includes(filterAuditor.toLowerCase())) return false;
       if (dateRange.startDate && a.inboundDate < dateRange.startDate) return false;
@@ -93,7 +97,7 @@ export default function InboundAudit() {
 
       return true;
     });
-  }, [inboundAudits, filterSubmitter, filterProductType, filterStatus, filterAuditor, dateRange]);
+  }, [inboundAudits, filterSubmitter, filterProductType, filterCategory, filterStatus, filterAuditor, dateRange]);
 
   const paginatedAudits = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
@@ -106,6 +110,7 @@ export default function InboundAudit() {
       '序号',
       '入库单号',
       '产品类型',
+      '设备分类',
       '入库日期',
       '入库数量',
       '产品名称',
@@ -120,6 +125,7 @@ export default function InboundAudit() {
       idx + 1,
       a.id,
       a.productType,
+      getDeviceCategory(a.productName) || '—',
       a.inboundDate,
       a.inboundCount,
       a.productName,
@@ -329,6 +335,15 @@ export default function InboundAudit() {
           </div>
 
           <div>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">设备分类</label>
+            <M3Select
+              value={filterCategory}
+              onChange={setFilterCategory}
+              options={DEVICE_CATEGORY_OPTIONS}
+            />
+          </div>
+
+          <div>
             <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">审核状态</label>
             <M3Select
               value={filterStatus}
@@ -399,6 +414,7 @@ export default function InboundAudit() {
                 <th className="p-3.5 whitespace-nowrap text-center">序号</th>
                 <th className="p-3.5 font-mono whitespace-nowrap">入库单号</th>
                 <th className="p-3.5 whitespace-nowrap">产品类型</th>
+                <th className="p-3.5 whitespace-nowrap">设备分类</th>
                 <th className="p-3.5 whitespace-nowrap">入库日期</th>
                 <th className="p-3.5 whitespace-nowrap">入库数量</th>
                 <th className="p-3.5 whitespace-nowrap">产品名称</th>
@@ -420,6 +436,11 @@ export default function InboundAudit() {
                     <td className="p-3.5 text-center text-slate-400 font-mono">{seq}</td>
                     <td className="p-3.5 font-mono font-bold text-slate-900 dark:text-white">{a.id}</td>
                     <td className="p-3.5 font-semibold text-primary-600">{a.productType}</td>
+                    <td className="p-3.5">
+                      <span className="px-2.5 py-0.5 rounded-full bg-primary-500/10 text-primary-600 border border-primary-500/20 font-semibold whitespace-nowrap">
+                        {getDeviceCategory(a.productName) || '—'}
+                      </span>
+                    </td>
                     <td className="p-3.5 text-slate-400 font-mono">{a.inboundDate}</td>
                     <td className="p-3.5 font-mono font-bold text-emerald-600">{a.inboundCount}</td>
                     <td className="p-3.5 font-bold text-slate-900 dark:text-white">{a.productName}</td>
@@ -488,6 +509,7 @@ export default function InboundAudit() {
 
             <div className="p-3 bg-slate-50 dark:bg-zinc-800/50 rounded-xl space-y-1.5">
               <div><span className="text-slate-400">产品类型：</span><span className="font-bold">{auditModalItem.productType}</span></div>
+              <div><span className="text-slate-400">设备分类：</span><span className="font-bold text-primary-600">{getDeviceCategory(auditModalItem.productName) || '—'}</span></div>
               <div><span className="text-slate-400">产品名称：</span><span className="font-bold text-primary-600">{auditModalItem.productName}</span></div>
               <div><span className="text-slate-400">入库套/台数：</span><span className="font-mono font-bold text-emerald-600">{auditModalItem.inboundCount}</span></div>
               <div><span className="text-slate-400">入库申请人：</span><span className="font-medium">{auditModalItem.submitter}</span></div>
@@ -585,7 +607,9 @@ export default function InboundAudit() {
               <div className="p-3.5 bg-slate-50 dark:bg-zinc-800/40 rounded-2xl border border-slate-200/70 dark:border-zinc-700/60 space-y-1">
                 <span className="text-slate-400 text-[11px]">入库单号 & 类型</span>
                 <div className="font-mono font-bold text-slate-900 dark:text-white text-xs">{detailModalItem.id}</div>
-                <div className="text-[11px] font-semibold text-primary-600">类型: {detailModalItem.productType}</div>
+                <div className="text-[11px] font-semibold text-primary-600">
+                  类型: {detailModalItem.productType} · 分类: {getDeviceCategory(detailModalItem.productName) || '—'}
+                </div>
               </div>
 
               <div className="p-3.5 bg-slate-50 dark:bg-zinc-800/40 rounded-2xl border border-slate-200/70 dark:border-zinc-700/60 space-y-1">

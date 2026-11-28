@@ -4,6 +4,7 @@ import { X, ZoomIn, ChevronDown } from 'lucide-react';
 import { getChannelFieldList, getChangeInitValues, IMAGE_MATERIALS, CHANNEL_ATTACHMENTS, type FieldDef, type AttachmentItem, type EnrollModule } from './MerchantBasicInfoChangeModal';
 import { GENERIC_ATTACHMENTS } from './ChannelSwitchModal';
 import { readStatusUpdateRecords } from '../../utils/merchantStorage';
+import { getDeviceCategory } from '../../constants/deviceCategories';
 
 /** 设备类型 → 操作项（首个操作直接展示为按钮，其余收进「更多」） */
 const DEVICE_TYPE_ACTIONS: Record<string, string[]> = {
@@ -605,6 +606,7 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-gray-50/60 text-left text-xs text-gray-400">
+                  <th className="px-5 py-3 font-normal">设备分类</th>
                   <th className="px-5 py-3 font-normal">设备类型</th>
                   <th className="px-5 py-3 font-normal">设备SN</th>
                   <th className="px-5 py-3 font-normal">码牌ID</th>
@@ -619,6 +621,7 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
                   const [primaryAction, ...moreActions] = actions;
                   return (
                     <tr key={i} className="border-t border-gray-50">
+                      <td className="px-5 py-3.5 text-gray-900">{getDeviceCategory(d.type) || '—'}</td>
                       <td className="px-5 py-3.5 text-gray-900">{d.type}</td>
                       <td className="px-5 py-3.5 text-gray-900 font-mono text-xs">{d.sn}</td>
                       <td className="px-5 py-3.5 text-gray-900 font-mono text-xs">{d.qrCodeId || '-'}</td>

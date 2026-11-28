@@ -7,6 +7,7 @@ import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
 import MultiSelect from '../../components/ui/MultiSelect';
 import M3Select from '../../components/ui/M3Select';
+import { DEVICE_CATEGORY_MULTI_OPTIONS, getDeviceCategory } from '../../constants/deviceCategories';
 import {
   Search,
   RotateCcw,
@@ -29,6 +30,7 @@ export default function AggregateWithdrawAudit() {
   // ──── Filter States ────
   const [filterMerchantName, setFilterMerchantName] = useState('');
   const [filterMerchantNo, setFilterMerchantNo] = useState('');
+  const [filterSelectedDeviceCategories, setFilterSelectedDeviceCategories] = useState<string[]>([]);
   const [filterSelectedDeviceTypes, setFilterSelectedDeviceTypes] = useState<string[]>([]);
   const [filterDeviceSn, setFilterDeviceSn] = useState('');
   const [filterApplyDateRange, setFilterApplyDateRange] = useState({ startDate: '', endDate: '' });
@@ -42,6 +44,7 @@ export default function AggregateWithdrawAudit() {
   // Temp Filter States
   const [tempMerchantName, setTempMerchantName] = useState('');
   const [tempMerchantNo, setTempMerchantNo] = useState('');
+  const [tempSelectedDeviceCategories, setTempSelectedDeviceCategories] = useState<string[]>([]);
   const [tempSelectedDeviceTypes, setTempSelectedDeviceTypes] = useState<string[]>([]);
   const [tempDeviceSn, setTempDeviceSn] = useState('');
   const [tempApplyDateRange, setTempApplyDateRange] = useState({ startDate: '', endDate: '' });
@@ -72,8 +75,10 @@ export default function AggregateWithdrawAudit() {
 
   // ──── Dropdown Options ────
   const availableDeviceTypes = useMemo(() => {
-    return Array.from(new Set(records.map((r) => r.deviceType).filter(Boolean)));
-  }, [records]);
+    const types = Array.from(new Set(records.map((r) => r.deviceType).filter(Boolean)));
+    if (tempSelectedDeviceCategories.length === 0) return types;
+    return types.filter((t) => tempSelectedDeviceCategories.includes(getDeviceCategory(t)));
+  }, [records, tempSelectedDeviceCategories]);
 
   const availableTeams = useMemo(() => {
     return Array.from(new Set(records.map((r) => r.teamName).filter(Boolean)));
@@ -83,6 +88,7 @@ export default function AggregateWithdrawAudit() {
   const handleSearch = () => {
     setFilterMerchantName(tempMerchantName);
     setFilterMerchantNo(tempMerchantNo);
+    setFilterSelectedDeviceCategories(tempSelectedDeviceCategories);
     setFilterSelectedDeviceTypes(tempSelectedDeviceTypes);
     setFilterDeviceSn(tempDeviceSn);
     setFilterApplyDateRange(tempApplyDateRange);
@@ -98,6 +104,7 @@ export default function AggregateWithdrawAudit() {
   const handleReset = () => {
     setTempMerchantName('');
     setTempMerchantNo('');
+    setTempSelectedDeviceCategories([]);
     setTempSelectedDeviceTypes([]);
     setTempDeviceSn('');
     setTempApplyDateRange({ startDate: '', endDate: '' });
@@ -127,6 +134,7 @@ export default function AggregateWithdrawAudit() {
     return records.filter((r) => {
       if (filterMerchantName && !r.merchantName.toLowerCase().includes(filterMerchantName.toLowerCase())) return false;
       if (filterMerchantNo && !r.merchantNo.toLowerCase().includes(filterMerchantNo.toLowerCase())) return false;
+      if (filterSelectedDeviceCategories.length > 0 && !filterSelectedDeviceCategories.includes(getDeviceCategory(r.deviceType))) return false;
       if (filterSelectedDeviceTypes.length > 0 && !filterSelectedDeviceTypes.includes(r.deviceType)) return false;
       if (filterDeviceSn && !r.deviceSn.toLowerCase().includes(filterDeviceSn.toLowerCase())) return false;
       
@@ -243,6 +251,7 @@ export default function AggregateWithdrawAudit() {
       '业务员账号',
       '商户名称',
       '聚合商户号',
+      '设备分类',
       '设备类型',
       '设备SN',
       '设备开通时间',
@@ -264,6 +273,7 @@ export default function AggregateWithdrawAudit() {
       r.salesmanPhone,
       r.merchantName,
       r.merchantNo,
+      getDeviceCategory(r.deviceType) || '—',
       r.deviceType,
       r.deviceSn,
       r.deviceActivationTime,
@@ -455,6 +465,19 @@ export default function AggregateWithdrawAudit() {
               onChange={(e) => setTempMerchantNo(e.target.value)}
               placeholder="搜索聚合商户号"
               className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 font-mono"
+            />
+          </div>
+
+          <div>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">设备分类</label>
+            <MultiSelect
+              options={DEVICE_CATEGORY_MULTI_OPTIONS}
+              value={tempSelectedDeviceCategories}
+              onChange={(vals) => {
+                setTempSelectedDeviceCategories(vals);
+                setTempSelectedDeviceTypes((prev) => prev.filter((t) => vals.length === 0 || vals.includes(getDeviceCategory(t))));
+              }}
+              placeholder="选择设备分类"
             />
           </div>
 
@@ -662,6 +685,7 @@ export default function AggregateWithdrawAudit() {
                 <th className="px-3 py-3.5">所属业务员</th>
                 <th className="px-3 py-3.5">商户名称</th>
                 <th className="px-3 py-3.5">聚合商户号</th>
+                <th className="px-3 py-3.5">设备分类</th>
                 <th className="px-3 py-3.5">设备类型</th>
                 <th className="px-3 py-3.5">设备SN</th>
                 <th className="px-3 py-3.5">设备开通时间</th>
@@ -703,6 +727,11 @@ export default function AggregateWithdrawAudit() {
                     </td>
                     <td className="px-3 py-3 font-bold text-slate-900 dark:text-white">{r.merchantName}</td>
                     <td className="px-3 py-3 font-mono text-slate-500 text-[11px]">{r.merchantNo}</td>
+                    <td className="px-3 py-3">
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-teal-500/10 text-teal-600 border border-teal-500/20">
+                        {getDeviceCategory(r.deviceType) || '—'}
+                      </span>
+                    </td>
                     <td className="px-3 py-3">
                       <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-500/10 text-blue-600 border border-blue-500/20">
                         {r.deviceType}
@@ -855,6 +884,7 @@ export default function AggregateWithdrawAudit() {
               <div><span className="text-slate-500">业务员账号：</span>{detailModalItem.salesmanPhone}</div>
               <div><span className="text-slate-500">商户名称：</span>{detailModalItem.merchantName}</div>
               <div><span className="text-slate-500">聚合商户号：</span>{detailModalItem.merchantNo}</div>
+              <div><span className="text-slate-500">设备分类：</span>{getDeviceCategory(detailModalItem.deviceType) || '—'}</div>
               <div><span className="text-slate-500">设备类型：</span>{detailModalItem.deviceType}</div>
               <div><span className="text-slate-500">设备SN：</span>{detailModalItem.deviceSn}</div>
               <div><span className="text-slate-500">设备开通时间：</span>{detailModalItem.deviceActivationTime}</div>

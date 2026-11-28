@@ -4,6 +4,11 @@ import Pagination from '../../components/ui/Pagination';
 import MultiSelect from '../../components/ui/MultiSelect';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import RuleInfoModal from '../../components/ui/RuleInfoModal';
+import {
+  DEVICE_CATEGORY_MULTI_OPTIONS,
+  DEVICE_CATEGORIES,
+  getDeviceCategory,
+} from '../../constants/deviceCategories';
 
 interface NetworkEntry {
   id: string;
@@ -121,6 +126,7 @@ export default function NetworkEntryStatistics() {
     thirdPartyMerchantId: '',
     mccCode: '',
     mccName: '',
+    deviceCategory: ['全部'],
     deviceType: ['全部'],
     deviceSn: '',
     qrCardId: '',
@@ -181,6 +187,7 @@ export default function NetworkEntryStatistics() {
       if (filters.mccCode && !item.mcc.includes(filters.mccCode)) return false;
       if (filters.mccName && !item.mccName.includes(filters.mccName)) return false;
       if (filters.deviceType.length > 0 && !filters.deviceType.includes('全部') && !filters.deviceType.includes(item.deviceType)) return false;
+      if (filters.deviceCategory.length > 0 && !filters.deviceCategory.includes('全部') && !filters.deviceCategory.includes(getDeviceCategory(item.deviceType))) return false;
       if (filters.deviceSn && !item.deviceSn.includes(filters.deviceSn)) return false;
       if (filters.qrCardId && !item.qrCardId.includes(filters.qrCardId)) return false;
       if (filters.deviceOpenTimeStart && item.deviceOpenTime < filters.deviceOpenTimeStart) return false;
@@ -223,6 +230,12 @@ export default function NetworkEntryStatistics() {
     { label: '个人类商户数', value: MOCK_DATA.filter(m => m.merchantType === '个人').length, color: 'text-teal-600' },
     { label: '已绑定设备商户数', value: Math.floor(MOCK_DATA.length * 0.85), color: 'text-indigo-600' },
     { label: '未绑定设备商户数', value: MOCK_DATA.length - Math.floor(MOCK_DATA.length * 0.85), color: 'text-gray-600' },
+    // 按设备分类统计商户数（统计口径由设备类型调整为设备分类）
+    ...DEVICE_CATEGORIES.map((category) => ({
+      label: `${category}商户数`,
+      value: MOCK_DATA.filter(m => getDeviceCategory(m.deviceType) === category).length,
+      color: 'text-slate-600',
+    })),
   ];
 
   return (
@@ -259,6 +272,13 @@ export default function NetworkEntryStatistics() {
             <input type="text" placeholder="请输入" value={filters.mccName}
               onChange={(e) => handleFilterChange('mccName', e.target.value)}
               className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500" />
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备分类:</label>
+            <div className="flex-1">
+              <MultiSelect options={DEVICE_CATEGORY_MULTI_OPTIONS} value={filters.deviceCategory}
+                onChange={(values) => handleMultiFilterChange('deviceCategory', values)} placeholder="全部" />
+            </div>
           </div>
           <div className="flex items-center space-x-2">
             <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备类型:</label>
@@ -426,6 +446,7 @@ export default function NetworkEntryStatistics() {
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">聚合商户号</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">MCC编码</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">MCC名称</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备分类</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备类型</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备SN</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">码牌ID</th>
@@ -459,6 +480,7 @@ export default function NetworkEntryStatistics() {
                 <td className="px-4 py-2.5">{item.aggregatedMerchantId}</td>
                 <td className="px-4 py-2.5">{item.mcc}</td>
                 <td className="px-4 py-2.5">{item.mccName}</td>
+                <td className="px-4 py-2.5">{getDeviceCategory(item.deviceType) || '—'}</td>
                 <td className="px-4 py-2.5">{item.deviceType}</td>
                 <td className="px-4 py-2.5 font-mono">{item.deviceSn}</td>
                 <td className="px-4 py-2.5 font-mono">{item.qrCardId}</td>

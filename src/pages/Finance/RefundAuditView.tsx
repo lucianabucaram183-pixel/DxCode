@@ -5,6 +5,7 @@ import { useMenuStore } from '../../store/useMenuStore';
 import { usePermission } from '../../hooks/usePermission';
 import Pagination from '../../components/ui/Pagination';
 import DateRangePicker from '../../components/ui/DateRangePicker';
+import { getDeviceCategory } from '../../constants/deviceCategories';
 import {
   Search,
   RotateCcw,
@@ -444,6 +445,7 @@ export default function RefundAuditView({ type, title }: RefundAuditViewProps) {
       '聚合商户号',
       '机具/订单号',
       '退款商品/设备',
+      '设备分类',
       '申请退款金额',
       '退款类型',
       '退款方式',
@@ -463,6 +465,7 @@ export default function RefundAuditView({ type, title }: RefundAuditViewProps) {
       r.merchantNo,
       r.deviceNo,
       r.deviceType,
+      getDeviceCategory(r.deviceType) || '—',
       r.amount.toFixed(2),
       r.refundType === 'full' ? '全额退款' : '部分退款',
       r.refundMethod === 'online' ? '线上退款' : '线下退款',
@@ -751,6 +754,7 @@ export default function RefundAuditView({ type, title }: RefundAuditViewProps) {
                 <th className="px-4 py-3.5">退款流水编号</th>
                 <th className="px-4 py-3.5">商户信息</th>
                 <th className="px-4 py-3.5">{type === 'app' ? '商品名称' : '退款设备名称'}</th>
+                <th className="px-4 py-3.5">设备分类</th>
                 <th className="px-4 py-3.5">申请退款金额</th>
                 <th className="px-4 py-3.5">退款方式</th>
                 <th className="px-4 py-3.5">申请人/时间</th>
@@ -783,6 +787,11 @@ export default function RefundAuditView({ type, title }: RefundAuditViewProps) {
                       <div className="text-[11px] text-slate-400 font-mono">{r.merchantNo}</div>
                     </td>
                     <td className="px-4 py-3 font-semibold text-primary-600">{r.deviceType}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold border bg-primary-500/10 text-primary-600 border-primary-500/20">
+                        {getDeviceCategory(r.deviceType) || '—'}
+                      </span>
+                    </td>
                     <td className="px-4 py-3 font-extrabold text-rose-600 dark:text-rose-400">¥{r.amount.toFixed(2)}</td>
                     <td className="px-4 py-3">
                       <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${REFUND_METHOD_MAP[r.refundMethod].color}`}>

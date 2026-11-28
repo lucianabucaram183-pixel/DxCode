@@ -3,6 +3,7 @@ import { useInventoryStore, InboundAuditItem } from '../../store/useInventorySto
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
 import M3Select from '../../components/ui/M3Select';
+import { DEVICE_CATEGORY_OPTIONS, DEVICE_CATEGORY_MISMATCH_TIP, getDeviceCategory } from '../../constants/deviceCategories';
 import {
   ClipboardList,
   Search,
@@ -41,6 +42,7 @@ export default function InboundRecords() {
   const [filterSubmitter, setFilterSubmitter] = useState('');
   const [filterAuditor, setFilterAuditor] = useState('');
   const [filterProductType, setFilterProductType] = useState('all');
+  const [filterCategory, setFilterCategory] = useState('全部');
   const [filterStatus, setFilterStatus] = useState('all');
   const [inboundDateRange, setInboundDateRange] = useState({ startDate: '', endDate: '' });
   const [auditDateRange, setAuditDateRange] = useState({ startDate: '', endDate: '' });
@@ -63,6 +65,7 @@ export default function InboundRecords() {
     setFilterSubmitter('');
     setFilterAuditor('');
     setFilterProductType('all');
+    setFilterCategory('全部');
     setFilterStatus('all');
     setActiveProductTab('all');
     setInboundDateRange({ startDate: '', endDate: '' });
@@ -75,6 +78,7 @@ export default function InboundRecords() {
     return inboundAudits.filter((a) => {
       if (activeProductTab !== 'all' && a.productType !== activeProductTab) return false;
       if (filterProductType !== 'all' && a.productType !== filterProductType) return false;
+      if (filterCategory !== '全部' && getDeviceCategory(a.productName) !== filterCategory) return false;
       if (filterStatus !== 'all' && a.status !== filterStatus) return false;
       if (searchId && !a.id.toLowerCase().includes(searchId.toLowerCase())) return false;
       if (searchProductName && !a.productName.toLowerCase().includes(searchProductName.toLowerCase())) return false;
@@ -96,6 +100,7 @@ export default function InboundRecords() {
     inboundAudits,
     activeProductTab,
     filterProductType,
+    filterCategory,
     filterStatus,
     searchId,
     searchProductName,
@@ -116,6 +121,7 @@ export default function InboundRecords() {
       '序号',
       '入库单号',
       '产品类型',
+      '设备分类',
       '入库日期',
       '入库数量',
       '产品名称',
@@ -130,6 +136,7 @@ export default function InboundRecords() {
       idx + 1,
       r.id,
       r.productType,
+      getDeviceCategory(r.productName) || '—',
       r.inboundDate,
       r.inboundCount,
       r.productName,
@@ -223,6 +230,12 @@ export default function InboundRecords() {
           simCardNo: '89860401202699999',
           deviceType: importModalRecord?.productName || '扫码王',
           failReason: '设备 SN 编号缺失，为必填字段',
+        },
+        {
+          deviceSn: 'SN-ERR-003',
+          simCardNo: '89860401202688888',
+          deviceType: '扫码王',
+          failReason: DEVICE_CATEGORY_MISMATCH_TIP,
         },
       ]);
     }
@@ -320,6 +333,15 @@ export default function InboundRecords() {
                 { value: '软件', label: '软件' },
                 { value: '硬件', label: '硬件' },
               ]}
+            />
+          </div>
+
+          <div>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">设备分类</label>
+            <M3Select
+              value={filterCategory}
+              onChange={setFilterCategory}
+              options={DEVICE_CATEGORY_OPTIONS}
             />
           </div>
 
@@ -444,6 +466,7 @@ export default function InboundRecords() {
                 <th className="p-3.5 whitespace-nowrap text-center">序号</th>
                 <th className="p-3.5 font-mono whitespace-nowrap">入库单号</th>
                 <th className="p-3.5 whitespace-nowrap">产品类型</th>
+                <th className="p-3.5 whitespace-nowrap">设备分类</th>
                 <th className="p-3.5 whitespace-nowrap">入库日期</th>
                 <th className="p-3.5 whitespace-nowrap">入库数量</th>
                 <th className="p-3.5 whitespace-nowrap">产品名称</th>
@@ -466,6 +489,11 @@ export default function InboundRecords() {
                     <td className="p-3.5 text-center text-slate-400 font-mono">{seq}</td>
                     <td className="p-3.5 font-mono font-bold text-slate-900 dark:text-white">{r.id}</td>
                     <td className="p-3.5 font-semibold text-primary-600">{r.productType}</td>
+                    <td className="p-3.5">
+                      <span className="px-2.5 py-0.5 rounded-full bg-primary-500/10 text-primary-600 border border-primary-500/20 font-semibold whitespace-nowrap">
+                        {getDeviceCategory(r.productName) || '—'}
+                      </span>
+                    </td>
                     <td className="p-3.5 text-slate-400 font-mono">{r.inboundDate}</td>
                     <td className="p-3.5 font-mono font-bold text-emerald-600">{r.inboundCount}</td>
                     <td className="p-3.5 font-bold text-slate-900 dark:text-white">{r.productName}</td>
@@ -621,6 +649,7 @@ export default function InboundRecords() {
                       <thead className="bg-slate-100 dark:bg-zinc-800/80 text-slate-600 dark:text-zinc-300 font-semibold border-b">
                         <tr>
                           <th className="p-2.5">标识 / 编号</th>
+                          <th className="p-2.5">设备分类</th>
                           <th className="p-2.5">名称 / 规格</th>
                           <th className="p-2.5 text-rose-600">失败原因</th>
                           <th className="p-2.5 text-right">操作</th>
@@ -631,6 +660,9 @@ export default function InboundRecords() {
                           <tr key={idx} className="hover:bg-rose-50/40">
                             <td className="p-2.5 font-mono font-bold">
                               {row.softwareCode || row.deviceSn || row.startSn || <span className="text-rose-500 font-normal">缺失</span>}
+                            </td>
+                            <td className="p-2.5 text-primary-600 font-semibold whitespace-nowrap">
+                              {getDeviceCategory(row.softwareName || row.deviceType || row.hardwareType) || '—'}
                             </td>
                             <td className="p-2.5 font-bold">
                               {row.softwareName || row.deviceType || row.hardwareType || <span className="text-rose-500 font-normal">缺失</span>}

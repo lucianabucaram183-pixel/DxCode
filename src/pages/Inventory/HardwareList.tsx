@@ -6,6 +6,13 @@ import { useInventoryStore, HardwareListItem, HardwareUsageStatus } from '../../
 import { useProductArchiveStore } from '../../store/useProductArchiveStore';
 import { useOrgStore } from '../../store/useOrgStore';
 import { HARDWARE_TYPE_CATALOG } from '../../constants/hardwareTypes';
+import {
+  DEVICE_CATEGORIES,
+  DEVICE_CATEGORY_MISMATCH_TIP,
+  DEVICE_CATEGORY_OPTIONS,
+  getDeviceCategory,
+  getDeviceTypesByCategory,
+} from '../../constants/deviceCategories';
 import Pagination from '../../components/ui/Pagination';
 import M3Select from '../../components/ui/M3Select';
 import {
@@ -320,6 +327,9 @@ export default function HardwareList() {
   // 使用状态 (单选，全部、已使用、未使用)
   const [filterUsageStatus, setFilterUsageStatus] = useState<string>('all');
 
+  // 设备分类 (单选，先选分类再限选硬件名称)
+  const [filterCategory, setFilterCategory] = useState<string>('全部');
+
   // 顺序: 1. 归属团队 -> 2. 归属运营中心 -> 3. 归属分公司 (全支持多选)
   const [selectedTeams, setSelectedTeams] = useState<string[]>([]);
   const [selectedOpsCenters, setSelectedOpsCenters] = useState<string[]>([]);
@@ -349,6 +359,10 @@ export default function HardwareList() {
   const [transferRulesExpanded, setTransferRulesExpanded] = useState(false);
   const [transferType, setTransferType] = useState<'下拨' | '回拨'>('下拨');
   const [transferHardwareType, setTransferHardwareType] = useState(hardwareTypeOptions[0]);
+  // 划拨：先选设备分类，硬件产品型号仅可选择该分类下映射的类型
+  const [transferHardwareCategory, setTransferHardwareCategory] = useState<string>(
+    getDeviceCategory(hardwareTypeOptions[0]) || '打印机'
+  );
   const [transferStartSn, setTransferStartSn] = useState('SN-HW-77001');
   const [transferEndSn, setTransferEndSn] = useState('SN-HW-77010');
   const [transferCount, setTransferCount] = useState<number>(10);
@@ -384,6 +398,7 @@ export default function HardwareList() {
 
   const handleResetFilters = () => {
     setFilterSn('');
+    setFilterCategory('全部');
     setSelectedHardwareNames([]);
     setFilterUsageStatus('all');
     setSelectedTeams([]);
@@ -409,6 +424,7 @@ export default function HardwareList() {
   const filteredList = useMemo(() => {
     return hardwareInventoryList.filter((item) => {
       if (filterSn && !item.deviceSn.toLowerCase().includes(filterSn.toLowerCase())) return false;
+      if (filterCategory !== '全部' && getDeviceCategory(item.hardwareType) !== filterCategory) return false;
       if (selectedHardwareNames.length > 0 && !selectedHardwareNames.includes(item.hardwareType)) return false;
 
       const currentStatus = item.usageStatus || (item.activationStatus === '已激活' ? '已使用' : '未使用');
@@ -430,6 +446,7 @@ export default function HardwareList() {
   }, [
     hardwareInventoryList,
     filterSn,
+    filterCategory,
     selectedHardwareNames,
     filterUsageStatus,
     selectedTeams,
@@ -470,6 +487,7 @@ export default function HardwareList() {
     const headers = [
       '硬件SN',
       '绑定码',
+      '设备分类',
       '硬件名称',
       '使用状态',
       '商户名称',
@@ -484,6 +502,7 @@ export default function HardwareList() {
     const rows = filteredList.map((item) => [
       item.deviceSn,
       item.bindCode || '—',
+      getDeviceCategory(item.hardwareType) || '—',
       item.hardwareType,
       item.usageStatus || (item.activationStatus === '已激活' ? '已使用' : '未使用'),
       item.merchantName || '—',
@@ -509,21 +528,22 @@ export default function HardwareList() {
 
   // ──── 划拨模板下载与表格解析导入 ────
   const handleDownloadTransferTemplate = async () => {
-    const headers = ['划拨类型', '硬件产品型号', '接收团队账号', '起始SN', '结束SN'];
+    const headers = ['划拨类型', '设备分类', '硬件产品型号', '接收团队账号', '起始SN', '结束SN'];
     // 硬件类型编号（技术制定，演示中以 01/02… 代替，括号注明由技术部门制定）
     const accA = TEAM_LEADER_ACCOUNTS['华南先锋团队'];
     const accB = TEAM_LEADER_ACCOUNTS['华东雷霆团队'];
     // 模拟数据：下拨号段、回拨号段、单台划拨（起始SN = 结束SN）
     const sampleRows = [
-      ['01', '01', accA, 'SN-HW-77001', 'SN-HW-77010'],
-      ['02', '02', accB, 'SN-HW-99001', 'SN-HW-99005'],
-      ['01', '01', accA, 'SN-HW-77101', 'SN-HW-77101'],
+      ['01', '打印机', '01', accA, 'SN-HW-77001', 'SN-HW-77010'],
+      ['02', '点餐桌码', '02', accB, 'SN-HW-99001', 'SN-HW-99005'],
+      ['01', '打印机', '01', accA, 'SN-HW-77101', 'SN-HW-77101'],
     ];
 
     // ── Sheet1：划拨数据（仅表头 + 模拟数据，系统仅解析此 Sheet）──
     const wsData = XLSX.utils.aoa_to_sheet([headers, ...sampleRows]);
     wsData['!cols'] = [
       { wch: 12 }, // 划拨类型
+      { wch: 14 }, // 设备分类
       { wch: 24 }, // 硬件产品型号
       { wch: 22 }, // 接收团队账号
       { wch: 18 }, // 起始SN
@@ -538,19 +558,23 @@ export default function HardwareList() {
       ['下拨时填写：（编号由技术人员制定）'],
       ['回拨时填写：（编号由技术人员制定）'],
       [''],
-      ['二、硬件产品型号'],
+      ['二、设备分类'],
+      ['填写设备分类名称，需与所选硬件产品型号匹配；不匹配时提示“硬件类型”与“设备分类”不匹配，请确认后重新导入。'],
+      ...DEVICE_CATEGORIES.map((c) => [`${c}：${HARDWARE_TYPE_CATALOG.filter((n) => getDeviceCategory(n) === c).join('、') || '—'}`]),
+      [''],
+      ['三、硬件产品型号'],
       ...hardwareCatalogNames.map((n) => [`${n}：（编号由技术人员制定）`]),
       [''],
-      ['三、接收团队账号'],
+      ['四、接收团队账号'],
       ['填写接收团队负责人的多鑫创联完整账号。'],
       ['注意：请检查不是填写手机号，复制粘贴时注意检查特殊符号和空格。'],
       [''],
-      ['四、起始SN / 结束SN'],
+      ['五、起始SN / 结束SN'],
       ['单台划拨：起始SN与结束SN填写相同值，即为单台划拨；起始SN未填写、结束SN未填写、二者均未填写的行均判定为异常数据。'],
       ['号段划拨：划拨数量 = 结束SN序号 - 起始SN序号 + 1；起始与结束SN前缀须一致。'],
       ['注意：复制粘贴时注意检查特殊符号和空格。'],
       [''],
-      ['五、最多可划拨数量'],
+      ['六、最多可划拨数量'],
       ['单行号段一次最多可划拨 5000 台，超出上限的行判定为异常数据，不进入待划拨清单。'],
       [''],
       ['其他注意事项'],
@@ -624,6 +648,7 @@ export default function HardwareList() {
         const headerMap: Record<string, number> = {};
         headers.forEach((h, idx) => {
           if (h.includes('划拨类型')) headerMap['transferType'] = idx;
+          if (h.includes('设备分类')) headerMap['deviceCategory'] = idx;
           if (h.includes('产品型号') || h.includes('型号') || h.includes('硬件类型') || h.includes('编号') || h.includes('名称')) headerMap['hardwareType'] = idx;
           if (h.includes('接收团队') || h.includes('团队') || h.includes('账号')) headerMap['receiver'] = idx;
           if (h.includes('起始') || h.includes('开始')) headerMap['startSn'] = idx;
@@ -693,10 +718,11 @@ export default function HardwareList() {
           const rawType = cleanCell(row[headerMap['transferType'] ?? 0]);
           // 划拨类型仅支持技术制定编号（01/02…），填写「下拨/回拨」等文字判为无法识别
           const tType = TRANSFER_TYPE_CODES[rawType.toUpperCase()];
-          const rawModel = cleanCell(row[headerMap['hardwareType'] ?? 1]);
-          const rawReceiver = cleanCell(row[headerMap['receiver'] ?? 2]);
-          const startSn = cleanCell(row[headerMap['startSn'] ?? 3]);
-          const endSn = cleanCell(row[headerMap['endSn'] ?? 4]);
+          const rawCategory = cleanCell(row[headerMap['deviceCategory'] ?? 1]);
+          const rawModel = cleanCell(row[headerMap['hardwareType'] ?? 2]);
+          const rawReceiver = cleanCell(row[headerMap['receiver'] ?? 3]);
+          const startSn = cleanCell(row[headerMap['startSn'] ?? 4]);
+          const endSn = cleanCell(row[headerMap['endSn'] ?? 5]);
 
           const rowNo = headerIdx + rIdx + 2;
           const errBase = {
@@ -772,6 +798,17 @@ export default function HardwareList() {
             return;
           }
 
+          // 校验 0.6：设备类型（硬件类型）与设备分类映射关系
+          const hwName = modelCodeToName.get(rawModel) || rawModel;
+          if (rawCategory && getDeviceCategory(hwName) !== rawCategory) {
+            errorRows.push({
+              id: `HW-ERR-${Date.now()}-${rIdx}`,
+              ...errBase,
+              reason: DEVICE_CATEGORY_MISMATCH_TIP,
+            });
+            return;
+          }
+
           // 号段前缀一致性 + 单次数量上限
           const prefix = startSn.replace(/\d+$/, '');
           if (endSn !== startSn && endSn.replace(/\d+$/, '') !== prefix) {
@@ -821,7 +858,6 @@ export default function HardwareList() {
           snList.forEach((sn) => seenSn.add(sn));
 
           // 校验 3：数量大于归属团队可用库存
-          const hwName = modelCodeToName.get(rawModel) || rawModel;
           const available = stock.available.get(hwName) || 0;
           if (count > available) {
             errorRows.push({
@@ -1227,6 +1263,24 @@ export default function HardwareList() {
             />
           </div>
 
+          {/* 设备分类 (单选，决定硬件名称可选范围) */}
+          <div>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">设备分类</label>
+            <M3Select
+              value={filterCategory}
+              onChange={(val) => {
+                const next = String(val);
+                setFilterCategory(next);
+                if (next !== '全部' && selectedHardwareNames.length > 0) {
+                  const allowed = getDeviceTypesByCategory(hardwareTypeOptions, next);
+                  setSelectedHardwareNames((prev) => prev.filter((name) => allowed.includes(name)));
+                }
+                setCurrentPage(1);
+              }}
+              options={DEVICE_CATEGORY_OPTIONS}
+            />
+          </div>
+
           {/* 硬件名称 (多选) */}
           <div className="relative">
             <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">
@@ -1259,7 +1313,7 @@ export default function HardwareList() {
                     </button>
                   )}
                 </div>
-                {hardwareTypeOptions.map((name) => {
+                {getDeviceTypesByCategory(hardwareTypeOptions, filterCategory).map((name) => {
                   const checked = selectedHardwareNames.includes(name);
                   return (
                     <label
@@ -1452,6 +1506,7 @@ export default function HardwareList() {
               <tr>
                 <th className="px-4 py-3.5 whitespace-nowrap font-mono">硬件SN</th>
                 <th className="px-4 py-3.5 whitespace-nowrap font-mono">绑定码</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">设备分类</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">硬件名称</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">使用状态</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">商户名称</th>
@@ -1471,6 +1526,11 @@ export default function HardwareList() {
                   <tr key={item.id} className="hover:bg-slate-50/50 dark:hover:bg-zinc-800/30 transition-colors">
                     <td className="px-4 py-3 font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">{item.deviceSn}</td>
                     <td className="px-4 py-3 font-mono text-slate-500 dark:text-zinc-400 whitespace-nowrap">{item.bindCode || '—'}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-primary-500/10 text-primary-600 border-primary-500/20">
+                        {getDeviceCategory(item.hardwareType) || '—'}
+                      </span>
+                    </td>
                     <td className="px-4 py-3 font-bold text-blue-600 whitespace-nowrap">{item.hardwareType}</td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <span
@@ -1667,7 +1727,7 @@ export default function HardwareList() {
                   <div className="space-y-1 px-4 pb-3 pt-1.5 text-xs leading-relaxed text-slate-700 dark:text-zinc-300 border-t border-emerald-100/60 dark:border-emerald-900/20">
                     <p>
                       <span className="font-semibold text-slate-800 dark:text-zinc-200">填写：</span>
-                      导入表格需要按照要求填写划拨类型、硬件产品型号、接收团队账号、起始SN和结束SN，具体填写规则见下载模版中第二个sheet「划拨说明」。
+                      导入表格需要按照要求填写划拨类型、设备分类、硬件产品型号、接收团队账号、起始SN和结束SN，具体填写规则见下载模版中第二个sheet「划拨说明」。
                     </p>
                     <p>
                       <span className="font-semibold text-slate-800 dark:text-zinc-200">模板结构：</span>
@@ -1706,12 +1766,30 @@ export default function HardwareList() {
 
                   <div>
                     <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                      <span className="text-rose-500 mr-0.5">*</span>设备分类
+                    </label>
+                    <M3Select
+                      value={transferHardwareCategory}
+                      onChange={(val) => {
+                        const nextCategory = val as string;
+                        setTransferHardwareCategory(nextCategory);
+                        const options = getDeviceTypesByCategory(hardwareTypeOptions, nextCategory);
+                        if (!options.includes(transferHardwareType)) {
+                          setTransferHardwareType(options[0] || hardwareTypeOptions[0]);
+                        }
+                      }}
+                      options={DEVICE_CATEGORIES.map((c) => ({ value: c, label: c }))}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">
                       <span className="text-rose-500 mr-0.5">*</span>硬件产品型号
                     </label>
                     <M3Select
                       value={transferHardwareType}
                       onChange={setTransferHardwareType}
-                      options={hardwareTypeOptions.map((h) => ({ value: h, label: h }))}
+                      options={getDeviceTypesByCategory(hardwareTypeOptions, transferHardwareCategory).map((h) => ({ value: h, label: h }))}
                     />
                   </div>
 
@@ -1989,6 +2067,7 @@ export default function HardwareList() {
                     <thead className="bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 font-semibold sticky top-0 z-10">
                       <tr>
                         <th className="px-3 py-2.5">划拨类型</th>
+                        <th className="px-3 py-2.5">设备分类</th>
                         <th className="px-3 py-2.5">硬件产品型号</th>
                         <th className="px-3 py-2.5">产品名称</th>
                         <th className="px-3 py-2.5">接收团队账号</th>
@@ -2016,6 +2095,9 @@ export default function HardwareList() {
                             >
                               {item.transferType}
                             </span>
+                          </td>
+                          <td className="p-2.5 text-slate-600 dark:text-zinc-400">
+                            {getDeviceCategory(item.hardwareType) || '—'}
                           </td>
                           <td className="p-2.5 font-mono font-bold text-slate-800 dark:text-zinc-200">
                             {item.hardwareCode

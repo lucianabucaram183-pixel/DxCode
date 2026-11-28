@@ -5,6 +5,7 @@ import Pagination from '../../components/ui/Pagination';
 import MultiSelect from '../../components/ui/MultiSelect';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import RuleInfoModal from '../../components/ui/RuleInfoModal';
+import { DEVICE_CATEGORY_MULTI_OPTIONS, getDeviceCategory } from '../../constants/deviceCategories';
 
 interface DepositCashback {
   id: string; openTime: string; deviceType: string; codeId: string; deviceSn: string;
@@ -74,7 +75,7 @@ export default function DepositCashbackRecord() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(15);
   const [filters, setFilters] = useState({
-    channel: ['全部'], deviceType: ['全部'], codeId: '', deviceSn: '',
+    channel: ['全部'], deviceCategory: ['全部'], deviceType: ['全部'], codeId: '', deviceSn: '',
     teamName: ['全部'], merchantName: '', aggregatedMerchantId: '', salesAccount: '',
     salesPerson: '', companyCommander: '', battalionCommander: '',
     openDateStart: '', openDateEnd: '',
@@ -97,7 +98,7 @@ export default function DepositCashbackRecord() {
 
   const handleReset = () => {
     setFilters({
-      channel: ['全部'], deviceType: ['全部'], codeId: '', deviceSn: '',
+      channel: ['全部'], deviceCategory: ['全部'], deviceType: ['全部'], codeId: '', deviceSn: '',
       teamName: ['全部'], merchantName: '', aggregatedMerchantId: '', salesAccount: '',
       salesPerson: '', companyCommander: '', battalionCommander: '',
       openDateStart: '', openDateEnd: '',
@@ -125,6 +126,10 @@ export default function DepositCashbackRecord() {
       const typeFilter = filters.deviceType;
       if (typeFilter.length > 0 && !typeFilter.includes('全部')) {
         if (!typeFilter.includes(item.deviceType)) return false;
+      }
+      const categoryFilter = filters.deviceCategory;
+      if (categoryFilter.length > 0 && !categoryFilter.includes('全部')) {
+        if (!categoryFilter.includes(getDeviceCategory(item.deviceType))) return false;
       }
       const taskFilter = filters.taskStatus;
       if (taskFilter.length > 0 && !taskFilter.includes('全部')) {
@@ -157,7 +162,7 @@ export default function DepositCashbackRecord() {
   };
 
   const handleExport = useCallback(() => {
-    const headers = ['序号', '设备开通时间', '设备类型', '码牌ID', '设备SN', '所属通道',
+    const headers = ['序号', '设备开通时间', '设备分类', '设备类型', '码牌ID', '设备SN', '所属通道',
       '聚合商户号', '三方商户号', '商户名称', '经营名称', '商户简称', '法人手机号',
       '押金金额', '所属业务员账号', '所属业务员姓名',
       '所属分公司', '所属运营中心', '所属团长姓名', '所属团队名称',
@@ -166,7 +171,7 @@ export default function DepositCashbackRecord() {
     const wsData = [headers];
     filteredData.forEach(item => {
       wsData.push([
-        item.id, item.openTime, item.deviceType, item.codeId, item.deviceSn, item.channel,
+        item.id, item.openTime, getDeviceCategory(item.deviceType), item.deviceType, item.codeId, item.deviceSn, item.channel,
         item.aggregatedMerchantId, item.thirdPartyMerchantId, item.merchantName, item.operatingName,
         item.merchantAbbr, item.legalPhone, item.depositAmount,
         item.salesAccount, item.salesPerson, item.companyCommander, item.battalionCommander,
@@ -191,6 +196,13 @@ export default function DepositCashbackRecord() {
             <div className="flex-1">
               <MultiSelect options={CHANNEL_OPTIONS} value={filters.channel}
                 onChange={(values) => handleMultiFilterChange('channel', values)} />
+            </div>
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备分类:</label>
+            <div className="flex-1">
+              <MultiSelect options={DEVICE_CATEGORY_MULTI_OPTIONS} value={filters.deviceCategory}
+                onChange={(values) => handleMultiFilterChange('deviceCategory', values)} placeholder="全部" />
             </div>
           </div>
           <div className="flex items-center space-x-2">
@@ -330,6 +342,7 @@ export default function DepositCashbackRecord() {
             <tr className="bg-gray-50 border-b border-gray-100">
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">序号</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备开通时间</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备分类</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备类型</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">码牌ID</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备SN</th>
@@ -361,6 +374,7 @@ export default function DepositCashbackRecord() {
               <tr key={item.id} className="border-b border-gray-50 hover:bg-gray-50/50">
                 <td className="px-4 py-2.5 text-gray-500">{item.id}</td>
                 <td className="px-4 py-2.5 whitespace-nowrap">{item.openTime}</td>
+                <td className="px-4 py-2.5">{getDeviceCategory(item.deviceType) || '—'}</td>
                 <td className="px-4 py-2.5">{item.deviceType}</td>
                 <td className="px-4 py-2.5">{item.codeId}</td>
                 <td className="px-4 py-2.5 font-mono text-xs">{item.deviceSn}</td>
