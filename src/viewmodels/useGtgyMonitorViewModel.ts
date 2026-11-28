@@ -2,12 +2,16 @@ import { useState, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as XLSX from 'xlsx';
 import { useGtgyMonitorStore } from '../store/useGtgyMonitorStore';
+import { usePermission } from '../hooks/usePermission';
 import {
   GtgyDistributionTier,
+  GtgyOverallGateLevel,
+  GtgyRiskConfig,
   GtgyTrendDataPoint,
   GtgyTopMerchantItem,
 } from '../types/gtgyMonitor';
 import {
+  calcRemainingCapacityD,
   MOCK_MONITOR_OVERVIEW,
   MOCK_TREND_DATA_30D,
   MOCK_TXN_TYPE_SUMMARY,
@@ -16,8 +20,13 @@ import {
 
 export function useGtgyMonitorViewModel() {
   const navigate = useNavigate();
+  const { hasButton } = usePermission();
+  const canEditConfig = hasButton('btn:monitor:config');
+
   const {
     riskConfig,
+    updatedAt,
+    version,
     cutoffTime,
     isRefreshing,
     merchants,
@@ -26,98 +35,187 @@ export function useGtgyMonitorViewModel() {
     refreshData,
   } = useGtgyMonitorStore();
 
-  // 走势图天数切换：15 天 或 30 天
-  const [trendDays, setTrendDays] = useState<15 | 30>(15);
-
-  // 下钻榜单切换或视图：占比最高榜 vs 交易额最高榜
+  // 下钻榜单切换：占比最高榜 vs 交易额最高榜
   const [rankingTab, setRankingTab] = useState<'creditRatio' | 'volume'>('creditRatio');
 
   // 重点商户榜单分页状态（默认每页 10 条，支持 10/20/50）
   const [rankingPage, setRankingPage] = useState<number>(1);
   const [rankingPageSize, setRankingPageSize] = useState<number>(10);
 
-  // 阈值配置模拟弹窗状态
+  // 双侧风控阈值配置弹窗状态
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
-  const [tempWarningRate, setTempWarningRate] = useState<number>(riskConfig.warningRate);
-  const [tempDisposalRate, setTempDisposalRate] = useState<number>(riskConfig.disposalRate);
-  const [tempRedLineRate, setTempRedLineRate] = useState<number>(riskConfig.redLineRate);
+  const [draftConfig, setDraftConfig] = useState<GtgyRiskConfig>({ ...riskConfig });
+  const [configError, setConfigError] = useState<string | null>(null);
 
-  // 打开阈值配置弹窗
+  // 打开阈值配置弹窗（无编辑权限时仅进入只读预览模式）
   const openConfigModal = useCallback(() => {
-    setTempWarningRate(riskConfig.warningRate);
-    setTempDisposalRate(riskConfig.disposalRate);
-    setTempRedLineRate(riskConfig.redLineRate);
+    setDraftConfig({ ...riskConfig });
+    setConfigError(null);
     setIsConfigModalOpen(true);
   }, [riskConfig]);
 
   // 关闭阈值配置弹窗
   const closeConfigModal = useCallback(() => {
     setIsConfigModalOpen(false);
+    setConfigError(null);
   }, []);
 
-  // 保存新阈值
-  const handleSaveRiskConfig = useCallback(() => {
-    updateRiskConfig({
-      warningRate: Number(tempWarningRate),
-      disposalRate: Number(tempDisposalRate),
-      redLineRate: Number(tempRedLineRate),
-    });
-    setIsConfigModalOpen(false);
-  }, [tempWarningRate, tempDisposalRate, tempRedLineRate, updateRiskConfig]);
+  // 更新弹窗表单草稿字段
+  const updateDraftField = useCallback(
+    (field: keyof GtgyRiskConfig, value: number) => {
+      if (!canEditConfig) return;
+      setConfigError(null);
+      setDraftConfig((prev) => {
+        const next: GtgyRiskConfig = { ...prev, [field]: value };
+        if (field === 'merchantWarningRate') next.warningRate = value;
+        if (field === 'merchantDisposalRate') next.disposalRate = value;
+        if (field === 'overallRedLineRate') next.redLineRate = value;
+        return next;
+      });
+    },
+    [canEditConfig]
+  );
 
-  // 1. 大盘核心指标（与配置红线联动）
+  // 保存新阈值（带权限拦截与顺序校验）
+  const handleSaveRiskConfig = useCallback(() => {
+    if (!canEditConfig) {
+      setConfigError('当前账号未分配阈值编辑权限（btn:monitor:config），仅可查看');
+      return;
+    }
+    const result = updateRiskConfig(draftConfig);
+    if (!result.success) {
+      setConfigError(result.message);
+      return;
+    }
+    setConfigError(null);
+    setIsConfigModalOpen(false);
+  }, [canEditConfig, draftConfig, updateRiskConfig]);
+
+  // 恢复风控方案第八版默认配置
+  const handleResetRiskConfig = useCallback(() => {
+    if (!canEditConfig) {
+      setConfigError('当前账号未分配阈值编辑权限（btn:monitor:config），仅可查看');
+      return;
+    }
+    resetRiskConfig();
+    const latest = useGtgyMonitorStore.getState().riskConfig;
+    setDraftConfig({ ...latest });
+    setConfigError(null);
+  }, [canEditConfig, resetRiskConfig]);
+
+  // 1. 大盘核心指标（近 7 天滚动窗口，D 随停个人线动态现算不落库）
   const overviewMetrics = useMemo(() => {
     const totalAmount = MOCK_MONITOR_OVERVIEW.totalAmount;
     const creditAmount = MOCK_MONITOR_OVERVIEW.creditAmount;
     const creditRatio = Number(((creditAmount / totalAmount) * 100).toFixed(2));
-    const redLine = riskConfig.redLineRate;
-    const marginToRedLine = Number((redLine - creditRatio).toFixed(2));
+    const personalStopRate = riskConfig.overallPersonalStopRate;
+    const marginToPersonalStop = Number((personalStopRate - creditRatio).toFixed(2));
+    const marginToRedLine = Number((riskConfig.overallRedLineRate - creditRatio).toFixed(2));
 
-    // 安全承载容量：在总金额不变时，触及红线前还能容纳多少贷记卡金额
-    const maxCreditAtRedLine = (totalAmount * redLine) / 100;
-    const safeCreditCapacity = Math.max(0, maxCreditAtRedLine - creditAmount);
-
-    // 需稀释金额：若超过红线，需额外补充多少非贷记卡交易才能将贷记卡占比拉回到红线
-    // 公式: creditAmount / (totalAmount + dilution) = redLine / 100
-    // dilution = (creditAmount * 100 / redLine) - totalAmount
-    const dilutionAmountNeeded =
-      creditRatio > redLine
-        ? Math.round((creditAmount * 100) / redLine - totalAmount)
+    // D = (p × T - C) ÷ (1 - p)，p = 停个人商户线 / 100（现算不落库）
+    const remainingCapacityD = calcRemainingCapacityD(totalAmount, creditAmount, personalStopRate);
+    const capacityAlertThreshold =
+      remainingCapacityD > 0
+        ? Number(((remainingCapacityD * riskConfig.capacityAlertRatio) / 100).toFixed(2))
         : 0;
+
+    // 需稀释金额：若超过停个人商户线，需补充非贷记卡交易额拉回至停个人线以下
+    const dilutionAmountNeeded =
+      creditRatio > personalStopRate
+        ? Math.round((creditAmount * 100) / personalStopRate - totalAmount)
+        : 0;
+
+    let normalCount = 0;
+    let warningCount = 0;
+    let disposalMerchantCount = 0;
+    let releasedCount = 0;
+
+    merchants.forEach((m) => {
+      if (m.riskStatus === '已解除') {
+        releasedCount += 1;
+      } else if (m.creditRatio >= riskConfig.merchantDisposalRate) {
+        disposalMerchantCount += 1;
+      } else if (m.creditRatio >= riskConfig.merchantWarningRate) {
+        warningCount += 1;
+      } else {
+        normalCount += 1;
+      }
+    });
 
     return {
       ...MOCK_MONITOR_OVERVIEW,
       creditRatio,
+      marginToPersonalStop,
       marginToRedLine,
-      safeCreditCapacity,
+      remainingCapacityD,
+      capacityAlertThreshold,
+      safeCreditCapacity: Math.max(0, remainingCapacityD),
       dilutionAmountNeeded,
+      disposalMerchantCount,
+      riskStatusCounts: {
+        normal: normalCount,
+        warning: warningCount,
+        inDisposal: disposalMerchantCount,
+        released: releasedCount,
+      },
     };
-  }, [riskConfig.redLineRate]);
+  }, [riskConfig, merchants]);
 
-  // 2. 趋势数据切片与智能研判
+  // 大盘关闸动态水位状态
+  const overallGateLevel: GtgyOverallGateLevel = useMemo(() => {
+    const ratio = overviewMetrics.creditRatio;
+    if (ratio >= riskConfig.overallAllStopRate) return 'all_stop';
+    if (ratio >= riskConfig.overallPersonalStopRate) return 'personal_stop';
+    if (ratio >= riskConfig.overallWarningRate) return 'warning';
+    return 'normal';
+  }, [
+    overviewMetrics.creditRatio,
+    riskConfig.overallWarningRate,
+    riskConfig.overallPersonalStopRate,
+    riskConfig.overallAllStopRate,
+  ]);
+
+  // 2. 趋势数据切片（固定近 7 日滚动窗口）与动态研判
   const trendData: GtgyTrendDataPoint[] = useMemo(() => {
-    return MOCK_TREND_DATA_30D.slice(-trendDays);
-  }, [trendDays]);
+    return MOCK_TREND_DATA_30D.slice(-7);
+  }, []);
 
   const trendAnalysis = useMemo(() => {
     if (trendData.length < 2) return '';
     const latest = trendData[trendData.length - 1];
     const first = trendData[0];
     const diff = Number((latest.creditRatio - first.creditRatio).toFixed(2));
+    const ratios = trendData.map((d) => d.creditRatio);
+    const minRatio = Math.min(...ratios).toFixed(1);
+    const maxRatio = Math.max(...ratios).toFixed(1);
+    const marginToPersonalStop = Number((riskConfig.overallPersonalStopRate - latest.creditRatio).toFixed(1));
+    const marginToAllStop = Number((riskConfig.overallAllStopRate - latest.creditRatio).toFixed(1));
 
-    if (diff > 1.5) {
-      return `走势研判：近 ${trendDays} 日贷记卡占比呈温和上升态势 (+${diff}%)，当前 ${latest.creditRatio}%，建议引导商户侧增加借记卡与余额收款以充实安全垫。`;
-    } else if (diff < -1.5) {
-      return `走势研判：近 ${trendDays} 日贷记卡占比呈明显下降趋势 (${diff}%)，当前 ${latest.creditRatio}%，非贷记卡稀释效果良好。`;
-    } else {
-      return `走势研判：近 ${trendDays} 日占比在 47.1% ~ 48.7% 安全区间内稳步震荡，距 60% 考核红线余量达 +${(60 - latest.creditRatio).toFixed(1)}%，大盘基本盘稳固。`;
+    if (latest.creditRatio >= riskConfig.overallAllStopRate) {
+      return `走势研判：当前占比 ${latest.creditRatio}% 已触及停全部商户线（${riskConfig.overallAllStopRate}%），全部商户已暂停贷记卡收款，需立即补充非贷记卡稀释。`;
     }
-  }, [trendData, trendDays]);
+    if (latest.creditRatio >= riskConfig.overallPersonalStopRate) {
+      return `走势研判：当前占比 ${latest.creditRatio}% 已触及停个人商户线（${riskConfig.overallPersonalStopRate}%），距全停线（${riskConfig.overallAllStopRate}%）余量 +${marginToAllStop}%，回落至 <${riskConfig.overallPersonalStopRate}% 后自动恢复。`;
+    }
+    if (latest.creditRatio >= riskConfig.overallWarningRate) {
+      return `走势研判：当前占比 ${latest.creditRatio}% 已进入预警提醒区（≥${riskConfig.overallWarningRate}%），距停个人线（${riskConfig.overallPersonalStopRate}%）余量 ${marginToPersonalStop > 0 ? `+${marginToPersonalStop}%` : `${marginToPersonalStop}%`}，建议暂缓新增个人商户报名。`;
+    }
+    if (diff > 1.5) {
+      return `走势研判：近 7 日占比呈温和上升态势 (+${diff}%)，区间 ${minRatio}%~${maxRatio}%，当前 ${latest.creditRatio}%，距停个人线 (${riskConfig.overallPersonalStopRate}%) 余量 +${marginToPersonalStop}%。`;
+    }
+    if (diff < -1.5) {
+      return `走势研判：近 7 日占比呈下降收敛态势 (${diff}%)，区间 ${minRatio}%~${maxRatio}%，当前 ${latest.creditRatio}%，距停个人线 (${riskConfig.overallPersonalStopRate}%) 余量 +${marginToPersonalStop}%。`;
+    }
+    return `走势研判：近 7 日占比在 ${minRatio}% ~ ${maxRatio}% 安全区间内稳步运行，当前 ${latest.creditRatio}%（距停个人线 ${riskConfig.overallPersonalStopRate}% 余量 +${marginToPersonalStop}% / 距全停线 ${riskConfig.overallAllStopRate}% 余量 +${marginToAllStop}%）。`;
+  }, [trendData, riskConfig]);
 
-  // 3. 商户分档动态统计（阈值改动，分档自动跟着变）
+  // 3. 商户侧四档动态分档（绑定新商户侧阈值：预警线 50% / 解除线 60% / 处置线 65%）
   const distributionTiers: GtgyDistributionTier[] = useMemo(() => {
-    const totalMerchantCount = merchants.length;
-    const totalAmount = merchants.reduce((sum, m) => sum + m.totalAmount, 0);
+    const totalMerchantCount = Math.max(1, merchants.length);
+    const totalAmount = Math.max(
+      1,
+      merchants.reduce((sum, m) => sum + m.totalAmount, 0)
+    );
 
     const safeGroup: GtgyTopMerchantItem[] = [];
     const warningGroup: GtgyTopMerchantItem[] = [];
@@ -125,11 +223,11 @@ export function useGtgyMonitorViewModel() {
     const exceededGroup: GtgyTopMerchantItem[] = [];
 
     merchants.forEach((m) => {
-      if (m.creditRatio < riskConfig.warningRate) {
+      if (m.creditRatio < riskConfig.merchantWarningRate) {
         safeGroup.push(m);
-      } else if (m.creditRatio < riskConfig.disposalRate) {
+      } else if (m.creditRatio < riskConfig.merchantReleaseRate) {
         warningGroup.push(m);
-      } else if (m.creditRatio < riskConfig.redLineRate) {
+      } else if (m.creditRatio < riskConfig.merchantDisposalRate) {
         highRiskGroup.push(m);
       } else {
         exceededGroup.push(m);
@@ -162,40 +260,40 @@ export function useGtgyMonitorViewModel() {
     return [
       calcTier(
         'safe',
-        `低于预警线 (<${riskConfig.warningRate}%)`,
-        '正常安全区',
-        '系统不动作，持续监控交易健康度',
+        `低于预警线 (<${riskConfig.merchantWarningRate}%)`,
+        '正常',
+        '系统不动作，持续监控近7天滚动占比',
         safeGroup,
         'emerald'
       ),
       calcTier(
         'warning',
-        `预警线至处置线 (${riskConfig.warningRate}%~${riskConfig.disposalRate}%)`,
-        '预警关注区',
-        '后台与展业端提示业务员关注，防范超限',
+        `预警至解除线 (${riskConfig.merchantWarningRate}%~${riskConfig.merchantReleaseRate}%)`,
+        '预警关注',
+        '提示业务员关注近7天走势，暂不自动处置',
         warningGroup,
         'amber'
       ),
       calcTier(
         'high_risk',
-        `处置线至红线 (${riskConfig.disposalRate}%~${riskConfig.redLineRate}%)`,
-        '高危防范区',
-        '临近红线，重点补充非贷记卡交易稀释',
+        `解除至处置线 (${riskConfig.merchantReleaseRate}%~${riskConfig.merchantDisposalRate}%)`,
+        '预警关注（近处置）',
+        `重点引导非贷记卡稀释；处置中回落至 <${riskConfig.merchantReleaseRate}% 为已解除`,
         highRiskGroup,
         'orange'
       ),
       calcTier(
         'exceeded',
-        `红线以上 (≥${riskConfig.redLineRate}%)`,
-        '超限处置区',
-        '系统自动执行限制贷记卡收款，保留借记卡与余额',
+        `处置线以上 (≥${riskConfig.merchantDisposalRate}%)`,
+        '处置中',
+        '日终批量限制贷记卡收款，非贷记卡永不自动限制',
         exceededGroup,
         'rose'
       ),
     ];
   }, [merchants, riskConfig]);
 
-  // 4. 结构汇总计算与双维度严格平账校验（全量已报名大盘口径）
+  // 4. 结构汇总计算与双维度严格平账校验
   const { txnTypeSummary, merchantNatureSummary, isBalanced } = useMemo(() => {
     const tList = MOCK_TXN_TYPE_SUMMARY;
     const nList = MOCK_MERCHANT_NATURE_SUMMARY;
@@ -212,7 +310,7 @@ export function useGtgyMonitorViewModel() {
     };
   }, []);
 
-  // 5. 重点商户监控榜单（扩充至 Top 100）
+  // 5. 重点商户监控榜单（Top 100）
   const topCreditRatioMerchants = useMemo(() => {
     return [...merchants]
       .sort((a, b) => b.creditRatio - a.creditRatio)
@@ -227,24 +325,21 @@ export function useGtgyMonitorViewModel() {
       .map((item, idx) => ({ ...item, rank: idx + 1 }));
   }, [merchants]);
 
-  // 当前激活的榜单列表（共 100 名）
   const currentRankingList = useMemo(() => {
     return rankingTab === 'creditRatio' ? topCreditRatioMerchants : topVolumeMerchants;
   }, [rankingTab, topCreditRatioMerchants, topVolumeMerchants]);
 
-  // 分页数据切片（根据当前页码与每页条数 10/20/50）
   const paginatedRankingList = useMemo(() => {
     const start = (rankingPage - 1) * rankingPageSize;
     return currentRankingList.slice(start, start + rankingPageSize);
   }, [currentRankingList, rankingPage, rankingPageSize]);
 
-  // 切换榜单 Tab（重置页码至第 1 页）
   const handleRankingTabChange = useCallback((tab: 'creditRatio' | 'volume') => {
     setRankingTab(tab);
     setRankingPage(1);
   }, []);
 
-  // 导出重点商户榜单数据（支持两个维度导出）
+  // 导出重点商户榜单数据
   const handleExportRankingExcel = useCallback(
     (type?: 'creditRatio' | 'volume') => {
       const targetTab = type || rankingTab;
@@ -252,7 +347,7 @@ export function useGtgyMonitorViewModel() {
       const tabName =
         targetTab === 'creditRatio'
           ? '贷记卡占比最高榜_Top100'
-          : '累计交易额最高榜_Top100';
+          : '近7天交易额最高榜_Top100';
 
       if (!list || list.length === 0) {
         alert('暂无榜单数据可导出');
@@ -270,13 +365,13 @@ export function useGtgyMonitorViewModel() {
         '所属分公司',
         '所属运营中心',
         '所属集团',
-        '累计交易金额(元)',
-        '贷记卡交易金额(元)',
+        '近7天交易额(元)',
+        '近7天贷记卡金额(元)',
         '贷记卡占比',
         '业务状态',
         '风控状态',
         '风控执行动作',
-        '需稀释金额(元)',
+        '降至解除线需稀释金额(元)',
       ];
 
       const rows = list.map((item) => [
@@ -301,23 +396,25 @@ export function useGtgyMonitorViewModel() {
 
       const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
       worksheet['!cols'] = [
-        { wch: 8 }, // 排名
-        { wch: 28 }, // 商户名称
-        { wch: 28 }, // 经营名称
-        { wch: 18 }, // 聚合商户号
-        { wch: 18 }, // 三方商户号
-        { wch: 12 }, // 商户性质
-        { wch: 14 }, // 所属业务员
-        { wch: 16 }, // 所属分公司
-        { wch: 16 }, // 所属运营中心
-        { wch: 24 }, // 所属集团
-        { wch: 18 }, // 累计交易金额
-        { wch: 18 }, // 贷记卡交易金额
-        { wch: 14 }, // 贷记卡占比
-        { wch: 12 }, // 业务状态
-        { wch: 12 }, // 风控状态
-        { wch: 26 }, // 风控执行动作
-        { wch: 16 }, // 需稀释金额
+        { wch: 8 },
+        { wch: 28 },
+        { wch: 28 },
+        { wch: 18 },
+        { wch: 18 },
+        { wch: 12 },
+        { wch: 14 },
+        { wch: 16 },
+        { wch: 16 },
+        { wch: 24 },
+        { wch: 18 },
+        { wch: 18 },
+        { wch: 14 },
+        { wch: 10 },
+        { wch: 20 },
+        { wch: 12 },
+        { wch: 12 },
+        { wch: 30 },
+        { wch: 18 },
       ];
 
       const workbook = XLSX.utils.book_new();
@@ -344,7 +441,6 @@ export function useGtgyMonitorViewModel() {
   const [selectedTierForModal, setSelectedTierForModal] = useState<GtgyDistributionTier | null>(null);
 
   const openTierModal = useCallback((tier: GtgyDistributionTier) => {
-    // 低于预警线不动作，其他档位均支持点击查看明细
     if (tier.id !== 'safe') {
       setSelectedTierForModal(tier);
     }
@@ -354,73 +450,83 @@ export function useGtgyMonitorViewModel() {
     setSelectedTierForModal(null);
   }, []);
 
-  const handleExportTierExcel = useCallback((tier: GtgyDistributionTier, exportList?: GtgyTopMerchantItem[]) => {
-    const targets = exportList && exportList.length > 0 ? exportList : tier.merchants;
-    if (!targets || targets.length === 0) {
-      alert('当前档位暂无商户明细数据可导出');
-      return;
-    }
+  const handleExportTierExcel = useCallback(
+    (tier: GtgyDistributionTier, exportList?: GtgyTopMerchantItem[]) => {
+      const targets = exportList && exportList.length > 0 ? exportList : tier.merchants;
+      if (!targets || targets.length === 0) {
+        alert('当前档位暂无商户明细数据可导出');
+        return;
+      }
 
-    const headers = [
-      '商户名称',
-      '经营名称',
-      '聚合商户号',
-      '商户性质',
-      '所属业务员',
-      '所属分公司',
-      '所属运营中心',
-      '所属集团',
-      '累计交易金额(元)',
-      '贷记卡交易金额(元)',
-      '贷记卡占比',
-    ];
+      const headers = [
+        '商户名称',
+        '经营名称',
+        '聚合商户号',
+        '商户性质',
+        '所属业务员',
+        '所属分公司',
+        '所属运营中心',
+        '所属集团',
+        '近7天交易金额(元)',
+        '近7天贷记卡金额(元)',
+        '贷记卡占比',
+        '风控状态',
+      ];
 
-    const rows = targets.map((item) => [
-      item.merchantName,
-      item.operatingName,
-      item.aggregateMerchantNo,
-      item.merchantNature,
-      item.salespersonName || '—',
-      item.branchCompany || '—',
-      item.operationCenter || '—',
-      item.groupName || '—',
-      item.totalAmount.toFixed(2),
-      item.creditAmount.toFixed(2),
-      `${item.creditRatio}%`,
-    ]);
+      const rows = targets.map((item) => [
+        item.merchantName,
+        item.operatingName,
+        item.aggregateMerchantNo,
+        item.merchantNature,
+        item.salespersonName || '—',
+        item.branchCompany || '—',
+        item.operationCenter || '—',
+        item.groupName || '—',
+        item.totalAmount.toFixed(2),
+        item.creditAmount.toFixed(2),
+        `${item.creditRatio}%`,
+        item.riskStatus,
+      ]);
 
-    const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
-    worksheet['!cols'] = [
-      { wch: 28 }, // 商户名称
-      { wch: 28 }, // 经营名称
-      { wch: 18 }, // 聚合商户号
-      { wch: 12 }, // 商户性质
-      { wch: 14 }, // 所属业务员
-      { wch: 16 }, // 所属分公司
-      { wch: 16 }, // 所属运营中心
-      { wch: 24 }, // 所属集团
-      { wch: 18 }, // 累计交易金额
-      { wch: 18 }, // 贷记卡交易金额
-      { wch: 14 }, // 贷记卡占比
-    ];
+      const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+      worksheet['!cols'] = [
+        { wch: 28 },
+        { wch: 28 },
+        { wch: 18 },
+        { wch: 12 },
+        { wch: 14 },
+        { wch: 16 },
+        { wch: 16 },
+        { wch: 24 },
+        { wch: 18 },
+        { wch: 18 },
+        { wch: 14 },
+        { wch: 10 },
+        { wch: 20 },
+        { wch: 12 },
+      ];
 
-    const workbook = XLSX.utils.book_new();
-    const cleanSheetName = tier.label.replace(/[\\/*?:]/g, '_');
-    XLSX.utils.book_append_sheet(workbook, worksheet, cleanSheetName);
+      const workbook = XLSX.utils.book_new();
+      const cleanSheetName = tier.label.replace(/[\\/*?:]/g, '_');
+      XLSX.utils.book_append_sheet(workbook, worksheet, cleanSheetName);
 
-    const nowStr = new Date().toISOString().replace(/[-:T.]/g, '').slice(0, 14);
-    const fileName = `谷雨计划商户分档明细_${tier.label}_${nowStr}.xlsx`;
-    XLSX.writeFile(workbook, fileName);
-  }, []);
+      const nowStr = new Date().toISOString().replace(/[-:T.]/g, '').slice(0, 14);
+      const fileName = `谷雨计划商户分档明细_${cleanSheetName}_${nowStr}.xlsx`;
+      XLSX.writeFile(workbook, fileName);
+    },
+    []
+  );
 
   return {
     riskConfig,
+    updatedAt,
+    version,
+    canEditConfig,
     cutoffTime,
     isRefreshing,
     refreshData,
     overviewMetrics,
-    trendDays,
-    setTrendDays,
+    overallGateLevel,
     trendData,
     trendAnalysis,
     distributionTiers,
@@ -445,17 +551,14 @@ export function useGtgyMonitorViewModel() {
     openTierModal,
     closeTierModal,
     handleExportTierExcel,
-    // 阈值弹窗
+    // 双侧风控线弹窗
     isConfigModalOpen,
     openConfigModal,
     closeConfigModal,
-    tempWarningRate,
-    setTempWarningRate,
-    tempDisposalRate,
-    setTempDisposalRate,
-    tempRedLineRate,
-    setTempRedLineRate,
+    draftConfig,
+    updateDraftField,
+    configError,
     handleSaveRiskConfig,
-    resetRiskConfig,
+    handleResetRiskConfig,
   };
 }

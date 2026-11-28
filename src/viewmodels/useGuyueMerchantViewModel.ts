@@ -1,7 +1,11 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
 import { useAuthStore } from '../store/useAuthStore';
-import { useGuyueMerchantStore } from '../store/useGuyueMerchantStore';
+import { useGtgyMonitorStore } from '../store/useGtgyMonitorStore';
+import {
+  calcOverallCreditRatio,
+  useGuyueMerchantStore,
+} from '../store/useGuyueMerchantStore';
 import {
   GuyueMerchantFilters,
   GuyueMerchantItem,
@@ -25,7 +29,7 @@ export const INITIAL_GUYUE_FILTERS: GuyueMerchantFilters = {
   region: '',
   merchantStatus: '全部',
   transactionStatus: '全部',
-  registrationStatus: '全部',
+  registrationStatuses: [],
   merchantTypes: [],
   groupNames: [],
   submissionSources: [],
@@ -47,7 +51,6 @@ export const TRANSACTION_STATUS_OPTIONS = [
 ];
 
 export const REGISTRATION_STATUS_OPTIONS = [
-  { value: '全部', label: '全部' },
   { value: '未报名', label: '未报名' },
   { value: '报名中', label: '报名中' },
   { value: '报名成功', label: '报名成功' },
@@ -71,6 +74,17 @@ export function useGuyueMerchantViewModel() {
   const merchants = useGuyueMerchantStore((state) => state.merchants);
   const applyMerchant = useGuyueMerchantStore((state) => state.applyMerchant);
   const batchApplyMerchants = useGuyueMerchantStore((state) => state.batchApplyMerchants);
+
+  const riskConfig = useGtgyMonitorStore((state) => state.riskConfig);
+  const monitorMerchants = useGtgyMonitorStore((state) => state.merchants);
+
+  const merchantEntryRate = riskConfig.merchantEntryRate ?? 35;
+  const overallPersonalStopRate = riskConfig.overallPersonalStopRate ?? 60;
+  const overallCreditRatio = useMemo(
+    () => calcOverallCreditRatio(monitorMerchants),
+    [monitorMerchants]
+  );
+  const isPersonalStopped = overallCreditRatio >= overallPersonalStopRate;
 
   const authUser = useAuthStore((state) => state.user);
   const currentOperator = authUser?.username || localStorage.getItem('user_name') || 'admin';
@@ -243,14 +257,14 @@ export function useGuyueMerchantViewModel() {
       ) {
         return false;
       }
+
+      // 1.2.3 多选项
       if (
-        filters.registrationStatus !== '全部' &&
-        item.registrationStatus !== filters.registrationStatus
+        filters.registrationStatuses.length > 0 &&
+        !filters.registrationStatuses.includes(item.registrationStatus)
       ) {
         return false;
       }
-
-      // 1.2.3 多选项
       if (filters.merchantTypes.length > 0 && !filters.merchantTypes.includes(item.merchantType)) {
         return false;
       }
@@ -555,5 +569,10 @@ export function useGuyueMerchantViewModel() {
 
     groupOptions,
     toastMsg,
+
+    merchantEntryRate,
+    overallPersonalStopRate,
+    overallCreditRatio,
+    isPersonalStopped,
   };
 }

@@ -1,23 +1,21 @@
 import React from 'react';
 import {
-  AlertCircle,
   Building2,
-  Calendar,
   CheckCircle2,
-  Clock,
-  CreditCard,
-  FileSpreadsheet,
   History,
-  Info,
   MapPin,
+  ShieldAlert,
   ShieldCheck,
   Sprout,
-  TrendingUp,
-  User,
   Users,
   X,
   XCircle,
 } from 'lucide-react';
+import { useGtgyMonitorStore } from '../../store/useGtgyMonitorStore';
+import {
+  calcOverallCreditRatio,
+  evaluateMerchantEligibility,
+} from '../../store/useGuyueMerchantStore';
 import { GuyueMerchantItem } from '../../types/guyueMerchant';
 import {
   GuyueMerchantStatusBadge,
@@ -41,7 +39,21 @@ export default function GuyueMerchantDetailModal({
   onOpenHistory,
   onOpenApply,
 }: GuyueMerchantDetailModalProps) {
+  const riskConfig = useGtgyMonitorStore((state) => state.riskConfig);
+  const monitorMerchants = useGtgyMonitorStore((state) => state.merchants);
+
   if (!isOpen || !merchant) return null;
+
+  const merchantEntryRate = riskConfig.merchantEntryRate ?? 35;
+  const overallPersonalStopRate = riskConfig.overallPersonalStopRate ?? 60;
+  const overallCreditRatio = calcOverallCreditRatio(monitorMerchants);
+  const isPersonalBlocked =
+    merchant.merchantType === '个人' && overallCreditRatio >= overallPersonalStopRate;
+
+  const dynamicEligibility = evaluateMerchantEligibility(
+    merchant.eligibility,
+    merchantEntryRate
+  );
 
   const canApply =
     merchant.registrationStatus === '未报名' ||
@@ -233,94 +245,103 @@ export default function GuyueMerchantDetailModal({
             <h4 className="font-bold text-slate-800 dark:text-zinc-200 flex items-center justify-between text-xs">
               <span className="flex items-center gap-1.5">
                 <ShieldCheck size={14} className="text-primary-500" />
-                <span>系统资格核验指标（准入三项）</span>
+                <span>系统资格核验指标（报名前30个自然日）</span>
               </span>
               <span
                 className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                  merchant.eligibility.isEligible
+                  dynamicEligibility.isEligible
                     ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                     : 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
                 }`}
               >
-                {merchant.eligibility.isEligible ? '三项指标全部达标' : '存在未达标指标'}
+                {dynamicEligibility.isEligible ? '三项指标全部达标' : '存在未达标指标'}
               </span>
             </h4>
+
+            {isPersonalBlocked && canApply && (
+              <div className="p-2.5 rounded-xl border bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 flex items-center gap-2 text-[11px] font-semibold">
+                <ShieldAlert size={14} className="shrink-0" />
+                <span>
+                  大盘占比超限，暂停受理个人商户报名（当前 {overallCreditRatio.toFixed(2)}% ≥ {overallPersonalStopRate}%）
+                </span>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               {/* 1. 支付宝认证 */}
               <div
                 className={`p-3 rounded-xl border ${
-                  merchant.eligibility.alipayCertified
+                  dynamicEligibility.alipayCertified
                     ? 'bg-emerald-50/50 border-emerald-200 dark:bg-emerald-950/20 dark:border-emerald-800'
                     : 'bg-rose-50/50 border-rose-200 dark:bg-rose-950/20 dark:border-rose-800'
                 }`}
               >
                 <div className="flex items-center justify-between text-xs font-bold mb-1">
                   <span>1. 支付宝认证</span>
-                  {merchant.eligibility.alipayCertified ? (
+                  {dynamicEligibility.alipayCertified ? (
                     <CheckCircle2 size={14} className="text-emerald-600" />
                   ) : (
                     <XCircle size={14} className="text-rose-500" />
                   )}
                 </div>
                 <div className="text-[11px] text-slate-500 dark:text-zinc-400">
-                  {merchant.eligibility.alipayCertified ? '已完成支付宝认证' : '未完成认证'}
+                  {dynamicEligibility.alipayCertified ? '已完成支付宝认证' : '未完成认证'}
                 </div>
-                {merchant.eligibility.alipayAccount && (
+                {dynamicEligibility.alipayAccount && (
                   <div className="text-[10px] text-slate-400 font-mono mt-1 truncate">
-                    {merchant.eligibility.alipayAccount}
+                    {dynamicEligibility.alipayAccount}
                   </div>
                 )}
               </div>
 
-              {/* 2. 近30天动销 */}
+              {/* 2. 报名前30个自然日实际交易 */}
               <div
                 className={`p-3 rounded-xl border ${
-                  merchant.eligibility.recent30DaysHasTransaction
+                  dynamicEligibility.recent30DaysHasTransaction
                     ? 'bg-emerald-50/50 border-emerald-200 dark:bg-emerald-950/20 dark:border-emerald-800'
                     : 'bg-rose-50/50 border-rose-200 dark:bg-rose-950/20 dark:border-rose-800'
                 }`}
               >
                 <div className="flex items-center justify-between text-xs font-bold mb-1">
-                  <span>2. 近30天实际交易</span>
-                  {merchant.eligibility.recent30DaysHasTransaction ? (
+                  <span>2. 前30自然日实际交易</span>
+                  {dynamicEligibility.recent30DaysHasTransaction ? (
                     <CheckCircle2 size={14} className="text-emerald-600" />
                   ) : (
                     <XCircle size={14} className="text-rose-500" />
                   )}
                 </div>
                 <div className="text-[11px] text-slate-500 dark:text-zinc-400">
-                  {merchant.eligibility.recent30DaysHasTransaction
-                    ? `共 ${merchant.eligibility.recent30DaysTxnCount || 0} 笔交易`
-                    : '近30天无交易'}
+                  {dynamicEligibility.recent30DaysHasTransaction
+                    ? `共 ${dynamicEligibility.recent30DaysTxnCount || 0} 笔`
+                    : '前30个自然日无交易'}
                 </div>
                 <div className="text-[10px] text-slate-400 font-mono mt-1">
-                  总额：¥{(merchant.eligibility.recent30DaysTxnAmount || 0).toLocaleString()}
+                  总额：¥{(dynamicEligibility.recent30DaysTxnAmount || 0).toLocaleString()}
                 </div>
               </div>
 
               {/* 3. 贷记卡占比 */}
               <div
                 className={`p-3 rounded-xl border ${
-                  merchant.eligibility.creditCardRatio < 35
+                  dynamicEligibility.creditCardRatio < merchantEntryRate
                     ? 'bg-emerald-50/50 border-emerald-200 dark:bg-emerald-950/20 dark:border-emerald-800'
                     : 'bg-rose-50/50 border-rose-200 dark:bg-rose-950/20 dark:border-rose-800'
                 }`}
               >
                 <div className="flex items-center justify-between text-xs font-bold mb-1">
                   <span>3. 贷记卡交易占比</span>
-                  {merchant.eligibility.creditCardRatio < 35 ? (
+                  {dynamicEligibility.creditCardRatio < merchantEntryRate ? (
                     <CheckCircle2 size={14} className="text-emerald-600" />
                   ) : (
                     <XCircle size={14} className="text-rose-500" />
                   )}
                 </div>
                 <div className="text-[11px] text-slate-500 dark:text-zinc-400">
-                  占比 {merchant.eligibility.creditCardRatio.toFixed(1)}% (要求&lt;35%)
+                  占比 {dynamicEligibility.creditCardRatio.toFixed(1)}% (要求&lt;{merchantEntryRate}%)
                 </div>
                 <div className="text-[10px] text-slate-400 font-mono mt-1">
                   贷记卡：¥
-                  {(merchant.eligibility.recent30DaysCreditCardAmount || 0).toLocaleString()}
+                  {(dynamicEligibility.recent30DaysCreditCardAmount || 0).toLocaleString()}
                 </div>
               </div>
             </div>

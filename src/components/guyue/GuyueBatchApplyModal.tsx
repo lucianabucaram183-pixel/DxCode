@@ -1,17 +1,18 @@
 import React, { useMemo } from 'react';
 import {
-  AlertCircle,
   Check,
   CheckCircle2,
-  CreditCard,
   ShieldAlert,
-  ShieldCheck,
   Sprout,
-  TrendingUp,
   X,
   XCircle,
 } from 'lucide-react';
-import { GuyueMerchantItem } from '../../types/guyueMerchant';
+import { useGtgyMonitorStore } from '../../store/useGtgyMonitorStore';
+import {
+  calcOverallCreditRatio,
+  evaluateMerchantEligibility,
+} from '../../store/useGuyueMerchantStore';
+import { GuyueEligibilityCheck, GuyueMerchantItem } from '../../types/guyueMerchant';
 import { GuyueMerchantTypeBadge } from './GuyueStatusBadge';
 
 export interface GuyueBatchApplyModalProps {
@@ -21,26 +22,72 @@ export interface GuyueBatchApplyModalProps {
   onConfirm: (ids: string[]) => void;
 }
 
+interface EvaluatedBatchMerchant {
+  item: GuyueMerchantItem;
+  dynamicEligibility: GuyueEligibilityCheck;
+  isPersonalBlocked: boolean;
+  canSubmit: boolean;
+  reasons: string[];
+}
+
 export default function GuyueBatchApplyModal({
   isOpen,
   merchants,
   onClose,
   onConfirm,
 }: GuyueBatchApplyModalProps) {
+  const riskConfig = useGtgyMonitorStore((state) => state.riskConfig);
+  const monitorMerchants = useGtgyMonitorStore((state) => state.merchants);
+
+  const merchantEntryRate = riskConfig.merchantEntryRate ?? 35;
+  const overallPersonalStopRate = riskConfig.overallPersonalStopRate ?? 60;
+  const overallCreditRatio = useMemo(
+    () => calcOverallCreditRatio(monitorMerchants),
+    [monitorMerchants]
+  );
+  const isPersonalStopped = overallCreditRatio >= overallPersonalStopRate;
+
+  const evaluatedList = useMemo<EvaluatedBatchMerchant[]>(() => {
+    return merchants.map((item) => {
+      const dynamicEligibility = evaluateMerchantEligibility(
+        item.eligibility,
+        merchantEntryRate
+      );
+      const isPersonalBlocked = isPersonalStopped && item.merchantType === '个人';
+      const reasons = isPersonalBlocked
+        ? ['大盘占比超限，暂停受理个人商户报名', ...dynamicEligibility.failReasons]
+        : dynamicEligibility.failReasons;
+      return {
+        item,
+        dynamicEligibility,
+        isPersonalBlocked,
+        canSubmit: dynamicEligibility.isEligible && !isPersonalBlocked,
+        reasons,
+      };
+    });
+  }, [merchants, merchantEntryRate, isPersonalStopped]);
+
+  const eligibleMerchants = useMemo(
+    () => evaluatedList.filter((e) => e.canSubmit),
+    [evaluatedList]
+  );
+
+  const ineligibleMerchants = useMemo(
+    () => evaluatedList.filter((e) => !e.canSubmit),
+    [evaluatedList]
+  );
+
+  const hasPersonalBlocked = useMemo(
+    () => evaluatedList.some((e) => e.isPersonalBlocked),
+    [evaluatedList]
+  );
+
+  const eligibleIds = useMemo(
+    () => eligibleMerchants.map((e) => e.item.id),
+    [eligibleMerchants]
+  );
+
   if (!isOpen || merchants.length === 0) return null;
-
-  // 统计通过与未通过
-  const eligibleMerchants = useMemo(() => {
-    return merchants.filter((m) => m.eligibility.isEligible);
-  }, [merchants]);
-
-  const ineligibleMerchants = useMemo(() => {
-    return merchants.filter((m) => !m.eligibility.isEligible);
-  }, [merchants]);
-
-  const eligibleIds = useMemo(() => {
-    return eligibleMerchants.map((m) => m.id);
-  }, [eligibleMerchants]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 animate-in fade-in duration-150">
@@ -58,9 +105,6 @@ export default function GuyueBatchApplyModal({
                   共选 {merchants.length} 位
                 </span>
               </h3>
-              <p className="text-[11px] text-slate-500 dark:text-zinc-400">
-                对所选商户逐一自动进行支付宝实名认证、近30天动销及贷记卡占比核验
-              </p>
             </div>
           </div>
           <button
@@ -71,6 +115,19 @@ export default function GuyueBatchApplyModal({
             <X size={18} />
           </button>
         </div>
+
+        {/* 大盘关闸一线个人阻断提示 */}
+        {hasPersonalBlocked && (
+          <div className="p-3 rounded-xl border bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 flex items-center gap-2.5 shrink-0">
+            <ShieldAlert size={16} className="text-rose-600 dark:text-rose-400 shrink-0" />
+            <div className="text-[11px]">
+              <strong className="font-bold">大盘占比超限，暂停受理个人商户报名</strong>
+              <span className="ml-1.5 text-rose-700 dark:text-rose-300">
+                （当前大盘占比 {overallCreditRatio.toFixed(2)}% ≥ {overallPersonalStopRate}%，已自动拦截个人商户，企业/个体户照常可报）
+              </span>
+            </div>
+          </div>
+        )}
 
         {/* 统计横幅 */}
         <div className="grid grid-cols-3 gap-3 shrink-0">
@@ -109,25 +166,29 @@ export default function GuyueBatchApplyModal({
               <tr>
                 <th className="px-3.5 py-2.5">商户信息</th>
                 <th className="px-3 py-2.5 text-center whitespace-nowrap">1. 支付宝认证</th>
-                <th className="px-3 py-2.5 text-center whitespace-nowrap">2. 近30天动销</th>
-                <th className="px-3 py-2.5 text-center whitespace-nowrap">3. 贷记卡占比 (&lt;35%)</th>
+                <th className="px-3 py-2.5 text-center whitespace-nowrap">2. 前30自然日交易</th>
+                <th className="px-3 py-2.5 text-center whitespace-nowrap">
+                  3. 贷记卡占比 (&lt;{merchantEntryRate}%)
+                </th>
                 <th className="px-3.5 py-2.5 whitespace-nowrap">综合核验判定</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
-              {merchants.map((item) => {
-                const { eligibility } = item;
+              {evaluatedList.map(({ item, dynamicEligibility, canSubmit, reasons }) => {
                 return (
                   <tr
                     key={item.id}
                     className={`hover:bg-slate-50/80 dark:hover:bg-zinc-800/50 transition-colors ${
-                      !eligibility.isEligible ? 'bg-rose-50/20 dark:bg-rose-950/10' : ''
+                      !canSubmit ? 'bg-rose-50/20 dark:bg-rose-950/10' : ''
                     }`}
                   >
                     {/* 商户基本信息 */}
                     <td className="px-3.5 py-3">
-                      <div className="font-bold text-slate-800 dark:text-zinc-100">
-                        {item.merchantName}
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-slate-800 dark:text-zinc-100">
+                          {item.merchantName}
+                        </span>
+                        <GuyueMerchantTypeBadge type={item.merchantType} />
                       </div>
                       <div className="text-[11px] text-slate-400 font-mono mt-0.5">
                         {item.aggregateMerchantNo} · {item.region}
@@ -136,7 +197,7 @@ export default function GuyueBatchApplyModal({
 
                     {/* 1. 支付宝认证 */}
                     <td className="px-3 py-3 text-center whitespace-nowrap">
-                      {eligibility.alipayCertified ? (
+                      {dynamicEligibility.alipayCertified ? (
                         <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-bold text-[11px]">
                           <Check size={12} strokeWidth={3} />
                           已认证
@@ -149,9 +210,9 @@ export default function GuyueBatchApplyModal({
                       )}
                     </td>
 
-                    {/* 2. 近30天动销 */}
+                    {/* 2. 前30自然日实际交易 */}
                     <td className="px-3 py-3 text-center whitespace-nowrap">
-                      {eligibility.recent30DaysHasTransaction ? (
+                      {dynamicEligibility.recent30DaysHasTransaction ? (
                         <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-bold text-[11px]">
                           <Check size={12} strokeWidth={3} />
                           有实际交易
@@ -166,22 +227,22 @@ export default function GuyueBatchApplyModal({
 
                     {/* 3. 贷记卡占比 */}
                     <td className="px-3 py-3 text-center whitespace-nowrap">
-                      {eligibility.creditCardRatio < 35 ? (
+                      {dynamicEligibility.creditCardRatio < merchantEntryRate ? (
                         <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-mono font-bold text-[11px]">
                           <Check size={12} strokeWidth={3} />
-                          {eligibility.creditCardRatio.toFixed(1)}%
+                          {dynamicEligibility.creditCardRatio.toFixed(1)}%
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-rose-500 font-mono font-bold text-[11px]">
                           <X size={12} strokeWidth={3} />
-                          {eligibility.creditCardRatio.toFixed(1)}% (超标)
+                          {dynamicEligibility.creditCardRatio.toFixed(1)}% (超标)
                         </span>
                       )}
                     </td>
 
                     {/* 综合结论 */}
                     <td className="px-3.5 py-3">
-                      {eligibility.isEligible ? (
+                      {canSubmit ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
                           <CheckCircle2 size={12} />
                           符合准入
@@ -193,7 +254,7 @@ export default function GuyueBatchApplyModal({
                             不可提报
                           </span>
                           <div className="text-[10px] text-rose-500 leading-tight">
-                            {eligibility.failReasons.join('；')}
+                            {reasons.join('；')}
                           </div>
                         </div>
                       )}
@@ -210,13 +271,15 @@ export default function GuyueBatchApplyModal({
           <div className="text-slate-500 text-xs">
             {eligibleMerchants.length > 0 ? (
               <span>
-                系统将自动为您为符合资格的{' '}
+                系统将为符合条件的{' '}
                 <strong className="text-emerald-600 font-bold">{eligibleMerchants.length}</strong>{' '}
                 位商户提交谷雨计划报名
               </span>
             ) : (
               <span className="text-rose-500 font-semibold">
-                勾选商户均未达到谷雨计划三项准入指标，无法执行批量提交
+                {hasPersonalBlocked
+                  ? '大盘占比超限，暂停受理个人商户报名，且无其他可提报商户'
+                  : '所选商户均未达到准入条件，无法执行批量提交'}
               </span>
             )}
           </div>

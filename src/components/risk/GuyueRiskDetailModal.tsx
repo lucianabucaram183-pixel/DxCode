@@ -1,5 +1,6 @@
 import React from 'react';
-import { X, ShieldAlert, Building2, User, CreditCard, Clock, FileText, CheckCircle2 } from 'lucide-react';
+import { X, ShieldAlert, Building2, CreditCard, Clock, CheckCircle2 } from 'lucide-react';
+import { useGtgyMonitorStore } from '../../store/useGtgyMonitorStore';
 import { GuyueRiskMerchantItem } from '../../types/guyueRiskMerchant';
 
 interface GuyueRiskDetailModalProps {
@@ -15,7 +16,14 @@ export default function GuyueRiskDetailModal({
   onClose,
   onReleaseClick,
 }: GuyueRiskDetailModalProps) {
+  const riskConfig = useGtgyMonitorStore((s) => s.riskConfig);
+
   if (!isOpen || !merchant) return null;
+
+  const isDisposal = merchant.riskStatus === '处置中';
+  const isReleased = merchant.riskStatus === '已解除';
+  const marginToDisposal = Number((riskConfig.merchantDisposalRate - merchant.creditRatio).toFixed(2));
+  const diffToRelease = Number((merchant.creditRatio - riskConfig.merchantReleaseRate).toFixed(2));
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150">
@@ -27,29 +35,24 @@ export default function GuyueRiskDetailModal({
               <ShieldAlert size={18} />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                  风控商户全貌档案
+                  风控商户详情档案
                 </h3>
                 <span
                   className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                    merchant.riskStatus === '已解除'
+                    isReleased
                       ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                      : merchant.riskStatus === '处置中'
+                      : isDisposal
                       ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
-                      : merchant.riskStatus === '受限'
-                      ? 'bg-orange-100 text-orange-700 dark:bg-orange-950/60 dark:text-orange-300'
                       : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
                   }`}
                 >
                   {merchant.riskStatus}
                 </span>
-                <span className="px-1.5 py-0.2 rounded text-[10px] bg-slate-100 dark:bg-zinc-800 text-slate-500 font-medium">
-                  {merchant.source}
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-400">
-                谷雨计划合规风控台账 · 聚合商户号：{merchant.aggregateMerchantNo}
+              </div>              <p className="text-[11px] text-slate-400 mt-0.5">
+                聚合商户号：<span className="font-mono">{merchant.aggregateMerchantNo}</span> ·{' '}
+                {merchant.source}
               </p>
             </div>
           </div>
@@ -118,59 +121,74 @@ export default function GuyueRiskDetailModal({
             </div>
           </div>
 
-          {/* 2. 交易指标卡片 */}
+          {/* 2. 近 7 天交易与风控阈值指标 */}
           <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-zinc-800/50 border border-slate-200/80 dark:border-zinc-700/60 space-y-2.5">
             <h4 className="font-bold text-slate-800 dark:text-zinc-200 text-xs flex items-center gap-1.5">
               <CreditCard size={13} className="text-indigo-500" />
-              <span>交易额与贷记卡占比指标</span>
+              <span>近 7 天交易与风控阈值指标</span>
             </h4>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               <div className="p-2.5 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200/60 dark:border-zinc-800">
-                <span className="text-[10px] text-slate-400">累计交易总额</span>
-                <div className="font-mono font-bold text-sm text-slate-900 dark:text-white mt-0.5">
+                <span className="text-[10px] text-slate-400">近 7 天交易总额</span>
+                <div className="font-mono font-bold text-xs text-slate-900 dark:text-white mt-0.5">
                   ¥{merchant.totalAmount.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}
                 </div>
               </div>
 
               <div className="p-2.5 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200/60 dark:border-zinc-800">
-                <span className="text-[10px] text-slate-400">贷记卡交易金额</span>
-                <div className="font-mono font-bold text-sm text-indigo-600 dark:text-indigo-400 mt-0.5">
+                <span className="text-[10px] text-slate-400">近 7 天贷记卡金额</span>
+                <div className="font-mono font-bold text-xs text-indigo-600 dark:text-indigo-400 mt-0.5">
                   ¥{merchant.creditAmount.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}
                 </div>
               </div>
 
               <div className="p-2.5 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200/60 dark:border-zinc-800">
                 <span className="text-[10px] text-slate-400">贷记卡占比</span>
-                <div className="font-mono font-bold text-sm text-rose-600 dark:text-rose-400 mt-0.5">
+                <div
+                  className={`font-mono font-bold text-xs mt-0.5 ${
+                    isReleased
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : isDisposal
+                      ? 'text-rose-600 dark:text-rose-400'
+                      : 'text-amber-600 dark:text-amber-400'
+                  }`}
+                >
                   {merchant.creditRatio}%
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-[11px] pt-1 text-slate-500 dark:text-zinc-400">
-              <span>
-                距 60% 考核红线余量：
-                <span
-                  className={`font-mono font-bold ml-1 ${
-                    merchant.marginToRedLine < 0 ? 'text-rose-500' : 'text-emerald-500'
-                  }`}
-                >
-                  {merchant.marginToRedLine > 0 ? `+${merchant.marginToRedLine}%` : `${merchant.marginToRedLine}%`}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] pt-1 text-slate-500 dark:text-zinc-400">
+              {isDisposal || merchant.creditRatio >= riskConfig.merchantReleaseRate ? (
+                <span>
+                  距解除线 (&lt;{riskConfig.merchantReleaseRate}%)：
+                  <span className="font-mono font-bold text-rose-600 dark:text-rose-400 ml-1">
+                    {diffToRelease > 0 ? `+${diffToRelease}%` : `${diffToRelease}%`}
+                  </span>
                 </span>
-              </span>
-              {merchant.dilutionNeeded > 0 && (
+              ) : (
+                <span>
+                  距处置线 ({riskConfig.merchantDisposalRate}%) 余量：
+                  <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 ml-1">
+                    {marginToDisposal > 0 ? `+${marginToDisposal}%` : `${marginToDisposal}%`}
+                  </span>
+                </span>
+              )}
+
+              {merchant.dilutionNeeded > 0 && !isReleased && (
                 <span className="text-rose-600 dark:text-rose-400">
-                  需补充非贷记卡约 ¥{merchant.dilutionNeeded.toLocaleString()} 稀释至红线
+                  需补充非贷记卡约 ¥{merchant.dilutionNeeded.toLocaleString()} 回落至 &lt;
+                  {riskConfig.merchantReleaseRate}%
                 </span>
               )}
             </div>
           </div>
 
-          {/* 3. 风控处置与解除记录 */}
-          <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-zinc-800/50 border border-slate-200/80 dark:border-zinc-700/60 space-y-2.5">
+          {/* 3. 处置通道参数与恢复追踪 */}
+          <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-zinc-800/50 border border-slate-200/80 dark:border-zinc-700/60 space-y-2">
             <h4 className="font-bold text-slate-800 dark:text-zinc-200 text-xs flex items-center gap-1.5">
               <Clock size={13} className="text-amber-500" />
-              <span>处置与解除追踪日志</span>
+              <span>处置动作与恢复机制</span>
             </h4>
             <div className="space-y-1.5 text-[11px] text-slate-600 dark:text-zinc-300">
               <div>
@@ -179,11 +197,23 @@ export default function GuyueRiskDetailModal({
                   {merchant.actionTaken}
                 </span>
               </div>
+              {merchant.zfbDisablePayChannels && (
+                <div>
+                  <span className="text-slate-400">禁用渠道参数：</span>
+                  <code className="px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 font-mono text-[10px]">
+                    zfbDisablePayChannels = {merchant.zfbDisablePayChannels}
+                  </code>
+                </div>
+              )}
+              <div className="text-slate-500 dark:text-zinc-400">
+                <span className="text-slate-400">恢复与限制规则：</span>
+                近 7 天占比回落至 &lt;{riskConfig.merchantReleaseRate}% 自动解除（不按天数计算）；非贷记卡永不自动限制。
+              </div>
               <div>
                 <span className="text-slate-400">处置触发时间：</span>
                 <span className="font-mono">{merchant.disposalTriggerTime}</span>
               </div>
-              {merchant.riskStatus === '已解除' && (
+              {isReleased && (
                 <div className="mt-2 pt-2 border-t border-slate-200/60 dark:border-zinc-700 space-y-1 text-emerald-800 dark:text-emerald-300">
                   <div className="flex items-center gap-1.5 font-bold">
                     <CheckCircle2 size={13} />
@@ -212,7 +242,7 @@ export default function GuyueRiskDetailModal({
         {/* 底部按钮 */}
         <div className="px-6 py-3 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between shrink-0">
           <div>
-            {merchant.riskStatus !== '已解除' && onReleaseClick && (
+            {!isReleased && onReleaseClick && (
               <button
                 type="button"
                 onClick={() => {
@@ -221,7 +251,7 @@ export default function GuyueRiskDetailModal({
                 }}
                 className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer"
               >
-                直接解除处置
+                人工审核解除
               </button>
             )}
           </div>

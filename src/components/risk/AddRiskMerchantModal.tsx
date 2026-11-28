@@ -1,121 +1,171 @@
-import React, { useState } from 'react';
-import { X, ShieldAlert, AlertTriangle, Calculator } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  Check,
+  Search,
+  ShieldAlert,
+  Trash2,
+  X,
+} from 'lucide-react';
 import M3Select from '../ui/M3Select';
+import { MOCK_MONITOR_MERCHANTS } from '../../data/gtgyMonitorData';
+import { useGtgyMonitorStore } from '../../store/useGtgyMonitorStore';
+import { GtgyTopMerchantItem } from '../../types/gtgyMonitor';
 import {
   AddRiskMerchantPayload,
-  GuyueMerchantNature,
+  GUYUE_DISABLE_CREDIT_CHANNELS,
   GuyueRiskStatus,
 } from '../../types/guyueRiskMerchant';
-import {
-  BRANCH_OPTIONS,
-  GROUP_OPTIONS,
-  OP_CENTER_OPTIONS,
-} from '../../viewmodels/useGuyueRiskMerchantViewModel';
-
-const RISK_STATUS_SELECT_OPTIONS = [
-  { value: '处置中', label: '处置中 (≥60% 超限红线)' },
-  { value: '受限', label: '受限 (55%~60% 处置线)' },
-  { value: '待恢复', label: '待恢复 (50%~55% 预警线)' },
-  { value: '已解除', label: '已解除' },
-];
 
 interface AddRiskMerchantModalProps {
   isOpen: boolean;
+  existingAggregateNos: string[];
   onClose: () => void;
-  onSubmit: (payload: AddRiskMerchantPayload) => void;
+  onSubmit: (payloads: AddRiskMerchantPayload[]) => void;
 }
 
 export default function AddRiskMerchantModal({
   isOpen,
+  existingAggregateNos,
   onClose,
   onSubmit,
 }: AddRiskMerchantModalProps) {
-  const [merchantName, setMerchantName] = useState('');
-  const [operatingName, setOperatingName] = useState('');
-  const [aggregateMerchantNo, setAggregateMerchantNo] = useState('');
-  const [thirdPartyMerchantNo, setThirdPartyMerchantNo] = useState('');
-  const [merchantNature, setMerchantNature] = useState<GuyueMerchantNature>('企业');
-  const [salespersonName, setSalespersonName] = useState('');
-  const [branchCompany, setBranchCompany] = useState('河南分公司');
-  const [operationCenter, setOperationCenter] = useState('华中运营中心');
-  const [groupName, setGroupName] = useState('中原商贸集团');
-  const [totalAmount, setTotalAmount] = useState<string>('200000');
-  const [creditAmount, setCreditAmount] = useState<string>('120000');
-  const [customRatio, setCustomRatio] = useState<string>('60.0');
+  const riskConfig = useGtgyMonitorStore((s) => s.riskConfig);
+
+  const [searchKeyword, setSearchKeyword] = useState('');
+  const [submittedKeyword, setSubmittedKeyword] = useState('');
+  const [hasSearched, setHasSearched] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [riskStatus, setRiskStatus] = useState<GuyueRiskStatus>('处置中');
-  const [actionTaken, setActionTaken] = useState('限制贷记卡收款，保留借记卡与余额');
   const [remark, setRemark] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
 
+  const existingSet = useMemo(() => new Set(existingAggregateNos), [existingAggregateNos]);
+
+  const statusSelectOptions = useMemo(
+    () => [
+      { value: '处置中', label: `处置中（限制贷记卡收款）` },
+      { value: '预警关注', label: `预警关注（提示业务员引导非贷记卡动销）` },
+      { value: '正常', label: `正常（正常收款）` },
+      { value: '已解除', label: `已解除（恢复全渠道正常收款）` },
+    ],
+    []
+  );
+
+  const matchedMerchants = useMemo(() => {
+    if (!hasSearched || !submittedKeyword) return [];
+    const kw = submittedKeyword.toLowerCase();
+    return MOCK_MONITOR_MERCHANTS.filter(
+      (m) =>
+        m.merchantName.toLowerCase().includes(kw) ||
+        m.operatingName.toLowerCase().includes(kw) ||
+        m.aggregateMerchantNo.toLowerCase().includes(kw) ||
+        m.thirdPartyMerchantNo.toLowerCase().includes(kw) ||
+        (m.salespersonName || '').toLowerCase().includes(kw)
+    ).slice(0, 40);
+  }, [hasSearched, submittedKeyword]);
+
+  const selectedMerchants = useMemo<GtgyTopMerchantItem[]>(() => {
+    const idSet = new Set(selectedIds);
+    return MOCK_MONITOR_MERCHANTS.filter(
+      (m) => idSet.has(m.id) && !existingSet.has(m.aggregateMerchantNo)
+    );
+  }, [selectedIds, existingSet]);
+
   if (!isOpen) return null;
 
-  // 联动计算占比
-  const handleAmountChange = (newTotal: string, newCredit: string) => {
-    setTotalAmount(newTotal);
-    setCreditAmount(newCredit);
-    const tot = parseFloat(newTotal);
-    const crd = parseFloat(newCredit);
-    if (!isNaN(tot) && !isNaN(crd) && tot > 0) {
-      const calc = Number(((crd / tot) * 100).toFixed(2));
-      setCustomRatio(String(calc));
-      if (calc >= 60.0) {
-        setRiskStatus('处置中');
-        setActionTaken('限制贷记卡收款，保留借记卡与余额');
-      } else if (calc >= 55.0) {
-        setRiskStatus('受限');
-        setActionTaken('转人工复核');
-      } else {
-        setRiskStatus('待恢复');
-        setActionTaken('后台与展业端提示业务员关注，防范超限');
-      }
+  const toggleSelect = (merchant: GtgyTopMerchantItem) => {
+    if (existingSet.has(merchant.aggregateMerchantNo)) return;
+    setFormError(null);
+    setSelectedIds((prev) =>
+      prev.includes(merchant.id)
+        ? prev.filter((id) => id !== merchant.id)
+        : [...prev, merchant.id]
+    );
+  };
+
+  const getDefaultActionTaken = (status: GuyueRiskStatus): string => {
+    if (status === '处置中') {
+      return `日终批量限制贷记卡(${GUYUE_DISABLE_CREDIT_CHANNELS})，非贷记卡永不自动限制`;
     }
+    if (status === '预警关注') {
+      return `预警关注（${riskConfig.merchantWarningRate}%~${riskConfig.merchantDisposalRate}%），提示业务员引导非贷记卡动销`;
+    }
+    if (status === '已解除') {
+      return '人工审核解除贷记卡限制，恢复全渠道正常收款';
+    }
+    return '正常收款';
+  };
+
+  const handleSearch = () => {
+    const kw = searchKeyword.trim();
+    if (!kw) {
+      setSearchError('请输入要查询的商户信息');
+      setHasSearched(false);
+      setSubmittedKeyword('');
+      return;
+    }
+    if (/[\s,，、;；]+/.test(kw)) {
+      setSearchError('仅支持单个查询，不支持多个查询');
+      return;
+    }
+    setSearchError(null);
+    setSubmittedKeyword(kw);
+    setHasSearched(true);
+  };
+
+  const handleClose = () => {
+    setFormError(null);
+    setSearchError(null);
+    onClose();
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!merchantName.trim()) {
-      setFormError('请输入商户名称');
+    if (selectedMerchants.length === 0) {
+      setFormError('请至少选择 1 个未在风控表中的商户');
       return;
     }
-    if (!operatingName.trim()) {
-      setFormError('请输入经营名称');
-      return;
-    }
-    if (!aggregateMerchantNo.trim()) {
-      setFormError('请输入聚合商户号');
-      return;
-    }
-    if (!salespersonName.trim()) {
-      setFormError('请输入所属业务员姓名');
+    if (!remark.trim()) {
+      setFormError('请填写原因说明');
       return;
     }
 
-    const tot = parseFloat(totalAmount) || 0;
-    const crd = parseFloat(creditAmount) || 0;
-    const ratio = parseFloat(customRatio) || 0;
-
-    onSubmit({
-      merchantName: merchantName.trim(),
-      operatingName: operatingName.trim(),
-      aggregateMerchantNo: aggregateMerchantNo.trim(),
-      thirdPartyMerchantNo: thirdPartyMerchantNo.trim(),
-      merchantNature,
-      salespersonName: salespersonName.trim(),
-      branchCompany,
-      operationCenter,
-      groupName,
-      totalAmount: tot,
-      creditAmount: crd,
-      creditRatio: ratio,
+    const actionTaken = getDefaultActionTaken(riskStatus);
+    const payloads: AddRiskMerchantPayload[] = selectedMerchants.map((m) => ({
+      merchantName: m.merchantName,
+      operatingName: m.operatingName,
+      aggregateMerchantNo: m.aggregateMerchantNo,
+      thirdPartyMerchantNo: m.thirdPartyMerchantNo,
+      merchantNature: m.merchantNature,
+      salespersonName: m.salespersonName || '张明远',
+      branchCompany: m.branchCompany || '河南分公司',
+      operationCenter: m.operationCenter || '华中运营中心',
+      groupName: m.groupName || '中原商贸集团',
+      totalAmount: m.totalAmount,
+      creditAmount: m.creditAmount,
+      creditRatio: m.creditRatio,
       riskStatus,
+      zfbDisablePayChannels:
+        riskStatus === '处置中' ? GUYUE_DISABLE_CREDIT_CHANNELS : undefined,
       actionTaken,
       remark: remark.trim(),
-    });
+    }));
+
+    setSearchKeyword('');
+    setSubmittedKeyword('');
+    setHasSearched(false);
+    setSearchError(null);
+    setSelectedIds([]);
+    setRemark('');
+    setFormError(null);
+    onSubmit(payloads);
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col animate-in zoom-in-95 duration-150 text-xs select-none">
+      <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-2xl max-w-3xl w-full max-h-[90vh] flex flex-col animate-in zoom-in-95 duration-150 text-xs select-none">
         {/* 顶部标题栏 */}
         <div className="px-6 py-4 border-b border-slate-100 dark:border-zinc-800 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
@@ -127,290 +177,298 @@ export default function AddRiskMerchantModal({
                 手动添加风控商户
               </h3>
               <p className="text-[11px] text-slate-400">
-                录入新纳管的风控商户，录入后系统将纳入谷雨计划风控台账持续追踪
+                搜索并勾选商户自动带出近 7 天交易数据，统一设置风控状态与原因说明
               </p>
             </div>
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
           >
             <X size={16} />
           </button>
         </div>
 
-        {/* 滚动表单 */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto">
           {formError && (
-            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
-              <AlertTriangle size={14} />
+            <div className="flex items-center gap-2 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300">
+              <AlertTriangle size={15} className="shrink-0" />
               <span>{formError}</span>
             </div>
           )}
 
-          {/* 1. 基础信息 */}
-          <div className="space-y-3">
-            <h4 className="font-bold text-slate-800 dark:text-zinc-200 text-xs border-l-2 border-primary-500 pl-2">
-              商户基础信息
-            </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
-                  商户名称 <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  placeholder="如：郑州多鑫盛宴餐饮管理有限公司"
-                  value={merchantName}
-                  onChange={(e) => {
-                    setMerchantName(e.target.value);
-                    setFormError(null);
-                  }}
-                  className="w-full px-3 py-2 bg-slate-50/70 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
-                  经营名称 <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  placeholder="如：多鑫海鲜融合料理-郑东新区店"
-                  value={operatingName}
-                  onChange={(e) => {
-                    setOperatingName(e.target.value);
-                    setFormError(null);
-                  }}
-                  className="w-full px-3 py-2 bg-slate-50/70 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
-                  聚合商户号 <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  placeholder="如：DX8820240901999"
-                  value={aggregateMerchantNo}
-                  onChange={(e) => {
-                    setAggregateMerchantNo(e.target.value);
-                    setFormError(null);
-                  }}
-                  className="w-full px-3 py-2 bg-slate-50/70 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs font-mono text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
-                  三方商户号
-                </label>
-                <input
-                  type="text"
-                  placeholder="如：TP892348999999"
-                  value={thirdPartyMerchantNo}
-                  onChange={(e) => setThirdPartyMerchantNo(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50/70 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs font-mono text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
-                  商户性质 <span className="text-rose-500">*</span>
-                </label>
-                <div className="flex items-center gap-2 pt-1">
-                  {(['企业', '个体户', '个人'] as GuyueMerchantNature[]).map((nat) => (
-                    <button
-                      key={nat}
-                      type="button"
-                      onClick={() => setMerchantNature(nat)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
-                        merchantNature === nat
-                          ? 'bg-primary-50 border-primary-500 text-primary-600 dark:bg-primary-950/40 dark:text-primary-300'
-                          : 'border-slate-200 dark:border-zinc-700 text-slate-600 hover:bg-slate-50'
-                      }`}
-                    >
-                      {nat}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
-                  所属业务员 <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  placeholder="如：张明远"
-                  value={salespersonName}
-                  onChange={(e) => {
-                    setSalespersonName(e.target.value);
-                    setFormError(null);
-                  }}
-                  className="w-full px-3 py-2 bg-slate-50/70 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* 2. 组织架构归属 */}
-          <div className="space-y-3 pt-2">
-            <h4 className="font-bold text-slate-800 dark:text-zinc-200 text-xs border-l-2 border-primary-500 pl-2">
-              组织归属
-            </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
-                  所属分公司
-                </label>
-                <M3Select
-                  options={BRANCH_OPTIONS.filter((b) => b.value !== '全部')}
-                  value={branchCompany}
-                  onChange={(val) => setBranchCompany(val as string)}
-                />
-              </div>
-
-              <div>
-                <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
-                  所属运营中心
-                </label>
-                <M3Select
-                  options={OP_CENTER_OPTIONS.filter((o) => o.value !== '全部')}
-                  value={operationCenter}
-                  onChange={(val) => setOperationCenter(val as string)}
-                />
-              </div>
-
-              <div>
-                <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
-                  所属集团
-                </label>
-                <M3Select
-                  options={GROUP_OPTIONS.filter((g) => g.value !== '全部')}
-                  value={groupName}
-                  onChange={(val) => setGroupName(val as string)}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* 3. 交易数据与贷记卡占比 */}
-          <div className="space-y-3 pt-2">
-            <h4 className="font-bold text-slate-800 dark:text-zinc-200 text-xs border-l-2 border-primary-500 pl-2 flex items-center justify-between">
-              <span>交易与贷记卡风控数据</span>
-              <span className="text-[11px] text-slate-400 font-normal flex items-center gap-1">
-                <Calculator size={12} />
-                输入金额自动推算占比与分档
+          {/* ─── 区域一：搜索与多选商户 ─── */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-slate-800 dark:text-zinc-200">
+                1. 搜索并选择商户（可多选）
               </span>
-            </h4>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
-                  累计交易总额 (元)
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={totalAmount}
-                  onChange={(e) => handleAmountChange(e.target.value, creditAmount)}
-                  className="w-full px-3 py-2 bg-slate-50/70 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500/20"
-                />
+              <div className="flex items-center gap-2 text-[11px]">
+                <span className="text-slate-500">
+                  已选 <strong className="font-mono text-primary-600 dark:text-primary-400">{selectedMerchants.length}</strong> 户
+                </span>
+                {selectedMerchants.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedIds([])}
+                    className="text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 underline underline-offset-2 cursor-pointer"
+                  >
+                    清空
+                  </button>
+                )}
               </div>
+            </div>
 
-              <div>
-                <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
-                  贷记卡交易金额 (元)
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={creditAmount}
-                  onChange={(e) => handleAmountChange(totalAmount, e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50/70 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search
+                  size={14}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
                 />
-              </div>
-
-              <div>
-                <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
-                  贷记卡占比 (%)
-                </label>
                 <input
-                  type="number"
-                  step="0.01"
-                  min={0}
-                  max={100}
-                  value={customRatio}
+                  type="text"
+                  placeholder="输入单个商户名称 / 经营名称 / 聚合商户号 / 三方商户号 / 业务员..."
+                  value={searchKeyword}
                   onChange={(e) => {
-                    const val = e.target.value;
-                    setCustomRatio(val);
-                    const r = parseFloat(val);
-                    if (!isNaN(r)) {
-                      if (r >= 60.0) setRiskStatus('处置中');
-                      else if (r >= 55.0) setRiskStatus('受限');
-                      else setRiskStatus('待恢复');
+                    setSearchKeyword(e.target.value);
+                    if (searchError) setSearchError(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleSearch();
                     }
                   }}
-                  className="w-full px-3 py-2 bg-slate-50/70 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs font-mono font-bold text-rose-600 dark:text-rose-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+                  className="w-full pl-9 pr-8 py-2 bg-slate-50/70 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
                 />
+                {searchKeyword && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchKeyword('');
+                      setSubmittedKeyword('');
+                      setHasSearched(false);
+                      setSearchError(null);
+                    }}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  >
+                    <X size={13} />
+                  </button>
+                )}
               </div>
+              <button
+                type="button"
+                onClick={handleSearch}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary-500 hover:bg-primary-600 text-white font-semibold shadow-xs transition-colors cursor-pointer text-xs shrink-0"
+              >
+                <Search size={13} />
+                <span>查询</span>
+              </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-              <div>
-                <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
-                  初始风控状态
-                </label>
-                <M3Select
-                  options={RISK_STATUS_SELECT_OPTIONS}
-                  value={riskStatus}
-                  onChange={(val) => setRiskStatus(val as GuyueRiskStatus)}
-                />
-              </div>
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+              <span className={searchError ? 'text-rose-600 dark:text-rose-400 font-medium' : 'text-slate-400'}>
+                {searchError || '提示：仅支持单个查询，不支持多个查询；点击「查询」后显示对应商户信息'}
+              </span>
+            </div>
 
-              <div>
-                <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
-                  处置执行动作
-                </label>
-                <input
-                  type="text"
-                  value={actionTaken}
-                  onChange={(e) => setActionTaken(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50/70 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500/20"
-                />
+            {hasSearched && (
+              <div className="border border-slate-200/80 dark:border-zinc-800 rounded-xl max-h-44 overflow-y-auto divide-y divide-slate-100 dark:divide-zinc-800/80">
+                {matchedMerchants.length === 0 ? (
+                  <div className="py-6 text-center text-slate-400">未找到匹配的商户</div>
+                ) : (
+                  matchedMerchants.map((m) => {
+                    const isExisting = existingSet.has(m.aggregateMerchantNo);
+                    const isSelected = !isExisting && selectedIds.includes(m.id);
+                    return (
+                      <div
+                        key={m.id}
+                        onClick={() => toggleSelect(m)}
+                        className={`px-3 py-2 flex items-center justify-between gap-3 transition-colors ${
+                          isExisting
+                            ? 'bg-slate-50/60 dark:bg-zinc-800/30 opacity-60 cursor-not-allowed'
+                            : isSelected
+                            ? 'bg-primary-50/60 dark:bg-primary-950/30 cursor-pointer'
+                            : 'hover:bg-slate-50 dark:hover:bg-zinc-800/50 cursor-pointer'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className={`w-4 h-4 rounded-[5px] inline-flex items-center justify-center border shrink-0 transition-colors ${
+                              isExisting
+                                ? 'bg-slate-100 border-slate-200 dark:bg-zinc-800 dark:border-zinc-700'
+                                : isSelected
+                                ? 'bg-primary-500 border-primary-500 text-white'
+                                : 'bg-white dark:bg-zinc-900 border-slate-300 dark:border-zinc-600'
+                            }`}
+                          >
+                            {isSelected && <Check size={11} strokeWidth={3} />}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-medium text-slate-900 dark:text-zinc-100 truncate">
+                                {m.merchantName}
+                              </span>
+                              <span className="px-1.5 py-0.2 rounded text-[10px] bg-slate-100 dark:bg-zinc-800 text-slate-500 shrink-0">
+                                {m.merchantNature}
+                              </span>
+                              {isExisting && (
+                                <span className="px-1.5 py-0.2 rounded text-[10px] bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 shrink-0">
+                                  已在风控表
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-slate-400 font-mono truncate">
+                              {m.aggregateMerchantNo} · {m.salespersonName || '—'} · {m.branchCompany || '—'}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0 font-mono">
+                          <div
+                            className={`font-semibold ${
+                              m.creditRatio >= riskConfig.merchantDisposalRate
+                                ? 'text-rose-600 dark:text-rose-400'
+                                : m.creditRatio >= riskConfig.merchantWarningRate
+                                ? 'text-amber-600 dark:text-amber-400'
+                                : 'text-slate-600 dark:text-zinc-300'
+                            }`}
+                          >
+                            {m.creditRatio.toFixed(2)}%
+                          </div>
+                          <div className="text-[10px] text-slate-400">
+                            ¥{m.totalAmount.toLocaleString()}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
               </div>
+            )}
+          </div>
+
+          {/* ─── 区域二：自动带出选中商户的交易信息 ─── */}
+          <div className="space-y-2">
+            <span className="block font-semibold text-slate-800 dark:text-zinc-200">
+              2. 已选商户近 7 天交易信息（自动带出）
+            </span>
+            {selectedMerchants.length === 0 ? (
+              <div className="px-4 py-5 rounded-xl border border-dashed border-slate-200 dark:border-zinc-700 text-center text-slate-400">
+                请在上方勾选商户，系统将自动带出对应近 7 天交易总额、贷记卡金额与占比
+              </div>
+            ) : (
+              <div className="border border-slate-200/80 dark:border-zinc-800 rounded-xl overflow-hidden max-h-40 overflow-y-auto">
+                <table className="w-full text-left border-collapse text-[11px]">
+                  <thead className="bg-slate-50/80 dark:bg-zinc-800/60 text-slate-500 dark:text-zinc-400 border-b border-slate-200/80 dark:border-zinc-800">
+                    <tr>
+                      <th className="px-3 py-2 font-medium">商户名称 / 聚合号</th>
+                      <th className="px-3 py-2 font-medium text-right">近7天交易总额(元)</th>
+                      <th className="px-3 py-2 font-medium text-right">贷记卡额(元)</th>
+                      <th className="px-3 py-2 font-medium text-right">贷记卡占比</th>
+                      <th className="px-3 py-2 font-medium">业务员 / 分公司</th>
+                      <th className="px-2 py-2 w-8 text-center" />
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/80">
+                    {selectedMerchants.map((m) => (
+                      <tr key={m.id} className="bg-white dark:bg-zinc-900">
+                        <td className="px-3 py-2">
+                          <div className="font-medium text-slate-800 dark:text-zinc-200">
+                            {m.merchantName}
+                          </div>
+                          <div className="text-[10px] text-slate-400 font-mono">
+                            {m.aggregateMerchantNo}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-700 dark:text-zinc-300">
+                          {m.totalAmount.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-600 dark:text-zinc-400">
+                          {m.creditAmount.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}
+                        </td>
+                        <td
+                          className={`px-3 py-2 text-right font-mono font-semibold ${
+                            m.creditRatio >= riskConfig.merchantDisposalRate
+                              ? 'text-rose-600 dark:text-rose-400'
+                              : m.creditRatio >= riskConfig.merchantWarningRate
+                              ? 'text-amber-600 dark:text-amber-400'
+                              : 'text-slate-600 dark:text-zinc-300'
+                          }`}
+                        >
+                          {m.creditRatio.toFixed(2)}%
+                        </td>
+                        <td className="px-3 py-2 text-slate-600 dark:text-zinc-400">
+                          {m.salespersonName || '—'} · {m.branchCompany || '—'}
+                        </td>
+                        <td className="px-2 py-2 text-center">
+                          <button
+                            type="button"
+                            onClick={() => toggleSelect(m)}
+                            title="移除"
+                            className="p-1 rounded hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-400 hover:text-rose-600 cursor-pointer"
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {/* ─── 区域三：设置风控状态与原因说明 ─── */}
+          <div className="space-y-3 pt-1 border-t border-slate-100 dark:border-zinc-800">
+            <span className="block font-semibold text-slate-800 dark:text-zinc-200">
+              3. 设置风控状态与原因说明
+            </span>
+
+            <div>
+              <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
+                风控状态 <span className="text-rose-500">*</span>
+              </label>
+              <M3Select
+                options={statusSelectOptions}
+                value={riskStatus}
+                onChange={(val) => setRiskStatus(val as GuyueRiskStatus)}
+              />
+              <p className="mt-1 text-[11px] text-slate-400">
+                执行动作：{getDefaultActionTaken(riskStatus)}
+              </p>
             </div>
 
             <div>
               <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
-                处置原因与备注
+                原因说明 <span className="text-rose-500">*</span>
               </label>
               <textarea
-                rows={2}
-                placeholder="录入风控纳管原因或特殊处置备注..."
+                rows={3}
+                placeholder="请输入手动纳管风控原因或处理说明（必填）..."
                 value={remark}
-                onChange={(e) => setRemark(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50/70 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+                onChange={(e) => {
+                  setRemark(e.target.value);
+                  if (formError) setFormError(null);
+                }}
+                className="w-full px-3 py-2 bg-slate-50/70 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
               />
             </div>
           </div>
 
-          <div className="pt-4 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-end gap-2.5">
+          <div className="pt-3 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-end gap-2.5">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="px-4 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 font-semibold transition-colors cursor-pointer text-xs"
             >
               取消
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl bg-primary-500 hover:bg-primary-600 text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer"
+              className="px-5 py-2 rounded-xl bg-primary-500 hover:bg-primary-600 text-white font-semibold shadow-sm transition-colors cursor-pointer text-xs"
             >
-              确认添加
+              确认添加{selectedMerchants.length > 0 ? ` (${selectedMerchants.length} 户)` : ''}
             </button>
           </div>
         </form>

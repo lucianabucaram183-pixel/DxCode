@@ -8,9 +8,10 @@ import {
   GtgyPayRoute,
   GtgyFundSource,
   GtgyMerchantNature,
+  GtgyRegistrationStage,
 } from '../types/gtgyTransaction';
 
-// 预置商户池（包含商户性质：企业、个体户、个人，以及是否报名）
+// 预置商户池（包含商户性质：企业、个体户、个人，以及是否报名、报名成功日期）
 const MERCHANTS_POOL: Array<{
   merchantName: string;
   operatingName: string;
@@ -18,6 +19,7 @@ const MERCHANTS_POOL: Array<{
   aggregateMerchantNo: string;
   thirdPartyMerchantNo: string;
   registrationStatus: '已报名' | '未报名';
+  signUpSuccessDate?: string;
 }> = [
   {
     merchantName: '郑州多鑫盛宴餐饮管理有限公司',
@@ -26,6 +28,7 @@ const MERCHANTS_POOL: Array<{
     aggregateMerchantNo: 'DX8820240901001',
     thirdPartyMerchantNo: 'TP892348102938',
     registrationStatus: '已报名',
+    signUpSuccessDate: '2026-11-01',
   },
   {
     merchantName: '深圳市福田区数码先锋数码专营店',
@@ -34,6 +37,7 @@ const MERCHANTS_POOL: Array<{
     aggregateMerchantNo: 'DX8820240901005',
     thirdPartyMerchantNo: 'TP892348102942',
     registrationStatus: '已报名',
+    signUpSuccessDate: '2026-11-08',
   },
   {
     merchantName: '北京朝阳区书香门第咖啡书吧',
@@ -50,6 +54,7 @@ const MERCHANTS_POOL: Array<{
     aggregateMerchantNo: 'DX8820240901002',
     thirdPartyMerchantNo: 'TP892348102939',
     registrationStatus: '已报名',
+    signUpSuccessDate: '2026-11-05',
   },
   {
     merchantName: '开封市鼓楼区汴京特色灌汤包店',
@@ -58,6 +63,7 @@ const MERCHANTS_POOL: Array<{
     aggregateMerchantNo: 'DX8820240901003',
     thirdPartyMerchantNo: 'TP892348102940',
     registrationStatus: '已报名',
+    signUpSuccessDate: '2026-11-10',
   },
   {
     merchantName: '武汉市洪山区光谷数码体验馆',
@@ -74,6 +80,7 @@ const MERCHANTS_POOL: Array<{
     aggregateMerchantNo: 'DX8820240901007',
     thirdPartyMerchantNo: 'TP892348102944',
     registrationStatus: '已报名',
+    signUpSuccessDate: '2026-11-01',
   },
   {
     merchantName: '成都市武侯区锦江春茶艺馆',
@@ -90,6 +97,7 @@ const MERCHANTS_POOL: Array<{
     aggregateMerchantNo: 'DX8820240901009',
     thirdPartyMerchantNo: 'TP892348102946',
     registrationStatus: '已报名',
+    signUpSuccessDate: '2026-11-12',
   },
   {
     merchantName: '上海市黄浦区新天地摩登买手店',
@@ -98,6 +106,7 @@ const MERCHANTS_POOL: Array<{
     aggregateMerchantNo: 'DX8820240901010',
     thirdPartyMerchantNo: 'TP892348102947',
     registrationStatus: '已报名',
+    signUpSuccessDate: '2026-11-06',
   },
   {
     merchantName: '南京市玄武区江南印象私房菜馆',
@@ -114,6 +123,7 @@ const MERCHANTS_POOL: Array<{
     aggregateMerchantNo: 'DX8820240901012',
     thirdPartyMerchantNo: 'TP892348102949',
     registrationStatus: '已报名',
+    signUpSuccessDate: '2026-11-14',
   },
 ];
 
@@ -214,7 +224,16 @@ function generateMockTransactions(): GtgyTransactionItem[] {
     const hStr = String(hour).padStart(2, '0');
     const mStr = String(minute).padStart(2, '0');
     const sStr = String(second).padStart(2, '0');
-    const createdAt = `${year}-${month}-${day} ${hStr}:${mStr}:${sStr}`;
+    const txnDate = `${year}-${month}-${day}`;
+    const createdAt = `${txnDate} ${hStr}:${mStr}:${sStr}`;
+
+    // 报名阶段口径：未报名/报名中/报名成功前为「报名前」；报名成功当天起算不回溯为「报名后」
+    const registrationStage: GtgyRegistrationStage =
+      merchant.registrationStatus === '已报名' &&
+      merchant.signUpSuccessDate &&
+      txnDate >= merchant.signUpSuccessDate
+        ? '报名后'
+        : '报名前';
 
     // 完成时间
     const compSec = (second + 2 + Math.floor(rand1 * 15)) % 60;
@@ -246,6 +265,8 @@ function generateMockTransactions(): GtgyTransactionItem[] {
       operatingName: merchant.operatingName,
       merchantNature: merchant.merchantNature,
       registrationStatus: merchant.registrationStatus,
+      registrationStage,
+      signUpSuccessDate: merchant.signUpSuccessDate,
       aggregateMerchantNo: merchant.aggregateMerchantNo,
       thirdPartyMerchantNo: merchant.thirdPartyMerchantNo,
       txnSource,

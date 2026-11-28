@@ -3,24 +3,36 @@ import {
   X,
   Search,
   Download,
-  Building2,
   ChevronLeft,
   ChevronRight,
   FileSpreadsheet,
 } from 'lucide-react';
-import { GtgyDistributionTier, GtgyTopMerchantItem } from '../../types/gtgyMonitor';
+import M3Select from '../ui/M3Select';
+import {
+  GtgyDistributionTier,
+  GtgyRiskConfig,
+  GtgyTopMerchantItem,
+} from '../../types/gtgyMonitor';
 import { cn } from '../../lib/utils';
 
 export interface TierMerchantsModalProps {
   isOpen: boolean;
   tier: GtgyDistributionTier | null;
+  riskConfig: GtgyRiskConfig;
   onClose: () => void;
   onExport: (tier: GtgyDistributionTier, exportList?: GtgyTopMerchantItem[]) => void;
 }
 
+const PAGE_SIZE_OPTIONS = [
+  { value: '10', label: '10 条/页' },
+  { value: '20', label: '20 条/页' },
+  { value: '50', label: '50 条/页' },
+];
+
 export default function TierMerchantsModal({
   isOpen,
   tier,
+  riskConfig,
   onClose,
   onExport,
 }: TierMerchantsModalProps) {
@@ -73,11 +85,11 @@ export default function TierMerchantsModal({
           <div className="flex items-center gap-2.5">
             <span
               className={cn(
-                'w-3 h-3 rounded-full',
+                'w-2.5 h-2.5 rounded-full',
+                tier.colorTheme === 'emerald' && 'bg-emerald-500',
                 tier.colorTheme === 'amber' && 'bg-amber-500',
-                tier.colorTheme === 'orange' && 'bg-orange-500',
-                tier.colorTheme === 'rose' && 'bg-rose-500',
-                tier.colorTheme === 'emerald' && 'bg-emerald-500'
+                tier.colorTheme === 'orange' && 'bg-rose-400',
+                tier.colorTheme === 'rose' && 'bg-rose-600'
               )}
             />
             <div>
@@ -87,24 +99,21 @@ export default function TierMerchantsModal({
                 </h3>
                 <span
                   className={cn(
-                    'px-2 py-0.5 rounded-full text-[10px] font-bold',
-                    tier.colorTheme === 'amber' &&
-                      'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300',
-                    tier.colorTheme === 'orange' &&
-                      'bg-orange-100 text-orange-700 dark:bg-orange-950/60 dark:text-orange-300',
-                    tier.colorTheme === 'rose' &&
-                      'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300',
+                    'px-2 py-0.5 rounded-lg text-[10px] font-semibold',
                     tier.colorTheme === 'emerald' &&
-                      'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                      'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
+                    tier.colorTheme === 'amber' &&
+                      'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
+                    (tier.colorTheme === 'orange' || tier.colorTheme === 'rose') &&
+                      'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
                   )}
                 >
                   {tier.label}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                当前档位共纳管已报名商户 <strong className="font-mono text-slate-700 dark:text-zinc-200">{tier.merchantCount}</strong> 户，
-                累计交易额 ¥<strong className="font-mono text-slate-700 dark:text-zinc-200">{tier.totalAmount.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}</strong> 元
-                （动作规约: {tier.ruleDesc}）
+              <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
+                近 7 日已报名商户 · 共 <strong className="font-mono text-slate-800 dark:text-zinc-200">{tier.merchantCount}</strong> 户 ·
+                交易额 ¥<strong className="font-mono text-slate-800 dark:text-zinc-200">{tier.totalAmount.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}</strong>（{tier.ruleDesc}）
               </p>
             </div>
           </div>
@@ -154,34 +163,24 @@ export default function TierMerchantsModal({
             <thead className="bg-slate-50/90 dark:bg-zinc-800/80 text-slate-500 dark:text-zinc-400 font-semibold border-b border-slate-200/80 dark:border-zinc-800 sticky top-0 z-10 select-none">
               <tr>
                 <th className="px-3 py-3 text-center whitespace-nowrap">序号</th>
-                {/* 1. 商户名称 */}
                 <th className="px-3.5 py-3 whitespace-nowrap min-w-[160px]">商户名称</th>
-                {/* 2. 经营名称 */}
                 <th className="px-3.5 py-3 whitespace-nowrap min-w-[150px]">经营名称</th>
-                {/* 3. 聚合商户号 */}
                 <th className="px-3 py-3 whitespace-nowrap font-mono">聚合商户号</th>
-                {/* 4. 商户性质 */}
                 <th className="px-2.5 py-3 text-center whitespace-nowrap">商户性质</th>
-                {/* 5. 所属业务员 */}
                 <th className="px-3 py-3 whitespace-nowrap">所属业务员</th>
-                {/* 6. 所属分公司 */}
                 <th className="px-3 py-3 whitespace-nowrap">所属分公司</th>
-                {/* 7. 所属运营中心 */}
                 <th className="px-3 py-3 whitespace-nowrap">所属运营中心</th>
-                {/* 8. 所属集团 */}
                 <th className="px-3.5 py-3 whitespace-nowrap min-w-[130px]">所属集团</th>
-                {/* 9. 累计交易金额 */}
-                <th className="px-3.5 py-3 text-right whitespace-nowrap">累计交易金额(元)</th>
-                {/* 10. 贷记卡交易金额 */}
-                <th className="px-3.5 py-3 text-right whitespace-nowrap">贷记卡交易金额(元)</th>
-                {/* 11. 贷记卡占比 */}
+                <th className="px-3.5 py-3 text-right whitespace-nowrap">近7天交易额(元)</th>
+                <th className="px-3.5 py-3 text-right whitespace-nowrap">近7天贷记卡(元)</th>
                 <th className="px-3.5 py-3 text-right whitespace-nowrap">贷记卡占比</th>
+                <th className="px-3 py-3 text-center whitespace-nowrap">风控状态</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
               {paginatedList.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="py-14 text-center text-slate-400">
+                  <td colSpan={13} className="py-14 text-center text-slate-400">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <FileSpreadsheet size={32} className="text-slate-300 dark:text-zinc-600 stroke-1" />
                       <span>未找到符合条件的商户明细记录</span>
@@ -189,7 +188,7 @@ export default function TierMerchantsModal({
                         <button
                           type="button"
                           onClick={() => handleQueryChange('')}
-                          className="text-xs text-primary-600 hover:underline mt-0.5"
+                          className="text-xs text-primary-600 hover:underline mt-0.5 cursor-pointer"
                         >
                           清除搜索关键字
                         </button>
@@ -204,87 +203,69 @@ export default function TierMerchantsModal({
                       key={item.id}
                       className="hover:bg-slate-50/80 dark:hover:bg-zinc-800/40 transition-colors"
                     >
-                      {/* 序号 */}
                       <td className="px-3 py-2.5 text-center whitespace-nowrap font-mono text-slate-400">
                         {(currentPage - 1) * pageSize + index + 1}
                       </td>
-
-                      {/* 1. 商户名称 */}
                       <td className="px-3.5 py-2.5 whitespace-nowrap font-semibold text-slate-900 dark:text-white">
                         {item.merchantName}
                       </td>
-
-                      {/* 2. 经营名称 */}
                       <td className="px-3.5 py-2.5 whitespace-nowrap text-slate-600 dark:text-zinc-300">
                         {item.operatingName}
                       </td>
-
-                      {/* 3. 聚合商户号 */}
                       <td className="px-3 py-2.5 whitespace-nowrap font-mono text-slate-700 dark:text-zinc-300">
                         {item.aggregateMerchantNo}
                       </td>
-
-                      {/* 4. 商户性质 */}
                       <td className="px-2.5 py-2.5 text-center whitespace-nowrap">
-                        <span
-                          className={cn(
-                            'inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold border',
-                            item.merchantNature === '企业'
-                              ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-900/50'
-                              : item.merchantNature === '个体户'
-                              ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900/50'
-                              : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900/50'
-                          )}
-                        >
+                        <span className="inline-block px-2 py-0.5 rounded-lg text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700">
                           {item.merchantNature}
                         </span>
                       </td>
-
-                      {/* 5. 所属业务员 */}
-                      <td className="px-3 py-2.5 whitespace-nowrap font-semibold text-slate-800 dark:text-zinc-200">
+                      <td className="px-3 py-2.5 whitespace-nowrap font-medium text-slate-700 dark:text-zinc-300">
                         {item.salespersonName || '—'}
                       </td>
-
-                      {/* 6. 所属分公司 */}
                       <td className="px-3 py-2.5 whitespace-nowrap text-slate-600 dark:text-zinc-300">
                         {item.branchCompany || '—'}
                       </td>
-
-                      {/* 7. 所属运营中心 */}
                       <td className="px-3 py-2.5 whitespace-nowrap text-slate-600 dark:text-zinc-300">
                         {item.operationCenter || '—'}
                       </td>
-
-                      {/* 8. 所属集团 */}
-                      <td className="px-3.5 py-2.5 whitespace-nowrap font-medium text-slate-800 dark:text-zinc-200">
+                      <td className="px-3.5 py-2.5 whitespace-nowrap text-slate-700 dark:text-zinc-300">
                         {item.groupName || '—'}
                       </td>
-
-                      {/* 9. 累计交易金额 */}
-                      <td className="px-3.5 py-2.5 text-right whitespace-nowrap font-mono font-bold text-slate-900 dark:text-white">
+                      <td className="px-3.5 py-2.5 text-right whitespace-nowrap font-mono font-semibold text-slate-900 dark:text-white">
                         ¥ {item.totalAmount.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </td>
-
-                      {/* 10. 贷记卡交易金额 */}
-                      <td className="px-3.5 py-2.5 text-right whitespace-nowrap font-mono text-indigo-600 dark:text-indigo-400">
+                      <td className="px-3.5 py-2.5 text-right whitespace-nowrap font-mono font-medium text-slate-900 dark:text-white">
                         ¥ {item.creditAmount.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </td>
-
-                      {/* 11. 贷记卡占比 */}
                       <td className="px-3.5 py-2.5 text-right whitespace-nowrap font-mono">
                         <span
                           className={cn(
-                            'px-2 py-0.5 rounded-full font-bold text-[11px]',
-                            item.creditRatio >= 60
-                              ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
-                              : item.creditRatio >= 55
-                              ? 'bg-orange-100 text-orange-700 dark:bg-orange-950/60 dark:text-orange-300'
-                              : item.creditRatio >= 50
-                              ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
-                              : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                            'px-2 py-0.5 rounded-lg font-bold text-[11px]',
+                            item.creditRatio >= riskConfig.merchantDisposalRate
+                              ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                              : item.creditRatio >= riskConfig.merchantWarningRate
+                              ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                              : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
                           )}
                         >
                           {item.creditRatio.toFixed(1)}%
+                        </span>
+                      </td>
+                      <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                        <span
+                          className={cn(
+                            'px-2 py-0.5 rounded-lg text-[11px] font-semibold',
+                            item.riskStatus === '处置中'
+                              ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                              : item.riskStatus === '预警关注'
+                              ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                              : item.riskStatus === '已解除'
+                              ? 'bg-slate-100 text-slate-700 dark:bg-zinc-800 dark:text-zinc-300'
+                              : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          )}
+                        >
+                          {item.riskStatus}
                         </span>
                       </td>
                     </tr>
@@ -295,42 +276,34 @@ export default function TierMerchantsModal({
           </table>
         </div>
 
-        {/* 底部信息与分页 */}
+        {/* 底部信息与分页（使用 MD3 Select） */}
         <div className="px-6 py-3 border-t border-slate-100 dark:border-zinc-800 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0 bg-slate-50/50 dark:bg-zinc-800/20">
           <div className="text-slate-500 dark:text-zinc-400 text-xs">
-            显示第 {(currentPage - 1) * pageSize + 1} 至{' '}
-            {Math.min(currentPage * pageSize, filteredList.length)} 条，共{' '}
-            <strong className="font-mono text-slate-800 dark:text-white">
-              {filteredList.length}
-            </strong>{' '}
-            条商户记录
+            {filteredList.length === 0
+              ? '共 0 条商户记录'
+              : `显示第 ${(currentPage - 1) * pageSize + 1} 至 ${Math.min(currentPage * pageSize, filteredList.length)} 条，共 ${filteredList.length} 条商户记录`}
           </div>
 
           <div className="flex items-center gap-3">
-            {/* 每页条数选择 */}
-            <div className="flex items-center gap-1.5 text-xs text-slate-500">
-              <span>每页</span>
-              <select
-                value={pageSize}
-                onChange={(e) => {
-                  setPageSize(Number(e.target.value));
+            <div className="w-[108px]">
+              <M3Select
+                value={String(pageSize)}
+                onChange={(val) => {
+                  setPageSize(Number(val));
                   setCurrentPage(1);
                 }}
-                className="px-2 py-1 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg text-xs text-slate-800 dark:text-zinc-200 focus:outline-none cursor-pointer"
-              >
-                <option value={10}>10 条</option>
-                <option value={20}>20 条</option>
-                <option value={50}>50 条</option>
-              </select>
+                options={PAGE_SIZE_OPTIONS}
+                searchable={false}
+                dropdownPlacement="top"
+              />
             </div>
 
-            {/* 翻页按钮 */}
             <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => handlePageChange(currentPage - 1)}
                 disabled={currentPage <= 1}
-                className="p-1 rounded-lg border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className="p-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
                 title="上一页"
               >
                 <ChevronLeft size={14} />
@@ -342,7 +315,7 @@ export default function TierMerchantsModal({
                 type="button"
                 onClick={() => handlePageChange(currentPage + 1)}
                 disabled={currentPage >= totalPages}
-                className="p-1 rounded-lg border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className="p-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
                 title="下一页"
               >
                 <ChevronRight size={14} />
@@ -352,7 +325,7 @@ export default function TierMerchantsModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 font-semibold text-xs hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer ml-2"
+              className="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 font-semibold text-xs hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer ml-1 transition-colors"
             >
               关闭
             </button>

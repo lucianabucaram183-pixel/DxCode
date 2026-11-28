@@ -5,12 +5,9 @@ import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
 import * as XLSX from 'xlsx';
 import {
-  History,
   Search,
   RotateCcw,
   Download,
-  Building2,
-  ChevronRight,
   TrendingUp,
   TrendingDown,
   Sparkles,
@@ -118,31 +115,6 @@ export default function QuotaChangeRecordsPage() {
         </div>
       )}
 
-      {/* 头部标题 & 操作 */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
-            <div className="p-2 bg-primary-500/10 text-primary-500 rounded-xl">
-              <History size={22} />
-            </div>
-            额度包变更流水记录
-          </h1>
-        </div>
-
-        <div className="flex items-center gap-2.5 flex-wrap">
-          {hasButton('btn:bank-act:quota:export') && (
-            <button
-              type="button"
-              onClick={handleExportExcel}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 text-slate-700 dark:text-zinc-200 rounded-xl text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
-            >
-              <Download size={14} />
-              导出变更记录
-            </button>
-          )}
-        </div>
-      </div>
-
       {/* 筛选面板 */}
       <div className="bg-white dark:bg-zinc-900 rounded-2xl p-5 border border-slate-200/80 dark:border-zinc-800 shadow-xs space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
@@ -155,7 +127,7 @@ export default function QuotaChangeRecordsPage() {
               value={merchantNoFilter}
               onChange={(e) => setMerchantNoFilter(e.target.value)}
               placeholder="请输入商户号..."
-              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 font-mono text-xs"
+              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all font-mono text-xs"
             />
           </div>
 
@@ -168,7 +140,7 @@ export default function QuotaChangeRecordsPage() {
               value={activityNameFilter}
               onChange={(e) => setActivityNameFilter(e.target.value)}
               placeholder="请输入活动名称关键字..."
-              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 text-xs"
+              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all text-xs"
             />
           </div>
 
@@ -184,23 +156,38 @@ export default function QuotaChangeRecordsPage() {
           </div>
         </div>
 
-        <div className="flex justify-end gap-2.5 pt-1 border-t border-slate-100 dark:border-zinc-800 text-xs">
-          <button
-            type="button"
-            onClick={handleResetFilters}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-200 rounded-xl font-semibold transition-colors cursor-pointer"
-          >
-            <RotateCcw size={14} />
-            重置
-          </button>
-          <button
-            type="button"
-            onClick={() => setCurrentPage(1)}
-            className="inline-flex items-center gap-1.5 px-5 py-2 bg-primary-500 hover:bg-primary-600 text-white rounded-xl font-semibold shadow-xs transition-colors cursor-pointer"
-          >
-            <Search size={14} />
-            查询
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-slate-100 dark:border-zinc-800 text-xs">
+          <div>
+            {hasButton('btn:bank-act:quota:export') && (
+              <button
+                type="button"
+                onClick={handleExportExcel}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 rounded-xl font-semibold shadow-2xs transition-colors cursor-pointer"
+              >
+                <Download size={14} />
+                导出变更记录
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-zinc-700 rounded-xl font-semibold transition-colors cursor-pointer"
+            >
+              <RotateCcw size={14} />
+              重置
+            </button>
+            <button
+              type="button"
+              onClick={() => setCurrentPage(1)}
+              className="inline-flex items-center gap-1.5 px-5 py-2 bg-primary-500 hover:bg-primary-600 text-white rounded-xl font-semibold shadow-xs transition-colors cursor-pointer"
+            >
+              <Search size={14} />
+              查询
+            </button>
+          </div>
         </div>
       </div>
 

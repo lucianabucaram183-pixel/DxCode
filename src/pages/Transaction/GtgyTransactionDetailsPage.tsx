@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   HelpCircle,
   Clock,
-  RefreshCw,
   X,
   FileSpreadsheet,
 } from 'lucide-react';
@@ -17,7 +16,7 @@ import M3Select from '../../components/ui/M3Select';
 import MultiSelect from '../../components/ui/MultiSelect';
 import Pagination from '../../components/ui/Pagination';
 import { useGtgyTransactionViewModel } from '../../viewmodels/useGtgyTransactionViewModel';
-import { GtgyTransactionItem } from '../../types/gtgyTransaction';
+import { GtgyTransactionFilterParams } from '../../types/gtgyTransaction';
 
 // 筛选项配置选项（多选与单选）
 const MERCHANT_NATURE_OPTIONS = [
@@ -68,10 +67,10 @@ const FUND_SOURCE_OPTIONS = [
   { value: '其他', label: '其他' },
 ];
 
-const REGISTRATION_STATUS_OPTIONS = [
+const REGISTRATION_STAGE_OPTIONS = [
   { value: '全部', label: '全部' },
-  { value: '已报名', label: '已报名' },
-  { value: '未报名', label: '未报名' },
+  { value: '报名后', label: '报名后' },
+  { value: '报名前', label: '报名前' },
 ];
 
 export default function GtgyTransactionDetailsPage() {
@@ -215,7 +214,7 @@ export default function GtgyTransactionDetailsPage() {
           </div>
         </div>
 
-        {/* 第二行（5 项：交易状态、交易创建时间、交易完成时间、订单号、三方订单号） */}
+        {/* 第二行（5 项：交易状态、报名阶段、交易创建时间、交易完成时间、订单号） */}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 text-xs">
           {/* 6. 交易状态 */}
           <div>
@@ -224,12 +223,30 @@ export default function GtgyTransactionDetailsPage() {
             </label>
             <M3Select
               value={filterParams.txnStatus}
-              onChange={(val) => updateFilter('txnStatus', val)}
+              onChange={(val) => updateFilter('txnStatus', String(val))}
               options={TXN_STATUS_OPTIONS}
             />
           </div>
 
-          {/* 7. 交易创建时间 */}
+          {/* 7. 报名阶段（谷雨计划风控口径） */}
+          <div>
+            <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
+              报名阶段
+            </label>
+            <M3Select
+              value={filterParams.registrationStage}
+              onChange={(val) =>
+                updateFilter(
+                  'registrationStage',
+                  val as GtgyTransactionFilterParams['registrationStage']
+                )
+              }
+              options={REGISTRATION_STAGE_OPTIONS}
+              searchable={false}
+            />
+          </div>
+
+          {/* 8. 交易创建时间 */}
           <div>
             <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
               交易创建时间
@@ -245,7 +262,7 @@ export default function GtgyTransactionDetailsPage() {
             />
           </div>
 
-          {/* 8. 交易完成时间 */}
+          {/* 9. 交易完成时间 */}
           <div>
             <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
               交易完成时间
@@ -261,7 +278,7 @@ export default function GtgyTransactionDetailsPage() {
             />
           </div>
 
-          {/* 9. 订单号 */}
+          {/* 10. 订单号 */}
           <div>
             <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
               订单号
@@ -274,28 +291,28 @@ export default function GtgyTransactionDetailsPage() {
               className="w-full px-3 py-2 bg-slate-50/70 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
             />
           </div>
-
-          {/* 10. 三方订单号 */}
-          <div>
-            <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
-              三方订单号
-            </label>
-            <input
-              type="text"
-              placeholder="请输入三方订单号"
-              value={filterParams.thirdPartyOrderNo}
-              onChange={(e) => updateFilter('thirdPartyOrderNo', e.target.value)}
-              className="w-full px-3 py-2 bg-slate-50/70 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
-            />
-          </div>
         </div>
 
         {/* 展开状态下显示第三行与第四行 */}
         {isFilterExpanded && (
           <>
-            {/* 第三行（5 项：支付渠道订单号、消费者标识、交易类型、交易方式、交易途径） */}
+            {/* 第三行（5 项：三方订单号、支付渠道订单号、消费者标识、交易类型、交易方式） */}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 text-xs">
-              {/* 11. 支付渠道订单号 */}
+              {/* 11. 三方订单号 */}
+              <div>
+                <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
+                  三方订单号
+                </label>
+                <input
+                  type="text"
+                  placeholder="请输入三方订单号"
+                  value={filterParams.thirdPartyOrderNo}
+                  onChange={(e) => updateFilter('thirdPartyOrderNo', e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50/70 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
+                />
+              </div>
+
+              {/* 12. 支付渠道订单号 */}
               <div>
                 <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
                   支付渠道订单号
@@ -309,7 +326,7 @@ export default function GtgyTransactionDetailsPage() {
                 />
               </div>
 
-              {/* 12. 消费者标识 */}
+              {/* 13. 消费者标识 */}
               <div>
                 <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
                   消费者标识
@@ -323,19 +340,19 @@ export default function GtgyTransactionDetailsPage() {
                 />
               </div>
 
-              {/* 13. 交易类型 */}
+              {/* 14. 交易类型 */}
               <div>
                 <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
                   交易类型
                 </label>
                 <M3Select
                   value={filterParams.txnType}
-                  onChange={(val) => updateFilter('txnType', val)}
+                  onChange={(val) => updateFilter('txnType', String(val))}
                   options={TXN_TYPE_OPTIONS}
                 />
               </div>
 
-              {/* 14. 交易方式 */}
+              {/* 15. 交易方式 */}
               <div>
                 <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
                   交易方式
@@ -347,23 +364,23 @@ export default function GtgyTransactionDetailsPage() {
                   placeholder="全部"
                 />
               </div>
+            </div>
 
-              {/* 15. 交易途径 */}
+            {/* 第四行（2 项：交易途径、资金来源，及右侧对齐的操作按钮组） */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 text-xs items-end">
+              {/* 16. 交易途径 */}
               <div>
                 <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
                   交易途径
                 </label>
                 <M3Select
                   value={filterParams.payRoute}
-                  onChange={(val) => updateFilter('payRoute', val)}
+                  onChange={(val) => updateFilter('payRoute', String(val))}
                   options={PAY_ROUTE_OPTIONS}
                 />
               </div>
-            </div>
 
-            {/* 第四行（2 项：资金来源、是否报名，及右侧对齐的操作按钮组） */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 text-xs items-end">
-              {/* 16. 资金来源 */}
+              {/* 17. 资金来源 */}
               <div>
                 <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
                   资金来源
@@ -373,18 +390,6 @@ export default function GtgyTransactionDetailsPage() {
                   value={filterParams.fundSources}
                   onChange={(vals) => updateFilter('fundSources', vals)}
                   placeholder="全部"
-                />
-              </div>
-
-              {/* 17. 是否报名（单选，默认全部） */}
-              <div>
-                <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
-                  是否报名
-                </label>
-                <M3Select
-                  value={filterParams.registrationStatus}
-                  onChange={(val) => updateFilter('registrationStatus', val)}
-                  options={REGISTRATION_STATUS_OPTIONS}
                 />
               </div>
 
@@ -404,92 +409,151 @@ export default function GtgyTransactionDetailsPage() {
         )}
       </div>
 
-      {/* 2. 汇总区域（在表格上方显示，删除icon，删除“当前筛选范围”、“逆向交易”） */}
-      <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-4 shadow-xs">
-        <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-100 dark:divide-zinc-800 gap-4 md:gap-0">
-          {/* 板块 1：交易总体情况 */}
-          <div className="md:pr-5 space-y-2">
-            <div className="text-xs font-semibold text-slate-600 dark:text-zinc-300">
-              交易总体情况
-            </div>
-            <div className="flex items-baseline justify-between">
-              <div>
-                <span className="text-xs text-slate-400 block mb-0.5">交易金额</span>
-                <span className="text-xl font-bold font-mono text-slate-900 dark:text-white tracking-tight">
-                  ¥ {summaryMetrics.totalAmount.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </span>
-              </div>
-              <div className="text-right">
-                <span className="text-xs text-slate-400 block mb-0.5">交易笔数</span>
-                <span className="text-lg font-bold font-mono text-slate-800 dark:text-zinc-200">
-                  {summaryMetrics.totalCount} <span className="text-xs font-normal text-slate-500">笔</span>
-                </span>
-              </div>
-            </div>
+      {/* 2. 汇总区域（三张独立 MD3 卡片 12 栅格非均分结构：3 + 6 + 3，保留全部指标与口径） */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+        {/* 左卡：交易总体情况（3 栅格） */}
+        <div className="lg:col-span-3 bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-4 shadow-xs flex flex-col justify-between gap-3">
+          <div className="text-xs font-semibold text-slate-600 dark:text-zinc-300">
+            交易总体情况
           </div>
-
-          {/* 板块 2：成功交易及资金构成 */}
-          <div className="pt-3 md:pt-0 md:px-5 space-y-2">
-            <div className="flex items-center justify-between text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-              <span>成功交易及资金构成</span>
-              <span className="text-xs font-normal text-slate-400">
-                成功笔数：<strong className="text-slate-700 dark:text-zinc-200 font-mono">{summaryMetrics.successCount}</strong> 笔
+          <div className="flex items-baseline justify-between gap-2">
+            <div>
+              <span className="text-xs text-slate-400 block mb-0.5">交易金额</span>
+              <span className="text-xl font-bold font-mono text-slate-900 dark:text-white tracking-tight">
+                ¥ {summaryMetrics.totalAmount.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
             </div>
-
-            <div className="flex items-baseline justify-between">
-              <div>
-                <span className="text-xs text-slate-400 block mb-0.5">成功金额</span>
-                <span className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 tracking-tight">
-                  ¥ {summaryMetrics.successAmount.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </span>
-              </div>
-
-              {/* 细分对比：贷记卡金额/占比 vs 非贷记卡金额/占比 */}
-              <div className="text-right space-y-1">
-                <div className="text-xs text-slate-600 dark:text-zinc-300">
-                  <span className="text-indigo-600 dark:text-indigo-400 font-medium">贷记卡: </span>
-                  <span className="font-mono font-bold text-slate-800 dark:text-zinc-100">
-                    ¥{summaryMetrics.creditAmount.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}
-                  </span>
-                  <span className="ml-1 px-1.5 py-0.2 rounded text-[11px] font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
-                    {summaryMetrics.creditRatio}%
-                  </span>
-                </div>
-                <div className="text-xs text-slate-600 dark:text-zinc-300">
-                  <span className="text-slate-500 font-medium">非贷记卡: </span>
-                  <span className="font-mono font-bold text-slate-800 dark:text-zinc-100">
-                    ¥{summaryMetrics.nonCreditAmount.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}
-                  </span>
-                  <span className="ml-1 px-1.5 py-0.2 rounded text-[11px] font-semibold bg-slate-100 text-slate-700 dark:bg-zinc-800 dark:text-zinc-300">
-                    {summaryMetrics.nonCreditRatio}%
-                  </span>
-                </div>
-              </div>
-            </div>
-            <div className="text-[10px] text-slate-400">
-              * 贷记卡金额 = 贷记卡 + 信用卡分期；非贷记卡金额 = 借记卡、花呗分期及其他
+            <div className="text-right shrink-0">
+              <span className="text-xs text-slate-400 block mb-0.5">交易笔数</span>
+              <span className="text-lg font-bold font-mono text-slate-800 dark:text-zinc-200">
+                {summaryMetrics.totalCount} <span className="text-xs font-normal text-slate-500">笔</span>
+              </span>
             </div>
           </div>
+        </div>
 
-          {/* 板块 3：退款统计 */}
-          <div className="pt-3 md:pt-0 md:pl-5 space-y-2">
-            <div className="text-xs font-semibold text-rose-700 dark:text-rose-400">
-              退款统计
+        {/* 中卡：成功交易及资金构成（6 栅格，拓宽至一半宽度，风控计入口径：仅报名后成功交易） */}
+        <div className="lg:col-span-6 bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-4 shadow-xs flex flex-col justify-between gap-2.5">
+          <div className="flex items-center justify-between text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+            <span>成功交易及资金构成</span>
+            <span className="text-xs font-normal text-slate-400">
+              成功笔数：<strong className="text-slate-700 dark:text-zinc-200 font-mono">{summaryMetrics.successCount}</strong> 笔
+            </span>
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+            <div className="shrink-0">
+              <span className="text-xs text-slate-400 block mb-0.5">成功金额</span>
+              <span className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 tracking-tight">
+                ¥ {summaryMetrics.successAmount.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
+              <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1">
+                {summaryMetrics.isPreRegistrationOnly ? (
+                  <span className="text-slate-500 dark:text-zinc-400">
+                    风控计入（报名后）：0 笔（不计入大盘）
+                  </span>
+                ) : (
+                  <span>
+                    风控计入（报名后）：
+                    <strong className="font-mono text-slate-700 dark:text-zinc-200">
+                      {summaryMetrics.riskEligibleCount}
+                    </strong>{' '}
+                    笔 / ¥
+                    <strong className="font-mono text-slate-700 dark:text-zinc-200">
+                      {summaryMetrics.riskEligibleAmount.toLocaleString('zh-CN', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </strong>
+                  </span>
+                )}
+              </div>
             </div>
-            <div className="flex items-baseline justify-between">
-              <div>
-                <span className="text-xs text-slate-400 block mb-0.5">退款金额</span>
-                <span className="text-xl font-bold font-mono text-rose-600 dark:text-rose-400 tracking-tight">
-                  ¥ {summaryMetrics.refundAmount.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </span>
+
+            {/* 右侧两栏：贷记卡 vs 非贷记卡，独立浅色圆角框舒展展示 */}
+            {summaryMetrics.isPreRegistrationOnly ? (
+              <div className="flex-1 min-w-0 space-y-1.5">
+                <div className="bg-slate-50/80 dark:bg-zinc-800/60 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                  <span className="text-indigo-600 dark:text-indigo-400 font-medium whitespace-nowrap">
+                    贷记卡(参考)
+                  </span>
+                  <div className="flex items-center gap-1.5 whitespace-nowrap">
+                    <span className="font-mono font-bold text-slate-800 dark:text-zinc-100">
+                      ¥{summaryMetrics.querySuccessCreditAmount.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-200/70 text-slate-600 dark:bg-zinc-700 dark:text-zinc-300">
+                      不计入大盘 · {summaryMetrics.querySuccessCreditRatio}%
+                    </span>
+                  </div>
+                </div>
+                <div className="bg-slate-50/80 dark:bg-zinc-800/60 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                  <span className="text-slate-500 dark:text-zinc-400 font-medium whitespace-nowrap">
+                    非贷记卡(参考)
+                  </span>
+                  <div className="flex items-center gap-1.5 whitespace-nowrap">
+                    <span className="font-mono font-bold text-slate-800 dark:text-zinc-100">
+                      ¥{summaryMetrics.querySuccessNonCreditAmount.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-200/70 text-slate-600 dark:bg-zinc-700 dark:text-zinc-300">
+                      不计入大盘 · {summaryMetrics.querySuccessNonCreditRatio}%
+                    </span>
+                  </div>
+                </div>
               </div>
-              <div className="text-right">
-                <span className="text-xs text-slate-400 block mb-0.5">退款笔数</span>
-                <span className="text-lg font-bold font-mono text-rose-700 dark:text-rose-300">
-                  {summaryMetrics.refundCount} <span className="text-xs font-normal text-slate-500">笔</span>
-                </span>
+            ) : (
+              <div className="flex-1 min-w-0 space-y-1.5">
+                <div className="bg-slate-50/80 dark:bg-zinc-800/60 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                  <span className="text-indigo-600 dark:text-indigo-400 font-medium whitespace-nowrap">
+                    贷记卡
+                  </span>
+                  <div className="flex items-center gap-1.5 whitespace-nowrap">
+                    <span className="font-mono font-bold text-slate-800 dark:text-zinc-100">
+                      ¥{summaryMetrics.creditAmount.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                      {summaryMetrics.creditRatio}%
+                    </span>
+                  </div>
+                </div>
+                <div className="bg-slate-50/80 dark:bg-zinc-800/60 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                  <span className="text-slate-500 dark:text-zinc-400 font-medium whitespace-nowrap">
+                    非贷记卡
+                  </span>
+                  <div className="flex items-center gap-1.5 whitespace-nowrap">
+                    <span className="font-mono font-bold text-slate-800 dark:text-zinc-100">
+                      ¥{summaryMetrics.nonCreditAmount.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-slate-200/70 text-slate-700 dark:bg-zinc-700 dark:text-zinc-300">
+                      {summaryMetrics.nonCreditRatio}%
+                    </span>
+                  </div>
+                </div>
               </div>
+            )}
+          </div>
+
+          <div className="text-[10px] text-slate-400 pt-2.5 border-t border-slate-100 dark:border-zinc-800">
+            * 风控计入口径（仅报名后成功交易）：贷记卡 = 贷记卡 + 信用卡分期；非贷记卡 = 借记卡 + 花呗分期 + 其他
+          </div>
+        </div>
+
+        {/* 右卡：退款统计（3 栅格） */}
+        <div className="lg:col-span-3 bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-4 shadow-xs flex flex-col justify-between gap-3">
+          <div className="text-xs font-semibold text-rose-700 dark:text-rose-400">
+            退款统计
+          </div>
+          <div className="flex items-baseline justify-between gap-2">
+            <div>
+              <span className="text-xs text-slate-400 block mb-0.5">退款金额</span>
+              <span className="text-xl font-bold font-mono text-rose-600 dark:text-rose-400 tracking-tight">
+                ¥ {summaryMetrics.refundAmount.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
+            </div>
+            <div className="text-right shrink-0">
+              <span className="text-xs text-slate-400 block mb-0.5">退款笔数</span>
+              <span className="text-lg font-bold font-mono text-rose-700 dark:text-rose-300">
+                {summaryMetrics.refundCount} <span className="text-xs font-normal text-slate-500">笔</span>
+              </span>
             </div>
           </div>
         </div>
@@ -548,6 +612,8 @@ export default function GtgyTransactionDetailsPage() {
                 <th className="px-3.5 py-3.5 whitespace-nowrap text-center">商户性质</th>
                 {/* 是否报名 */}
                 <th className="px-3.5 py-3.5 whitespace-nowrap text-center">是否报名</th>
+                {/* 报名阶段 */}
+                <th className="px-3.5 py-3.5 whitespace-nowrap text-center">报名阶段</th>
                 {/* 4. 聚合商户号 */}
                 <th className="px-4 py-3.5 whitespace-nowrap font-mono">聚合商户号</th>
                 {/* 4. 三方商户号 */}
@@ -597,7 +663,7 @@ export default function GtgyTransactionDetailsPage() {
             <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
               {paginatedList.length === 0 ? (
                 <tr>
-                  <td colSpan={27} className="py-16 text-center text-slate-400">
+                  <td colSpan={28} className="py-16 text-center text-slate-400">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <FileSpreadsheet size={32} className="text-slate-300 dark:text-zinc-600 stroke-1" />
                       <span>未查询到匹配的国通-GY交易明细记录</span>
@@ -679,6 +745,19 @@ export default function GtgyTransactionDetailsPage() {
                             }`}
                           />
                           {item.registrationStatus}
+                        </span>
+                      </td>
+
+                      {/* 报名阶段（仅显示：报名后 / 报名前） */}
+                      <td className="px-3.5 py-3 text-center whitespace-nowrap">
+                        <span
+                          className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                            item.registrationStage === '报名后'
+                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                              : 'bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-400 border-slate-200 dark:border-zinc-700'
+                          }`}
+                        >
+                          {item.registrationStage}
                         </span>
                       </td>
 
@@ -827,10 +906,9 @@ export default function GtgyTransactionDetailsPage() {
                           <button
                             type="button"
                             onClick={() => handleUpdateStatus(item)}
-                            className="text-slate-600 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200 font-semibold cursor-pointer hover:underline flex items-center gap-1"
+                            className="text-slate-600 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200 font-semibold cursor-pointer hover:underline"
                           >
-                            <RefreshCw size={12} />
-                            <span>更新订单状态</span>
+                            更新订单状态
                           </button>
                         </div>
                       </td>
@@ -899,6 +977,19 @@ export default function GtgyTransactionDetailsPage() {
                   <div>经营名称：<strong className="text-slate-900 dark:text-white">{detailItem.operatingName}</strong></div>
                   <div>商户性质：<span className="font-semibold text-slate-800 dark:text-zinc-200">{detailItem.merchantNature}</span></div>
                   <div>是否报名：<span className={`font-semibold ${detailItem.registrationStatus === '已报名' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500'}`}>{detailItem.registrationStatus}</span></div>
+                  <div>
+                    报名阶段：
+                    <span
+                      className={`font-semibold ${
+                        detailItem.registrationStage === '报名后'
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-slate-500 dark:text-zinc-400'
+                      }`}
+                    >
+                      {detailItem.registrationStage}
+                    </span>
+                  </div>
+                  <div>报名成功日：<span className="font-mono">{detailItem.signUpSuccessDate || '—'}</span></div>
                   <div>聚合商户号：<span className="font-mono">{detailItem.aggregateMerchantNo}</span></div>
                   <div>三方商户号：<span className="font-mono">{detailItem.thirdPartyMerchantNo}</span></div>
                   <div>交易来源：<span>{detailItem.txnSource}</span></div>

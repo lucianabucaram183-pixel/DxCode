@@ -1,33 +1,51 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { MOCK_MONITOR_OVERVIEW } from '../data/gtgyMonitorData';
+import { GtgyTopMerchantItem } from '../types/gtgyMonitor';
 import {
   GuyueChangeLogItem,
   GuyueEligibilityCheck,
   GuyueMerchantItem,
   GuyueSubmissionSource,
 } from '../types/guyueMerchant';
+import { useGtgyMonitorStore } from './useGtgyMonitorStore';
 
-/** 计算资格核验结果 */
-export function computeEligibility(check: {
-  alipayCertified: boolean;
-  recent30DaysHasTransaction: boolean;
-  creditCardRatio: number;
-  alipayAccount?: string;
-  alipayCertifyTime?: string;
-  recent30DaysTxnCount?: number;
-  recent30DaysTxnAmount?: number;
-  recent30DaysCreditCardAmount?: number;
-}): GuyueEligibilityCheck {
+/** 计算本通道大盘近 7 天贷记卡占比（优先按监控门店已报名成功交易汇总，空集回退大盘基线） */
+export function calcOverallCreditRatio(monitorMerchants: GtgyTopMerchantItem[]): number {
+  const enrolled = monitorMerchants.filter((m) => m.businessStatus === '报名成功');
+  const source = enrolled.length > 0 ? enrolled : monitorMerchants;
+  const totalAmount = source.reduce((sum, m) => sum + (m.totalAmount || 0), 0);
+  const creditAmount = source.reduce((sum, m) => sum + (m.creditAmount || 0), 0);
+  if (totalAmount > 0) {
+    return Number(((creditAmount / totalAmount) * 100).toFixed(2));
+  }
+  return MOCK_MONITOR_OVERVIEW.creditRatio;
+}
+
+/** 计算资格核验结果（准入阈值支持动态传入，默认 35%） */
+export function computeEligibility(
+  check: {
+    alipayCertified: boolean;
+    recent30DaysHasTransaction: boolean;
+    creditCardRatio: number;
+    alipayAccount?: string;
+    alipayCertifyTime?: string;
+    recent30DaysTxnCount?: number;
+    recent30DaysTxnAmount?: number;
+    recent30DaysCreditCardAmount?: number;
+  },
+  entryRate: number = 35
+): GuyueEligibilityCheck {
   const failReasons: string[] = [];
   if (!check.alipayCertified) {
-    failReasons.push('未完成支付宝认证');
+    failReasons.push('未完成支付宝实名认证');
   }
   if (!check.recent30DaysHasTransaction) {
-    failReasons.push('报名前30天内无实际交易（未产生动销）');
+    failReasons.push('报名前30个自然日内无实际交易');
   }
-  if (check.creditCardRatio >= 35) {
+  if (check.creditCardRatio >= entryRate) {
     failReasons.push(
-      `交易额中贷记卡交易额占比为 ${check.creditCardRatio.toFixed(1)}%（要求小于 35%）`
+      `报名前30个自然日贷记卡交易额占比 ${check.creditCardRatio.toFixed(1)}%（要求 < ${entryRate}%）`
     );
   }
 
@@ -36,6 +54,14 @@ export function computeEligibility(check: {
     isEligible: failReasons.length === 0,
     failReasons,
   };
+}
+
+/** 按当前动态准入线重新评估既有资格指标 */
+export function evaluateMerchantEligibility(
+  eligibility: GuyueEligibilityCheck,
+  entryRate: number = 35
+): GuyueEligibilityCheck {
+  return computeEligibility(eligibility, entryRate);
 }
 
 /** 初始种子数据 */
@@ -166,7 +192,7 @@ const SEED_GUYUE_MERCHANTS: GuyueMerchantItem[] = [
     registrationTime: '2026-11-05 11:20:00',
     submitter: '系统管理员',
     submissionSource: '管理平台',
-    registrationRemark: '银行复审通过，谷雨计划活动补贴已正式生效',
+    registrationRemark: '银行复审通过，按国通-GY标准费率 0.6% 不封顶正式生效',
     statusUpdateTime: '2026-11-07 14:00:00',
     eligibility: computeEligibility({
       alipayCertified: true,
@@ -210,7 +236,7 @@ const SEED_GUYUE_MERCHANTS: GuyueMerchantItem[] = [
         afterStatus: '报名成功',
         operator: '银行系统回调',
         source: '管理平台',
-        remark: '银行综合审批通过，谷雨计划立减权益正式下发',
+        remark: '银行综合审批通过，谷雨计划（国通-GY）正式生效，执行标准费率 0.6% 不封顶',
       },
     ],
   },
@@ -235,7 +261,7 @@ const SEED_GUYUE_MERCHANTS: GuyueMerchantItem[] = [
     registrationTime: '2026-11-08 15:40:22',
     submitter: '陈建国',
     submissionSource: '多鑫创联APP',
-    registrationRemark: '银行风控初审驳回：近30天贷记卡交易占比超标 (39.8% >= 35%)',
+    registrationRemark: '银行风控初审驳回：报名前30个自然日贷记卡交易占比超标 (39.8% >= 35%)',
     statusUpdateTime: '2026-11-10 10:15:00',
     eligibility: computeEligibility({
       alipayCertified: true,
@@ -279,7 +305,7 @@ const SEED_GUYUE_MERCHANTS: GuyueMerchantItem[] = [
         afterStatus: '报名失败',
         operator: '银行审核员',
         source: '系统自动',
-        remark: '系统风控拒绝：贷记卡交易占比39.8%，高于谷雨计划35%阈值标准',
+        remark: '系统风控拒绝：报名前30个自然日贷记卡交易占比39.8%，高于谷雨计划35%准入标准',
       },
     ],
   },
@@ -501,7 +527,7 @@ const SEED_GUYUE_MERCHANTS: GuyueMerchantItem[] = [
     registrationTime: '2026-10-28 14:20:00',
     submitter: '钱华',
     submissionSource: '哆鑫宝APP',
-    registrationRemark: '谷雨计划活动补贴正常生效中，补贴费率0.18%执行中',
+    registrationRemark: '谷雨计划（国通-GY）正常生效中，执行标准费率 0.6% 不封顶',
     statusUpdateTime: '2026-10-30 09:15:00',
     eligibility: computeEligibility({
       alipayCertified: true,
@@ -686,7 +712,7 @@ const SEED_GUYUE_MERCHANTS: GuyueMerchantItem[] = [
     registrationTime: '—',
     submitter: '—',
     submissionSource: '—',
-    registrationRemark: '待报名，30天交易中贷记卡交易占比达 42.5%，超出35%限制标准',
+    registrationRemark: '待报名，报名前30个自然日贷记卡交易占比达 42.5%，超出35%准入标准',
     statusUpdateTime: '2026-09-20 17:15:00',
     eligibility: computeEligibility({
       alipayCertified: true,
@@ -761,11 +787,25 @@ export const useGuyueMerchantStore = create<GuyueMerchantState>()(
           };
         }
 
-        // 校验 3 项资格条件
-        if (!target.eligibility.isEligible) {
+        const { riskConfig, merchants: monitorMerchants } = useGtgyMonitorStore.getState();
+        const entryRate = riskConfig.merchantEntryRate ?? 35;
+        const personalStopRate = riskConfig.overallPersonalStopRate ?? 60;
+        const overallCreditRatio = calcOverallCreditRatio(monitorMerchants);
+
+        // 大盘关闸一线联动：近 7 天贷记卡占比 >= overallPersonalStopRate 时暂停受理个人商户报名
+        if (target.merchantType === '个人' && overallCreditRatio >= personalStopRate) {
           return {
             success: false,
-            message: `不满足报名条件：${target.eligibility.failReasons.join('；')}`,
+            message: '大盘占比超限，暂停受理个人商户报名',
+          };
+        }
+
+        // 动态按当前准入线校验 3 项资格条件（前30个自然日固定窗口，不设交易金额门槛）
+        const dynamicEligibility = evaluateMerchantEligibility(target.eligibility, entryRate);
+        if (!dynamicEligibility.isEligible) {
+          return {
+            success: false,
+            message: `不满足报名条件：${dynamicEligibility.failReasons.join('；')}`,
           };
         }
 
@@ -780,13 +820,14 @@ export const useGuyueMerchantStore = create<GuyueMerchantState>()(
           afterStatus: '报名中',
           operator,
           source,
-          remark: `通过${source}提交谷雨计划活动报名，三项资格指标核验全部通过`,
+          remark: `通过${source}提交谷雨计划活动报名，准入核验通过（准入线 <${entryRate}%）`,
         };
 
         const updated = merchants.map((m) => {
           if (m.id === id) {
             return {
               ...m,
+              eligibility: dynamicEligibility,
               registrationStatus: '报名中' as const,
               registrationTime: now,
               submitter: operator,
@@ -836,22 +877,41 @@ export const useGuyueMerchantStore = create<GuyueMerchantState>()(
           };
         }
 
-        // 2. 逐一进行 3 项核验与提报
+        const { riskConfig, merchants: monitorMerchants } = useGtgyMonitorStore.getState();
+        const entryRate = riskConfig.merchantEntryRate ?? 35;
+        const personalStopRate = riskConfig.overallPersonalStopRate ?? 60;
+        const overallCreditRatio = calcOverallCreditRatio(monitorMerchants);
+        const isPersonalStopped = overallCreditRatio >= personalStopRate;
+
+        // 2. 逐一进行大盘关闸与 3 项动态准入核验与提报
         let appliedCount = 0;
         let failedCount = 0;
+        let personalBlockedCount = 0;
         const details: { id: string; name: string; success: boolean; reason?: string }[] = [];
-        const logsToAdd: GuyueChangeLogItem[] = [];
 
         const updated = merchants.map((m) => {
           if (!ids.includes(m.id)) return m;
 
-          if (!m.eligibility.isEligible) {
+          if (isPersonalStopped && m.merchantType === '个人') {
+            failedCount++;
+            personalBlockedCount++;
+            details.push({
+              id: m.id,
+              name: m.merchantName,
+              success: false,
+              reason: '大盘占比超限，暂停受理个人商户报名',
+            });
+            return m;
+          }
+
+          const dynamicEligibility = evaluateMerchantEligibility(m.eligibility, entryRate);
+          if (!dynamicEligibility.isEligible) {
             failedCount++;
             details.push({
               id: m.id,
               name: m.merchantName,
               success: false,
-              reason: m.eligibility.failReasons.join('；'),
+              reason: dynamicEligibility.failReasons.join('；'),
             });
             return m;
           }
@@ -872,12 +932,12 @@ export const useGuyueMerchantStore = create<GuyueMerchantState>()(
             afterStatus: '报名中',
             operator,
             source,
-            remark: `通过${source}批量提交谷雨计划活动报名，资格指标核验通过`,
+            remark: `通过${source}批量提交谷雨计划活动报名，准入核验通过（准入线 <${entryRate}%）`,
           };
-          logsToAdd.push(newLog);
 
           return {
             ...m,
+            eligibility: dynamicEligibility,
             registrationStatus: '报名中' as const,
             registrationTime: now,
             submitter: operator,
@@ -904,7 +964,9 @@ export const useGuyueMerchantStore = create<GuyueMerchantState>()(
             appliedCount,
             failedCount,
             details,
-            message: `批量报名部分成功：成功提交 ${appliedCount} 位商户，${failedCount} 位商户因条件不符未提交。`,
+            message: `批量报名部分成功：已提交 ${appliedCount} 位，${failedCount} 位未提交${
+              personalBlockedCount > 0 ? '（含个人商户受大盘关闸拦截）' : '（条件不符）'
+            }。`,
           };
         } else {
           return {
@@ -912,7 +974,10 @@ export const useGuyueMerchantStore = create<GuyueMerchantState>()(
             appliedCount,
             failedCount,
             details,
-            message: `批量报名未提交：所选 ${failedCount} 位商户均未达到谷雨计划资格条件要求。`,
+            message:
+              personalBlockedCount > 0 && personalBlockedCount === failedCount
+                ? '大盘占比超限，暂停受理个人商户报名'
+                : `批量报名未提交：所选 ${failedCount} 位商户均未满足报名条件。`,
           };
         }
       },

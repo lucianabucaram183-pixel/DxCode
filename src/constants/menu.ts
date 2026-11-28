@@ -77,7 +77,7 @@ export const menuItems: MenuItem[] = [
   },
   {
     path: '/bank-activity',
-    name: '银行活动管理',
+    name: '活动管理',
     icon: Landmark,
     children: [
       { path: '/bank-activity/merchants', name: '活动商户', icon: Store },

@@ -95,7 +95,7 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
   {
     path: '/bank-activity/merchants',
     name: '活动商户',
-    module: '银行活动管理',
+    module: '活动管理',
     buttons: [
       { key: 'btn:bank-act:merchant:detail', name: '查看商户详情' },
       { key: 'btn:bank-act:merchant:edit', name: '编辑/去报名' },
@@ -144,7 +144,7 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
   {
     path: '/bank-activity/guyue-merchants',
     name: '谷雨计划活动报名商户',
-    module: '银行活动管理',
+    module: '活动管理',
     buttons: [
       { key: 'btn:guyue:detail', name: '商户详情' },
       { key: 'btn:guyue:register', name: '去报名' },
@@ -178,7 +178,7 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
   {
     path: '/bank-activity/policies',
     name: '银行政策',
-    module: '银行活动管理',
+    module: '活动管理',
     buttons: [
       { key: 'btn:bank-act:policy:detail', name: '查看政策详情' },
       { key: 'btn:bank-act:policy:edit', name: '编辑政策' },
@@ -208,7 +208,7 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
   {
     path: '/bank-activity/tags',
     name: '活动标签',
-    module: '银行活动管理',
+    module: '活动管理',
     buttons: [
       { key: 'btn:bank-act:tag:add', name: '新建活动标签' },
       { key: 'btn:bank-act:tag:edit', name: '编辑活动标签' },
@@ -234,7 +234,7 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
   {
     path: '/bank-activity/subsidies',
     name: '商户补贴',
-    module: '银行活动管理',
+    module: '活动管理',
     buttons: [
       { key: 'btn:bank-act:subsidy:history', name: '查看历史补贴' },
       { key: 'btn:bank-act:subsidy:import', name: '导入更新补贴额度' },
@@ -262,7 +262,7 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
   {
     path: '/bank-activity/quota-changes',
     name: '额度包变更记录',
-    module: '银行活动管理',
+    module: '活动管理',
     buttons: [
       { key: 'btn:bank-act:quota:export', name: '导出变更记录' },
     ],
@@ -508,6 +508,7 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
       { key: 'operatingName', name: '经营名称' },
       { key: 'merchantNature', name: '商户性质' },
       { key: 'registrationStatus', name: '是否报名' },
+      { key: 'registrationStage', name: '报名阶段' },
       { key: 'aggregateMerchantNo', name: '聚合商户号' },
       { key: 'thirdPartyMerchantNo', name: '三方商户号' },
       { key: 'txnSource', name: '交易来源' },
@@ -1759,6 +1760,7 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
       { key: 'creditAmount', name: '贷记卡交易金额' },
       { key: 'totalAmount', name: '累计交易金额' },
       { key: 'salesman', name: '所属业务员' },
+      { key: 'salesmanAccount', name: '所属业务员账号' },
       { key: 'branchCompany', name: '所属分公司' },
       { key: 'operationCenter', name: '所属运营中心' },
       { key: 'groupName', name: '所属集团' },
@@ -1787,6 +1789,7 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
       { key: 'aggregateMerchantNo', name: '聚合商户号' },
       { key: 'merchantNature', name: '商户性质' },
       { key: 'salespersonName', name: '所属业务员' },
+      { key: 'salespersonAccount', name: '所属业务员账号' },
       { key: 'branchCompany', name: '所属分公司' },
       { key: 'operationCenter', name: '所属运营中心' },
       { key: 'groupName', name: '所属集团' },

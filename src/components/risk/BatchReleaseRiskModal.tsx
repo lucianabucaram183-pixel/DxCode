@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { X, ShieldCheck, AlertCircle, CheckCircle2, Users } from 'lucide-react';
+import { X, AlertCircle, CheckCircle2, Users } from 'lucide-react';
+import { useGtgyMonitorStore } from '../../store/useGtgyMonitorStore';
 import { GuyueRiskMerchantItem } from '../../types/guyueRiskMerchant';
 
 interface BatchReleaseRiskModalProps {
@@ -9,19 +10,21 @@ interface BatchReleaseRiskModalProps {
   onConfirm: (reason: string, operator: string) => void;
 }
 
-const PRESET_REASONS = [
-  '批量复核通过：相关商户近阶段已补充非贷记卡交易，占比已回归安全线',
-  '批量排查核实：确认为正常展业动销商户，批量恢复收款权限',
-  '风控合规主管专题会议特批批量解除',
-];
-
 export default function BatchReleaseRiskModal({
   isOpen,
   merchants,
   onClose,
   onConfirm,
 }: BatchReleaseRiskModalProps) {
-  const [reason, setReason] = useState(PRESET_REASONS[0]);
+  const riskConfig = useGtgyMonitorStore((s) => s.riskConfig);
+
+  const presetReasons = [
+    `批量复核通过：商户近7天占比已回落至 <${riskConfig.merchantReleaseRate}% 解除线`,
+    '批量实地排查核实：确认为真实合规经营商户，批量恢复贷记卡收款权限',
+    '风控合规主管专题审批批量解除处置并留痕',
+  ];
+
+  const [reason, setReason] = useState(presetReasons[0]);
   const [operator, setOperator] = useState('admin');
   const [error, setError] = useState<string | null>(null);
 
@@ -47,13 +50,13 @@ export default function BatchReleaseRiskModal({
             </div>
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <span>批量解除商户处置</span>
+                <span>批量人工审核解除</span>
                 <span className="px-2 py-0.5 rounded-full text-[11px] bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-mono">
                   共 {merchants.length} 家
                 </span>
               </h3>
               <p className="text-[11px] text-slate-400">
-                将所选商户批量恢复为「已解除」状态，并统一录入审核审批说明
+                解除线 &lt;{riskConfig.merchantReleaseRate}%；批量人工审核解除将统一留痕归档
               </p>
             </div>
           </div>
@@ -108,7 +111,7 @@ export default function BatchReleaseRiskModal({
               常用审批原因快捷选择
             </label>
             <div className="flex flex-col gap-1.5">
-              {PRESET_REASONS.map((preset, idx) => (
+              {presetReasons.map((preset, idx) => (
                 <button
                   key={idx}
                   type="button"
@@ -119,7 +122,7 @@ export default function BatchReleaseRiskModal({
                   className={`px-2.5 py-1.5 rounded-lg text-[11px] border transition-colors cursor-pointer text-left ${
                     reason === preset
                       ? 'bg-emerald-50 border-emerald-500 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 font-medium'
-                      : 'border-slate-200 dark:border-zinc-700 text-slate-600 hover:bg-slate-50 dark:hover:bg-zinc-800'
+                      : 'border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800'
                   }`}
                 >
                   {preset}

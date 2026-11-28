@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X, ShieldCheck, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { useGtgyMonitorStore } from '../../store/useGtgyMonitorStore';
 import { GuyueRiskMerchantItem } from '../../types/guyueRiskMerchant';
 
 interface ReleaseRiskMerchantModalProps {
@@ -9,20 +10,22 @@ interface ReleaseRiskMerchantModalProps {
   onConfirm: (reason: string, operator: string) => void;
 }
 
-const PRESET_REASONS = [
-  '商户已补充足额非贷记卡交易，实际占比已稀释达标',
-  '经人工专班排查核实，确认为正常真实经营收款，排除套现风险',
-  '风控合规主管特批解除处置，恢复正常借贷记收款权限',
-  '商户经营模式发生合理调整，经业务线负责人审批通过',
-];
-
 export default function ReleaseRiskMerchantModal({
   isOpen,
   merchant,
   onClose,
   onConfirm,
 }: ReleaseRiskMerchantModalProps) {
-  const [reason, setReason] = useState(PRESET_REASONS[0]);
+  const riskConfig = useGtgyMonitorStore((s) => s.riskConfig);
+
+  const presetReasons = [
+    `商户近7天占比已回落至 <${riskConfig.merchantReleaseRate}% 解除线，核实自然稀释达标`,
+    '经核验真实经营凭据与发票，确认为正常合规收款，审核解除贷记卡限制',
+    '风控合规主管审批特批解除，恢复全渠道正常收款权限并留痕',
+    '实地走访排查确认实体经营正常，审批通过解除处置',
+  ];
+
+  const [reason, setReason] = useState(presetReasons[0]);
   const [operator, setOperator] = useState('admin');
   const [error, setError] = useState<string | null>(null);
 
@@ -48,10 +51,10 @@ export default function ReleaseRiskMerchantModal({
             </div>
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                解除商户风控处置
+                人工审核解除风控处置
               </h3>
               <p className="text-[11px] text-slate-400">
-                解除后商户风控状态将变更为「已解除」，恢复相关支付权限并全流程留痕
+                自动恢复条件：近 7 天占比 &lt;{riskConfig.merchantReleaseRate}%（不按天数）；人工解除同步留痕
               </p>
             </div>
           </div>
@@ -71,7 +74,7 @@ export default function ReleaseRiskMerchantModal({
               {merchant.merchantName}
             </span>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
-              当前状态：{merchant.riskStatus}
+              当前：{merchant.riskStatus}
             </span>
           </div>
           <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-600 dark:text-zinc-400">
@@ -88,10 +91,6 @@ export default function ReleaseRiskMerchantModal({
               <span className="font-bold font-mono text-rose-600 dark:text-rose-400">
                 {merchant.creditRatio}%
               </span>
-            </div>
-            <div>
-              <span className="text-slate-400">原执行动作：</span>
-              <span className="truncate">{merchant.actionTaken}</span>
             </div>
           </div>
         </div>
@@ -110,7 +109,7 @@ export default function ReleaseRiskMerchantModal({
               常用审批原因快捷选择
             </label>
             <div className="flex flex-wrap gap-1.5">
-              {PRESET_REASONS.map((preset, idx) => (
+              {presetReasons.map((preset, idx) => (
                 <button
                   key={idx}
                   type="button"
@@ -121,10 +120,10 @@ export default function ReleaseRiskMerchantModal({
                   className={`px-2.5 py-1 rounded-lg text-[11px] border transition-colors cursor-pointer text-left ${
                     reason === preset
                       ? 'bg-emerald-50 border-emerald-500 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 font-medium'
-                      : 'border-slate-200 dark:border-zinc-700 text-slate-600 hover:bg-slate-50 dark:hover:bg-zinc-800'
+                      : 'border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800'
                   }`}
                 >
-                  {preset.slice(0, 24)}...
+                  {preset.slice(0, 22)}...
                 </button>
               ))}
             </div>
@@ -142,7 +141,7 @@ export default function ReleaseRiskMerchantModal({
                 setReason(e.target.value);
                 setError(null);
               }}
-              placeholder="请输入解除风控处置的详细原因、复核结论或审批编号..."
+              placeholder="请输入解除风控处置的详细原因、核验结论或审批编号..."
               className="w-full px-3 py-2 bg-slate-50/70 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
             />
           </div>

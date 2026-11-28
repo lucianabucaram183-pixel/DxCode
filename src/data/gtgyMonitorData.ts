@@ -7,25 +7,62 @@ import {
   GtgyTopMerchantItem,
 } from '../types/gtgyMonitor';
 
-/** 默认 7.10 风控阈值配置 */
+/** 默认双侧风控阈值配置（风控方案第八版 / PRD v2.22） */
 export const DEFAULT_RISK_CONFIG: GtgyRiskConfig = {
-  warningRate: 50,  // 预警线 50%
-  disposalRate: 55, // 处置线 55%
-  redLineRate: 60,  // 服务商考核红线 60%
+  // 大盘侧风控线
+  overallWarningRate: 55,       // 大盘预警线 55%
+  overallPersonalStopRate: 60,  // 大盘关闸一线 60%（停个人贷记卡 + 停个人新增报名）
+  overallAllStopRate: 67,       // 大盘关闸二线 67%（企业/个体户贷记卡也停）
+  overallRedLineRate: 70,       // 支付宝考核红线 70%（只读外部参考）
+  capacityAlertRatio: 10,       // 容量预警触发比例 10%（单笔 ≥ D×10% 立即预警）
+
+  // 商户侧风控线
+  merchantEntryRate: 35,        // 报名准入线 35%（前30自然日固定窗口）
+  merchantWarningRate: 50,      // 商户预警线 50%
+  merchantDisposalRate: 65,     // 商户处置线 65%（日终批量限制贷记卡）
+  merchantReleaseRate: 60,      // 商户解除线 60%（近7天占比 <60% 自动恢复）
+
+  // 兼容同步字段
+  warningRate: 50,
+  disposalRate: 65,
+  redLineRate: 70,
 };
 
-/** 大盘核心统计指标数据 */
+/** 现算大盘剩余可收贷记卡额度 D = (p × T - C) ÷ (1 - p)（不落库，p = gateRatePercent / 100） */
+export function calcRemainingCapacityD(
+  totalAmount: number,
+  creditAmount: number,
+  gateRatePercent: number = 60
+): number {
+  const p = Math.min(0.99, Math.max(0.01, gateRatePercent / 100));
+  return Number(((p * totalAmount - creditAmount) / (1 - p)).toFixed(2));
+}
+
+/** 计算商户报名生效已满天数 */
+function buildMerchantObservability(
+  _totalAmount: number,
+  _creditAmount: number,
+  activeDays: number
+): Pick<GtgyTopMerchantItem, 'activeDays'> {
+  return { activeDays };
+}
+
+const INIT_T = 24850210.0;
+const INIT_C = 11850420.0;
+const INIT_D = calcRemainingCapacityD(INIT_T, INIT_C);
+
+/** 大盘核心统计指标数据（近 7 天滚动窗口，仅含已报名成功商户） */
 export const MOCK_MONITOR_OVERVIEW: GtgyMonitorOverview = {
-  totalAmount: 24850210.0,
+  totalAmount: INIT_T,
   totalCount: 48290,
-  creditAmount: 11850420.0,
+  creditAmount: INIT_C,
   creditRatio: 47.69,
-  marginToRedLine: 12.31,
-  safeCreditCapacity: 3059706.0,
+  marginToRedLine: 22.31,
+  remainingCapacityD: INIT_D,
+  capacityAlertThreshold: Number(((INIT_D * DEFAULT_RISK_CONFIG.capacityAlertRatio) / 100).toFixed(2)),
+  safeCreditCapacity: Math.max(0, INIT_D),
   dilutionAmountNeeded: 0,
-  disposalMerchantCount: 12,
-  recent7DaysRestrictedCount: 3,
-  recent7DaysChangeText: '较上周同期 -1 户，风控收敛稳健',
+  disposalMerchantCount: 11,
 
   businessStatusCounts: {
     pendingSignUp: 0,
@@ -35,10 +72,10 @@ export const MOCK_MONITOR_OVERVIEW: GtgyMonitorOverview = {
   },
 
   riskStatusCounts: {
-    restricted: 11,
-    inDisposal: 6,
-    pendingRecovery: 2,
-    normal: 143,
+    normal: 109,
+    warning: 42,
+    inDisposal: 11,
+    released: 0,
   },
 };
 
@@ -148,6 +185,25 @@ export const MOCK_MERCHANT_NATURE_SUMMARY: GtgyMerchantNatureSummaryItem[] = [
   },
 ];
 
+/** 业务员姓名 → 系统账号映射（风控商户表 / 风控记录表展示"账号 + 名称"） */
+export const SALESPERSON_ACCOUNT_MAP: Record<string, string> = {
+  张明远: 'zhangmingyuan001',
+  李华: 'lihua002',
+  王小波: 'wangxiaobo003',
+  陈思齐: 'chensiqi004',
+  刘建国: 'liujianguo005',
+  赵雪梅: 'zhaoxuemei006',
+  孙大伟: 'sundawwei007',
+  杨振华: 'yangzhenhua008',
+  周明: 'zhouming009',
+};
+
+/** 根据业务员姓名获取系统账号（未知姓名回退为拼音首字母占位账号） */
+export function getSalespersonAccount(salespersonName?: string): string {
+  if (!salespersonName) return '—';
+  return SALESPERSON_ACCOUNT_MAP[salespersonName] || `sp_${salespersonName}`;
+}
+
 const SALESPERSON_LIST = ['张明远', '李华', '王小波', '陈思齐', '刘建国', '赵雪梅', '孙大伟', '杨振华'];
 const BRANCH_LIST = ['河南分公司', '广东分公司', '北京分公司', '四川分公司', '上海分公司', '浙江分公司', '陕西分公司', '湖北分公司'];
 const OP_CENTER_LIST = ['华中运营中心', '华南运营中心', '华北运营中心', '西南运营中心', '华东运营中心', '西北运营中心'];
@@ -170,11 +226,12 @@ export const MOCK_MONITOR_MERCHANTS: GtgyTopMerchantItem[] = [
     totalAmount: 285400.0,
     creditAmount: 195799.0,
     creditRatio: 68.6,
-    marginToRedLine: -8.6,
+    marginToRedLine: 1.4,
     businessStatus: '报名成功',
     riskStatus: '处置中',
-    actionTaken: '限制贷记卡收款，保留借记卡与余额',
+    actionTaken: '日终限制贷记卡收款，保留非贷记卡',
     dilutionNeeded: 40931.67,
+    ...buildMerchantObservability(285400.0, 195799.0, 46),
   },
   {
     id: 'm2',
@@ -189,13 +246,14 @@ export const MOCK_MONITOR_MERCHANTS: GtgyTopMerchantItem[] = [
     operationCenter: '华中运营中心',
     groupName: '中原商贸集团',
     totalAmount: 198200.0,
-    creditAmount: 126848.0,
-    creditRatio: 64.0,
-    marginToRedLine: -4.0,
+    creditAmount: 132398.0,
+    creditRatio: 66.8,
+    marginToRedLine: 3.2,
     businessStatus: '报名成功',
     riskStatus: '处置中',
-    actionTaken: '限制贷记卡收款，保留借记卡与余额',
-    dilutionNeeded: 13213.33,
+    actionTaken: '日终限制贷记卡收款，保留非贷记卡',
+    dilutionNeeded: 22463.33,
+    ...buildMerchantObservability(198200.0, 132398.0, 38),
   },
   {
     id: 'm3',
@@ -210,13 +268,14 @@ export const MOCK_MONITOR_MERCHANTS: GtgyTopMerchantItem[] = [
     operationCenter: '华中运营中心',
     groupName: '中原商贸集团',
     totalAmount: 215000.0,
-    creditAmount: 135450.0,
-    creditRatio: 63.0,
-    marginToRedLine: -3.0,
+    creditAmount: 140825.0,
+    creditRatio: 65.5,
+    marginToRedLine: 4.5,
     businessStatus: '报名成功',
     riskStatus: '处置中',
-    actionTaken: '限制贷记卡收款，保留借记卡与余额',
-    dilutionNeeded: 10750.0,
+    actionTaken: '日终限制贷记卡收款，保留非贷记卡',
+    dilutionNeeded: 19708.33,
+    ...buildMerchantObservability(215000.0, 140825.0, 29),
   },
   {
     id: 'm4',
@@ -231,13 +290,14 @@ export const MOCK_MONITOR_MERCHANTS: GtgyTopMerchantItem[] = [
     operationCenter: '西南运营中心',
     groupName: '天府新消费产业联盟',
     totalAmount: 168000.0,
-    creditAmount: 104496.0,
-    creditRatio: 62.2,
-    marginToRedLine: -2.2,
+    creditAmount: 106176.0,
+    creditRatio: 63.2,
+    marginToRedLine: 6.8,
     businessStatus: '报名成功',
-    riskStatus: '处置中',
-    actionTaken: '限制贷记卡收款，保留借记卡与余额',
-    dilutionNeeded: 6160.0,
+    riskStatus: '预警关注',
+    actionTaken: '处于60%~65%高危预警区（回落至<60%自动解除）',
+    dilutionNeeded: 8960.0,
+    ...buildMerchantObservability(168000.0, 106176.0, 25),
   },
   {
     id: 'm5',
@@ -252,13 +312,14 @@ export const MOCK_MONITOR_MERCHANTS: GtgyTopMerchantItem[] = [
     operationCenter: '华东运营中心',
     groupName: '长三角零售供应链联盟',
     totalAmount: 312000.0,
-    creditAmount: 190320.0,
-    creditRatio: 61.0,
-    marginToRedLine: -1.0,
+    creditAmount: 191880.0,
+    creditRatio: 61.5,
+    marginToRedLine: 8.5,
     businessStatus: '报名成功',
-    riskStatus: '受限',
-    actionTaken: '转人工复核中',
-    dilutionNeeded: 5200.0,
+    riskStatus: '预警关注',
+    actionTaken: '预警关注，重点引导非贷记卡稀释',
+    dilutionNeeded: 7800.0,
+    ...buildMerchantObservability(312000.0, 191880.0, 21),
   },
   {
     id: 'm6',
@@ -275,11 +336,12 @@ export const MOCK_MONITOR_MERCHANTS: GtgyTopMerchantItem[] = [
     totalAmount: 345000.0,
     creditAmount: 204930.0,
     creditRatio: 59.4,
-    marginToRedLine: 0.6,
+    marginToRedLine: 10.6,
     businessStatus: '报名成功',
-    riskStatus: '待恢复',
-    actionTaken: '待分公司运营中心审核恢复',
+    riskStatus: '预警关注',
+    actionTaken: '预警提示业务员（50%~65%区间）',
     dilutionNeeded: 0,
+    ...buildMerchantObservability(345000.0, 204930.0, 19),
   },
   {
     id: 'm7',
@@ -296,11 +358,12 @@ export const MOCK_MONITOR_MERCHANTS: GtgyTopMerchantItem[] = [
     totalAmount: 420000.0,
     creditAmount: 246960.0,
     creditRatio: 58.8,
-    marginToRedLine: 1.2,
+    marginToRedLine: 11.2,
     businessStatus: '报名成功',
-    riskStatus: '正常',
-    actionTaken: '后台高危预警中，已通知业务员',
+    riskStatus: '预警关注',
+    actionTaken: '预警提示业务员，关注近7天走势',
     dilutionNeeded: 0,
+    ...buildMerchantObservability(420000.0, 246960.0, 27),
   },
   {
     id: 'm8',
@@ -317,11 +380,12 @@ export const MOCK_MONITOR_MERCHANTS: GtgyTopMerchantItem[] = [
     totalAmount: 580000.0,
     creditAmount: 334080.0,
     creditRatio: 57.6,
-    marginToRedLine: 2.4,
+    marginToRedLine: 12.4,
     businessStatus: '报名成功',
-    riskStatus: '正常',
-    actionTaken: '后台预警，关注中',
+    riskStatus: '预警关注',
+    actionTaken: '预警关注中',
     dilutionNeeded: 0,
+    ...buildMerchantObservability(580000.0, 334080.0, 34),
   },
   {
     id: 'm9',
@@ -338,11 +402,12 @@ export const MOCK_MONITOR_MERCHANTS: GtgyTopMerchantItem[] = [
     totalAmount: 490000.0,
     creditAmount: 275380.0,
     creditRatio: 56.2,
-    marginToRedLine: 3.8,
+    marginToRedLine: 13.8,
     businessStatus: '报名成功',
-    riskStatus: '正常',
-    actionTaken: '监控走势中',
+    riskStatus: '预警关注',
+    actionTaken: '预警关注中',
     dilutionNeeded: 0,
+    ...buildMerchantObservability(490000.0, 275380.0, 22),
   },
   {
     id: 'm10',
@@ -359,11 +424,12 @@ export const MOCK_MONITOR_MERCHANTS: GtgyTopMerchantItem[] = [
     totalAmount: 640000.0,
     creditAmount: 355200.0,
     creditRatio: 55.5,
-    marginToRedLine: 4.5,
+    marginToRedLine: 14.5,
     businessStatus: '报名成功',
-    riskStatus: '正常',
-    actionTaken: '监控走势中',
+    riskStatus: '预警关注',
+    actionTaken: '预警关注中',
     dilutionNeeded: 0,
+    ...buildMerchantObservability(640000.0, 355200.0, 18),
   },
   {
     id: 'm11',
@@ -380,11 +446,12 @@ export const MOCK_MONITOR_MERCHANTS: GtgyTopMerchantItem[] = [
     totalAmount: 1850000.0,
     creditAmount: 832500.0,
     creditRatio: 45.0,
-    marginToRedLine: 15.0,
+    marginToRedLine: 25.0,
     businessStatus: '报名成功',
     riskStatus: '正常',
     actionTaken: '正常交易',
     dilutionNeeded: 0,
+    ...buildMerchantObservability(1850000.0, 832500.0, 42),
   },
   {
     id: 'm12',
@@ -401,29 +468,30 @@ export const MOCK_MONITOR_MERCHANTS: GtgyTopMerchantItem[] = [
     totalAmount: 1420000.0,
     creditAmount: 681600.0,
     creditRatio: 48.0,
-    marginToRedLine: 12.0,
+    marginToRedLine: 22.0,
     businessStatus: '报名成功',
     riskStatus: '正常',
     actionTaken: '正常交易',
     dilutionNeeded: 0,
+    ...buildMerchantObservability(1420000.0, 681600.0, 39),
   },
 ];
 
-// 辅助补充生成至 162 户，确保各档位分布丰富
+// 辅助补充生成至 162 户，适配第八版商户侧四档（<50%, 50%~60%, 60%~65%, ≥65%）
 for (let i = 13; i <= 162; i++) {
   const nature: '个人' | '个体户' | '企业' = i % 3 === 0 ? '企业' : i % 2 === 0 ? '个体户' : '个人';
-  // 占比分布：72%在<50%, 13%在50-55%, 7%在55-60%, 8%在>=60%
-  let ratio = 42.0 + (i % 16) * 0.45;
+  let ratio = 36.0 + (i % 16) * 0.8; // < 50%
   if (i >= 155) {
-    ratio = 60.5 + (i - 155) * 1.1; // >= 60%
-  } else if (i >= 142) {
-    ratio = 55.2 + (i - 142) * 0.35; // 55-60%
+    ratio = 65.2 + (i - 155) * 1.1; // >= 65%（处置线以上）
+  } else if (i >= 145) {
+    ratio = 60.2 + (i - 145) * 0.45; // 60%~65%（解除缓冲 / 高危区）
   } else if (i >= 120) {
-    ratio = 50.1 + (i - 120) * 0.22; // 50-55%
+    ratio = 50.2 + (i - 120) * 0.38; // 50%~60%（预警提示区）
   }
 
-  const baseAmt = 40000 + (i * 7321) % 450000;
+  const baseAmt = 40000 + ((i * 7321) % 450000);
   const creditAmt = Math.round((baseAmt * ratio) / 100);
+  const activeDays = 10 + (i % 45);
 
   MOCK_MONITOR_MERCHANTS.push({
     id: `m${i}`,
@@ -440,10 +508,18 @@ for (let i = 13; i <= 162; i++) {
     totalAmount: baseAmt,
     creditAmount: creditAmt,
     creditRatio: Number(ratio.toFixed(2)),
-    marginToRedLine: Number((60 - ratio).toFixed(2)),
+    marginToRedLine: Number((70 - ratio).toFixed(2)),
     businessStatus: '报名成功',
-    riskStatus: ratio >= 60 ? '处置中' : ratio >= 55 ? '受限' : ratio >= 50 ? '待恢复' : '正常',
-    actionTaken: ratio >= 60 ? '限制贷记卡收款，保留借记卡' : ratio >= 55 ? '转人工复核' : '正常收款',
-    dilutionNeeded: ratio > 60 ? Math.round((creditAmt - baseAmt * 0.6) / 0.6) : 0,
+    riskStatus: ratio >= 65 ? '处置中' : ratio >= 50 ? '预警关注' : '正常',
+    actionTaken:
+      ratio >= 65
+        ? '日终限制贷记卡收款，保留非贷记卡'
+        : ratio >= 60
+        ? '高危缓冲（回落<60%解除），重点引导非贷记卡稀释'
+        : ratio >= 50
+        ? '预警提示业务员（50%~65%区间）'
+        : '正常收款',
+    dilutionNeeded: ratio >= 60 ? Math.max(0, Math.round((creditAmt - baseAmt * 0.6) / 0.6)) : 0,
+    ...buildMerchantObservability(baseAmt, creditAmt, activeDays),
   });
 }

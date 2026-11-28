@@ -15,12 +15,12 @@ export interface GuyueEligibilityCheck {
   alipayAccount?: string;
   alipayCertifyTime?: string;
 
-  /** 2. 报名前30天内是否有实际交易 */
+  /** 2. 报名前30个自然日固定窗口（不滚动）内是否有实际交易（不设交易金额门槛） */
   recent30DaysHasTransaction: boolean;
   recent30DaysTxnCount?: number;
   recent30DaysTxnAmount?: number; // 元
 
-  /** 3. 交易额中贷记卡交易额占比 (< 35%) */
+  /** 3. 报名前30个自然日固定窗口内贷记卡交易额占比 (< 准入线，默认 35%) */
   creditCardRatio: number; // 百分比，如 24.5 表示 24.5%
   recent30DaysCreditCardAmount?: number; // 元
 
@@ -111,9 +111,9 @@ export interface GuyueMerchantFilters {
   /** 1.2.2 单选项（默认全部） */
   merchantStatus: '全部' | GuyueMerchantStatus;
   transactionStatus: '全部' | GuyueTransactionStatus;
-  registrationStatus: '全部' | GuyueRegistrationStatus;
 
   /** 1.2.3 多选项（默认为空数组） */
+  registrationStatuses: GuyueRegistrationStatus[];
   merchantTypes: GuyueMerchantType[];
   groupNames: string[];
   submissionSources: GuyueSubmissionSource[];

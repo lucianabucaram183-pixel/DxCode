@@ -26,6 +26,9 @@ export type GtgyFundSource = '借记卡' | '贷记卡' | '花呗分期' | '信�
 /** 商户性质 */
 export type GtgyMerchantNature = '企业' | '个体户' | '个人';
 
+/** 报名阶段（用于区分交易是否计入谷雨计划风控大盘） */
+export type GtgyRegistrationStage = '报名后' | '报名前';
+
 /** 国通-GY交易明细单条记录（严格包含用户要求的全部列表字段） */
 export interface GtgyTransactionItem {
   id: string;
@@ -37,6 +40,10 @@ export interface GtgyTransactionItem {
   merchantNature: GtgyMerchantNature;
   /** 是否报名（已报名、未报名） */
   registrationStatus: '已报名' | '未报名';
+  /** 报名阶段（报名后计入风控 / 报名前不计大盘） */
+  registrationStage: GtgyRegistrationStage;
+  /** 报名成功日期（YYYY-MM-DD，仅已报名商户有值，当日及之后交易计入报名后） */
+  signUpSuccessDate?: string;
   /** 4. 聚合商户号 */
   aggregateMerchantNo: string;
   /** 5. 三方商户号 */
@@ -80,7 +87,7 @@ export interface GtgyTransactionItem {
 }
 
 /** 筛选项参数模型 */
-export interface GtgyFilterParams {
+export interface GtgyTransactionFilterParams {
   /** 商户信息（商户名称/经营名称/聚合商户号模糊查询） */
   merchantInfo: string;
   /** 商户性质（多选：企业、个体户、个人） */
@@ -119,7 +126,12 @@ export interface GtgyFilterParams {
   fundSources: string[];
   /** 是否报名（单选，默认全部，已报名/未报名） */
   registrationStatus: string;
+  /** 报名阶段（单选，默认全部，报名前/报名后） */
+  registrationStage: '全部' | GtgyRegistrationStage;
 }
+
+/** 兼容旧引用别名 */
+export type GtgyFilterParams = GtgyTransactionFilterParams;
 
 /** 汇总统计指标模型 */
 export interface GtgySummaryMetrics {
@@ -131,14 +143,28 @@ export interface GtgySummaryMetrics {
   successCount: number;
   /** 成功金额 (元) */
   successAmount: number;
-  /** 贷记卡金额 (贷记卡 + 信用卡分期) (元) */
+  /** 贷记卡金额（风控计入口径：仅报名后成功交易的贷记卡 + 信用卡分期）(元) */
   creditAmount: number;
-  /** 贷记卡占比 (%) = 贷记卡金额 / 成功金额 */
+  /** 贷记卡占比 (%) = 风控口径贷记卡金额 / 风控口径成功金额 */
   creditRatio: number;
-  /** 非贷记卡金额 (成功金额 - 贷记卡金额) (元) */
+  /** 非贷记卡金额（风控计入口径：仅报名后成功交易的借记卡 + 花呗分期 + 其他）(元) */
   nonCreditAmount: number;
-  /** 非贷记卡占比 (%) = 非贷记卡金额 / 成功金额 */
+  /** 非贷记卡占比 (%) = 风控口径非贷记卡金额 / 风控口径成功金额 */
   nonCreditRatio: number;
+  /** 风控计入口径（仅报名后成功交易）笔数 */
+  riskEligibleCount: number;
+  /** 风控计入口径（仅报名后成功交易）金额 (元) */
+  riskEligibleAmount: number;
+  /** 当前查询全部成功交易中的贷记卡金额 (元，纯查报名前时作参考) */
+  querySuccessCreditAmount: number;
+  /** 当前查询全部成功交易中的非贷记卡金额 (元，纯查报名前时作参考) */
+  querySuccessNonCreditAmount: number;
+  /** 当前查询全部成功交易中的贷记卡参考占比 (%) */
+  querySuccessCreditRatio: number;
+  /** 当前查询全部成功交易中的非贷记卡参考占比 (%) */
+  querySuccessNonCreditRatio: number;
+  /** 是否纯查报名前（或当前无报名后成功交易） */
+  isPreRegistrationOnly: boolean;
   /** 退款笔数 */
   refundCount: number;
   /** 退款金额 (元) */

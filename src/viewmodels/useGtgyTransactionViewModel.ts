@@ -2,13 +2,15 @@ import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import * as XLSX from 'xlsx';
 import { useGtgyTransactionStore } from '../store/useGtgyTransactionStore';
+import { MOCK_GTGY_TRANSACTIONS } from '../data/gtgyTransactionData';
 import {
   GtgyTransactionItem,
-  GtgyFilterParams,
+  GtgyTransactionFilterParams,
   GtgySummaryMetrics,
+  GtgyRegistrationStage,
 } from '../types/gtgyTransaction';
 
-export const INITIAL_FILTERS: GtgyFilterParams = {
+export const INITIAL_FILTERS: GtgyTransactionFilterParams = {
   merchantInfo: '',
   merchantNatures: [],
   thirdPartyMerchantNo: '',
@@ -28,14 +30,46 @@ export const INITIAL_FILTERS: GtgyFilterParams = {
   payRoute: '全部',
   fundSources: [],
   registrationStatus: '全部',
+  registrationStage: '全部',
 };
 
 export function useGtgyTransactionViewModel() {
   const [searchParams] = useSearchParams();
   const { transactions, updateOrderStatus } = useGtgyTransactionStore();
 
+  // 兼容旧版持久化缓存：补全报名阶段与报名成功日期
+  const normalizedTransactions = useMemo(() => {
+    const fallbackSignUpMap = new Map<string, string>();
+    MOCK_GTGY_TRANSACTIONS.forEach((m) => {
+      if (m.signUpSuccessDate) {
+        fallbackSignUpMap.set(m.aggregateMerchantNo, m.signUpSuccessDate);
+      }
+    });
+
+    return transactions.map((item) => {
+      if (item.registrationStage) {
+        return item;
+      }
+      const signUpSuccessDate =
+        item.signUpSuccessDate ?? fallbackSignUpMap.get(item.aggregateMerchantNo);
+      const txnDate = item.createdAt.slice(0, 10);
+      const registrationStage: GtgyRegistrationStage =
+        item.registrationStatus === '已报名' &&
+        signUpSuccessDate &&
+        txnDate >= signUpSuccessDate
+          ? '报名后'
+          : '报名前';
+
+      return {
+        ...item,
+        signUpSuccessDate,
+        registrationStage,
+      };
+    });
+  }, [transactions]);
+
   // 筛选状态
-  const [filterParams, setFilterParams] = useState<GtgyFilterParams>(INITIAL_FILTERS);
+  const [filterParams, setFilterParams] = useState<GtgyTransactionFilterParams>(INITIAL_FILTERS);
 
   // 监听 URL 查询参数（从数据监控页或外部跳转时自动带出商户号，免除重复选择）
   useEffect(() => {
@@ -72,10 +106,16 @@ export function useGtgyTransactionViewModel() {
   }, []);
 
   // 更新普通筛选项
-  const updateFilter = useCallback((field: keyof GtgyFilterParams, value: any) => {
-    setFilterParams((prev) => ({ ...prev, [field]: value }));
-    setCurrentPage(1);
-  }, []);
+  const updateFilter = useCallback(
+    <K extends keyof GtgyTransactionFilterParams>(
+      field: K,
+      value: GtgyTransactionFilterParams[K]
+    ) => {
+      setFilterParams((prev) => ({ ...prev, [field]: value }));
+      setCurrentPage(1);
+    },
+    []
+  );
 
   // 重置筛选项
   const handleReset = useCallback(() => {
@@ -96,7 +136,7 @@ export function useGtgyTransactionViewModel() {
 
   // 过滤数据计算
   const filteredTransactions = useMemo(() => {
-    return transactions.filter((item) => {
+    return normalizedTransactions.filter((item) => {
       // 1. 商户信息（商户名称/经营名称/聚合商户号）
       if (filterParams.merchantInfo.trim()) {
         const kw = filterParams.merchantInfo.trim().toLowerCase();
@@ -202,16 +242,24 @@ export function useGtgyTransactionViewModel() {
         if (item.registrationStatus !== filterParams.registrationStatus) return false;
       }
 
+      // 17. 报名阶段（单选，默认全部：报名前 / 报名后）
+      if (filterParams.registrationStage && filterParams.registrationStage !== '全部') {
+        if (item.registrationStage !== filterParams.registrationStage) return false;
+      }
+
       return true;
     });
-  }, [transactions, filterParams]);
+  }, [normalizedTransactions, filterParams]);
 
-  // 汇总统计计算（严格按照需求规约）
+  // 汇总统计计算（与谷雨计划风控口径同源：仅报名后成功交易计入风控分子分母）
   const summaryMetrics: GtgySummaryMetrics = useMemo(() => {
     let totalAmount = 0;
     const totalCount = filteredTransactions.length;
     let successCount = 0;
     let successAmount = 0;
+    let querySuccessCreditAmount = 0;
+    let riskEligibleCount = 0;
+    let riskEligibleAmount = 0;
     let creditAmount = 0;
     let refundCount = 0;
     let refundAmount = 0;
@@ -219,14 +267,25 @@ export function useGtgyTransactionViewModel() {
     filteredTransactions.forEach((item) => {
       totalAmount += item.amount;
 
+      const isCreditCard =
+        item.fundSource === '贷记卡' || item.fundSource === '信用卡分期';
+
       // 成功笔数与成功金额
       if (item.txnStatus === '支付成功') {
         successCount++;
         successAmount += item.amount;
 
-        // 贷记卡金额 = 贷记卡 + 信用卡分期
-        if (item.fundSource === '贷记卡' || item.fundSource === '信用卡分期') {
-          creditAmount += item.amount;
+        if (isCreditCard) {
+          querySuccessCreditAmount += item.amount;
+        }
+
+        // 风控计入口径：仅「报名后」成功交易计入大盘与风控占比
+        if (item.registrationStage === '报名后') {
+          riskEligibleCount++;
+          riskEligibleAmount += item.amount;
+          if (isCreditCard) {
+            creditAmount += item.amount;
+          }
         }
       }
 
@@ -239,14 +298,37 @@ export function useGtgyTransactionViewModel() {
 
     totalAmount = Number(totalAmount.toFixed(2));
     successAmount = Number(successAmount.toFixed(2));
+    querySuccessCreditAmount = Number(querySuccessCreditAmount.toFixed(2));
+    const querySuccessNonCreditAmount = Number(
+      (successAmount - querySuccessCreditAmount).toFixed(2)
+    );
+
+    riskEligibleAmount = Number(riskEligibleAmount.toFixed(2));
     creditAmount = Number(creditAmount.toFixed(2));
-    const nonCreditAmount = Number((successAmount - creditAmount).toFixed(2));
+    const nonCreditAmount = Number((riskEligibleAmount - creditAmount).toFixed(2));
     refundAmount = Number(refundAmount.toFixed(2));
 
     const creditRatio =
-      successAmount > 0 ? Number(((creditAmount / successAmount) * 100).toFixed(2)) : 0;
+      riskEligibleAmount > 0
+        ? Number(((creditAmount / riskEligibleAmount) * 100).toFixed(2))
+        : 0;
     const nonCreditRatio =
-      successAmount > 0 ? Number(((nonCreditAmount / successAmount) * 100).toFixed(2)) : 0;
+      riskEligibleAmount > 0
+        ? Number(((nonCreditAmount / riskEligibleAmount) * 100).toFixed(2))
+        : 0;
+
+    const querySuccessCreditRatio =
+      successAmount > 0
+        ? Number(((querySuccessCreditAmount / successAmount) * 100).toFixed(2))
+        : 0;
+    const querySuccessNonCreditRatio =
+      successAmount > 0
+        ? Number(((querySuccessNonCreditAmount / successAmount) * 100).toFixed(2))
+        : 0;
+
+    const isPreRegistrationOnly =
+      filterParams.registrationStage === '报名前' ||
+      (riskEligibleCount === 0 && successCount > 0);
 
     return {
       totalAmount,
@@ -257,10 +339,17 @@ export function useGtgyTransactionViewModel() {
       creditRatio,
       nonCreditAmount,
       nonCreditRatio,
+      riskEligibleCount,
+      riskEligibleAmount,
+      querySuccessCreditAmount,
+      querySuccessNonCreditAmount,
+      querySuccessCreditRatio,
+      querySuccessNonCreditRatio,
+      isPreRegistrationOnly,
       refundCount,
       refundAmount,
     };
-  }, [filteredTransactions]);
+  }, [filteredTransactions, filterParams.registrationStage]);
 
   // 分页数据切片
   const paginatedList = useMemo(() => {
@@ -335,6 +424,7 @@ export function useGtgyTransactionViewModel() {
       '经营名称',
       '商户性质',
       '是否报名',
+      '报名阶段',
       '聚合商户号',
       '三方商户号',
       '交易来源',
@@ -362,6 +452,7 @@ export function useGtgyTransactionViewModel() {
       item.operatingName,
       item.merchantNature,
       item.registrationStatus,
+      item.registrationStage,
       item.aggregateMerchantNo,
       item.thirdPartyMerchantNo,
       item.txnSource,
@@ -390,6 +481,7 @@ export function useGtgyTransactionViewModel() {
       { wch: 28 }, // 经营名称
       { wch: 14 }, // 商户性质
       { wch: 12 }, // 是否报名
+      { wch: 20 }, // 报名阶段
       { wch: 18 }, // 聚合商户号
       { wch: 18 }, // 三方商户号
       { wch: 14 }, // 交易来源
