@@ -52,12 +52,13 @@ export default function UpdateThirdPartyMerchantModal({
   onSave,
   showToast,
 }: Props) {
+  const isGuotong = merchant.channel === '国通';
   // 需求 1：自动将列表中已有的商户号完整回显带入弹框中
   const [thirdPartyId, setThirdPartyId] = useState(merchant.thirdPartyMerchantId || '');
   const [wechatId, setWechatId] = useState(merchant.wechatMerchantId || '');
   const [alipayId, setAlipayId] = useState(merchant.alipayMerchantId || '');
   const [unionpayId, setUnionpayId] = useState(merchant.unionpayMerchantId || '');
-  const [douyinId, setDouyinId] = useState(merchant.douyinMerchantId || '');
+  const [douyinId, setDouyinId] = useState(isGuotong ? merchant.douyinMerchantId || '' : '');
 
   // 表单校验与加载态
   const [errorMsg, setErrorMsg] = useState('');
@@ -339,21 +340,23 @@ export default function UpdateThirdPartyMerchantModal({
             />
           </div>
 
-          {/* 5. 抖音子商户号 (非必填) */}
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1.5 flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-slate-700 dark:bg-zinc-400"></span>
-              <span>抖音子商户号</span>
-              <span className="text-gray-400 dark:text-zinc-500 text-[11px] font-normal">(非必填)</span>
-            </label>
-            <input
-              type="text"
-              value={douyinId}
-              onChange={(e) => setDouyinId(e.target.value)}
-              placeholder="请输入抖音子商户号（选填）"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-zinc-700 dark:bg-zinc-800 text-sm text-gray-900 dark:text-white outline-none focus:border-slate-600 focus:ring-2 focus:ring-slate-500/20 transition font-mono"
-            />
-          </div>
+          {/* 5. 抖音子商户号 (非必填，仅国通通道展示) */}
+          {isGuotong && (
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1.5 flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-slate-700 dark:bg-zinc-400"></span>
+                <span>抖音子商户号</span>
+                <span className="text-gray-400 dark:text-zinc-500 text-[11px] font-normal">(非必填)</span>
+              </label>
+              <input
+                type="text"
+                value={douyinId}
+                onChange={(e) => setDouyinId(e.target.value)}
+                placeholder="请输入抖音子商户号（选填）"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-zinc-700 dark:bg-zinc-800 text-sm text-gray-900 dark:text-white outline-none focus:border-slate-600 focus:ring-2 focus:ring-slate-500/20 transition font-mono"
+              />
+            </div>
+          )}
 
           {/* 错误提示条 */}
           {errorMsg && (

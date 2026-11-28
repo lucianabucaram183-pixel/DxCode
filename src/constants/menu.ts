@@ -36,7 +36,6 @@ import {
   CircleDollarSign,
   CreditCard,
   Award,
-  Percent,
   ArrowRightLeft,
   Boxes,
   Plus,
@@ -82,17 +81,6 @@ export const menuItems: MenuItem[] = [
       { path: '/bank-activity/tags', name: '活动标签', icon: Tag },
       { path: '/bank-activity/subsidies', name: '商户补贴', icon: CircleDollarSign },
       { path: '/bank-activity/quota-changes', name: '额度包变更记录', icon: History },
-    ],
-  },
-  {
-    path: '/policy-config',
-    name: '政策配置',
-    icon: Percent,
-    children: [
-      { path: '/policy-config/fixed', name: '固定政策', icon: FileSpreadsheet },
-      { path: '/policy-config/fixed-audit', name: '固定政策审核', icon: ClipboardCheck },
-      { path: '/policy-config/promotion', name: '促销政策', icon: Tag },
-      { path: '/policy-config/promotion-audit', name: '促销政策审核', icon: ListChecks },
     ],
   },
   { 
@@ -147,7 +135,6 @@ export const menuItems: MenuItem[] = [
         children: [
           { path: '/ops/deposit/mode', name: '全局模式设置', icon: Settings },
           { path: '/ops/deposit/channel', name: '押金通道配置', icon: Landmark },
-          { path: '/ops/deposit/merchant', name: '间连商户管理', icon: Store },
           { path: '/ops/deposit/unified', name: '统一商户配置', icon: Settings },
         ]
       },

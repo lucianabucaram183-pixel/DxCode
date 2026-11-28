@@ -54,7 +54,6 @@ const routeNames: Record<string, string> = {
   '/system/user': '用户管理',
   '/ops/deposit/mode': '全局模式设置',
   '/ops/deposit/channel': '押金通道准入',
-  '/ops/deposit/merchant': '间连商户管理',
   '/ops/deposit/unified': '统一商户配置',
   '/ops/deposit/polling': '轮询规则配置',
   '/ops/deposit/order': '押金订单管理',

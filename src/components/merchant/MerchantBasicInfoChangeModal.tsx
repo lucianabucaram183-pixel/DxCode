@@ -357,7 +357,7 @@ export function getChangeInitValues(merchant: Merchant): Record<string, string> 
   init.settlementCycle = 'T1';
   init.wechatRate = '0.38%';
   init.alipayRate = '0.38%';
-  init.douyinRate = '0.38%';
+  if (merchant.channel === '国通') init.douyinRate = '0.38%';
   init.unionpayDebitUnder1000 = '0.38%';
   init.unionpayCreditUnder1000 = '0.38%';
   init.unionpayDebitOver1000 = '0.46%';
@@ -460,7 +460,6 @@ const HUAXIA_RATE_FIELDS: FieldDef[] = [
   { key: 'settlementCycle', label: '结算周期', disabled: true },
   { key: 'wechatRate', label: '微信费率', disabled: true },
   { key: 'alipayRate', label: '支付宝费率', disabled: true },
-  { key: 'douyinRate', label: '抖音费率', disabled: true },
   { key: 'unionpayDebitUnder1000', label: '云闪付1000以下借记卡费率', disabled: true },
   { key: 'unionpayCreditUnder1000', label: '云闪付1000以下贷记卡费率', disabled: true },
   { key: 'unionpayDebitOver1000', label: '云闪付1000以上借记卡费率', disabled: true },

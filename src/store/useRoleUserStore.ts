@@ -189,7 +189,6 @@ const getGroupPermissionsPayload = (): RoleItem['permissions'] => {
     '/ops/deposit',
     '/ops/deposit/mode',
     '/ops/deposit/channel',
-    '/ops/deposit/merchant',
     '/ops/deposit/unified',
     '/ops/deposit/order',
     '/ops/product-archive',

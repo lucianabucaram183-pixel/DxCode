@@ -268,7 +268,6 @@ const ChangeRecordsModal: React.FC<{ merchant: Merchant; onClose: () => void }> 
       diff: [
         { field: '主通道', old: '随行付', now: ch },
         { field: '微信费率', old: '0.38%', now: '0.36%' },
-        { field: '抖音费率', old: '0.45%', now: '0.38%' },
         { field: '结算周期', old: 'T1', now: 'D1' },
         { field: '账户类型', old: '对私法人', now: '对公' },
       ],
@@ -384,7 +383,7 @@ const ChangeRecordsModal: React.FC<{ merchant: Merchant; onClose: () => void }> 
   );
 };
 
-export default function MerchantDetailModal({ merchant, onClose }: { merchant: Merchant; onClose: () => void; onSwitchChannel?: (m: Merchant) => void }) {
+export default function MerchantDetailModal({ merchant, onClose, fromPrecheck = false }: { merchant: Merchant; onClose: () => void; onSwitchChannel?: (m: Merchant) => void; /** 由商户预检入口打开：切换入网通道后隐藏该通道侧材料 */ fromPrecheck?: boolean }) {
   const nature = merchant.merchantNature || merchant.merchantType || '个体户';
   const isPersonal = nature === '个人';
 
@@ -475,7 +474,10 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
     wechat: merchant.wechatMerchantId || `91${String(1000000 + (chHash % 8000000))}`,
     alipay: merchant.alipayMerchantId || `2088${String(10000000 + (chHash % 80000000))}`,
     unionpay: merchant.unionpayMerchantId || `62${String(1000000 + (chHash % 8000000))}`,
-    douyin: merchant.douyinMerchantId || `71${String(1000000 + (chHash % 8000000))}`,
+    douyin:
+      merchant.channel === '国通'
+        ? merchant.douyinMerchantId || `71${String(1000000 + (chHash % 8000000))}`
+        : '',
   };
 
   const renderTab = (channel: string, tab: string) => {
@@ -493,11 +495,11 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
                 <Field label="当前活动" value={channelInfo.activity} />
                 <Field label="微信子商户号" value={<span className="font-mono">{channelInfo.wechat}</span>} />
                 <Field label="支付宝子商户号" value={<span className="font-mono">{channelInfo.alipay}</span>} />
-                <Field label="云闪付子商户号" value={<span className="font-mono">{channelInfo.unionpay}</span>} />
                 {/* 抖音子商户号为国通通道特有，切换至其它通道时不展示 */}
                 {channel === '国通' && (
                   <Field label="抖音子商户号" value={<span className="font-mono">{channelInfo.douyin}</span>} />
                 )}
+                <Field label="银联商户号" value={<span className="font-mono">{channelInfo.unionpay}</span>} />
               </div>
             </Card>
           </div>
@@ -670,32 +672,35 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
                 </button>
               ))}
             </div>
-            <div className="flex items-center gap-2 pb-2 shrink-0">
-              <span className="text-sm text-gray-500">入网通道</span>
-              <div className="relative">
-                <button onClick={() => setChOpen(!chOpen)}
-                  className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-primary-200 bg-primary-50/50 text-sm text-primary-700 font-medium hover:bg-primary-50 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500/20">
-                  {activeChannel}
-                  <ChevronDown size={14} className={`transition-transform ${chOpen ? 'rotate-180' : ''}`} />
-                </button>
-                {chOpen && (
-                  <div className="absolute right-0 top-full mt-1 w-48 bg-white rounded-xl shadow-lg border border-gray-100 py-1 z-10 max-h-72 overflow-y-auto">
-                    {ORDERED_CHANNELS.map((ch) => {
-                      const enrolledCh = ENROLL_TABS.includes(ch);
-                      return (
-                        <button key={ch} disabled={!enrolledCh}
-                          onClick={() => { if (enrolledCh) { setActiveChannel(ch); setChOpen(false); } }}
-                          className={`w-full text-left px-3 py-2 text-sm transition-colors flex items-center justify-between ${enrolledCh ? (ch === activeChannel ? 'text-primary-600 font-medium bg-primary-50/40' : 'text-gray-700 hover:bg-gray-50') : 'text-gray-300 cursor-not-allowed'}`}>
-                          <span>{ch}</span>
-                          {!enrolledCh && <span className="text-[10px] text-gray-300">未入网</span>}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+            {/* 入网通道切换 + 通道侧资料提示：商户预检入口不展示（其他入口保持原样） */}
+            {!fromPrecheck && (
+              <div className="flex items-center gap-2 pb-2 shrink-0">
+                <span className="text-sm text-gray-500">入网通道</span>
+                <div className="relative">
+                  <button onClick={() => setChOpen(!chOpen)}
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-primary-200 bg-primary-50/50 text-sm text-primary-700 font-medium hover:bg-primary-50 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500/20">
+                    {activeChannel}
+                    <ChevronDown size={14} className={`transition-transform ${chOpen ? 'rotate-180' : ''}`} />
+                  </button>
+                  {chOpen && (
+                    <div className="absolute right-0 top-full mt-1 w-48 bg-white rounded-xl shadow-lg border border-gray-100 py-1 z-10 max-h-72 overflow-y-auto">
+                      {ORDERED_CHANNELS.map((ch) => {
+                        const enrolledCh = ENROLL_TABS.includes(ch);
+                        return (
+                          <button key={ch} disabled={!enrolledCh}
+                            onClick={() => { if (enrolledCh) { setActiveChannel(ch); setChOpen(false); } }}
+                            className={`w-full text-left px-3 py-2 text-sm transition-colors flex items-center justify-between ${enrolledCh ? (ch === activeChannel ? 'text-primary-600 font-medium bg-primary-50/40' : 'text-gray-700 hover:bg-gray-50') : 'text-gray-300 cursor-not-allowed'}`}>
+                            <span>{ch}</span>
+                            {!enrolledCh && <span className="text-[10px] text-gray-300">未入网</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+                <span className="text-xs text-gray-400">通道侧资料 · 随通道切换</span>
               </div>
-              <span className="text-xs text-gray-400">通道侧资料 · 随通道切换</span>
-            </div>
+            )}
           </div>
 
           {/* Tab 内容 */}

@@ -531,7 +531,7 @@ export const CHANNEL_FEE_PROFILES: Record<string, ChannelFeeProfile> = {
     fields: {
       wechatRate: '0.38',
       alipayRate: '0.38',
-      douyinRate: '0.38',
+      douyinRate: '',
       yunshanFlash1000DebitRate: '0.38',
       yunshanFlash1000DebitCap: '20',
       yunshanFlash1000CreditRate: '0.38',
@@ -551,7 +551,7 @@ export const CHANNEL_FEE_PROFILES: Record<string, ChannelFeeProfile> = {
     fields: {
       wechatRate: '0.38',
       alipayRate: '0.38',
-      douyinRate: '0.38',
+      douyinRate: '',
       yunshanFlash1000DebitRate: '0.38',
       yunshanFlash1000DebitCap: '20',
       yunshanFlash1000CreditRate: '0.38',

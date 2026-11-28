@@ -20,8 +20,19 @@ import {
   D0_RULES,
   isSignRequiredChannel,
   isYinShengSignRequiredMerchant,
+  type FeeFieldKey,
   type SettlementType,
 } from '../../data/d0SettlementRules';
+
+/** 国通通道灵活费率可调范围（仅作输入提示展示，不参与校验） */
+const GUOTONG_FEE_RANGES: Partial<Record<FeeFieldKey, string>> = {
+  wechatRate: '0.3~0.4',
+  alipayRate: '0.3~0.4',
+  yunshanFlash1000DebitRate: '0.21~0.6',
+  yunshanFlash1000CreditRate: '0.21~0.6',
+  yunshanFlashOver1000DebitRate: '0.21~0.6',
+  yunshanFlashOver1000CreditRate: '0.21~0.6',
+};
 
 interface Props {
   merchant: Merchant;
@@ -795,24 +806,31 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
                   {feeFields.map((f) => {
                     const isDebitCap = f.key.includes('DebitCap');
                     const fieldEditable = feeEditable && !isDebitCap;
+                    // 国通通道展示可调范围提示（截图中微信/支付宝为 0.3~0.4，云闪付为 0.21~0.6）
+                    const rangeHint = channel === '国通' && isFlexible ? GUOTONG_FEE_RANGES[f.key] : undefined;
                     return (
-                      <div key={f.key} className="flex items-center gap-3">
-                        <label className="text-xs text-gray-600 w-52 shrink-0 text-right">{f.label}：</label>
-                        <div className="flex-1 min-w-0 relative">
-                          <input
-                            value={feeForm[f.key] ?? ''}
-                            onChange={(e) => updateFee(f.key, e.target.value)}
-                            placeholder={f.unit === '元' ? '20元' : ''}
-                            disabled={!fieldEditable}
-                            readOnly={!fieldEditable}
-                            className={`w-full px-3 py-2 border rounded-lg text-xs outline-none transition-all ${
-                              fieldEditable
-                                ? 'border-gray-300 text-gray-700 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20'
-                                : 'border-gray-200 bg-gray-50 text-gray-400 cursor-not-allowed'
-                            }`}
-                          />
-                          {f.unit === '%' && (
-                            <span className={`absolute right-3 top-1/2 -translate-y-1/2 text-xs ${fieldEditable ? 'text-gray-400' : 'text-gray-300'}`}>%</span>
+                      <div key={f.key} className="flex items-start gap-3">
+                        <label className="text-xs text-gray-600 w-52 shrink-0 text-right leading-8">{f.label}：</label>
+                        <div className="flex-1 min-w-0">
+                          <div className="relative">
+                            <input
+                              value={feeForm[f.key] ?? ''}
+                              onChange={(e) => updateFee(f.key, e.target.value)}
+                              placeholder={f.unit === '元' ? '20元' : ''}
+                              disabled={!fieldEditable}
+                              readOnly={!fieldEditable}
+                              className={`w-full px-3 py-2 border rounded-lg text-xs outline-none transition-all ${
+                                fieldEditable
+                                  ? 'border-gray-300 text-gray-700 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20'
+                                  : 'border-gray-200 bg-gray-50 text-gray-400 cursor-not-allowed'
+                              }`}
+                            />
+                            {f.unit === '%' && (
+                              <span className={`absolute right-3 top-1/2 -translate-y-1/2 text-xs ${fieldEditable ? 'text-gray-400' : 'text-gray-300'}`}>%</span>
+                            )}
+                          </div>
+                          {rangeHint && (
+                            <div className="mt-1 text-[11px] text-gray-400">可调范围：{rangeHint}</div>
                           )}
                         </div>
                       </div>

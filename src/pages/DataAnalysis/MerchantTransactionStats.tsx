@@ -400,7 +400,7 @@ export default function MerchantTransactionStats() {
                 <td className="px-4 py-2.5">{item.aggregatedMerchantId}</td>
                 <td className="px-4 py-2.5">{item.thirdPartyMerchantId}</td>
                 <td className="px-4 py-2.5">{item.unionpayMerchantId}</td>
-                <td className="px-4 py-2.5">{item.douyinSubMerchantId}</td>
+                <td className="px-4 py-2.5">{item.channel === '国通' ? item.douyinSubMerchantId || '—' : '—'}</td>
                 <td className="px-4 py-2.5 font-medium">{item.merchantName}</td>
                 <td className="px-4 py-2.5">{item.operatingName}</td>
                 <td className="px-4 py-2.5">

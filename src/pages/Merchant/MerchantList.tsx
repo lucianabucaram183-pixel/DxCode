@@ -430,9 +430,9 @@ export const MOCK_MERCHANTS: Merchant[] = [
   // ===== [TEST-DATA] 国通「费率变更」专项数据（灵活费率 → 费率可编辑，提交后写入商户资料变更记录）=====
   // 说明：rateType='flexible' 时「费率变更」页输入框可编辑；channelFee 表示商户当前生效费率
   //（未配置则回退为该通道默认费率），提交后按字段前后差异生成变更明细并在记录表新增「费率变更」记录。
-  { id: '3421', createTime: '2026-05-04 15:00:00', merchantName: '国通灵活费率-费率可变更A', merchantAbbr: 'S3421', merchantType: '企业', operatingName: '国通费率变更-A', contactPerson: '人3421', contactPhone: '13500003421', aggregatedMerchantId: '9182736453919421', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500003421', channel: '国通', auditStatus: '审核通过', thirdPartyMerchantId: '800003421', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-04-01 15:00:00', lastTransactionTime: '2026-11-20 10:00:00', wechatPush: '绑定', legalPerson: '人3421', settlementType: 'D1', rateType: 'flexible', channelFee: { wechatRate: '0.37', alipayRate: '0.37', douyinRate: '0.40', yunshanFlash1000DebitRate: '0.37', yunshanFlash1000DebitCap: '20', yunshanFlash1000CreditRate: '0.37', yunshanFlashOver1000DebitRate: '0.45', yunshanFlashOver1000DebitCap: '20', yunshanFlashOver1000CreditRate: '0.59' } },
-  // 对照户：未配置 channelFee，费率取国通通道默认值（微信/支付宝/抖音 0.38 等）
-  { id: '3422', createTime: '2026-05-04 15:01:00', merchantName: '国通灵活费率-费率可变更B', merchantAbbr: 'S3422', merchantType: '企业', operatingName: '国通费率变更-B', contactPerson: '人3422', contactPhone: '13500003422', aggregatedMerchantId: '9182736453919422', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13500003422', channel: '国通', auditStatus: '审核通过', thirdPartyMerchantId: '800003422', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-04-01 15:01:00', lastTransactionTime: '2026-11-21 10:00:00', wechatPush: '绑定', legalPerson: '人3422', settlementType: 'T1', rateType: 'flexible' },
+  { id: '3421', createTime: '2026-05-04 15:00:00', merchantName: '国通灵活费率-费率可变更A', merchantAbbr: 'S3421', merchantType: '企业', operatingName: '国通费率变更-A', contactPerson: '人3421', contactPhone: '13500003421', aggregatedMerchantId: '9182736453919421', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500003421', channel: '国通', auditStatus: '审核通过', thirdPartyMerchantId: '800003421', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-04-01 15:00:00', lastTransactionTime: '2026-11-20 10:00:00', wechatPush: '绑定', legalPerson: '人3421', settlementType: 'D1', rateType: 'flexible', channelFee: { wechatRate: '0.37', alipayRate: '0.36', douyinRate: '0.38', yunshanFlash1000DebitRate: '0.45', yunshanFlash1000DebitCap: '20', yunshanFlash1000CreditRate: '0.60', yunshanFlashOver1000DebitRate: '0.59', yunshanFlashOver1000DebitCap: '20', yunshanFlashOver1000CreditRate: '0.60' } },
+  // 对照户：同样按国通灵活费率模拟值（T1 结算，页面可调范围提示一致）
+  { id: '3422', createTime: '2026-05-04 15:01:00', merchantName: '国通灵活费率-费率可变更B', merchantAbbr: 'S3422', merchantType: '企业', operatingName: '国通费率变更-B', contactPerson: '人3422', contactPhone: '13500003422', aggregatedMerchantId: '9182736453919422', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13500003422', channel: '国通', auditStatus: '审核通过', thirdPartyMerchantId: '800003422', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-04-01 15:01:00', lastTransactionTime: '2026-11-21 10:00:00', wechatPush: '绑定', legalPerson: '人3422', settlementType: 'T1', rateType: 'flexible', channelFee: { wechatRate: '0.37', alipayRate: '0.36', douyinRate: '0.38', yunshanFlash1000DebitRate: '0.45', yunshanFlash1000DebitCap: '20', yunshanFlash1000CreditRate: '0.60', yunshanFlashOver1000DebitRate: '0.59', yunshanFlashOver1000DebitCap: '20', yunshanFlashOver1000CreditRate: '0.60' } },
   // ===== [TEST-DATA] 银盛「变更结算方式」专项场景数据 =====
   // 场景 非首次开通D0：银盛仅限 1 次机会开通 D0，该商户已开通过 → 点击变更直接提示不可再次申请
   { id: '330', createTime: '2026-09-01 14:00:00', merchantName: '银盛场景-非首次开通D0', merchantAbbr: 'S330', merchantType: '企业', operatingName: '银盛非首次开通D0', contactPerson: '人330', contactPhone: '13600000330', aggregatedMerchantId: '9182736452918330', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13600000330', channel: '银盛', auditStatus: '审核通过', thirdPartyMerchantId: '800000330', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-01 14:30:00', lastTransactionTime: '2026-09-18 11:00:00', wechatPush: '绑定', legalPerson: '人330', settlementType: 'D1', d0Status: '已开通', d0EverOpened: true },
@@ -1524,13 +1524,11 @@ export default function MerchantList() {
     target: Merchant,
     wechatId: string,
     alipayId: string,
-    unionpayId: string,
-    douyinId: string
+    unionpayId: string
   ) => {
     const oldWechat = (target.wechatMerchantId || '').trim();
     const oldAlipay = (target.alipayMerchantId || '').trim();
     const oldUnionpay = (target.unionpayMerchantId || target.thirdPartyMerchantId || '').trim();
-    const oldDouyin = (target.douyinMerchantId || '').trim();
 
     const changes: { field: string; oldValue: string; newValue: string }[] = [];
     if (oldWechat !== wechatId) {
@@ -1542,16 +1540,13 @@ export default function MerchantList() {
     if (oldUnionpay !== unionpayId) {
       changes.push({ field: '云闪付子商户号', oldValue: oldUnionpay || '—', newValue: unionpayId || '—' });
     }
-    if (oldDouyin !== douyinId) {
-      changes.push({ field: '抖音子商户号', oldValue: oldDouyin || '—', newValue: douyinId || '—' });
-    }
 
     const updated: Merchant = {
       ...target,
       wechatMerchantId: wechatId,
       alipayMerchantId: alipayId,
       unionpayMerchantId: unionpayId,
-      douyinMerchantId: douyinId,
+      douyinMerchantId: undefined,
       thirdPartyMerchantId: unionpayId || target.thirdPartyMerchantId,
     };
 
@@ -1596,7 +1591,7 @@ export default function MerchantList() {
       wechatMerchantId: wechatId,
       alipayMerchantId: alipayId,
       unionpayMerchantId: unionpayId,
-      douyinMerchantId: douyinId,
+      douyinMerchantId: target.channel === '国通' ? douyinId : undefined,
     };
 
     saveMerchantOverride(updated as unknown as { id: string } & Record<string, unknown>);
@@ -1630,7 +1625,7 @@ export default function MerchantList() {
         newValue: unionpayId || '—',
       });
     }
-    if ((target.douyinMerchantId || '') !== douyinId) {
+    if (target.channel === '国通' && (target.douyinMerchantId || '') !== douyinId) {
       changes.push({
         field: '抖音子商户号',
         oldValue: target.douyinMerchantId || '—',
@@ -3079,14 +3074,14 @@ export default function MerchantList() {
                               {line}
                             </div>
                           ))}
-                          {item.douyinMerchantId && (
+                          {item.channel === '国通' && item.douyinMerchantId && (
                             <div className="flex items-center justify-between text-gray-600 gap-1 text-[11.5px]">
                               <span className="text-gray-500 font-sans">抖音号：</span>
                               <span className="text-gray-800">{item.douyinMerchantId}</span>
                             </div>
                           )}
                         </div>
-                      ) : (item.thirdPartyMerchantId || item.alipayMerchantId || item.wechatMerchantId || item.unionpayMerchantId || item.douyinMerchantId) ? (
+                      ) : (item.thirdPartyMerchantId || item.alipayMerchantId || item.wechatMerchantId || item.unionpayMerchantId || (item.channel === '国通' && item.douyinMerchantId)) ? (
                         <div className="font-mono text-xs space-y-0.5 inline-block text-left w-full min-w-[190px]">
                           <div className="text-center font-medium text-gray-900 tracking-tight">
                             {item.thirdPartyMerchantId || item.unionpayMerchantId || '-'}
@@ -3621,8 +3616,8 @@ export default function MerchantList() {
           <UpdateHuaxiaSubMerchantModal
             merchant={updateSubMerchantModal}
             onClose={() => setUpdateSubMerchantModal(null)}
-            onSave={(wechatId, alipayId, unionpayId, douyinId) => {
-              handleSaveSubMerchantIds(updateSubMerchantModal, wechatId, alipayId, unionpayId, douyinId);
+            onSave={(wechatId, alipayId, unionpayId) => {
+              handleSaveSubMerchantIds(updateSubMerchantModal, wechatId, alipayId, unionpayId);
             }}
           />
         )}

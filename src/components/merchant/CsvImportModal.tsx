@@ -35,7 +35,6 @@ interface ThirdPartyRecord {
   wechatMerchantId: string; // 微信子商户号
   alipayMerchantId: string; // 支付宝子商户号
   unionpayMerchantId: string; // 银联商户号
-  douyinMerchantId?: string; // 抖音子商户号
   signupActivity?: string; // 报名银行活动
 }
 
@@ -94,11 +93,6 @@ const mockHeadOfficeData: Record<string, ThirdPartyRecord> = {
   '999800000105': { merchantId999: '999800000105', merchantName: '北海海洋渔业公司', businessLicense: 'L105TESTCODE', legalPerson: '人105', onboardingTime: '2026-08-05 10:00:00', aggregatedMerchantId: '5647382919564738', wechatMerchantId: 'wx1050000005', alipayMerchantId: '208800000000105', unionpayMerchantId: '802000000105', signupActivity: '兴业银行海口分行' },
   '999800000106': { merchantId999: '999800000106', merchantName: '万宁冲浪旅游开发公司', businessLicense: 'L106TESTCODE', legalPerson: '人106', onboardingTime: '2026-08-06 10:00:00', aggregatedMerchantId: '5647382920564738', wechatMerchantId: 'wx1060000006', alipayMerchantId: '208800000000106', unionpayMerchantId: '802000000106', signupActivity: '兴业银行海口分行' },
 };
-
-// 演示用：为总行返回数据补充抖音子商户号（真实环境由总行接口下发）
-Object.values(mockHeadOfficeData).forEach((rec) => {
-  if (!rec.douyinMerchantId) rec.douyinMerchantId = `dy${rec.merchantId999.slice(-6)}0001`;
-});
 
 /** 轮询调用总行商户信息同步接口（模拟，随机延迟） */
 function fetchHeadOfficeMerchant(merchantId999: string): Promise<ThirdPartyRecord | null> {
@@ -242,7 +236,6 @@ export default function CsvImportModal({
       wechatMerchantId: getCol(['微信子商户号', '微信商户号', '微信识别码', 'wechatmerchantid']),
       alipayMerchantId: getCol(['支付宝子商户号', '支付宝商户号', 'alipaymerchantid']),
       unionpayMerchantId: getCol(['银联商户号', 'unionpaymerchantid']),
-      douyinMerchantId: getCol(['抖音子商户号', '抖音商户号', 'douyinmerchantid'], ['抖音']),
     };
 
     const getVal = (row: any[], i: number) =>
@@ -268,7 +261,6 @@ export default function CsvImportModal({
         wechatMerchantId: getVal(row, idx.wechatMerchantId),
         alipayMerchantId: getVal(row, idx.alipayMerchantId),
         unionpayMerchantId: getVal(row, idx.unionpayMerchantId),
-        douyinMerchantId: getVal(row, idx.douyinMerchantId),
       });
     }
     return parsed;
@@ -447,7 +439,7 @@ export default function CsvImportModal({
   /** 导出全部未匹配商户数据 */
   function exportUnmatched() {
     if (unmatchedList.length === 0) return;
-    const headers = ['商户号', '商户全称', '法人', '入网时间', '聚合商户号', '微信子商户号', '支付宝子商户号', '银联商户号', '抖音子商户号', '原因'];
+    const headers = ['商户号', '商户全称', '法人', '入网时间', '聚合商户号', '微信子商户号', '支付宝子商户号', '银联商户号', '原因'];
     const rows = unmatchedList.map((r) => [
       r.record.merchantId999 || '',
       r.record.merchantName || '',
@@ -457,7 +449,6 @@ export default function CsvImportModal({
       r.record.wechatMerchantId || '',
       r.record.alipayMerchantId || '',
       r.record.unionpayMerchantId || '',
-      r.record.douyinMerchantId || '',
       '系统内查询不到该商户信息',
     ]);
     const wb = XLSX.utils.book_new();
@@ -606,7 +597,7 @@ export default function CsvImportModal({
   function exportExceptions() {
     const selected = abnormalList.filter((r) => !r.manualMatched);
     if (selected.length === 0) return;
-    const headers = ['三方商户号', '三方商户名称', '统一社会信用代码', '抖音子商户号', '多鑫商户名称', '聚合商户号', '异常原因', '报名银行活动', '业务员姓名', '业务员账号', '所属团队', '操作账号'];
+    const headers = ['三方商户号', '三方商户名称', '统一社会信用代码', '多鑫商户名称', '聚合商户号', '异常原因', '报名银行活动', '业务员姓名', '业务员账号', '所属团队', '操作账号'];
     const rows: (string | null)[][] = [];
     selected.forEach((r) => {
       const cands = r.candidates ?? [];
@@ -616,7 +607,6 @@ export default function CsvImportModal({
           r.record.merchantId999,
           r.record.merchantName,
           r.record.businessLicense,
-          r.record.douyinMerchantId ?? '',
           '',
           '',
           r.unmatchedFields?.join('、') ?? '',
@@ -635,7 +625,6 @@ export default function CsvImportModal({
             r.record.merchantId999,
             r.record.merchantName,
             r.record.businessLicense,
-            r.record.douyinMerchantId ?? '',
             c.merchant.merchantName,
             c.merchant.aggregatedMerchantId,
             c.reasons.join('、'),
