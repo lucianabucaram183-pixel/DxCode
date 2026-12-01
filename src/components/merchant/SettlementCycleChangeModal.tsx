@@ -671,6 +671,13 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
             </div>
           )}
 
+          {/* 易生通道：结算周期不支持直接切换，提示关闭后开通流程 */}
+          {channel.includes('易生') && (
+            <div className="rounded-xl px-4 py-3 bg-amber-50/70 border border-amber-200 text-xs text-amber-800 leading-relaxed">
+              易生通道不支持直接切换结算周期，系统将自动执行「先关闭当前周期、再开通新周期」。处理周期为 1～3 个工作日，审核通过后新周期于次日 0 点生效，生效前交易按 T1 结算。请确认后提交。
+            </div>
+          )}
+
           {/* 国通免人脸识别专区（仅国通通道存在人脸识别要求） */}
           {isGuotong && isTargetD0 && needFace === false && (result.faceAutoPassed || alreadyApplied) && (
             <div className="rounded-xl p-4 bg-emerald-50/60 border border-emerald-200 space-y-3">

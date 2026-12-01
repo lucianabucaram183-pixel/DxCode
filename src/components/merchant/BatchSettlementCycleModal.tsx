@@ -392,6 +392,11 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
                   />
                 </div>
               </div>
+              {channels.some(c => c.includes('易生')) && (
+                <div className="flex-1 min-w-[240px] rounded-xl px-4 py-2.5 bg-amber-50/70 border border-amber-200 text-xs text-amber-800 leading-relaxed">
+                  易生通道不支持直接切换结算周期，系统将自动执行「先关闭当前周期、再开通新周期」。处理周期为 1～3 个工作日，审核通过后新周期于次日 0 点生效，生效前交易按 T1 结算。请确认后提交。
+                </div>
+              )}
             </div>
           </div>
 
