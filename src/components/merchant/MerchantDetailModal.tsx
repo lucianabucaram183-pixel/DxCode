@@ -60,6 +60,8 @@ export interface Merchant {
   bankManagerName?: string;
   bankManagerPhone?: string;
   accountNumber?: string;
+  /** 结算人姓名（导入驳回校验维度；缺省时回退联系人） */
+  accountHolderName?: string;
   companyScale?: string;
   idNumber?: string; // 法人身份证号码
   operatingType?: string; // 经营类型（门店场所、流动经营/便民服务、线上商品/服务交易）

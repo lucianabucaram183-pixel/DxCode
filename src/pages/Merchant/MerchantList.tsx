@@ -8,8 +8,9 @@ import MerchantDetailModal from '../../components/merchant/MerchantDetailModal';
 import MerchantBasicInfoChangeModal, { RegionSearchSelect } from '../../components/merchant/MerchantBasicInfoChangeModal';
 import UpdateHuaxiaSubMerchantModal from '../../components/merchant/UpdateHuaxiaSubMerchantModal';
 import CsvImportModal from '../../components/merchant/CsvImportModal';
-import ImportChannelSelectModal, { ImportChannelType } from '../../components/merchant/ImportChannelSelectModal';
+import ImportChannelSelectModal, { ImportChannelType, ImportActionType } from '../../components/merchant/ImportChannelSelectModal';
 import HuaxiaGtCsvImportModal from '../../components/merchant/HuaxiaGtCsvImportModal';
+import MerchantRejectImportModal from '../../components/merchant/MerchantRejectImportModal';
 import ImportClearMerchantDataModal from '../../components/merchant/ImportClearMerchantDataModal';
 import BatchCloseTransactionImportModal from '../../components/merchant/BatchCloseTransactionImportModal';
 import UpdateThirdPartyMerchantModal from '../../components/merchant/UpdateThirdPartyMerchantModal';
@@ -1325,6 +1326,9 @@ export default function MerchantList() {
   const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [channelSelectOpen, setChannelSelectOpen] = useState(false);
   const [huaxiaGtImportOpen, setHuaxiaGtImportOpen] = useState(false);
+  /** 终审驳回导入（按通道区分） */
+  const [rejectImportOpen, setRejectImportOpen] = useState(false);
+  const [rejectImportChannel, setRejectImportChannel] = useState<ImportChannelType>('华夏自收单-GT');
   const [clearImportOpen, setClearImportOpen] = useState(false);
   /** 清除商户弹窗目标商户 */
   const [clearTarget, setClearTarget] = useState<Merchant | null>(null);
@@ -1333,8 +1337,14 @@ export default function MerchantList() {
   /** 批量关停交易：导入表格式抽屉 */
   const [batchCloseImportOpen, setBatchCloseImportOpen] = useState(false);
 
-  const handleSelectImportChannel = (channel: ImportChannelType) => {
+  const handleSelectImportChannel = (channel: ImportChannelType, action: ImportActionType = 'pass') => {
     setChannelSelectOpen(false);
+    if (action === 'reject') {
+      // 终审中 → 终审驳回：独立导入流程，按通道校验
+      setRejectImportChannel(channel);
+      setRejectImportOpen(true);
+      return;
+    }
     if (channel === '兴业自收单') {
       setCsvImportOpen(true);
     } else if (channel === '华夏自收单-GT') {
@@ -3668,7 +3678,62 @@ export default function MerchantList() {
         <ImportChannelSelectModal
           open={channelSelectOpen}
           onClose={() => setChannelSelectOpen(false)}
-          onSelectChannel={handleSelectImportChannel}
+          onSelect={handleSelectImportChannel}
+        />
+
+        {/* 终审驳回导入弹窗（按通道匹配聚合商户号后回写审核状态与驳回原因） */}
+        <MerchantRejectImportModal
+          open={rejectImportOpen}
+          channel={rejectImportChannel}
+          onClose={() => setRejectImportOpen(false)}
+          onBackToSelect={() => {
+            setRejectImportOpen(false);
+            setChannelSelectOpen(true);
+          }}
+          merchants={merchants}
+          onSubmit={(items) => {
+            const time = nowStr();
+            items.forEach(({ merchant: u, rejectReason }) => {
+              appendStatusUpdateRecord({
+                id: `${Date.now()}-${u.id}`,
+                merchantId: u.aggregatedMerchantId,
+                merchantName: u.merchantName,
+                operatingName: u.operatingName,
+                merchantNature: u.merchantNature,
+                contactPerson: u.contactPerson,
+                contactPhone: u.contactPhone,
+                aggregatedMerchantId: u.aggregatedMerchantId,
+                channel: u.channel || rejectImportChannel,
+                operationType: '审核状态变更记录',
+                operator,
+                operationTime: time,
+                auditStatus: '终审驳回',
+                rejectReason,
+                changes: [{ field: '审核状态', oldValue: '终审中', newValue: '终审驳回' }],
+              });
+            });
+            setMerchants((prev) =>
+              prev.map((m) => {
+                const hit = items.find((i) => i.merchant.id === m.id);
+                if (!hit) return m;
+                return {
+                  ...m,
+                  auditStatus: '终审驳回',
+                  auditRecords: [
+                    ...(m.auditRecords ?? []),
+                    {
+                      time,
+                      content: `导入更新：审核状态由终审中变更为终审驳回（驳回原因：${hit.rejectReason}）`,
+                      operator,
+                    },
+                  ],
+                };
+              }),
+            );
+            if (items.length > 0) {
+              showToast(`已更新 ${items.length} 家商户审核状态为「终审驳回」。`, 'success');
+            }
+          }}
         />
 
         {/* 华夏自收单-GT 导入三方数据与国通通道报备弹窗 */}
