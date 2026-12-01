@@ -1481,33 +1481,6 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
       { key: 'remark', name: '备注' },
     ],
   },
-  {
-    path: '/finance/team-advance',
-    name: '团队垫付',
-    module: '财务管理',
-    buttons: [
-      { key: 'btn:finance:team-advance:export', name: '导出团队垫付报表' },
-      { key: 'btn:finance:team-advance:detail', name: '查看垫付凭证' },
-    ],
-    fields: [
-      { key: 'merchantName', name: '商户名称' },
-      { key: 'merchantNo', name: '聚合商户号' },
-      { key: 'deviceSn', name: '设备SN' },
-      { key: 'advancePerson', name: '垫付人' },
-      { key: 'advanceTeamName', name: '垫付团队' },
-      { key: 'payeeName', name: '收款户名' },
-      { key: 'bankCard', name: '银行卡' },
-      { key: 'bankName', name: '开户行' },
-      { key: 'advanceAmount', name: '垫付金额' },
-      { key: 'transferAmount', name: '转账金额' },
-      { key: 'advanceTime', name: '垫付时间' },
-      { key: 'transferTime', name: '转账时间' },
-      { key: 'voucher', name: '垫付凭证' },
-      { key: 'teamName', name: '所属团队' },
-      { key: 'auditStatus', name: '审核状态' },
-    ],
-  },
-
   // ─── 11. 通道管理 ───
   {
     path: '/channel',
