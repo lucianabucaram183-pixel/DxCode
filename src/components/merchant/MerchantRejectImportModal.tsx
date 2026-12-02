@@ -10,8 +10,6 @@ import {
   ArrowRight,
   ChevronDown,
   FileSpreadsheet,
-  ShieldCheck,
-  Info,
   Loader2,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
@@ -437,22 +435,17 @@ export default function MerchantRejectImportModal({
       <div className="flex max-h-[92vh] w-[920px] max-w-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xl animate-in zoom-in-95 duration-200 dark:border-zinc-800 dark:bg-zinc-900">
         {/* Header */}
         <div className="border-b border-rose-100 bg-gradient-to-r from-rose-50/80 to-white px-6 py-4 dark:border-rose-950/60 dark:from-rose-950/25 dark:to-zinc-900">
-          <div className="flex items-start justify-between">
-            <div className="flex items-start gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-rose-200/70 bg-rose-50 text-rose-600 shadow-xs dark:border-rose-800/50 dark:bg-rose-950/50 dark:text-rose-400">
-                <XCircle size={18} />
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-bold text-slate-800 dark:text-zinc-100">
-                  导入三方数据
-                </h2>
-                <span className="rounded-md border border-rose-200/70 bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-300">
-                  {channel}
-                </span>
-                <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600 dark:bg-zinc-800 dark:text-zinc-300">
-                  终审中 → 终审驳回
-                </span>
-              </div>
+          <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-bold text-slate-800 dark:text-zinc-100">
+                导入三方商户信息
+              </h2>
+              <span className="rounded-md border border-rose-200/70 bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-300">
+                {channel}
+              </span>
+              <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600 dark:bg-zinc-800 dark:text-zinc-300">
+                终审中 → 终审驳回
+              </span>
             </div>
             <button
               onClick={resetAndClose}
@@ -468,8 +461,7 @@ export default function MerchantRejectImportModal({
               onClick={() => setRulesExpanded((v) => !v)}
               className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left"
             >
-              <span className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-zinc-300">
-                <ShieldCheck size={14} className="shrink-0 text-rose-500" />
+              <span className="text-xs font-semibold text-slate-700 dark:text-zinc-200">
                 使用范围：该功能仅限「{channel}」通道的商户，按「聚合商户号」匹配进件信息，并提交更新国通通道审核状态。
               </span>
               <ChevronDown
@@ -486,9 +478,8 @@ export default function MerchantRejectImportModal({
                   '四项校验全部通过 → 已匹配，可直接更新审核状态为「终审驳回」。',
                   '任一项不一致 → 异常数据，需核实后重新导入；异常与未匹配数据统一导出处理。',
                 ].map((text) => (
-                  <div key={text} className="flex items-start gap-1.5 text-[11px] leading-relaxed text-slate-600 dark:text-zinc-400">
-                    <Info size={12} className="mt-0.5 shrink-0 text-slate-400" />
-                    <span>{text}</span>
+                  <div key={text} className="text-xs leading-relaxed text-slate-500 dark:text-zinc-400">
+                    {text}
                   </div>
                 ))}
               </div>
@@ -516,7 +507,7 @@ export default function MerchantRejectImportModal({
                     {done ? <CheckCircle2 size={12} /> : idx + 1}
                   </span>
                   <span
-                    className={`text-xs font-medium ${
+                    className={`text-sm font-medium ${
                       active ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-zinc-400'
                     }`}
                   >
