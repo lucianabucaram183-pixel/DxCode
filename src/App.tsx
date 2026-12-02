@@ -36,6 +36,7 @@ import BannerManagement from './pages/ContentDelivery/BannerManagement';
 import AmapStoreList from './pages/Application/AmapStore/AmapStoreList';
 import TaobaoFlowCoinList from './pages/Application/TaobaoFlowCoin/TaobaoFlowCoinList';
 import ZhongyuanLoanIntentPage from './pages/ValueAdded/ZhongyuanLoanIntent/ZhongyuanLoanIntentPage';
+import GtgyTransactionDetailsPage from './pages/Transaction/GtgyTransactionDetailsPage';
 import NetworkEntryStatistics from './pages/DataAnalysis/NetworkEntryStatistics';
 import LockedCustomerStatistics from './pages/DataAnalysis/LockedCustomerStatistics';
 import DeviceActivationData from './pages/DataAnalysis/DeviceActivationData';
@@ -71,6 +72,8 @@ import BankPolicyEditPage from './pages/BankActivity/BankPolicyEditPage';
 import ActivityTagsPage from './pages/BankActivity/ActivityTagsPage';
 import MerchantSubsidiesPage from './pages/BankActivity/MerchantSubsidiesPage';
 import QuotaChangeRecordsPage from './pages/BankActivity/QuotaChangeRecordsPage';
+import PolicyConfigListPage from './pages/PolicyConfig/PolicyConfigListPage';
+import PolicyConfigEditPage from './pages/PolicyConfig/PolicyConfigEditPage';
 
 // Protected Route Component
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -109,8 +112,18 @@ export default function App() {
             <Route path="quota-changes" element={<QuotaChangeRecordsPage />} />
           </Route>
 
+          {/* 政策配置 */}
+          <Route path="policy-config">
+            <Route index element={<Navigate to="fixed" replace />} />
+            <Route path="fixed" element={<PolicyConfigListPage variant="fixed" />} />
+            <Route path="fixed-audit" element={<PolicyConfigListPage variant="fixed-audit" />} />
+            <Route path="promotion" element={<PolicyConfigListPage variant="promotion" />} />
+            <Route path="promotion-audit" element={<PolicyConfigListPage variant="promotion-audit" />} />
+            <Route path="edit/:variant" element={<PolicyConfigEditPage />} />
+          </Route>
+
           <Route path="product" element={<Navigate to="/value-added/products" replace />} />
-          <Route path="order" element={<Placeholder />} />
+          <Route path="order" element={<GtgyTransactionDetailsPage />} />
           <Route path="merchant">
             <Route index element={<Navigate to="list" replace />} />
             <Route path="list" element={<MerchantList />} />

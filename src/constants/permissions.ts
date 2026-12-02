@@ -317,6 +317,7 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
     module: '商户管理',
     buttons: [
       { key: 'btn:merchant:import', name: '导入三方商户信息' },
+      { key: 'btn:merchant:sync-third-party', name: '同步三方信息' },
       { key: 'btn:merchant:export', name: '导出商户数据' },
       { key: 'btn:merchant:batch-audit-status', name: '批量修改审核状态' },
       { key: 'btn:merchant:batch-settlement-cycle', name: '批量变更结算周期' },
@@ -727,29 +728,6 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
       { key: 'wechatMerchantId', name: '微信商户号' },
       { key: 'updatedAt', name: '最后修改时间' },
       { key: 'operator', name: '操作人名称' },
-    ],
-  },
-  {
-    path: '/ops/deposit/merchant',
-    name: '间连商户管理',
-    module: '运维管理',
-    buttons: [
-      { key: 'btn:ops:merchant:add', name: '新增间连商户' },
-      { key: 'btn:ops:merchant:export', name: '导出间连列表' },
-      { key: 'btn:ops:merchant:edit', name: '编辑商户' },
-      { key: 'btn:ops:merchant:delete', name: '删除商户' },
-      { key: 'btn:ops:merchant:toggle-status', name: '启用/禁用商户' },
-    ],
-    fields: [
-      { key: 'channel', name: '押金通道' },
-      { key: 'merchantName', name: '商户名称' },
-      { key: 'aggId', name: '聚合商户号' },
-      { key: 'thirdPartyId', name: '三方商户号' },
-      { key: 'wxSubId', name: '微信子商户号' },
-      { key: 'aliSubId', name: '支付宝子商户号' },
-      { key: 'operator', name: '操作人' },
-      { key: 'updatedAt', name: '更新时间' },
-      { key: 'status', name: '状态' },
     ],
   },
   {

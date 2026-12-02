@@ -36,7 +36,6 @@ import {
   CircleDollarSign,
   CreditCard,
   Award,
-  Percent,
   ArrowRightLeft,
   Boxes,
   Plus,
@@ -133,7 +132,6 @@ export const menuItems: MenuItem[] = [
         children: [
           { path: '/ops/deposit/mode', name: '全局模式设置', icon: Settings },
           { path: '/ops/deposit/channel', name: '押金通道配置', icon: Landmark },
-          { path: '/ops/deposit/merchant', name: '间连商户管理', icon: Store },
           { path: '/ops/deposit/unified', name: '统一商户配置', icon: Settings },
         ]
       },

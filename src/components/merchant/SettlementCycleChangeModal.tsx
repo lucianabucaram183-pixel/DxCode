@@ -20,8 +20,19 @@ import {
   D0_RULES,
   isSignRequiredChannel,
   isYinShengSignRequiredMerchant,
+  type FeeFieldKey,
   type SettlementType,
 } from '../../data/d0SettlementRules';
+
+/** 国通通道灵活费率可调范围（仅作输入提示展示，不参与校验） */
+const GUOTONG_FEE_RANGES: Partial<Record<FeeFieldKey, string>> = {
+  wechatRate: '0.3~0.4',
+  alipayRate: '0.3~0.4',
+  yunshanFlash1000DebitRate: '0.21~0.6',
+  yunshanFlash1000CreditRate: '0.21~0.6',
+  yunshanFlashOver1000DebitRate: '0.21~0.6',
+  yunshanFlashOver1000CreditRate: '0.21~0.6',
+};
 
 interface Props {
   merchant: Merchant;
@@ -136,6 +147,15 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
   // 商户费率类型：固定费率 / 灵活费率
   const rateType = (merchant as Merchant & { rateType?: 'fixed' | 'flexible' }).rateType || 'fixed';
   const isFlexible = rateType === 'flexible';
+
+  /**
+   * 费率变更展示字段：抖音费率为国通通道特有，其余通道不展示，
+   * 同时也不参与变更前后的比对（避免产生无意义的变更明细）。
+   */
+  const feeFields = useMemo(
+    () => FEE_FIELDS.filter((f) => f.key !== 'douyinRate' || channel === '国通'),
+    [channel],
+  );
 
   // 是否存在正在进行的变更项目：优先使用外部传入值，未传入时由变更记录自行判定
   // 银盛通道同样按真实状态判定：签约未完成（待签约 / 签约失败）时仍属于「变更中」，
@@ -509,11 +529,11 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
 
   /**
    * 费率变更提交：对比各费率项的「变更前（默认费率）」与「变更后（当前表单）」，
-   * 写入商户资料变更记录表，状态为「已变更」，操作类型为「结算周期变更」。
+   * 写入商户资料变更记录表，状态为「已变更」，操作类型为「费率变更」。
    */
   const handleFeeSubmit = () => {
-    // 仅收集确有变化的费率项（与本商户当前生效费率对比）
-    const feeChanges = FEE_FIELDS.filter((f) => {
+    // 仅收集确有变化的费率项（与本商户当前生效费率对比；仅比对当前通道展示的字段）
+    const feeChanges = feeFields.filter((f) => {
       const before = (merchantFee[f.key] ?? '').trim();
       const after = (feeForm[f.key] ?? '').trim();
       return before !== after;
@@ -527,6 +547,14 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
       onClose();
       return;
     }
+    // 国通通道：抖音费率是该通道特有费率，变更明细固定展示该项（未调整时标注为前后一致）
+    if (channel === '国通') {
+      const douyinField = feeFields.find((f) => f.key === 'douyinRate');
+      if (douyinField && !feeChanges.some((c) => c.field === douyinField.label)) {
+        const douyinValue = (feeForm[douyinField.key] ?? merchantFee[douyinField.key] ?? '') || '—';
+        feeChanges.push({ field: douyinField.label, oldValue: douyinValue, newValue: douyinValue });
+      }
+    }
     appendStatusUpdateRecord({
       id: 'SR-' + Date.now(),
       merchantId: merchant.id,
@@ -534,13 +562,13 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
       operatingName: (merchant as Merchant & { operatingName?: string }).operatingName,
       merchantNature: (merchant as Merchant & { merchantNature?: string }).merchantNature,
       thirdPartyMerchantId: (merchant as Merchant & { thirdPartyMerchantId?: string }).thirdPartyMerchantId,
-      aggregatedMerchantId: merchant.id,
+      aggregatedMerchantId: merchant.aggregatedMerchantId || merchant.id,
       channel: merchant.channel,
       contactPerson: (merchant as Merchant & { contactPerson?: string }).contactPerson,
       contactPhone: (merchant as Merchant & { contactPhone?: string }).contactPhone,
       source: '管理后台',
-      operationType: '变更结算周期',
-      optType: '变更结算周期',
+      operationType: '费率变更',
+      optType: '费率变更',
       operator: (merchant as Merchant & { submitter?: string }).submitter || '系统管理员',
       operationTime: formatNow(),
       auditStatus: '已变更',
@@ -775,27 +803,34 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
           {activeTab === 'fee' && (
               <div className="space-y-4">
                 <div className="space-y-2.5">
-                  {FEE_FIELDS.map((f) => {
+                  {feeFields.map((f) => {
                     const isDebitCap = f.key.includes('DebitCap');
                     const fieldEditable = feeEditable && !isDebitCap;
+                    // 国通通道展示可调范围提示（截图中微信/支付宝为 0.3~0.4，云闪付为 0.21~0.6）
+                    const rangeHint = channel === '国通' && isFlexible ? GUOTONG_FEE_RANGES[f.key] : undefined;
                     return (
-                      <div key={f.key} className="flex items-center gap-3">
-                        <label className="text-xs text-gray-600 w-52 shrink-0 text-right">{f.label}：</label>
-                        <div className="flex-1 min-w-0 relative">
-                          <input
-                            value={feeForm[f.key] ?? ''}
-                            onChange={(e) => updateFee(f.key, e.target.value)}
-                            placeholder={f.unit === '元' ? '20元' : ''}
-                            disabled={!fieldEditable}
-                            readOnly={!fieldEditable}
-                            className={`w-full px-3 py-2 border rounded-lg text-xs outline-none transition-all ${
-                              fieldEditable
-                                ? 'border-gray-300 text-gray-700 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20'
-                                : 'border-gray-200 bg-gray-50 text-gray-400 cursor-not-allowed'
-                            }`}
-                          />
-                          {f.unit === '%' && (
-                            <span className={`absolute right-3 top-1/2 -translate-y-1/2 text-xs ${fieldEditable ? 'text-gray-400' : 'text-gray-300'}`}>%</span>
+                      <div key={f.key} className="flex items-start gap-3">
+                        <label className="text-xs text-gray-600 w-52 shrink-0 text-right leading-8">{f.label}：</label>
+                        <div className="flex-1 min-w-0">
+                          <div className="relative">
+                            <input
+                              value={feeForm[f.key] ?? ''}
+                              onChange={(e) => updateFee(f.key, e.target.value)}
+                              placeholder={f.unit === '元' ? '20元' : ''}
+                              disabled={!fieldEditable}
+                              readOnly={!fieldEditable}
+                              className={`w-full px-3 py-2 border rounded-lg text-xs outline-none transition-all ${
+                                fieldEditable
+                                  ? 'border-gray-300 text-gray-700 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20'
+                                  : 'border-gray-200 bg-gray-50 text-gray-400 cursor-not-allowed'
+                              }`}
+                            />
+                            {f.unit === '%' && (
+                              <span className={`absolute right-3 top-1/2 -translate-y-1/2 text-xs ${fieldEditable ? 'text-gray-400' : 'text-gray-300'}`}>%</span>
+                            )}
+                          </div>
+                          {rangeHint && (
+                            <div className="mt-1 text-[11px] text-gray-400">可调范围：{rangeHint}</div>
                           )}
                         </div>
                       </div>

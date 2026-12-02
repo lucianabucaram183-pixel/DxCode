@@ -417,9 +417,9 @@ const MOCK_BASIC_INFO_CHANGE_RECORDS: InfoChangeReviewRecord[] = [
     auditStatus: '审核通过',
     auditTime: '2026-10-22 16:05:11',
     auditor: '系统自动审核',
-    // 三方审核中：可通过「查看审核状态」拉取最新结果
-    finalStatus: '审核中',
-    thirdPartyUpdateTime: '—',
+    // 三方待审核：终审时间为空，可通过「查看审核状态」拉取最新结果
+    finalStatus: '待审核',
+    thirdPartyUpdateTime: '',
     changes: [
       { field: '经营类型', before: '个体户', after: '企业' },
       { field: '实际经营地址', before: '北京市朝阳区望京街道某大厦101室', after: '北京市朝阳区望京街道某大厦2201室' },
@@ -466,14 +466,13 @@ const MOCK_BASIC_INFO_CHANGE_RECORDS: InfoChangeReviewRecord[] = [
     activityBefore: '—',
     activityAfter: '—',
     source: '管理后台',
-    // 平台待审核：审核通过后再流转三方终审
-    auditStatus: '待审核',
-    auditTime: '—',
-    finalStatus: '—',
-    thirdPartyUpdateTime: '—',
+    // 变更字段无需传三方：提交即终审通过，终审时间 = 提交时间
+    auditStatus: '审核通过',
+    auditTime: '2026-10-23 09:30:26',
+    finalStatus: '终审通过',
+    thirdPartyUpdateTime: '2026-10-23 09:30:26',
     changes: [
-      { field: '法人手机号', before: '13700000905', after: '13600000905' },
-      { field: '法人身份证人像面照片', before: '原图片', after: '已更换新图片' },
+      { field: '联系邮箱', before: 'lucky905@test.com', after: 'lucky905_new@test.com' },
     ],
   },
 ];
@@ -489,6 +488,7 @@ const finalStatusOptions = [
   { value: '全部', label: '全部' },
   { value: '待签约', label: '待签约' },
   { value: '终审通过', label: '终审通过' },
+  { value: '待审核', label: '待审核' },
   { value: '审核中', label: '审核中' },
   { value: '终审驳回', label: '终审驳回' },
 ];
@@ -915,7 +915,8 @@ export default function MerchantInfoChangeReview() {
   /** 打开「查看审核状态」弹窗，并模拟从三方拉取最新终审状态 */
   /**
    * 打开「审核状态」弹窗时自动向通道查询一次：
-   * 第 1、2 次查询返回「审核中」，第 3 次返回「终审通过」（按打开弹窗的累计次数推进）。
+   * - 「变更基础信息」：三方回执为确定结果，首次查询即返回「终审通过」；
+   * - 其他类型：第 1、2 次查询返回「审核中」，第 3 次返回「终审通过」（按打开弹窗的累计次数推进）。
    */
   const handleOpenStatus = (record: InfoChangeReviewRecord) => {
     setStatusRecord(record);
@@ -924,7 +925,8 @@ export default function MerchantInfoChangeReview() {
     window.setTimeout(() => {
       const next = statusQueryCount + 1;
       setStatusQueryCount(next);
-      setFetchedStatus(next >= 3 ? '终审通过' : '审核中');
+      const isBasicInfo = record.changeType === '变更基础信息';
+      setFetchedStatus(isBasicInfo || next >= 3 ? '终审通过' : '审核中');
       setCheckingStatus(false);
     }, 1000);
   };
@@ -972,6 +974,44 @@ export default function MerchantInfoChangeReview() {
           merchantId: statusRecord.merchantId,
           auditStatus: '已驳回',
           rejectReason: statusRecord.auditOpinion || '三方审核驳回',
+        });
+      }
+    }
+    // 基本信息变更：回写三方终审结果；终审通过后生成「商户资料变更记录」（变更类型「变更基础信息」）
+    if (statusRecord.id.startsWith('bic-')) {
+      const nowText = new Date().toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-');
+      if (fetchedStatus === '终审通过') {
+        updateInfoChangeReviewRecord(statusRecord.id, {
+          finalStatus: '终审通过',
+          thirdPartyUpdateTime: nowText,
+        });
+        // 仅首次通过时生成记录，避免重复确认产生多条变更记录
+        if (statusRecord.finalStatus !== '终审通过') {
+          appendStatusUpdateRecord({
+            id: `bic-log-${Date.now()}-${statusRecord.merchantId}`,
+            merchantId: statusRecord.merchantId,
+            merchantName: statusRecord.merchantName,
+            operatingName: statusRecord.operatingName,
+            thirdPartyMerchantId: statusRecord.thirdPartyMerchantId,
+            aggregatedMerchantId: statusRecord.aggregatedMerchantId,
+            channel: statusRecord.channel,
+            source: '管理后台',
+            operationType: '变更基础信息',
+            operator: statusRecord.submitter || '系统自动审核',
+            operationTime: nowText,
+            auditStatus: '已变更',
+            changes: (statusRecord.changes || []).map((c) => ({
+              field: c.field,
+              oldValue: c.before,
+              newValue: c.after,
+            })),
+          });
+        }
+      } else if (fetchedStatus === '终审驳回') {
+        updateInfoChangeReviewRecord(statusRecord.id, {
+          finalStatus: '终审驳回',
+          thirdPartyUpdateTime: nowText,
+          rejectReason: '三方审核驳回：变更信息未通过通道方核验，请核实后重新提交。',
         });
       }
     }
@@ -1658,8 +1698,8 @@ export default function MerchantInfoChangeReview() {
                             </button>
                           </>
                         )}
-                        {/* 平台审核通过 + 三方审核中：查看审核状态 */}
-                        {r.auditStatus === '审核通过' && r.finalStatus === '审核中' && (
+                        {/* 平台审核通过 + 三方待审核/审核中：查看审核状态 */}
+                        {r.auditStatus === '审核通过' && (r.finalStatus === '待审核' || r.finalStatus === '审核中') && (
                           <button
                             onClick={() => handleOpenStatus(r)}
                             className="text-primary-600 hover:text-primary-800 font-semibold transition-colors cursor-pointer"

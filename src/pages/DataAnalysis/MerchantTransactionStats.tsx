@@ -13,6 +13,7 @@ interface MerchantTransactionStat {
   aggregatedMerchantId: string;
   thirdPartyMerchantId: string;
   unionpayMerchantId: string;
+  douyinSubMerchantId: string;
   merchantName: string;
   operatingName: string;
   merchantStatus: string;
@@ -61,6 +62,7 @@ const MOCK_DATA: MerchantTransactionStat[] = Array.from({ length: 48 }, (_, i) =
     aggregatedMerchantId: `AGG${String(3000 + i)}`,
     thirdPartyMerchantId: `TP${String(820000000 + i)}`,
     unionpayMerchantId: `UP${String(510000 + i)}`,
+    douyinSubMerchantId: `DY${String(410000 + i)}`,
     merchantName: `交易统计商户${i + 1}`,
     operatingName: `经营门店${i + 1}`,
     merchantStatus: ['正常', '已清除'][i % 6 === 5 ? 1 : 0],
@@ -377,6 +379,7 @@ export default function MerchantTransactionStats() {
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">聚合商户号</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">三方商户号</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">银联商户号</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">抖音子商户号</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">商户名称</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">经营名称</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">商户状态</th>
@@ -408,6 +411,7 @@ export default function MerchantTransactionStats() {
                 <td className="px-4 py-2.5">{item.aggregatedMerchantId}</td>
                 <td className="px-4 py-2.5">{item.thirdPartyMerchantId}</td>
                 <td className="px-4 py-2.5">{item.unionpayMerchantId}</td>
+                <td className="px-4 py-2.5">{item.channel === '国通' ? item.douyinSubMerchantId || '—' : '—'}</td>
                 <td className="px-4 py-2.5 font-medium">{item.merchantName}</td>
                 <td className="px-4 py-2.5">{item.operatingName}</td>
                 <td className="px-4 py-2.5">

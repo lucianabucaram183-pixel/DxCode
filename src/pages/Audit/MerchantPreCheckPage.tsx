@@ -529,6 +529,7 @@ export default function MerchantPreCheckPage() {
         <MerchantDetailModal
           merchant={detailMerchant}
           onClose={() => setDetailMerchant(null)}
+          fromPrecheck
         />
       )}
 

@@ -122,6 +122,7 @@ export interface MerchantPreCheckItem {
   settlementPeriod?: string;    // 结算周期 (D1)
   wechatRate?: string;          // 微信费率(%) (0.38)
   alipayRate?: string;          // 支付宝费率(%) (0.38)
+  douyinRate?: string;          // 抖音费率(%) (0.38)
   unionpayDebitRate?: string;   // 云闪付借记卡费率(%) (0.38)
   unionpayCreditRate?: string;  // 云闪付贷记卡费率(%) (0.6)
   pinganDebitQrRate?: string;   // 平安借记卡二维码费率(%) (0.38)

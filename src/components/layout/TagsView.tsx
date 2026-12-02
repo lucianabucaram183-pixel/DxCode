@@ -9,7 +9,7 @@ import { menuItems, MenuItem } from '../../constants/menu';
 const routeNames: Record<string, string> = {
   '/': '首页',
   '/product': '产品管理',
-  '/order': '订单管理',
+  '/order': '交易明细',
   '/bank-activity/merchants': '活动商户',
   '/bank-activity/policies': '银行政策',
   '/bank-activity/tags': '活动标签',
@@ -54,7 +54,6 @@ const routeNames: Record<string, string> = {
   '/system/user': '用户管理',
   '/ops/deposit/mode': '全局模式设置',
   '/ops/deposit/channel': '押金通道准入',
-  '/ops/deposit/merchant': '间连商户管理',
   '/ops/deposit/unified': '统一商户配置',
   '/ops/deposit/polling': '轮询规则配置',
   '/ops/deposit/order': '押金订单管理',
@@ -122,6 +121,10 @@ export default function TagsView() {
       name = '政策详情';
     } else if (location.pathname.startsWith('/bank-activity/policies/edit/')) {
       name = location.pathname.endsWith('/new') ? '新增银行政策' : '编辑银行政策';
+    } else if (location.pathname.startsWith('/policy-config/edit/')) {
+      const policyName = location.pathname.endsWith('/promotion') ? '促销政策' : '固定政策';
+      const mode = new URLSearchParams(location.search).get('mode');
+      name = `${mode === 'audit' ? '审核' : mode === 'view' ? '查看' : '新增'}${policyName}`;
     } else if (location.pathname.includes('/merchant-precheck/review/') || location.pathname.includes('/initial-review/review/')) {
       name = '预检详情';
     }

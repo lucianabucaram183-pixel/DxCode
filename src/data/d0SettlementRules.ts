@@ -347,6 +347,7 @@ export function diagnoseD0Eligibility(
 export type FeeFieldKey =
   | 'wechatRate'
   | 'alipayRate'
+  | 'douyinRate'
   | 'yunshanFlash1000DebitRate'
   | 'yunshanFlash1000DebitCap'
   | 'yunshanFlash1000CreditRate'
@@ -390,6 +391,7 @@ export const CHANNEL_FEE_PROFILES: Record<string, ChannelFeeProfile> = {
     fields: {
       wechatRate: '0.38',
       alipayRate: '0.38',
+      douyinRate: '0.38',
       yunshanFlash1000DebitRate: '0.38',
       yunshanFlash1000DebitCap: '20',
       yunshanFlash1000CreditRate: '0.38',
@@ -409,6 +411,7 @@ export const CHANNEL_FEE_PROFILES: Record<string, ChannelFeeProfile> = {
     fields: {
       wechatRate: '0.38',
       alipayRate: '0.38',
+      douyinRate: '0.38',
       yunshanFlash1000DebitRate: '0.38',
       yunshanFlash1000DebitCap: '20',
       yunshanFlash1000CreditRate: '0.38',
@@ -428,6 +431,7 @@ export const CHANNEL_FEE_PROFILES: Record<string, ChannelFeeProfile> = {
     fields: {
       wechatRate: '0.38',
       alipayRate: '0.38',
+      douyinRate: '0.38',
       yunshanFlash1000DebitRate: '0.38',
       yunshanFlash1000DebitCap: '20',
       yunshanFlash1000CreditRate: '0.38',
@@ -447,6 +451,7 @@ export const CHANNEL_FEE_PROFILES: Record<string, ChannelFeeProfile> = {
     fields: {
       wechatRate: '0.38',
       alipayRate: '0.38',
+      douyinRate: '0.38',
       yunshanFlash1000DebitRate: '0.38',
       yunshanFlash1000DebitCap: '20',
       yunshanFlash1000CreditRate: '0.38',
@@ -466,6 +471,7 @@ export const CHANNEL_FEE_PROFILES: Record<string, ChannelFeeProfile> = {
     fields: {
       wechatRate: '0.38',
       alipayRate: '0.38',
+      douyinRate: '0.38',
       yunshanFlash1000DebitRate: '0.38',
       yunshanFlash1000DebitCap: '20',
       yunshanFlash1000CreditRate: '0.38',
@@ -485,6 +491,7 @@ export const CHANNEL_FEE_PROFILES: Record<string, ChannelFeeProfile> = {
     fields: {
       wechatRate: '0.38',
       alipayRate: '0.38',
+      douyinRate: '0.38',
       yunshanFlash1000DebitRate: '0.38',
       yunshanFlash1000DebitCap: '20',
       yunshanFlash1000CreditRate: '0.38',
@@ -504,6 +511,7 @@ export const CHANNEL_FEE_PROFILES: Record<string, ChannelFeeProfile> = {
     fields: {
       wechatRate: '0.38',
       alipayRate: '0.38',
+      douyinRate: '0.38',
       yunshanFlash1000DebitRate: '0.38',
       yunshanFlash1000DebitCap: '20',
       yunshanFlash1000CreditRate: '0.38',
@@ -523,6 +531,7 @@ export const CHANNEL_FEE_PROFILES: Record<string, ChannelFeeProfile> = {
     fields: {
       wechatRate: '0.38',
       alipayRate: '0.38',
+      douyinRate: '',
       yunshanFlash1000DebitRate: '0.38',
       yunshanFlash1000DebitCap: '20',
       yunshanFlash1000CreditRate: '0.38',
@@ -542,6 +551,7 @@ export const CHANNEL_FEE_PROFILES: Record<string, ChannelFeeProfile> = {
     fields: {
       wechatRate: '0.38',
       alipayRate: '0.38',
+      douyinRate: '',
       yunshanFlash1000DebitRate: '0.38',
       yunshanFlash1000DebitCap: '20',
       yunshanFlash1000CreditRate: '0.38',
@@ -561,6 +571,7 @@ export const CHANNEL_FEE_PROFILES: Record<string, ChannelFeeProfile> = {
     fields: {
       wechatRate: '0.38',
       alipayRate: '0.38',
+      douyinRate: '0.38',
       yunshanFlash1000DebitRate: '0.38',
       yunshanFlash1000DebitCap: '20',
       yunshanFlash1000CreditRate: '0.38',
@@ -580,6 +591,7 @@ export const CHANNEL_FEE_PROFILES: Record<string, ChannelFeeProfile> = {
     fields: {
       wechatRate: '0.38',
       alipayRate: '0.38',
+      douyinRate: '0.38',
       yunshanFlash1000DebitRate: '0.38',
       yunshanFlash1000DebitCap: '20',
       yunshanFlash1000CreditRate: '0.38',
@@ -599,6 +611,7 @@ export const CHANNEL_FEE_PROFILES: Record<string, ChannelFeeProfile> = {
     fields: {
       wechatRate: '0.38',
       alipayRate: '0.38',
+      douyinRate: '0.38',
       yunshanFlash1000DebitRate: '0.38',
       yunshanFlash1000DebitCap: '20',
       yunshanFlash1000CreditRate: '0.38',
@@ -613,6 +626,7 @@ export const CHANNEL_FEE_PROFILES: Record<string, ChannelFeeProfile> = {
 export const FEE_FIELDS: { key: FeeFieldKey; label: string; unit: '%' | '元' }[] = [
   { key: 'wechatRate', label: '微信费率', unit: '%' },
   { key: 'alipayRate', label: '支付宝费率', unit: '%' },
+  { key: 'douyinRate', label: '抖音费率', unit: '%' },
   { key: 'yunshanFlash1000DebitRate', label: '云闪付1000以下借记卡费率', unit: '%' },
   { key: 'yunshanFlash1000DebitCap', label: '云闪付1000以下借记卡封顶', unit: '元' },
   { key: 'yunshanFlash1000CreditRate', label: '云闪付1000以下信用卡费率', unit: '%' },
@@ -625,6 +639,7 @@ export const FEE_FIELDS: { key: FeeFieldKey; label: string; unit: '%' | '元' }[
 const EMPTY_FEE_FIELDS: Record<FeeFieldKey, string> = {
   wechatRate: '',
   alipayRate: '',
+  douyinRate: '',
   yunshanFlash1000DebitRate: '',
   yunshanFlash1000DebitCap: '',
   yunshanFlash1000CreditRate: '',

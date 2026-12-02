@@ -6,15 +6,26 @@ export type ProductStatus = 'published' | 'offline'; // 上架 | 下架
 export type AuditStatus = 'pending' | 'approved' | 'rejected'; // 待审核 | 审核通过 | 审核驳回
 export type AuditOperationType = 'add' | 'edit' | 'delete' | 'online' | 'offline'; // 新增 | 编辑 | 删除 | 上架 | 下架
 export type DockingPlatform = 'huilaidian' | 'duoxin' | 'xiangguohe'; // 慧徕店 | 多鑫创联 | 象过河
+// 产品分类：收款设备（碰支付音箱/碰支付码牌/纯码牌/扫码王）、硬件（云打印机/点餐码）、软件（智慧经营）
+export type ProductCategory =
+  | '碰支付音箱'
+  | '碰支付码牌'
+  | '纯码牌'
+  | '扫码王'
+  | '云打印机'
+  | '点餐码'
+  | '智慧经营';
 
 export interface ProductArchive {
   id: string;
   mode: ProductMode;
+  category?: ProductCategory; // 产品分类 (碰支付音箱 | 碰支付码牌)
   name: string;
   model: string;
   code: string;
   brand: string;
   manufacturer?: string; // 厂家 (非必填)
+  manufacturerId?: string; // 厂家ID (非必填)
   type: ProductType;
   softwareProductId?: string; // 产品Id (选择软件时必填)
   dockingPlatform?: DockingPlatform; // 对接平台 (选择软件时必填)

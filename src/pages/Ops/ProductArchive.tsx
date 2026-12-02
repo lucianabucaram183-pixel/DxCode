@@ -2,6 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   useProductArchiveStore,
   ProductArchive as ProductArchiveType,
+  ProductCategory,
   ProductMode,
   ProductType
 } from '../../store/useProductArchiveStore';
@@ -39,6 +40,13 @@ const TYPE_LABELS: Record<ProductType, string> = {
   software: '软件',
   hardware: '硬件',
   payment_device: '收款设备',
+};
+
+// 产品分类选项：按产品类型联动
+const PRODUCT_CATEGORIES: Record<ProductType, ProductCategory[]> = {
+  payment_device: ['碰支付音箱', '碰支付码牌', '纯码牌', '扫码王'],
+  hardware: ['云打印机', '点餐码'],
+  software: ['智慧经营'],
 };
 
 const PRESET_1TO1_IMAGES = [
@@ -285,11 +293,13 @@ export default function ProductArchive() {
   // Form Fields
   const [formType, setFormType] = useState<ProductType>('payment_device'); // 1. 先选择产品类型
   const [formMode, setFormMode] = useState<ProductMode>('service_fee');
+  const [formCategory, setFormCategory] = useState<ProductCategory | ''>(''); // 产品分类
   const [formName, setFormName] = useState('');
   const [formModel, setFormModel] = useState('');
   const [formCode, setFormCode] = useState('');
   const [formBrand, setFormBrand] = useState('');
   const [formManufacturer, setFormManufacturer] = useState(''); // 厂家 (非必填)
+  const [formManufacturerId, setFormManufacturerId] = useState(''); // 厂家ID (非必填)
   const [formMainImage, setFormMainImage] = useState<string>('');
   const [formImageList, setFormImageList] = useState<string[]>([]);
   const [formDescription, setFormDescription] = useState('');
@@ -312,11 +322,13 @@ export default function ProductArchive() {
     setEditingItem(null);
     setFormType('payment_device');
     setFormMode('service_fee');
+    setFormCategory('');
     setFormName('');
     setFormModel('');
     setFormCode(`PROD-${Math.floor(100000 + Math.random() * 900000)}`);
     setFormBrand('多鑫创联');
     setFormManufacturer('');
+    setFormManufacturerId('');
     setFormMainImage('');
     setFormImageList([]);
     setFormDescription('');
@@ -329,11 +341,13 @@ export default function ProductArchive() {
     setEditingItem(item);
     setFormType(item.type);
     setFormMode(item.mode);
+    setFormCategory(item.category || '');
     setFormName(item.name);
     setFormModel(item.model);
     setFormCode(item.code);
     setFormBrand(item.brand);
     setFormManufacturer(item.manufacturer || '');
+    setFormManufacturerId(item.manufacturerId || '');
     setFormMainImage(item.mainImage || '');
     setFormImageList(item.imageList || []);
     setFormDescription(item.description || '');
@@ -364,6 +378,10 @@ export default function ProductArchive() {
   // Save / Submit Form
   const handleSaveForm = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!formCategory) {
+      setFormError('请选择产品分类！');
+      return;
+    }
     if (!formName.trim()) {
       setFormError('请选择或输入产品名称！');
       return;
@@ -398,10 +416,12 @@ export default function ProductArchive() {
         editingItem.id,
         {
           name: formName,
+          category: formCategory,
           model: formModel,
           code: formCode,
           brand: formBrand,
           manufacturer: formManufacturer.trim() || undefined,
+          manufacturerId: formManufacturerId.trim() || undefined,
           mainImage: formMainImage,
           imageList: formImageList,
           description: formDescription,
@@ -413,10 +433,12 @@ export default function ProductArchive() {
       addProduct({
         mode: formMode,
         name: formName,
+        category: formCategory,
         model: formModel,
         code: formCode,
         brand: formBrand,
         manufacturer: formManufacturer.trim() || undefined,
+        manufacturerId: formManufacturerId.trim() || undefined,
         type: formType,
         mainImage: formMainImage,
         imageList: formImageList,
@@ -881,6 +903,7 @@ export default function ProductArchive() {
                           const newT = val as ProductType;
                           setFormType(newT);
                           setFormName('');
+                          setFormCategory(''); // 产品分类随产品类型联动，切换类型后需重新选择
                           if (formError) setFormError('');
                         }}
                         options={[
@@ -906,6 +929,23 @@ export default function ProductArchive() {
                         ]}
                       />
                     </div>
+                  </div>
+
+                  {/* 产品分类（位于产品名称上方） */}
+                  <div>
+                    <label className="block font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                      <span className="text-rose-500 mr-1">*</span>产品分类
+                    </label>
+                    <M3Select
+                      value={formCategory}
+                      onChange={(val) => {
+                        setFormCategory(val as ProductCategory | '');
+                        if (formError) setFormError('');
+                      }}
+                      options={PRODUCT_CATEGORIES[formType].map((c) => ({ value: c, label: c }))}
+                      placeholder="请选择产品分类"
+                      searchable={false}
+                    />
                   </div>
 
                   {/* 需求1.2: 选择产品类型为软件后，产品名称选择项支持搜索查询 (M3 风格) */}
@@ -999,6 +1039,20 @@ export default function ProductArchive() {
                       className="w-full px-3.5 py-2 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 font-mono"
                     />
                   </div>
+                </div>
+
+                {/* 厂家ID (非必填)，位于产品主图上方 */}
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                    厂家ID (非必填)
+                  </label>
+                  <input
+                    type="text"
+                    value={formManufacturerId}
+                    onChange={(e) => setFormManufacturerId(e.target.value)}
+                    placeholder="请输入厂家ID，如：FAC-10086"
+                    className="w-full px-3.5 py-2 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 font-mono"
+                  />
                 </div>
 
                 {/* 必填项: 产品主图 */}
