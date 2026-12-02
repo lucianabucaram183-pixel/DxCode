@@ -327,68 +327,107 @@ export default function MerchantRejectImportModal({
     }
   }
 
-  /** 校验：聚合商户号必须存在 + 状态必须终审中 + 聚合商户号/结算人姓名/商户手机号必须与系统一致 */
-  function buildMatchResults(recs: RejectImportRecord[]): MatchRow[] {
+  /** 构建「聚合商户号 → 系统商户」索引 */
+  function buildMerchantIndex(): Map<string, Merchant> {
     const pool = merchants.filter((m) => (m.channel || '') === channel);
     const byNo = new Map<string, Merchant>();
     pool.forEach((m) => {
       const key = cleanCode(m.aggregatedMerchantId);
       if (key && !byNo.has(key)) byNo.set(key, m);
     });
-
-    return recs.map((record, i) => {
-      const id = `rej-${i}-${Date.now()}`;
-      const no = cleanCode(record.aggregatedMerchantId);
-      if (!no) {
-        return { id, record, type: 'unmatched', reasons: ['导入数据缺少「聚合商户号」'] };
-      }
-      const hit = byNo.get(no);
-      if (!hit) {
-        return { id, record, type: 'unmatched', reasons: [`系统内查询不到「聚合商户号 ${record.aggregatedMerchantId}」`] };
-      }
-
-      const reasons: string[] = [];
-      const sysSettle = hit.accountHolderName || hit.contactPerson || '';
-      const sysMobile = hit.contactPhone || '';
-
-      if (hit.auditStatus !== '终审中') {
-        reasons.push(`审核状态为「${hit.auditStatus}」（非终审中）`);
-      }
-      if (cleanName(sysSettle) !== cleanName(record.settleName)) {
-        reasons.push(`结算人姓名不一致（系统：${sysSettle || '—'} / 导入：${record.settleName || '—'}）`);
-      }
-      if (cleanPhone(sysMobile) !== cleanPhone(record.mobile)) {
-        reasons.push(`商户手机号不一致（系统：${sysMobile || '—'} / 导入：${record.mobile || '—'}）`);
-      }
-      if (!record.rejectReason) {
-        reasons.push('缺少「驳回原因」');
-      }
-
-      if (reasons.length > 0) {
-        return { id, record, type: 'abnormal', merchant: hit, reasons };
-      }
-      return { id, record, type: 'matched', merchant: hit, reasons: [] };
-    });
+    return byNo;
   }
 
-  /** 导出异常数据（含未匹配），用于线下核实后重新导入 */
-  function exportAnomalies() {
-    const rows = [...abnormalList, ...unmatchedList].map((r) => [
+  /** 单条记录校验：批量匹配与行内修改后复校共用同一口径 */
+  function evaluateRecord(
+    record: RejectImportRecord,
+    byNo: Map<string, Merchant>
+  ): Pick<MatchRow, 'type' | 'reasons' | 'merchant'> {
+    const no = cleanCode(record.aggregatedMerchantId);
+    if (!no) {
+      return { type: 'unmatched', reasons: ['导入数据缺少「聚合商户号」'] };
+    }
+    const hit = byNo.get(no);
+    if (!hit) {
+      return { type: 'unmatched', reasons: [`系统内查询不到「聚合商户号 ${record.aggregatedMerchantId}」`] };
+    }
+
+    const reasons: string[] = [];
+    const sysSettle = hit.accountHolderName || hit.contactPerson || '';
+    const sysMobile = hit.contactPhone || '';
+
+    if (hit.auditStatus !== '终审中') {
+      reasons.push(`审核状态为「${hit.auditStatus}」（非终审中）`);
+    }
+    if (cleanName(sysSettle) !== cleanName(record.settleName)) {
+      reasons.push(`结算人姓名不一致（系统：${sysSettle || '—'} / 导入：${record.settleName || '—'}）`);
+    }
+    if (cleanPhone(sysMobile) !== cleanPhone(record.mobile)) {
+      reasons.push(`商户手机号不一致（系统：${sysMobile || '—'} / 导入：${record.mobile || '—'}）`);
+    }
+    if (!record.rejectReason) {
+      reasons.push('缺少「驳回原因」');
+    }
+
+    if (reasons.length > 0) {
+      return { type: 'abnormal', merchant: hit, reasons };
+    }
+    return { type: 'matched', merchant: hit, reasons: [] };
+  }
+
+  /** 校验：聚合商户号必须存在 + 状态必须终审中 + 聚合商户号/结算人姓名/商户手机号必须与系统一致 */
+  function buildMatchResults(recs: RejectImportRecord[]): MatchRow[] {
+    const byNo = buildMerchantIndex();
+    return recs.map((record, i) => ({
+      id: `rej-${i}-${Date.now()}`,
+      record,
+      ...evaluateRecord(record, byNo),
+    }));
+  }
+
+  /** 行内修改：先落值，失焦时再复校（改对后自动进入「已匹配」） */
+  function updateRecordValue(id: string, field: 'settleName' | 'mobile', value: string) {
+    setResults((prev) =>
+      prev.map((row) => (row.id === id ? { ...row, record: { ...row.record, [field]: value } } : row))
+    );
+  }
+
+  /** 复校单行：重新计算匹配结果与异常原因 */
+  function revalidateRow(id: string) {
+    const byNo = buildMerchantIndex();
+    setResults((prev) =>
+      prev.map((row) => (row.id === id ? { ...row, ...evaluateRecord(row.record, byNo) } : row))
+    );
+  }
+
+  /** 移除单条导入记录 */
+  function removeResult(id: string) {
+    setResults((prev) => prev.filter((row) => row.id !== id));
+  }
+
+  /** 导出指定分区的数据（含匹配结果与异常原因），用于线下核实后重新导入 */
+  function exportRows(list: MatchRow[], fileName: string, sheetName = '异常数据') {
+    if (list.length === 0) return;
+    const rows = list.map((r) => [
       r.record.aggregatedMerchantId,
       r.record.settleName,
       r.record.mobile,
       r.record.rejectReason,
-      r.type === 'abnormal' ? '异常数据' : '未匹配商户',
+      r.type === 'unmatched' ? '未匹配商户' : '异常数据',
       r.reasons.join('；'),
     ]);
-    if (rows.length === 0) return;
     const ws = XLSX.utils.aoa_to_sheet([
       [...TEMPLATE_HEADERS, '匹配结果', '异常原因'],
       ...rows,
     ]);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, '异常数据');
-    XLSX.writeFile(wb, `终审驳回导入_异常数据_${nowStr()}.xlsx`);
+    XLSX.utils.book_append_sheet(wb, ws, sheetName);
+    XLSX.writeFile(wb, `${fileName}_${nowStr()}.xlsx`);
+  }
+
+  /** 导出全部异常 + 未匹配数据 */
+  function exportAnomalies() {
+    exportRows([...abnormalList, ...unmatchedList], '终审驳回导入_异常数据');
   }
 
   /** 提交：逐条回写「终审驳回」+ 驳回原因 */
@@ -412,27 +451,9 @@ export default function MerchantRejectImportModal({
     if (items.length > 0) onSubmit(items);
   }
 
-  const typeMeta: Record<MatchType, { label: string; chip: string; icon: typeof CheckCircle2 }> = {
-    matched: {
-      label: '已匹配',
-      chip: 'bg-emerald-50 text-emerald-700 border-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900/60',
-      icon: CheckCircle2,
-    },
-    abnormal: {
-      label: '异常数据',
-      chip: 'bg-amber-50 text-amber-700 border-amber-100 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900/60',
-      icon: AlertTriangle,
-    },
-    unmatched: {
-      label: '未匹配商户',
-      chip: 'bg-rose-50 text-rose-700 border-rose-100 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900/60',
-      icon: XCircle,
-    },
-  };
-
   return (
     <div className="fixed inset-0 z-[10002] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="flex max-h-[92vh] w-[920px] max-w-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xl animate-in zoom-in-95 duration-200 dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="flex max-h-[92vh] w-[1120px] max-w-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xl animate-in zoom-in-95 duration-200 dark:border-zinc-800 dark:bg-zinc-900">
         {/* Header */}
         <div className="border-b border-rose-100 bg-gradient-to-r from-rose-50/80 to-white px-6 py-4 dark:border-rose-950/60 dark:from-rose-950/25 dark:to-zinc-900">
           <div className="flex items-center justify-between">
@@ -576,120 +597,267 @@ export default function MerchantRejectImportModal({
             </div>
           )}
 
-          {/* 步骤 1：匹配校验 */}
+          {/* 步骤 1：匹配校验（已匹配 / 异常 / 未匹配 三区分拆，样式对齐华夏自收单审核通过场景） */}
           {step === 1 && (
-            <div className="space-y-4">
+            <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-zinc-400">
                   <FileSpreadsheet size={13} />
                   <span className="max-w-[380px] truncate font-medium text-slate-700 dark:text-zinc-300">{fileName}</span>
-                  <span>· 共 {records.length} 条</span>
+                  <span>· 共 {results.length} 条</span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => {
-                      setStep(0);
-                      setFileName('');
-                      setRecords([]);
-                      setResults([]);
-                    }}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
-                  >
-                    <ArrowLeft size={13} />
-                    重新上传
-                  </button>
-                  <button
-                    onClick={exportAnomalies}
-                    disabled={abnormalList.length + unmatchedList.length === 0}
-                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-medium transition-all ${
-                      abnormalList.length + unmatchedList.length === 0
-                        ? 'cursor-not-allowed border border-slate-200 text-slate-400 dark:border-zinc-700 dark:text-zinc-600'
-                        : 'border border-slate-800 bg-slate-800 text-white shadow-sm hover:bg-slate-700'
-                    }`}
-                  >
-                    <Download size={13} />
-                    导出异常数据（{abnormalList.length + unmatchedList.length}）
-                  </button>
+                <button
+                  onClick={() => {
+                    setStep(0);
+                    setFileName('');
+                    setRecords([]);
+                    setResults([]);
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                >
+                  <ArrowLeft size={13} />
+                  重新上传
+                </button>
+              </div>
+
+              {/* 指标卡片 */}
+              <div className="grid grid-cols-3 gap-4">
+                <div className="rounded-2xl bg-emerald-50 p-5 text-center shadow-sm dark:bg-emerald-900/20">
+                  <div className="text-3xl font-bold text-emerald-600">{matchedList.length}</div>
+                  <div className="mt-1 text-xs font-medium text-slate-500 dark:text-zinc-400">已匹配（可更新）</div>
+                </div>
+                <div className="rounded-2xl bg-red-50 p-5 text-center shadow-sm dark:bg-red-900/20">
+                  <div className="text-3xl font-bold text-red-600">{abnormalList.length}</div>
+                  <div className="mt-1 text-xs font-medium text-slate-500 dark:text-zinc-400">异常数据</div>
+                </div>
+                <div className="rounded-2xl bg-amber-50 p-5 text-center shadow-sm dark:bg-amber-900/20">
+                  <div className="text-3xl font-bold text-amber-600">{unmatchedList.length}</div>
+                  <div className="mt-1 text-xs font-medium text-slate-500 dark:text-zinc-400">未匹配商户</div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
-                {(['matched', 'abnormal', 'unmatched'] as MatchType[]).map((t) => {
-                  const meta = typeMeta[t];
-                  const count =
-                    t === 'matched' ? matchedList.length : t === 'abnormal' ? abnormalList.length : unmatchedList.length;
-                  const Icon = meta.icon;
-                  return (
-                    <div
-                      key={t}
-                      className={`rounded-xl border p-4 ${meta.chip}`}
-                    >
-                      <div className="flex items-center gap-1.5">
-                        <Icon size={13} />
-                        <span className="text-[11px] font-semibold">{meta.label}</span>
-                      </div>
-                      <div className="mt-1 text-2xl font-bold">{count}</div>
+              {/* 已匹配（可更新） */}
+              {matchedList.length > 0 && (
+                <div>
+                  <div className="mb-3 flex items-center gap-2">
+                    <div className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900/30">
+                      <CheckCircle2 size={14} className="text-emerald-600" />
                     </div>
-                  );
-                })}
-              </div>
-
-              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50/80 dark:bg-zinc-800/60">
-                    <tr className="text-slate-600 dark:text-zinc-300">
-                      <th className="px-3 py-2.5 font-semibold">聚合商户号</th>
-                      <th className="px-3 py-2.5 font-semibold">结算人姓名</th>
-                      <th className="px-3 py-2.5 font-semibold">商户手机号</th>
-                      <th className="px-3 py-2.5 font-semibold">驳回原因</th>
-                      <th className="px-3 py-2.5 font-semibold">匹配结果</th>
-                      <th className="px-3 py-2.5 font-semibold">系统商户 / 异常原因</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {results.map((r) => {
-                      const meta = typeMeta[r.type];
-                      return (
-                        <tr
-                          key={r.id}
-                          className="border-t border-slate-100 transition-colors hover:bg-slate-50/60 dark:border-zinc-800 dark:hover:bg-zinc-800/40"
-                        >
-                          <td className="px-3 py-2.5 font-mono text-slate-700 dark:text-zinc-300">
-                            {r.record.aggregatedMerchantId || '—'}
-                          </td>
-                          <td className="px-3 py-2.5 text-slate-700 dark:text-zinc-300">{r.record.settleName || '—'}</td>
-                          <td className="px-3 py-2.5 font-mono text-slate-600 dark:text-zinc-400">{r.record.mobile || '—'}</td>
-                          <td className="max-w-[220px] truncate px-3 py-2.5 text-slate-600 dark:text-zinc-400" title={r.record.rejectReason}>
-                            {r.record.rejectReason || '—'}
-                          </td>
-                          <td className="px-3 py-2.5">
-                            <span className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${meta.chip}`}>
-                              <meta.icon size={10} />
-                              {meta.label}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2.5">
-                            {r.merchant ? (
-                              <div>
-                                <div className="font-medium text-slate-700 dark:text-zinc-300">{r.merchant.merchantName}</div>
-                                {r.reasons.length > 0 && (
-                                  <div className="mt-0.5 text-[11px] leading-relaxed text-amber-600 dark:text-amber-400">
-                                    {r.reasons.join('；')}
-                                  </div>
-                                )}
-                              </div>
-                            ) : (
-                              <div className="text-[11px] leading-relaxed text-rose-600 dark:text-rose-400">
-                                {r.reasons.join('；')}
-                              </div>
-                            )}
-                          </td>
+                    <h4 className="text-sm font-semibold text-slate-800 dark:text-zinc-200">已匹配（可更新为终审驳回）</h4>
+                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400">
+                      共 {matchedList.length} 条
+                    </span>
+                  </div>
+                  <div className="overflow-auto rounded-2xl border border-emerald-100 shadow-sm dark:border-emerald-900/30">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-emerald-50/60 dark:bg-emerald-900/15">
+                        <tr>
+                          <th className="px-4 py-3 font-semibold text-emerald-800 dark:text-emerald-300 whitespace-nowrap">聚合商户号</th>
+                          <th className="px-4 py-3 font-semibold text-emerald-800 dark:text-emerald-300 whitespace-nowrap">系统商户名称</th>
+                          <th className="px-4 py-3 font-semibold text-emerald-800 dark:text-emerald-300 whitespace-nowrap">结算人姓名</th>
+                          <th className="px-4 py-3 font-semibold text-emerald-800 dark:text-emerald-300 whitespace-nowrap">商户手机号</th>
+                          <th className="px-4 py-3 font-semibold text-emerald-800 dark:text-emerald-300 whitespace-nowrap">驳回原因</th>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                      </thead>
+                      <tbody>
+                        {matchedList.map((r) => (
+                          <tr
+                            key={r.id}
+                            className="border-t border-emerald-50 transition-colors hover:bg-emerald-50/40 dark:border-emerald-900/15 dark:hover:bg-emerald-900/10"
+                          >
+                            <td className="px-4 py-3 font-mono font-medium text-slate-700 dark:text-zinc-300">
+                              {r.record.aggregatedMerchantId || '—'}
+                            </td>
+                            <td className="px-4 py-3 font-medium text-slate-800 dark:text-zinc-200">
+                              {r.merchant?.merchantName || '—'}
+                            </td>
+                            <td className="px-4 py-3 text-slate-700 dark:text-zinc-300">{r.record.settleName || '—'}</td>
+                            <td className="px-4 py-3 font-mono text-slate-600 dark:text-zinc-400">{r.record.mobile || '—'}</td>
+                            <td className="max-w-[240px] px-4 py-3 text-slate-600 dark:text-zinc-400" title={r.record.rejectReason}>
+                              <span className="line-clamp-2">{r.record.rejectReason || '—'}</span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* 异常数据 */}
+              {abnormalList.length > 0 && (
+                <div>
+                  <div className="mb-3 flex items-start justify-between gap-4">
+                    <div>
+                      <h4 className="flex items-center gap-1.5 text-sm font-semibold text-red-600">
+                        <AlertTriangle size={15} />
+                        异常数据
+                      </h4>
+                      <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
+                        结算人姓名 / 商户手机号与系统不一致时可直接修改，失焦后自动复校，改对即转入「已匹配」；也可移除后线下核实。
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => exportRows(abnormalList, '终审驳回导入_异常数据')}
+                      className="shrink-0 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-800 bg-slate-800 px-4 py-1.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-slate-700"
+                    >
+                      <Download size={13} />
+                      导出异常商户数据
+                    </button>
+                  </div>
+                  <div className="overflow-x-auto rounded-2xl border border-slate-200 shadow-sm dark:border-zinc-700">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-50/80 dark:bg-zinc-800/80">
+                        <tr>
+                          <th className="px-2.5 py-3 font-semibold text-slate-600 dark:text-zinc-300 whitespace-nowrap">聚合商户号</th>
+                          <th className="px-2.5 py-3 font-semibold text-slate-600 dark:text-zinc-300 min-w-[140px]">系统商户名称</th>
+                          <th className="px-2.5 py-3 font-semibold text-slate-600 dark:text-zinc-300 min-w-[130px] whitespace-nowrap">结算人姓名</th>
+                          <th className="px-2.5 py-3 font-semibold text-slate-600 dark:text-zinc-300 min-w-[130px] whitespace-nowrap">商户手机号</th>
+                          <th className="px-2.5 py-3 font-semibold text-slate-600 dark:text-zinc-300 min-w-[150px]">驳回原因</th>
+                          <th className="px-2.5 py-3 font-semibold text-slate-600 dark:text-zinc-300 min-w-[200px]">异常原因</th>
+                          <th className="w-12 px-1 py-3"></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {abnormalList.map((r) => {
+                          const sysSettle = r.merchant?.accountHolderName || r.merchant?.contactPerson || '';
+                          const sysMobile = r.merchant?.contactPhone || '';
+                          const nameDirty = cleanName(sysSettle) !== cleanName(r.record.settleName);
+                          const mobileDirty = cleanPhone(sysMobile) !== cleanPhone(r.record.mobile);
+                          return (
+                            <tr
+                              key={r.id}
+                              className="border-t border-slate-100 transition-colors hover:bg-slate-50 dark:border-zinc-800 dark:hover:bg-zinc-800/50"
+                            >
+                              <td className="px-2.5 py-3 whitespace-nowrap font-mono font-medium text-slate-700 dark:text-zinc-300">
+                                {r.record.aggregatedMerchantId || '—'}
+                              </td>
+                              <td className="px-2.5 py-3 min-w-[140px] max-w-[180px] truncate align-top font-medium text-slate-700 dark:text-zinc-300" title={r.merchant?.merchantName}>
+                                {r.merchant?.merchantName || '—'}
+                              </td>
+                              <td className="px-2.5 py-3 align-top">
+                                <input
+                                  value={r.record.settleName}
+                                  onChange={(e) => updateRecordValue(r.id, 'settleName', e.target.value)}
+                                  onBlur={() => revalidateRow(r.id)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                                  }}
+                                  placeholder="请输入结算人姓名"
+                                  className={`w-full min-w-[130px] rounded-lg border px-2 py-1.5 font-medium outline-none transition-colors focus:ring-2 ${
+                                    nameDirty
+                                      ? 'border-amber-300 bg-amber-50/70 text-amber-800 focus:ring-amber-400/30 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200'
+                                      : 'border-emerald-200 bg-white text-slate-700 focus:ring-emerald-400/30 dark:border-emerald-800 dark:bg-zinc-900 dark:text-zinc-200'
+                                  }`}
+                                />
+                                {nameDirty && (
+                                  <div className="mt-0.5 text-[10px] text-amber-600 dark:text-amber-400">系统：{sysSettle || '—'}</div>
+                                )}
+                              </td>
+                              <td className="px-2.5 py-3 align-top">
+                                <input
+                                  value={r.record.mobile}
+                                  onChange={(e) => updateRecordValue(r.id, 'mobile', e.target.value)}
+                                  onBlur={() => revalidateRow(r.id)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                                  }}
+                                  placeholder="请输入商户手机号"
+                                  className={`w-full min-w-[130px] rounded-lg border px-2 py-1.5 font-mono font-medium outline-none transition-colors focus:ring-2 ${
+                                    mobileDirty
+                                      ? 'border-amber-300 bg-amber-50/70 text-amber-800 focus:ring-amber-400/30 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200'
+                                      : 'border-emerald-200 bg-white text-slate-700 focus:ring-emerald-400/30 dark:border-emerald-800 dark:bg-zinc-900 dark:text-zinc-200'
+                                  }`}
+                                />
+                                {mobileDirty && (
+                                  <div className="mt-0.5 font-mono text-[10px] text-amber-600 dark:text-amber-400">系统：{sysMobile || '—'}</div>
+                                )}
+                              </td>
+                              <td className="px-2.5 py-3 max-w-[200px] whitespace-normal break-words align-top text-slate-600 dark:text-zinc-400" title={r.record.rejectReason}>
+                                {r.record.rejectReason || '—'}
+                              </td>
+                              <td className="px-2.5 py-3 max-w-[240px] whitespace-normal break-words align-top text-[11px] font-medium leading-relaxed text-red-500">
+                                {r.reasons.join('；')}
+                              </td>
+                              <td className="px-1 py-3 text-center align-top">
+                                <button
+                                  onClick={() => removeResult(r.id)}
+                                  className="cursor-pointer rounded-full px-2 py-1 text-xs font-medium text-slate-400 transition-colors hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-900/20"
+                                >
+                                  移除
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* 未匹配数据 */}
+              {unmatchedList.length > 0 && (
+                <div>
+                  <div className="mb-3 flex items-start justify-between gap-4">
+                    <div>
+                      <h5 className="flex items-center gap-1.5 text-sm font-semibold text-amber-600">
+                        <XCircle size={15} />
+                        未匹配数据
+                      </h5>
+                      <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
+                        系统内查不到对应聚合商户号，需线下核实后重新导入。
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => exportRows(unmatchedList, '终审驳回导入_未匹配商户', '未匹配商户')}
+                      className="shrink-0 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-800 bg-slate-800 px-4 py-1.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-slate-700"
+                    >
+                      <Download size={13} />
+                      导出未匹配商户数据
+                    </button>
+                  </div>
+                  <div className="overflow-x-auto rounded-2xl border border-slate-200 shadow-sm dark:border-zinc-700">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-50/80 dark:bg-zinc-800/80">
+                        <tr>
+                          <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">聚合商户号</th>
+                          <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">结算人姓名</th>
+                          <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300">商户手机号</th>
+                          <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300 min-w-[200px]">驳回原因</th>
+                          <th className="px-4 py-3 font-semibold text-slate-600 dark:text-zinc-300 min-w-[220px]">未匹配原因</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {unmatchedList.map((r) => (
+                          <tr
+                            key={r.id}
+                            className="border-t border-slate-100 transition-colors hover:bg-slate-50 dark:border-zinc-800 dark:hover:bg-zinc-800/50"
+                          >
+                            <td className="px-4 py-3 whitespace-nowrap font-mono font-medium text-slate-700 dark:text-zinc-300">
+                              {r.record.aggregatedMerchantId || '—'}
+                            </td>
+                            <td className="px-4 py-3 text-slate-700 dark:text-zinc-300">{r.record.settleName || '—'}</td>
+                            <td className="px-4 py-3 font-mono text-slate-600 dark:text-zinc-400">{r.record.mobile || '—'}</td>
+                            <td className="px-4 py-3 max-w-[220px] whitespace-normal break-words align-top text-slate-600 dark:text-zinc-400" title={r.record.rejectReason}>
+                              {r.record.rejectReason || '—'}
+                            </td>
+                            <td className="px-4 py-3 max-w-[280px] whitespace-normal break-words align-top leading-relaxed text-amber-600 dark:text-amber-400">
+                              {r.reasons.join('；')}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {matchedList.length === 0 && (
+                <p className="py-6 text-center text-sm text-slate-500 dark:text-zinc-400">
+                  没有可更新的匹配商户，请修正异常数据后重新上传。
+                </p>
+              )}
             </div>
           )}
 
