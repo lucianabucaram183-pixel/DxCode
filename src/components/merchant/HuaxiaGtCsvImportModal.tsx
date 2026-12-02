@@ -1420,6 +1420,9 @@ export default function HuaxiaGtCsvImportModal({
               <span className="text-xs font-semibold px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
                 华夏自收单-GT
               </span>
+              <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600 dark:bg-zinc-800 dark:text-zinc-300">
+                终审中 → 审核通过
+              </span>
             </div>
             <button
               onClick={resetAndClose}

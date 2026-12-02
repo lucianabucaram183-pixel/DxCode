@@ -436,15 +436,15 @@ export default function MerchantRejectImportModal({
     <div className="fixed inset-0 z-[10002] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs animate-in fade-in duration-200">
       <div className="flex max-h-[92vh] w-[920px] max-w-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xl animate-in zoom-in-95 duration-200 dark:border-zinc-800 dark:bg-zinc-900">
         {/* Header */}
-        <div className="flex items-start justify-between border-b border-rose-100 bg-gradient-to-r from-rose-50/80 to-white px-6 py-4 dark:border-rose-950/60 dark:from-rose-950/25 dark:to-zinc-900">
-          <div className="flex items-start gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-rose-200/70 bg-rose-50 text-rose-600 shadow-xs dark:border-rose-800/50 dark:bg-rose-950/50 dark:text-rose-400">
-              <XCircle size={18} />
-            </div>
-            <div>
+        <div className="border-b border-rose-100 bg-gradient-to-r from-rose-50/80 to-white px-6 py-4 dark:border-rose-950/60 dark:from-rose-950/25 dark:to-zinc-900">
+          <div className="flex items-start justify-between">
+            <div className="flex items-start gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-rose-200/70 bg-rose-50 text-rose-600 shadow-xs dark:border-rose-800/50 dark:bg-rose-950/50 dark:text-rose-400">
+                <XCircle size={18} />
+              </div>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base font-bold text-slate-800 dark:text-zinc-100">
-                  导入三方数据 · 更新为审核驳回
+                  导入三方数据
                 </h2>
                 <span className="rounded-md border border-rose-200/70 bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-300">
                   {channel}
@@ -453,17 +453,47 @@ export default function MerchantRejectImportModal({
                   终审中 → 终审驳回
                 </span>
               </div>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
-                按「聚合商户号」匹配，四项校验通过后批量回写审核状态与驳回原因
-              </p>
             </div>
+            <button
+              onClick={resetAndClose}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+            >
+              <X size={18} />
+            </button>
           </div>
-          <button
-            onClick={resetAndClose}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-          >
-            <X size={18} />
-          </button>
+
+          {/* 规则说明 */}
+          <div className="mt-3 overflow-hidden rounded-xl border border-slate-200/80 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+            <button
+              onClick={() => setRulesExpanded((v) => !v)}
+              className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left"
+            >
+              <span className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-zinc-300">
+                <ShieldCheck size={14} className="shrink-0 text-rose-500" />
+                使用范围：该功能仅限「{channel}」通道的商户，按「聚合商户号」匹配进件信息，并提交更新国通通道审核状态。
+              </span>
+              <ChevronDown
+                size={15}
+                className={`shrink-0 text-slate-400 transition-transform ${rulesExpanded ? 'rotate-180' : ''}`}
+              />
+            </button>
+            {rulesExpanded && (
+              <div className="space-y-1.5 border-t border-slate-100 bg-slate-50/60 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950/40">
+                {[
+                  '「聚合商户号」必须存在：系统内查不到该聚合商户号 → 未匹配商户。',
+                  '审核状态必须为「终审中」：其余状态 → 异常数据。',
+                  '「聚合商户号」「结算人姓名」「商户手机号」必须与系统信息完全一致。',
+                  '四项校验全部通过 → 已匹配，可直接更新审核状态为「终审驳回」。',
+                  '任一项不一致 → 异常数据，需核实后重新导入；异常与未匹配数据统一导出处理。',
+                ].map((text) => (
+                  <div key={text} className="flex items-start gap-1.5 text-[11px] leading-relaxed text-slate-600 dark:text-zinc-400">
+                    <Info size={12} className="mt-0.5 shrink-0 text-slate-400" />
+                    <span>{text}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Steps */}
@@ -501,39 +531,6 @@ export default function MerchantRejectImportModal({
 
         {/* Body */}
         <div className="flex-1 space-y-5 overflow-y-auto bg-slate-50/60 p-6 dark:bg-zinc-950/40">
-          {/* 规则说明 */}
-          <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-            <button
-              onClick={() => setRulesExpanded((v) => !v)}
-              className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left"
-            >
-              <span className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-zinc-300">
-                <ShieldCheck size={14} className="shrink-0 text-rose-500" />
-                使用范围：该功能仅限「{channel}」通道的商户，按「聚合商户号」匹配进件信息，并提交更新国通通道审核状态。
-              </span>
-              <ChevronDown
-                size={15}
-                className={`shrink-0 text-slate-400 transition-transform ${rulesExpanded ? 'rotate-180' : ''}`}
-              />
-            </button>
-            {rulesExpanded && (
-              <div className="space-y-1.5 border-t border-slate-100 bg-slate-50/60 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950/40">
-                {[
-                  '「聚合商户号」必须存在：系统内查不到该聚合商户号 → 未匹配商户。',
-                  '审核状态必须为「终审中」：其余状态 → 异常数据。',
-                  '「聚合商户号」「结算人姓名」「商户手机号」必须与系统信息完全一致。',
-                  '四项校验全部通过 → 已匹配，可直接更新审核状态为「终审驳回」。',
-                  '任一项不一致 → 异常数据，需核实后重新导入；异常与未匹配数据统一导出处理。',
-                ].map((text) => (
-                  <div key={text} className="flex items-start gap-1.5 text-[11px] leading-relaxed text-slate-600 dark:text-zinc-400">
-                    <Info size={12} className="mt-0.5 shrink-0 text-slate-400" />
-                    <span>{text}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
           {/* 步骤 0：上传 */}
           {step === 0 && (
             <div className="flex flex-col items-center justify-center py-16">
@@ -561,16 +558,9 @@ export default function MerchantRejectImportModal({
                   <Download size={14} />
                   <span>下载标准导入模板</span>
                 </button>
-                <button
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-rose-200 bg-rose-50 px-5 py-2.5 text-sm font-medium text-rose-700 shadow-sm transition-all hover:border-rose-300 hover:bg-rose-100 active:scale-[0.97] dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/60"
-                >
-                  <FileSpreadsheet size={14} />
-                  <span>上传本地文件</span>
-                </button>
               </div>
               <p className="mt-3 text-xs font-normal text-slate-400 dark:text-zinc-500">
-                支持上传 .xlsx、.xls、.csv 格式表格文件（演示环境点击「点击上传」自动填充模拟数据）
+                演示环境：点击「点击上传」自动填充模拟数据（正常 / 各类异常 / 未匹配）
               </p>
               {parsing && (
                 <div className="mt-5 flex items-center gap-2 text-sm text-rose-600 dark:text-rose-400">

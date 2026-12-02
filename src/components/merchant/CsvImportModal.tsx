@@ -1098,6 +1098,9 @@ export default function CsvImportModal({
               <span className="text-xs font-semibold px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800/60">
                 兴业自收单
               </span>
+              <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600 dark:bg-zinc-800 dark:text-zinc-300">
+                终审中 → 审核通过
+              </span>
             </div>
             <button
               onClick={resetAndClose}
