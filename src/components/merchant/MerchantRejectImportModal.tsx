@@ -472,15 +472,14 @@ export default function MerchantRejectImportModal({
             {rulesExpanded && (
               <div className="space-y-1.5 border-t border-slate-100 bg-slate-50/60 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950/40">
                 {[
-                  '「聚合商户号」必须存在：系统内查不到该聚合商户号 → 未匹配商户。',
-                  '审核状态必须为「终审中」：其余状态 → 异常数据。',
-                  '「聚合商户号」「结算人姓名」「商户手机号」必须与系统信息完全一致。',
-                  '四项校验全部通过 → 已匹配，可直接更新审核状态为「终审驳回」。',
-                  '任一项不一致 → 异常数据，需核实后重新导入；异常与未匹配数据统一导出处理。',
-                ].map((text) => (
-                  <div key={text} className="text-xs leading-relaxed text-slate-500 dark:text-zinc-400">
-                    {text}
-                  </div>
+                  { label: '已匹配', text: '四项校验全部通过，可直接更新审核状态为终审驳回。' },
+                  { label: '未匹配', text: '系统内查不到该聚合商户号' },
+                  { label: '异常数据', text: '通过聚合商户号能在系统中查到商户但其他信息不一致，需核实后重新导入。' },
+                ].map((item) => (
+                  <p key={item.label} className="text-xs leading-relaxed text-slate-500 dark:text-zinc-400">
+                    <span className="font-medium text-slate-700 dark:text-zinc-300">{item.label}：</span>
+                    {item.text}
+                  </p>
                 ))}
               </div>
             )}
@@ -496,25 +495,25 @@ export default function MerchantRejectImportModal({
               <React.Fragment key={label}>
                 <div className="flex items-center gap-2">
                   <span
-                    className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
+                    className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold ${
                       active
-                        ? 'bg-rose-600 text-white'
+                        ? 'bg-rose-600 text-white shadow-md shadow-rose-600/25'
                         : done
                           ? 'bg-emerald-500 text-white'
                           : 'bg-slate-100 text-slate-400 dark:bg-zinc-800 dark:text-zinc-500'
                     }`}
                   >
-                    {done ? <CheckCircle2 size={12} /> : idx + 1}
+                    {done ? <CheckCircle2 size={16} /> : idx + 1}
                   </span>
                   <span
                     className={`text-sm font-medium ${
-                      active ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-zinc-400'
+                      active ? 'font-semibold text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-zinc-400'
                     }`}
                   >
                     {label}
                   </span>
                 </div>
-                {idx < STEPS.length - 1 && <div className="h-px flex-1 bg-slate-100 dark:bg-zinc-800" />}
+                {idx < STEPS.length - 1 && <div className="h-px min-w-[24px] flex-1 bg-slate-100 dark:bg-zinc-800" />}
               </React.Fragment>
             );
           })}
