@@ -7,6 +7,7 @@ import {
   ProductType
 } from '../../store/useProductArchiveStore';
 import { useMenuStore } from '../../store/useMenuStore';
+import { getDeviceCategory } from '../../constants/deviceCategories';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
 import {
@@ -192,6 +193,7 @@ export default function ProductAudit() {
       '申请时间',
       '产品名称',
       '产品类型',
+      '设备分类',
       '产品模式',
       '厂家',
       '审核状态',
@@ -204,6 +206,7 @@ export default function ProductAudit() {
       const pData = r.productData || {};
       const opLabel = OP_TYPE_LABELS[r.operationType]?.label || r.operationType;
       const typeLabel = pData.type ? TYPE_LABELS[pData.type] : '—';
+      const categoryLabel = pData.category || getDeviceCategory(pData.name || r.productName) || '—';
       const modeLabel = pData.mode ? MODE_LABELS[pData.mode] : '—';
       const statusLabel =
         r.auditStatus === 'approved' ? '审核通过' : r.auditStatus === 'rejected' ? '审核驳回' : '待审核';
@@ -216,6 +219,7 @@ export default function ProductAudit() {
         r.applyTime,
         r.productName,
         typeLabel,
+        categoryLabel,
         modeLabel,
         pData.manufacturer || '—',
         statusLabel,
@@ -410,6 +414,7 @@ export default function ProductAudit() {
                 <th className="px-4 py-3.5 whitespace-nowrap">申请时间</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">产品名称</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">产品类型</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">设备分类</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">产品模式</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">厂家</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">审核状态</th>
@@ -439,6 +444,9 @@ export default function ProductAudit() {
                       <td className="px-4 py-3.5 font-mono text-slate-400 whitespace-nowrap">{r.applyTime}</td>
                       <td className="px-4 py-3.5 font-bold text-slate-900 dark:text-white">{r.productName}</td>
                       <td className="px-4 py-3.5 whitespace-nowrap">{pData.type ? TYPE_LABELS[pData.type] : '—'}</td>
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        {pData.category || getDeviceCategory(pData.name || r.productName) || '—'}
+                      </td>
                       <td className="px-4 py-3.5 whitespace-nowrap">{pData.mode ? MODE_LABELS[pData.mode] : '—'}</td>
                       <td className="px-4 py-3.5 whitespace-nowrap">{pData.manufacturer || '—'}</td>
                       <td className="px-4 py-3.5 whitespace-nowrap">

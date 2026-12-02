@@ -6,20 +6,22 @@ export type ProductStatus = 'published' | 'offline'; // 上架 | 下架
 export type AuditStatus = 'pending' | 'approved' | 'rejected'; // 待审核 | 审核通过 | 审核驳回
 export type AuditOperationType = 'add' | 'edit' | 'delete' | 'online' | 'offline'; // 新增 | 编辑 | 删除 | 上架 | 下架
 export type DockingPlatform = 'huilaidian' | 'duoxin' | 'xiangguohe'; // 慧徕店 | 多鑫创联 | 象过河
-// 产品分类：收款设备（碰支付音箱/碰支付码牌/纯码牌/扫码王）、硬件（云打印机/点餐码）、软件（智慧经营）
+// 设备分类（口径与 src/constants/deviceCategories.ts 保持一致）
 export type ProductCategory =
   | '碰支付音箱'
   | '碰支付码牌'
   | '纯码牌'
   | '扫码王'
-  | '云打印机'
-  | '点餐码'
-  | '智慧经营';
+  | '打印机'
+  | '点餐桌码'
+  | '提款机'
+  | '智慧经营'
+  | '待确认';
 
 export interface ProductArchive {
   id: string;
   mode: ProductMode;
-  category?: ProductCategory; // 产品分类 (碰支付音箱 | 碰支付码牌)
+  category?: ProductCategory; // 设备分类 (碰支付音箱 | 碰支付码牌 ...)
   name: string;
   model: string;
   code: string;
@@ -63,6 +65,7 @@ const initialProducts: ProductArchive[] = [
     code: 'PROD-882190',
     brand: '多鑫创联',
     type: 'payment_device',
+    category: '碰支付码牌',
     mainImage: 'https://images.unsplash.com/photo-1556742049-0a670f4a458d?w=500&auto=format&fit=crop&q=80',
     imageList: [
       'https://images.unsplash.com/photo-1556742049-0a670f4a458d?w=500&auto=format&fit=crop&q=80',
@@ -82,6 +85,7 @@ const initialProducts: ProductArchive[] = [
     code: 'PROD-773412',
     brand: '芯烨',
     type: 'hardware',
+    category: '打印机',
     mainImage: 'https://images.unsplash.com/photo-1616469829581-73993eb86b02?w=500&auto=format&fit=crop&q=80',
     imageList: [],
     description: '58mm高速热敏打印，全网通WiFi+蓝牙双模连接。',
@@ -98,6 +102,7 @@ const initialProducts: ProductArchive[] = [
     code: 'PROD-339011',
     brand: '慧徕店',
     type: 'software',
+    category: '智慧经营',
     softwareProductId: 'SW-HLD-8801',
     dockingPlatform: 'huilaidian',
     mainImage: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=500&auto=format&fit=crop&q=80',
@@ -117,6 +122,7 @@ const initialProducts: ProductArchive[] = [
     code: 'PROD-990188',
     brand: '多鑫创联',
     type: 'payment_device',
+    category: '待确认',
     mainImage: 'https://images.unsplash.com/photo-1526304640581-d334cdbbf45e?w=500&auto=format&fit=crop&q=80',
     imageList: [],
     description: '双屏异显收银一体机，高清客显屏支持营销广告投放。',
