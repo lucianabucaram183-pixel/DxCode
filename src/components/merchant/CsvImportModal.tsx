@@ -9,7 +9,6 @@ import {
   ChevronDown,
   ArrowLeft,
   Download,
-  FileDown,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import type { Merchant } from '../../pages/Merchant/MerchantList';
@@ -671,12 +670,21 @@ export default function CsvImportModal({
             className="hidden"
             onChange={handleFileChange}
           />
-          <button
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-2 rounded-full bg-blue-600 px-7 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-600/25 transition-all hover:bg-blue-700 hover:shadow-lg hover:shadow-blue-600/30 active:scale-[0.97] cursor-pointer"
-          >
-            点击上传
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-2 rounded-full bg-blue-600 px-7 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-600/25 transition-all hover:bg-blue-700 hover:shadow-lg hover:shadow-blue-600/30 active:scale-[0.97] cursor-pointer"
+            >
+              点击上传
+            </button>
+            <button
+              onClick={downloadXingyeTemplate}
+              className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition-all hover:bg-slate-50 hover:border-blue-500 hover:text-blue-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:border-blue-500 dark:hover:text-blue-400 cursor-pointer"
+            >
+              <Download size={14} />
+              <span>下载标准导入模板</span>
+            </button>
+          </div>
           <p className="mt-3 text-xs text-slate-400 dark:text-zinc-500 font-normal">支持上传 .xlsx、.xls、.csv 格式表格文件</p>
 
           {polling && (
@@ -1129,20 +1137,6 @@ export default function CsvImportModal({
                 </p>
               </div>
             )}
-          </div>
-
-          {/* 下载导入模板 */}
-          <div className="mb-4 rounded-2xl border border-slate-200 bg-slate-50/80 p-5 dark:border-zinc-700 dark:bg-zinc-800/60">
-            <h4 className="text-sm font-semibold text-slate-800 dark:text-zinc-200">
-              1. 下载标准导入 Excel 模板
-            </h4>
-            <button
-              onClick={downloadXingyeTemplate}
-              className="mt-3 inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm ring-1 ring-slate-200 transition-all hover:bg-slate-100 hover:text-slate-900 dark:bg-zinc-800 dark:text-zinc-200 dark:ring-zinc-700 dark:hover:bg-zinc-700 cursor-pointer"
-            >
-              <FileDown size={16} className="text-slate-500" />
-              <span>下载《兴业自收单三方商户号导入模板.xlsx》</span>
-            </button>
           </div>
 
           {/* MD3 步骤指示器 */}

@@ -5,7 +5,6 @@ import {
   ArrowRight,
   CheckCircle2,
   XCircle,
-  FileSpreadsheet,
 } from 'lucide-react';
 
 export type ImportChannelType = '兴业自收单' | '华夏自收单-GT';
@@ -92,17 +91,6 @@ const ACTION_OPTIONS: {
   },
 ];
 
-/** 各通道 / 动作对应的导入模板名称 */
-function getTemplateName(channel: ImportChannelType, action: ImportActionType): string {
-  if (action === 'reject') {
-    return '终审驳回导入模板（4 列）';
-  }
-  if (channel === '兴业自收单') {
-    return '兴业自收单三方商户导入模板（3 列）';
-  }
-  return '华夏自收单-GT 进件导入模板（20 列）';
-}
-
 export default function ImportChannelSelectModal({
   open,
   onClose,
@@ -124,14 +112,9 @@ export default function ImportChannelSelectModal({
             <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-primary-100/60 bg-primary-50 text-primary-600 shadow-xs dark:border-primary-800/40 dark:bg-primary-950/50 dark:text-primary-400">
               <Layers size={18} />
             </div>
-            <div>
-              <h2 className="text-base font-bold text-slate-800 dark:text-zinc-100">
-                导入三方数据
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
-                同一入口区分「更新为审核通过」与「更新为审核驳回」两种流程
-              </p>
-            </div>
+            <h2 className="text-base font-bold text-slate-800 dark:text-zinc-100">
+              导入三方数据
+            </h2>
           </div>
           <button
             onClick={onClose}
@@ -249,14 +232,6 @@ export default function ImportChannelSelectModal({
                     <p className="mt-2.5 text-xs leading-relaxed text-slate-500 dark:text-zinc-400">
                       {action.desc}
                     </p>
-                    <div
-                      className={`mt-3 flex items-center gap-1.5 text-[11px] font-medium ${
-                        isSelected ? action.tone.text : 'text-slate-500 dark:text-zinc-400'
-                      }`}
-                    >
-                      <FileSpreadsheet size={12} className="shrink-0" />
-                      <span>导入模板：{getTemplateName(selectedChannel, action.id)}</span>
-                    </div>
                   </div>
                 );
               })}

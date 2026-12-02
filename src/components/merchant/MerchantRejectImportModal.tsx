@@ -60,6 +60,20 @@ const STEPS = ['上传与解析', '匹配校验', '提交更新'] as const;
 
 const TEMPLATE_HEADERS = ['聚合商户号', '结算人姓名', '商户手机号', '驳回原因'];
 
+/** 下载终审驳回标准导入模板（含示例数据） */
+function downloadRejectTemplate() {
+  const example = [
+    '9000000000000001',
+    '张三',
+    '13800000000',
+    '三方通道审核未通过：经营场所照片与申报地址不一致，请补充门头照后重新提交',
+  ];
+  const ws = XLSX.utils.aoa_to_sheet([TEMPLATE_HEADERS, example]);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '终审驳回导入模板');
+  XLSX.writeFile(wb, `终审驳回导入模板_${nowStr().slice(0, 10)}.xlsx`);
+}
+
 const COLUMN_ALIASES: Record<keyof Omit<RejectImportRecord, 'seq'>, string[]> = {
   aggregatedMerchantId: ['聚合商户号', '聚合商户id', '聚合商户编号', '商户号'],
   settleName: ['结算人姓名', '结算人', '开户人姓名', '结算人名称'],
@@ -522,7 +536,10 @@ export default function MerchantRejectImportModal({
 
           {/* 步骤 0：上传 */}
           {step === 0 && (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white py-14 dark:border-zinc-700 dark:bg-zinc-900">
+            <div className="flex flex-col items-center justify-center py-16">
+              <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-rose-50 dark:bg-rose-900/30">
+                <UploadCloud className="h-10 w-10 text-rose-500" />
+              </div>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -530,38 +547,38 @@ export default function MerchantRejectImportModal({
                 className="hidden"
                 onChange={handleFileChange}
               />
-              <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-50 dark:bg-rose-950/40">
-                <UploadCloud className="h-8 w-8 text-rose-500" />
-              </div>
               <div className="flex flex-wrap items-center justify-center gap-3">
                 <button
                   onClick={handleSimulatedUpload}
-                  className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-rose-600 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-rose-600/25 transition-all hover:bg-rose-700 hover:shadow-lg active:scale-[0.97]"
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-rose-600 px-7 py-2.5 text-sm font-semibold text-white shadow-md shadow-rose-600/25 transition-all hover:bg-rose-700 hover:shadow-lg hover:shadow-rose-600/30 active:scale-[0.97]"
                 >
-                  <UploadCloud size={16} />
                   点击上传
                 </button>
                 <button
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                  onClick={downloadRejectTemplate}
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition-all hover:border-rose-500 hover:bg-slate-50 hover:text-rose-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:border-rose-500 dark:hover:text-rose-400"
                 >
-                  <FileSpreadsheet size={13} />
-                  上传本地文件
+                  <Download size={14} />
+                  <span>下载标准导入模板</span>
+                </button>
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-rose-200 bg-rose-50 px-5 py-2.5 text-sm font-medium text-rose-700 shadow-sm transition-all hover:border-rose-300 hover:bg-rose-100 active:scale-[0.97] dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/60"
+                >
+                  <FileSpreadsheet size={14} />
+                  <span>上传本地文件</span>
                 </button>
               </div>
-              <p className="mt-3 text-xs text-slate-400 dark:text-zinc-500">
-                演示环境：点击上传自动填充模拟数据（正常 / 手机号异常 / 姓名异常 / 状态异常 / 驳回原因为空 / 未匹配）
+              <p className="mt-3 text-xs font-normal text-slate-400 dark:text-zinc-500">
+                支持上传 .xlsx、.xls、.csv 格式表格文件（演示环境点击「点击上传」自动填充模拟数据）
               </p>
               {parsing && (
                 <div className="mt-5 flex items-center gap-2 text-sm text-rose-600 dark:text-rose-400">
-                  <Loader2 size={15} className="animate-spin" />
+                  <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" fill="none" opacity="0.3" />
+                    <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                  </svg>
                   正在解析表格并执行四项校验…
-                </div>
-              )}
-              {fileName && !parsing && (
-                <div className="mt-4 flex items-center gap-1.5 rounded-lg bg-slate-50 px-3 py-1.5 text-[11px] text-slate-500 dark:bg-zinc-800 dark:text-zinc-400">
-                  <FileSpreadsheet size={12} />
-                  {fileName}
                 </div>
               )}
               {onBackToSelect && !parsing && (
