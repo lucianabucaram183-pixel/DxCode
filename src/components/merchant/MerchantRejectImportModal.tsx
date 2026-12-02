@@ -136,6 +136,117 @@ export default function MerchantRejectImportModal({
     onClose();
   }
 
+  /** 取商户结算人姓名（缺省回退联系人） */
+  function settleNameOf(m: Merchant): string {
+    return m.accountHolderName || m.contactPerson || '';
+  }
+
+  /** 构造一位手机号偏差，用于模拟「商户手机号不一致」异常 */
+  function perturbPhone(phone: string | undefined): string {
+    const raw = String(phone || '');
+    return raw.length >= 7 ? `${raw.slice(0, 7)}9999` : '13999999999';
+  }
+
+  /** 模拟数据：按当前通道生成「正常 + 各类异常 + 未匹配」记录 */
+  function buildSimulatedRecords(): RejectImportRecord[] {
+    const pool = merchants.filter((m) => (m.channel || '') === channel);
+    const pending = pool.filter((m) => m.auditStatus === '终审中');
+    const others = pool.filter((m) => m.auditStatus !== '终审中');
+    const at = (i: number) => pending[i] || pending[0];
+
+    const normalReason = '三方通道审核未通过：经营场所照片与申报地址不一致，请补充门头照后重新提交';
+    const rows: { no: string; name: string; mobile: string; reason: string }[] = [];
+
+    // ① 正常：四项全部一致（可更新）
+    if (at(0)) {
+      rows.push({
+        no: at(0).aggregatedMerchantId,
+        name: settleNameOf(at(0)),
+        mobile: at(0).contactPhone,
+        reason: normalReason,
+      });
+    }
+    // ② 正常：四项全部一致（可更新）
+    if (at(1)) {
+      rows.push({
+        no: at(1).aggregatedMerchantId,
+        name: settleNameOf(at(1)),
+        mobile: at(1).contactPhone,
+        reason: '三方通道审核未通过：商户经营类目与营业执照经营范围不符',
+      });
+    }
+    // ③ 异常：商户手机号不一致
+    if (at(2)) {
+      rows.push({
+        no: at(2).aggregatedMerchantId,
+        name: settleNameOf(at(2)),
+        mobile: perturbPhone(at(2).contactPhone),
+        reason: '三方通道审核未通过：结算卡开户名与结算人不一致',
+      });
+    }
+    // ④ 异常：结算人姓名不一致
+    if (at(3)) {
+      rows.push({
+        no: at(3).aggregatedMerchantId,
+        name: `${settleNameOf(at(3))}(导入)`,
+        mobile: at(3).contactPhone,
+        reason: '三方通道审核未通过：法人身份证人像面识别不清晰',
+      });
+    }
+    // ⑤ 异常：审核状态非终审中
+    if (others[0]) {
+      rows.push({
+        no: others[0].aggregatedMerchantId,
+        name: settleNameOf(others[0]),
+        mobile: others[0].contactPhone,
+        reason: '三方通道审核未通过：该商户当前审核状态不支持驳回',
+      });
+    }
+    // ⑥ 异常：驳回原因为空
+    if (at(4)) {
+      rows.push({
+        no: at(4).aggregatedMerchantId,
+        name: settleNameOf(at(4)),
+        mobile: at(4).contactPhone,
+        reason: '',
+      });
+    }
+    // ⑦ 未匹配：聚合商户号在系统中不存在
+    rows.push({
+      no: '9000000000000001',
+      name: '张模拟',
+      mobile: '13900000001',
+      reason: normalReason,
+    });
+    // ⑧ 未匹配：缺少聚合商户号
+    rows.push({
+      no: '',
+      name: '李模拟',
+      mobile: '13900000002',
+      reason: normalReason,
+    });
+
+    return rows.map((r, i) => ({
+      seq: String(i + 1),
+      aggregatedMerchantId: r.no,
+      settleName: r.name,
+      mobile: r.mobile,
+      rejectReason: r.reason,
+    }));
+  }
+
+  /** 点击上传：自动填充模拟数据，覆盖正常与各类异常场景 */
+  async function handleSimulatedUpload() {
+    setParsing(true);
+    setFileName(`模拟数据_${channel}_终审驳回导入.xlsx`);
+    await new Promise((resolve) => setTimeout(resolve, 320));
+    const simulated = buildSimulatedRecords();
+    setRecords(simulated);
+    setResults(buildMatchResults(simulated));
+    setParsing(false);
+    setStep(1);
+  }
+
   /** 解析上传文件并执行匹配 */
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -424,15 +535,22 @@ export default function MerchantRejectImportModal({
               </div>
               <div className="flex flex-wrap items-center justify-center gap-3">
                 <button
-                  onClick={() => fileInputRef.current?.click()}
+                  onClick={handleSimulatedUpload}
                   className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-rose-600 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-rose-600/25 transition-all hover:bg-rose-700 hover:shadow-lg active:scale-[0.97]"
                 >
                   <UploadCloud size={16} />
                   点击上传
                 </button>
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                >
+                  <FileSpreadsheet size={13} />
+                  上传本地文件
+                </button>
               </div>
               <p className="mt-3 text-xs text-slate-400 dark:text-zinc-500">
-                支持上传 .xlsx、.xls、.csv 格式表格文件
+                演示环境：点击上传自动填充模拟数据（正常 / 手机号异常 / 姓名异常 / 状态异常 / 驳回原因为空 / 未匹配）
               </p>
               {parsing && (
                 <div className="mt-5 flex items-center gap-2 text-sm text-rose-600 dark:text-rose-400">
