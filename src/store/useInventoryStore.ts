@@ -137,8 +137,22 @@ export interface BindRecordItem {
   deviceSn: string;
   /** 产品名称（设备记录=设备名称，硬件记录=硬件名称） */
   hardwareName?: string;
+  /** 设备类型（设备记录专用，与设备分类联动） */
+  deviceType?: string;
+  /** 码牌ID */
+  codeId?: string;
   merchantName: string;
   merchantNo: string;
+  /** 三方商户号 */
+  thirdPartyMerchantNo?: string;
+  /** 入网日期 */
+  entryDate?: string;
+  /** 关联业务员 */
+  salesmanName?: string;
+  /** 所属团长 */
+  commanderName?: string;
+  /** 所属营长 */
+  battalionCommander?: string;
   actionType: '绑定' | '解绑';
   operator: string;
   actionTime: string;
@@ -447,6 +461,10 @@ const generateMockBindRecords = (): BindRecordItem[] => {
   for (let i = 1; i <= 35; i++) {
     const pad = i.toString().padStart(3, '0');
     const category = i % 2 === 1 ? '设备' : '硬件';
+    const bindSalesmen = ['陈晓峰', '刘思远', '周雅琴', '赵启明'];
+    const bindCommanders = ['王建国', '赵铁军', '孙立群', '李长海'];
+    const deviceTypeOfRecord =
+      category === '设备' ? bindDeviceTypes[Math.floor(i / 2) % bindDeviceTypes.length] : undefined;
     list.push({
       id: `BND-20260805-${pad}`,
       category,
@@ -455,8 +473,15 @@ const generateMockBindRecords = (): BindRecordItem[] => {
         category === '硬件'
           ? bindHardwareTypes[(i / 2 - 1) % bindHardwareTypes.length]
           : bindDeviceTypes[Math.floor(i / 2) % bindDeviceTypes.length],
+      deviceType: deviceTypeOfRecord,
+      codeId: category === '设备' ? `QR-DEV-${880000 + i}` : `QR-HW-${660000 + i}`,
       merchantName: `广州市粤食悦味餐饮第${i}门店`,
       merchantNo: `MCH-${(90000000 + i * 123).toString()}`,
+      thirdPartyMerchantNo: `THD-${(6200000000000 + i * 37).toString()}`,
+      entryDate: `2026-07-${((i % 28) + 1).toString().padStart(2, '0')}`,
+      salesmanName: bindSalesmen[i % bindSalesmen.length],
+      commanderName: bindCommanders[i % bindCommanders.length],
+      battalionCommander: bindCommanders[(i + 1) % bindCommanders.length],
       actionType: i % 3 === 0 ? '解绑' : '绑定',
       operator: '王操作员',
       actionTime: `2026-08-05 ${((i % 10) + 9).toString().padStart(2, '0')}:30:00`,

@@ -394,6 +394,46 @@ export default function DeviceList() {
     showToast('划拨区间已添加到待划拨清单！', 'success');
   };
 
+  // 模拟导入划拨明细：按当前设备分类生成多条号段明细，直接落入待划拨清单
+  const handleImportTransferDetails = () => {
+    const typeOptions = getDeviceTypesByCategory(DEVICE_TYPES, transferDeviceCategory);
+    if (typeOptions.length === 0) {
+      showToast('当前设备分类下暂无可划拨的设备类型！', 'error');
+      return;
+    }
+
+    const baseNum = 88000 + (pendingTransfers.length + 1) * 100;
+    const simulatedRows = [
+      { deviceType: typeOptions[0], startSn: `SN-IMP-${baseNum}`, endSn: `SN-IMP-${baseNum + 9}`, count: 10 },
+      {
+        deviceType: typeOptions[typeOptions.length > 1 ? 1 : 0],
+        startSn: `SN-IMP-${baseNum + 10}`,
+        endSn: `SN-IMP-${baseNum + 24}`,
+        count: 15,
+      },
+      { deviceType: typeOptions[0], startSn: `SN-IMP-${baseNum + 30}`, endSn: `SN-IMP-${baseNum + 34}`, count: 5 },
+    ];
+
+    const now = Date.now();
+    setPendingTransfers([
+      ...pendingTransfers,
+      ...simulatedRows.map((row, idx) => ({
+        id: `PT-IMP-${now}-${idx}`,
+        deviceType: row.deviceType,
+        startSn: row.startSn,
+        endSn: row.endSn,
+        count: row.count,
+        receiver: receiverInput,
+        transferType,
+      })),
+    ]);
+
+    showToast(
+      `已模拟解析 ${simulatedRows.length} 条划拨明细，合计 ${simulatedRows.reduce((sum, row) => sum + row.count, 0)} 台设备，请确认后执行划拨！`,
+      'success'
+    );
+  };
+
   const handleSubmitBatchTransfer = () => {
     if (pendingTransfers.length === 0) {
       showToast('待划拨设备清单为空，请先确认添加划拨范围区间！', 'error');
@@ -1340,7 +1380,7 @@ export default function DeviceList() {
       {/* ────────────────────────────────────────────────────────────────────────── */}
       {transferModalVisible && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-zinc-900 rounded-3xl border border-slate-200/90 dark:border-zinc-800 shadow-2xl max-w-3xl w-full p-6 space-y-5 text-xs">
+          <div className="bg-white dark:bg-zinc-900 rounded-3xl border border-slate-200/90 dark:border-zinc-800 shadow-2xl max-w-4xl w-full p-6 space-y-5 text-xs">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800">
               <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
                 <div className="p-2 bg-blue-500/10 text-blue-600 rounded-xl">
@@ -1397,7 +1437,10 @@ export default function DeviceList() {
                     options={DEVICE_CATEGORIES.map((c) => ({ value: c, label: c }))}
                   />
                 </div>
+              </div>
 
+              {/* 设备类型与设备 SN 区间：同一行展示 */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">设备类型</label>
                   <M3Select
@@ -1406,10 +1449,6 @@ export default function DeviceList() {
                     options={getDeviceTypesByCategory(DEVICE_TYPES, transferDeviceCategory).map((t) => ({ value: t, label: t }))}
                   />
                 </div>
-              </div>
-
-              {/* 设备 SN 区间 */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">起始 SN 编号</label>
                   <input
@@ -1437,7 +1476,7 @@ export default function DeviceList() {
                 <div className="flex items-center gap-2.5">
                   <button
                     type="button"
-                    onClick={() => showToast('模拟导入划拨明细流程已解析完成！', 'success')}
+                    onClick={handleImportTransferDetails}
                     className="px-3.5 py-2 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 font-semibold text-slate-700 dark:text-zinc-200 rounded-xl transition-colors cursor-pointer"
                   >
                     导入划拨明细
@@ -1490,14 +1529,14 @@ export default function DeviceList() {
                     {pendingTransfers.length > 0 ? (
                       pendingTransfers.map((pt, idx) => (
                         <tr key={pt.id} className="hover:bg-slate-50/50 dark:hover:bg-zinc-800/50 transition-colors">
-                          <td className="p-3 font-mono text-slate-400">{idx + 1}</td>
-                          <td className="p-3 text-slate-600 dark:text-zinc-400">{getDeviceCategory(pt.deviceType) || '—'}</td>
-                          <td className="p-3 font-medium">{pt.deviceType}</td>
-                          <td className="p-3 font-mono font-bold text-slate-900 dark:text-white">{pt.startSn}</td>
-                          <td className="p-3 font-mono font-bold text-slate-900 dark:text-white">{pt.endSn}</td>
-                          <td className="p-3 font-mono text-blue-600 font-extrabold">{pt.count} 台</td>
-                          <td className="p-3 font-semibold">{pt.receiver}</td>
-                          <td className="p-3">
+                          <td className="p-3 font-mono text-slate-400 whitespace-nowrap">{idx + 1}</td>
+                          <td className="p-3 text-slate-600 dark:text-zinc-400 whitespace-nowrap">{getDeviceCategory(pt.deviceType) || '—'}</td>
+                          <td className="p-3 font-medium whitespace-nowrap">{pt.deviceType}</td>
+                          <td className="p-3 font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">{pt.startSn}</td>
+                          <td className="p-3 font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">{pt.endSn}</td>
+                          <td className="p-3 font-mono text-blue-600 font-extrabold whitespace-nowrap">{pt.count} 台</td>
+                          <td className="p-3 font-semibold whitespace-nowrap">{pt.receiver}</td>
+                          <td className="p-3 whitespace-nowrap">
                             <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-500/10 text-blue-600 border border-blue-500/20">
                               {pt.transferType}
                             </span>
@@ -1515,7 +1554,7 @@ export default function DeviceList() {
                       ))
                     ) : (
                       <tr>
-                        <td colSpan={8} className="p-4 text-center text-slate-400">
+                        <td colSpan={9} className="p-4 text-center text-slate-400">
                           暂无添加的待划拨数据，请填写上方参数并添加
                         </td>
                       </tr>

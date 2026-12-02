@@ -426,10 +426,36 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
         item.transferTime,
         item.status,
       ]);
+    } else if (detailModalItem.category === '设备') {
+      // 设备明细：设备分类排在设备类型名称之前
+      headers = [
+        '序号',
+        '设备分类',
+        '设备类型名称',
+        '产品编号',
+        '设备唯一SN序列号',
+        '划拨方向',
+        '接收团队账号',
+        '经办人',
+        '划拨生效时间',
+        '流转状态',
+      ];
+      rows = generatedDetailItems.map((item) => [
+        item.index,
+        getDeviceCategory(item.name) || '—',
+        item.name,
+        item.code,
+        item.sn || '—',
+        item.transferType,
+        item.receiver,
+        item.operator,
+        item.transferTime,
+        item.status,
+      ]);
     } else {
       headers = [
         '序号',
-        detailModalItem.category === '设备' ? '设备类型名称' : '硬件产品名称',
+        '硬件产品名称',
         '产品编号',
         '设备唯一SN序列号',
         '划拨方向',
@@ -1092,11 +1118,12 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
                   ) : (
                     <tr>
                       <th className="p-2.5 text-center w-12 font-mono">序号</th>
+                      {category === '设备' && <th className="p-2.5">设备分类</th>}
                       <th className="p-2.5">{category === '设备' ? '设备类型名称' : '硬件产品名称'}</th>
                       <th className="p-2.5 font-mono">产品编号</th>
                       <th className="p-2.5 font-mono">设备唯一SN序列号</th>
                       <th className="p-2.5 text-center">划拨方向</th>
-                      <th className="p-2.5">设备分类</th>
+                      {category === '硬件' && <th className="p-2.5">设备分类</th>}
                       <th className="p-2.5">接收团队账号</th>
                       <th className="p-2.5">经办人</th>
                       <th className="p-2.5 font-mono">划拨生效时间</th>
@@ -1109,6 +1136,9 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
                     paginatedDetailItems.map((item) => (
                       <tr key={item.id} className="hover:bg-slate-50/60 dark:hover:bg-zinc-800/40">
                         <td className="p-2.5 text-center font-mono text-slate-400">{item.index}</td>
+                        {category === '设备' && (
+                          <td className="p-2.5 text-slate-600 dark:text-zinc-400">{getDeviceCategory(item.name) || '—'}</td>
+                        )}
                         <td className="p-2.5 font-bold text-slate-900 dark:text-white">{item.name}</td>
                         <td className="p-2.5 font-mono text-slate-600 dark:text-zinc-300">{item.code}</td>
                         {category !== '软件' && (
@@ -1127,7 +1157,11 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
                             {item.transferType}
                           </span>
                         </td>
-                        <td className="p-2.5 text-slate-600 dark:text-zinc-400">{getDeviceCategory(item.name) || (category === '软件' ? '智慧经营' : '—')}</td>
+                        {category !== '设备' && (
+                          <td className="p-2.5 text-slate-600 dark:text-zinc-400">
+                            {getDeviceCategory(item.name) || (category === '软件' ? '智慧经营' : '—')}
+                          </td>
+                        )}
                         <td className="p-2.5 font-medium text-slate-800 dark:text-zinc-200">{item.receiver}</td>
                         <td className="p-2.5 text-slate-600 dark:text-zinc-400">{item.operator}</td>
                         <td className="p-2.5 font-mono text-[10px] text-slate-400">{item.transferTime}</td>
