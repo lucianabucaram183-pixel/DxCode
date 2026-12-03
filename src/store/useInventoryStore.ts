@@ -1,15 +1,14 @@
 import { create } from 'zustand';
 import { HARDWARE_TYPE_CATALOG, BIND_CODE_HARDWARE_TYPES } from '../constants/hardwareTypes';
+import { DEVICE_PRODUCT_CATALOG } from '../constants/deviceCatalog';
 
-export type DeviceType =
-  | '碰一下云音箱'
-  | '华智融云音响'
-  | '纯码牌'
-  | '扫码王'
-  | '碰一下'
-  | '插件'
-  | '18码牌'
-  | '碰码牌';
+/** 设备类型（取商户表设备产品目录的「产品名称」） */
+export type DeviceType = string;
+
+/** 支付设备的产品名称（设备类型模拟值取值池） */
+const PAYMENT_PRODUCT_NAMES: string[] = DEVICE_PRODUCT_CATALOG
+  .filter((item) => item.productType === '支付设备')
+  .map((item) => item.productName);
 
 export type DeviceStatus = '未使用' | '绑定未缴纳服务费' | '绑定已缴纳服务费';
 export type ActivationStatus = '未激活' | '已激活';
@@ -186,16 +185,7 @@ interface InventoryState {
 }
 
 // ─── Dynamic Mock Data Generators (35+ items per list to demonstrate pagination) ───
-const deviceTypes: DeviceType[] = [
-  '碰一下云音箱',
-  '华智融云音响',
-  '纯码牌',
-  '扫码王',
-  '碰一下',
-  '插件',
-  '18码牌',
-  '碰码牌'
-];
+const deviceTypes: DeviceType[] = PAYMENT_PRODUCT_NAMES;
 const teams = ['华南先锋团队', '华中精英团队', '华东雷霆团队', '北方战友团队', '西南领航团队', '西北开拓团队'];
 const opsCenters = ['深圳运营中心', '武汉运营中心', '杭州运营中心', '北京运营中心', '成都运营中心'];
 const branches = ['广东分公司', '湖北分公司', '浙江分公司', '北京分公司', '四川分公司'];
@@ -368,8 +358,8 @@ const generateMockInboundAudits = (): InboundAuditItem[] => {
       status: st,
       rejectReason: st === '审核驳回' ? '提交的设备SN号段与实际进货出库单据不符，请核对修正。' : undefined,
       detailRows: [
-        { deviceSn: `SN-POS-88${i}0`, simCardNo: `8986040120268${i}0`, deviceType: '碰一下云音箱' },
-        { deviceSn: `SN-POS-88${i}1`, simCardNo: `8986040120268${i}1`, deviceType: '碰一下云音箱' }
+        { deviceSn: `SN-POS-88${i}0`, simCardNo: `8986040120268${i}0`, deviceType: '碰一下云音箱Alihzrpyx' },
+        { deviceSn: `SN-POS-88${i}1`, simCardNo: `8986040120268${i}1`, deviceType: '碰一下云音箱Alihzrpyx' }
       ]
     });
   }
@@ -448,16 +438,7 @@ const generateMockTransferRecords = (): TransferRecordItem[] => {
 const generateMockBindRecords = (): BindRecordItem[] => {
   const list: BindRecordItem[] = [];
   const bindHardwareTypes = [...HARDWARE_TYPE_CATALOG];
-  const bindDeviceTypes: DeviceType[] = [
-    '碰一下云音箱',
-    '华智融云音响',
-    '纯码牌',
-    '扫码王',
-    '碰一下',
-    '插件',
-    '18码牌',
-    '碰码牌'
-  ];
+  const bindDeviceTypes: DeviceType[] = PAYMENT_PRODUCT_NAMES;
   for (let i = 1; i <= 35; i++) {
     const pad = i.toString().padStart(3, '0');
     const category = i % 2 === 1 ? '设备' : '硬件';

@@ -7,6 +7,7 @@ import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
 import M3Select from '../../components/ui/M3Select';
 import { DEVICE_CATEGORIES, getDeviceCategory, getDeviceTypesByCategory } from '../../constants/deviceCategories';
+import { DEVICE_PRODUCT_CATALOG } from '../../constants/deviceCatalog';
 import {
   ArrowRightLeft,
   Search,
@@ -43,16 +44,10 @@ const TEAM_OPTIONS = [
   '西北开拓团队',
 ];
 
-const DEVICE_TYPES: DeviceType[] = [
-  '碰一下云音箱',
-  '华智融云音响',
-  '纯码牌',
-  '扫码王',
-  '碰一下',
-  '插件',
-  '18码牌',
-  '碰码牌'
-];
+/** 设备类型：取商户表设备产品目录中「支付设备」的产品名称 */
+const DEVICE_TYPES: DeviceType[] = DEVICE_PRODUCT_CATALOG
+  .filter((item) => item.productType === '支付设备')
+  .map((item) => item.productName);
 
 const HARDWARE_TYPES = [...HARDWARE_TYPE_CATALOG];
 

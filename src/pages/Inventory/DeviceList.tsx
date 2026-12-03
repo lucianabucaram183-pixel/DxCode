@@ -20,6 +20,7 @@ import {
   getDeviceCategory,
   getDeviceTypesByCategory,
 } from '../../constants/deviceCategories';
+import { DEVICE_PRODUCT_CATALOG } from '../../constants/deviceCatalog';
 import {
   Search,
   RotateCcw,
@@ -44,16 +45,10 @@ import {
   Boxes
 } from 'lucide-react';
 
-const DEVICE_TYPES: DeviceType[] = [
-  '碰一下云音箱',
-  '华智融云音响',
-  '纯码牌',
-  '扫码王',
-  '碰一下',
-  '插件',
-  '18码牌',
-  '碰码牌'
-];
+/** 设备类型：取商户表设备产品目录中「支付设备」的产品名称 */
+const DEVICE_TYPES: DeviceType[] = DEVICE_PRODUCT_CATALOG
+  .filter((item) => item.productType === '支付设备')
+  .map((item) => item.productName);
 
 const DEVICE_STATUSES: DeviceStatus[] = ['未使用', '绑定未缴纳服务费', '绑定已缴纳服务费'];
 const DEVICE_TAGS: DeviceTag[] = ['正常', '损坏', '丢失'];
@@ -123,10 +118,10 @@ export default function DeviceList() {
   const [transferModalVisible, setTransferModalVisible] = useState(false);
   const [transferType, setTransferType] = useState<'下拨' | '回拨'>('下拨');
   const [receiverInput, setReceiverInput] = useState('华南先锋团队');
-  const [transferDeviceType, setTransferDeviceType] = useState<DeviceType>('碰一下云音箱');
+  const [transferDeviceType, setTransferDeviceType] = useState<DeviceType>(DEVICE_TYPES[0]);
   // 划拨：先选设备分类，设备类型仅可选择该分类下映射的类型
   const [transferDeviceCategory, setTransferDeviceCategory] = useState<string>(
-    getDeviceCategory('碰一下云音箱') || '碰一下云音箱'
+    getDeviceCategory(DEVICE_TYPES[0]) || '碰一下云音箱'
   );
   const [startSnInput, setStartSnInput] = useState('');
   const [endSnInput, setEndSnInput] = useState('');
@@ -252,8 +247,8 @@ export default function DeviceList() {
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.aoa_to_sheet([
       DEVICE_IMPORT_HEADERS,
-      ['碰一下云音箱', '新增碰一下云音箱', 'SN-YM-0001', '89860401202600001', '新增碰一下云音箱示例'],
-      ['哆鑫宝碰码牌', '哆鑫宝碰码牌', 'SN-PY-0002', '89860401202600002', ''],
+      ['碰一下云音箱', '新增碰一下云音箱New', 'SN-YM-0001', '89860401202600001', '新增碰一下云音箱示例'],
+      ['哆鑫宝碰码牌', '哆鑫宝碰码牌pmp', 'SN-PY-0002', '89860401202600002', ''],
       ['纯码牌', '纯码牌MP001', 'SN-CM-0003', '', '流量卡非必填'],
     ]);
     ws['!cols'] = [{ wch: 14 }, { wch: 22 }, { wch: 22 }, { wch: 22 }, { wch: 26 }];
@@ -300,7 +295,7 @@ export default function DeviceList() {
         salesmanPhone: '13800138000',
         simCardNo: '', // missing mandatory
         remark: '数据列缺失',
-        deviceType: '碰一下云音箱',
+        deviceType: '碰一下云音箱Alihzrpyx',
         deviceCategory: '碰一下云音箱',
         deviceStatus: '未使用',
         activationStatus: '未激活',
@@ -342,7 +337,7 @@ export default function DeviceList() {
         salesmanPhone: '13800138000',
         simCardNo: '89860401202699998',
         remark: '分类与类型不匹配',
-        deviceType: '扫码王',
+        deviceType: '扫码王MP0003',
         deviceCategory: '碰一下云音箱',
         deviceStatus: '未使用',
         activationStatus: '未激活',
