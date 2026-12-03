@@ -6,7 +6,7 @@ import { HARDWARE_TYPE_CATALOG } from '../../constants/hardwareTypes';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
 import M3Select from '../../components/ui/M3Select';
-import { DEVICE_CATEGORIES, getDeviceCategory, getDeviceTypesByCategory, getSoftwareCategory } from '../../constants/deviceCategories';
+import { DEVICE_CATEGORIES, getDeviceCategory, getDeviceTypesByCategory } from '../../constants/deviceCategories';
 import {
   ArrowRightLeft,
   Search,
@@ -171,6 +171,12 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
     return transferRecords.filter((r) => r.category === category);
   }, [transferRecords, category]);
 
+  // 软件页「设备分类」直接取产品名称，筛选项即软件产品名称清单
+  const softwareProductNameOptions = useMemo(
+    () => Array.from(new Set(categoryRecords.map((r) => r.productName).filter(Boolean))) as string[],
+    [categoryRecords]
+  );
+
   // Filtered List (严格每一个筛选项只筛选一个字段)
   const filteredList = useMemo(() => {
     return categoryRecords.filter((r) => {
@@ -194,13 +200,13 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
         return false;
       }
 
-      // 5. 设备分类（设备按设备类型、硬件/软件按产品名称映射）
+      // 5. 设备分类（设备按设备类型映射、硬件按产品名称映射、软件直接取产品名称）
       if (filterDeviceCategory !== 'all') {
         const itemCategory =
           category === '设备'
             ? getDeviceCategory(r.deviceType)
             : category === '软件'
-            ? getSoftwareCategory(r.productName)
+            ? r.productName || ''
             : getDeviceCategory(r.productName);
         if (itemCategory !== filterDeviceCategory) {
           return false;
@@ -425,7 +431,7 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
         item.name,
         item.code,
         item.transferType,
-        getSoftwareCategory(item.name),
+        item.name,
         item.receiver,
         item.operator,
         item.transferTime,
@@ -539,7 +545,7 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
                   }}
                   options={[
                     { value: 'all', label: '全部设备分类' },
-                    ...DEVICE_CATEGORIES.map((c) => ({ value: c, label: c })),
+                    ...softwareProductNameOptions.map((n) => ({ value: n, label: n })),
                   ]}
                 />
               </div>
@@ -896,7 +902,7 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
                       {category === '软件' ? (
                         /* 软件划拨专属单元格 */
                         <>
-                          <td className="p-3.5 text-slate-600 dark:text-zinc-400 whitespace-nowrap">{getSoftwareCategory(r.productName)}</td>
+                          <td className="p-3.5 text-slate-600 dark:text-zinc-400 whitespace-nowrap">{r.productName || '—'}</td>
                           <td className="p-3.5 font-bold text-slate-900 dark:text-white whitespace-nowrap">{r.productName || '—'}</td>
                           <td className="p-3.5 font-mono font-semibold text-slate-600 dark:text-zinc-300 whitespace-nowrap">
                             {r.productCode || 'SOFT-PROD-8801'}
@@ -1164,7 +1170,7 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
                         </td>
                         {category !== '设备' && (
                           <td className="p-2.5 text-slate-600 dark:text-zinc-400">
-                            {category === '软件' ? getSoftwareCategory(item.name) : getDeviceCategory(item.name) || '—'}
+                            {category === '软件' ? item.name || '—' : getDeviceCategory(item.name) || '—'}
                           </td>
                         )}
                         <td className="p-2.5 font-medium text-slate-800 dark:text-zinc-200">{item.receiver}</td>
