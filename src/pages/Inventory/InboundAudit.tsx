@@ -194,7 +194,7 @@ export default function InboundAudit() {
         });
       }
     } else if (isHard) {
-      // 2. 硬件：硬件名称、硬件SN、绑定码、流量卡号（绑定码仅哆鑫宝-大趋云打印机有值）
+      // 2. 硬件：硬件名称、硬件SN、绑定码、流量卡号（绑定码仅华智融云打印机NOP701有值）
       for (let i = 1; i <= count; i++) {
         const padNum = (77000 + i).toString();
         const hwName = detailModalItem.productName || '智能硬件外设';
@@ -204,7 +204,7 @@ export default function InboundAudit() {
           name: hwName,
           sn: `SN-HW-${padNum}`,
           bindCode:
-            hwName === '云打印机'
+            hwName === '华智融云打印机NOP701'
               ? generateHardwareBindCode(77000 + i)
               : undefined,
           simCardNo: `8986040120268${i.toString().padStart(4, '0')}`,

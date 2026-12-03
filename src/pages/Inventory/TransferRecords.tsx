@@ -166,9 +166,9 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
     return transferRecords.filter((r) => r.category === category);
   }, [transferRecords, category]);
 
-  // 软件页「设备分类」直接取产品名称，筛选项即软件产品名称清单
-  const softwareProductNameOptions = useMemo(
-    () => Array.from(new Set(categoryRecords.map((r) => r.productName).filter(Boolean))) as string[],
+  // 软件页「设备分类」按映射表取：软件类产品统一归属「慧徕店收银（餐饮）」
+  const softwareCategoryOptions = useMemo(
+    () => Array.from(new Set(categoryRecords.map((r) => getDeviceCategory(r.productName) || '慧徕店收银（餐饮）'))) as string[],
     [categoryRecords]
   );
 
@@ -201,7 +201,7 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
           category === '设备'
             ? getDeviceCategory(r.deviceType)
             : category === '软件'
-            ? r.productName || ''
+            ? getDeviceCategory(r.productName) || '慧徕店收银（餐饮）'
             : getDeviceCategory(r.productName);
         if (itemCategory !== filterDeviceCategory) {
           return false;
@@ -426,7 +426,7 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
         item.name,
         item.code,
         item.transferType,
-        item.name,
+        getDeviceCategory(item.name) || '慧徕店收银（餐饮）',
         item.receiver,
         item.operator,
         item.transferTime,
@@ -540,7 +540,7 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
                   }}
                   options={[
                     { value: 'all', label: '全部设备分类' },
-                    ...softwareProductNameOptions.map((n) => ({ value: n, label: n })),
+                    ...softwareCategoryOptions.map((n) => ({ value: n, label: n })),
                   ]}
                 />
               </div>
@@ -897,7 +897,7 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
                       {category === '软件' ? (
                         /* 软件划拨专属单元格 */
                         <>
-                          <td className="p-3.5 text-slate-600 dark:text-zinc-400 whitespace-nowrap">{r.productName || '—'}</td>
+                          <td className="p-3.5 text-slate-600 dark:text-zinc-400 whitespace-nowrap">{getDeviceCategory(r.productName) || '慧徕店收银（餐饮）'}</td>
                           <td className="p-3.5 font-bold text-slate-900 dark:text-white whitespace-nowrap">{r.productName || '—'}</td>
                           <td className="p-3.5 font-mono font-semibold text-slate-600 dark:text-zinc-300 whitespace-nowrap">
                             {r.productCode || 'SOFT-PROD-8801'}
@@ -1165,7 +1165,7 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
                         </td>
                         {category !== '设备' && (
                           <td className="p-2.5 text-slate-600 dark:text-zinc-400">
-                            {category === '软件' ? item.name || '—' : getDeviceCategory(item.name) || '—'}
+                            {category === '软件' ? getDeviceCategory(item.name) || '慧徕店收银（餐饮）' : getDeviceCategory(item.name) || '—'}
                           </td>
                         )}
                         <td className="p-2.5 font-medium text-slate-800 dark:text-zinc-200">{item.receiver}</td>

@@ -289,9 +289,9 @@ export default function HardwareList() {
   /** 硬件名称 → 产品型号（待提交划拨清单按模板口径展示编号字段） */
   const hardwareNameToModel = useMemo(() => {
     const map = new Map(products.filter((p) => p.type === 'hardware').map((p) => [p.name, p.model]));
-    // 硬件类型清单中的「云打印机」对应产品档案中的无线热敏云打印机（型号口径）
+    // 硬件类型清单中的「华智融云打印机NOP701」对应产品档案中的云打印机（型号口径）
     const cloudPrinter = products.find((p) => p.type === 'hardware' && p.name.includes('云打印机'));
-    if (cloudPrinter) map.set('云打印机', cloudPrinter.model);
+    if (cloudPrinter) map.set('华智融云打印机NOP701', cloudPrinter.model);
     return map;
   }, [products]);
 
@@ -534,9 +534,9 @@ export default function HardwareList() {
     const accB = TEAM_LEADER_ACCOUNTS['华东雷霆团队'];
     // 模拟数据：下拨号段、回拨号段、单台划拨（起始SN = 结束SN）
     const sampleRows = [
-      ['01', '华智融云打印机', '01', accA, 'SN-HW-77001', 'SN-HW-77010'],
-      ['02', '抖音点餐桌码', '02', accB, 'SN-HW-99001', 'SN-HW-99005'],
-      ['01', '华智融云打印机', '01', accA, 'SN-HW-77101', 'SN-HW-77101'],
+      ['01', '华智融云打印机NOP701', '01', accA, 'SN-HW-77001', 'SN-HW-77010'],
+      ['02', '抖音点餐桌码DY-DC', '02', accB, 'SN-HW-99001', 'SN-HW-99005'],
+      ['01', '华智融云打印机NOP701', '01', accA, 'SN-HW-77101', 'SN-HW-77101'],
     ];
 
     // ── Sheet1：划拨数据（仅表头 + 模拟数据，系统仅解析此 Sheet）──
@@ -939,7 +939,7 @@ export default function HardwareList() {
       {
         id: `HW-IMP-DEMO-1`,
         transferType: '下拨',
-        hardwareType: '云打印机',
+        hardwareType: '华智融云打印机NOP701',
         hardwareCode: '01',
         receiver: '华南先锋团队',
         startSn: 'SN-HW-77001',
@@ -952,7 +952,7 @@ export default function HardwareList() {
       {
         id: `HW-IMP-DEMO-2`,
         transferType: '回拨',
-        hardwareType: '抖音点餐桌码',
+        hardwareType: '抖音点餐桌码DY-DC',
         hardwareCode: '02',
         receiver: '华东雷霆团队',
         startSn: 'SN-HW-88001',
@@ -1157,7 +1157,7 @@ export default function HardwareList() {
     setImportFailRecords([
       {
         hardwareSn: 'SN-HW-ERR01',
-        hardwareType: '云打印机',
+        hardwareType: '华智融云打印机NOP701',
         failReason: '硬件 SN 格式非法或重复存在',
       },
     ]);

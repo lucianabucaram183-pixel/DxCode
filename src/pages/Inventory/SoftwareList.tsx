@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useInventoryStore, SoftwareListItem, SoftwareUsageStatus } from '../../store/useInventoryStore';
 import Pagination from '../../components/ui/Pagination';
 import M3Select from '../../components/ui/M3Select';
-import { DEVICE_CATEGORIES, DEVICE_CATEGORY_MISMATCH_TIP } from '../../constants/deviceCategories';
+import { DEVICE_CATEGORIES, DEVICE_CATEGORY_MISMATCH_TIP, getDeviceCategory } from '../../constants/deviceCategories';
 import {
   Search,
   RotateCcw,
@@ -320,9 +320,9 @@ export default function SoftwareList() {
     setCurrentPage(1);
   };
 
-  // 设备分类按「产品名称」取值：筛选项即产品名称清单
-  const softwareNameOptions = useMemo(
-    () => Array.from(new Set(softwareInventoryList.map((item) => item.softwareName).filter(Boolean))) as string[],
+  // 设备分类按映射表取值：软件类产品统一归属「慧徕店收银（餐饮）」
+  const softwareCategoryOptions = useMemo(
+    () => Array.from(new Set(softwareInventoryList.map((item) => getDeviceCategory(item.softwareName) || '慧徕店收银（餐饮）'))) as string[],
     [softwareInventoryList]
   );
 
@@ -331,7 +331,7 @@ export default function SoftwareList() {
     return softwareInventoryList.filter((item) => {
       if (filterProductCodeInput && !item.productCode.toLowerCase().includes(filterProductCodeInput.toLowerCase())) return false;
       if (filterSoftwareNameInput && !item.softwareName.toLowerCase().includes(filterSoftwareNameInput.toLowerCase())) return false;
-      if (filterCategory !== '全部' && item.softwareName !== filterCategory) return false;
+      if (filterCategory !== '全部' && (getDeviceCategory(item.softwareName) || '慧徕店收银（餐饮）') !== filterCategory) return false;
       if (filterUsageStatus !== 'all' && (item.usageStatus || (item.activationStatus === '已激活' ? '已开通' : '未使用')) !== filterUsageStatus) return false;
       
       // 归属团队、归属运营中心、归属分公司 多选过滤
@@ -408,7 +408,7 @@ export default function SoftwareList() {
     ];
     const rows = filteredList.map((item) => [
       item.productCode,
-      item.softwareName,
+      getDeviceCategory(item.softwareName) || '慧徕店收银（餐饮）',
       item.softwareName,
       item.usageStatus || (item.activationStatus === '已激活' ? '已开通' : '未使用'),
       item.merchantName || '—',
@@ -638,7 +638,7 @@ export default function SoftwareList() {
             <M3Select
               value={filterCategory}
               onChange={(val) => setFilterCategory(String(val))}
-              options={[{ value: '全部', label: '全部产品名称' }, ...softwareNameOptions.map((n) => ({ value: n, label: n }))]}
+              options={[{ value: '全部', label: '全部设备分类' }, ...softwareCategoryOptions.map((n) => ({ value: n, label: n }))]}
             />
           </div>
 
@@ -843,7 +843,7 @@ export default function SoftwareList() {
                     <td className="px-4 py-3 font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">{item.productCode}</td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-primary-500/10 text-primary-600 border-primary-500/20">
-                        {item.softwareName || '—'}
+                        {getDeviceCategory(item.softwareName) || '慧徕店收银（餐饮）'}
                       </span>
                     </td>
                     <td className="px-4 py-3 font-bold text-primary-600 whitespace-nowrap">{item.softwareName}</td>
@@ -1084,7 +1084,7 @@ export default function SoftwareList() {
                     {pendingTransfers.map((item, idx) => (
                       <tr key={item.id}>
                         <td className="p-2.5 font-semibold text-blue-600">{item.transferType}</td>
-                        <td className="p-2.5 text-slate-600 dark:text-zinc-400">{item.softwareName || '—'}</td>
+                        <td className="p-2.5 text-slate-600 dark:text-zinc-400">{getDeviceCategory(item.softwareName) || '慧徕店收银（餐饮）'}</td>
                         <td className="p-2.5 font-bold">{item.softwareName}</td>
                         <td className="p-2.5 font-mono font-bold text-center">{item.count} 套</td>
                         <td className="p-2.5 font-medium">{item.receiver}</td>
