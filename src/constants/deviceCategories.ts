@@ -117,6 +117,16 @@ export function getDeviceCategory(deviceType?: string | null): DeviceCategory | 
   return DEFAULT_DEVICE_CATEGORY;
 }
 
+/**
+ * 按「软件产品名称」取设备分类。
+ * 软件类产品统一归属「智慧经营」（DEVICE_CATEGORY_GROUPS 中软件仅此一个分类），
+ * 因此无论软件产品名称如何命名，软件列表 / 软件划拨记录的设备分类恒为「智慧经营」，
+ * 不会出现空值、「待确认」或与产品名称不匹配的情况。
+ */
+export function getSoftwareCategory(_softwareName?: string | null): DeviceCategory {
+  return '智慧经营';
+}
+
 /** 设备分类 → 该分类下的设备类型（用于「先选分类，再限选类型」的级联场景） */
 export function getDeviceTypesByCategory<T extends string>(deviceTypes: readonly T[], category?: string): T[] {
   if (!category || category === '全部') return [...deviceTypes];

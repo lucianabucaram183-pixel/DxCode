@@ -6,7 +6,7 @@ import { HARDWARE_TYPE_CATALOG } from '../../constants/hardwareTypes';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import Pagination from '../../components/ui/Pagination';
 import M3Select from '../../components/ui/M3Select';
-import { DEVICE_CATEGORIES, getDeviceCategory, getDeviceTypesByCategory } from '../../constants/deviceCategories';
+import { DEVICE_CATEGORIES, getDeviceCategory, getDeviceTypesByCategory, getSoftwareCategory } from '../../constants/deviceCategories';
 import {
   ArrowRightLeft,
   Search,
@@ -196,7 +196,12 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
 
       // 5. 设备分类（设备按设备类型、硬件/软件按产品名称映射）
       if (filterDeviceCategory !== 'all') {
-        const itemCategory = category === '设备' ? getDeviceCategory(r.deviceType) : getDeviceCategory(r.productName);
+        const itemCategory =
+          category === '设备'
+            ? getDeviceCategory(r.deviceType)
+            : category === '软件'
+            ? getSoftwareCategory(r.productName)
+            : getDeviceCategory(r.productName);
         if (itemCategory !== filterDeviceCategory) {
           return false;
         }
@@ -420,7 +425,7 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
         item.name,
         item.code,
         item.transferType,
-        getDeviceCategory(item.name) || '智慧经营',
+        getSoftwareCategory(item.name),
         item.receiver,
         item.operator,
         item.transferTime,
@@ -891,7 +896,7 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
                       {category === '软件' ? (
                         /* 软件划拨专属单元格 */
                         <>
-                          <td className="p-3.5 text-slate-600 dark:text-zinc-400 whitespace-nowrap">{getDeviceCategory(r.productName) || '智慧经营'}</td>
+                          <td className="p-3.5 text-slate-600 dark:text-zinc-400 whitespace-nowrap">{getSoftwareCategory(r.productName)}</td>
                           <td className="p-3.5 font-bold text-slate-900 dark:text-white whitespace-nowrap">{r.productName || '—'}</td>
                           <td className="p-3.5 font-mono font-semibold text-slate-600 dark:text-zinc-300 whitespace-nowrap">
                             {r.productCode || 'SOFT-PROD-8801'}
@@ -1159,7 +1164,7 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
                         </td>
                         {category !== '设备' && (
                           <td className="p-2.5 text-slate-600 dark:text-zinc-400">
-                            {getDeviceCategory(item.name) || (category === '软件' ? '智慧经营' : '—')}
+                            {category === '软件' ? getSoftwareCategory(item.name) : getDeviceCategory(item.name) || '—'}
                           </td>
                         )}
                         <td className="p-2.5 font-medium text-slate-800 dark:text-zinc-200">{item.receiver}</td>
