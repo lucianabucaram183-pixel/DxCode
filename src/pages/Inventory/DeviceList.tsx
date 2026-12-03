@@ -126,7 +126,7 @@ export default function DeviceList() {
   const [transferDeviceType, setTransferDeviceType] = useState<DeviceType>('碰一下云音箱');
   // 划拨：先选设备分类，设备类型仅可选择该分类下映射的类型
   const [transferDeviceCategory, setTransferDeviceCategory] = useState<string>(
-    getDeviceCategory('碰一下云音箱') || '碰支付音箱'
+    getDeviceCategory('碰一下云音箱') || '碰一下云音箱'
   );
   const [startSnInput, setStartSnInput] = useState('');
   const [endSnInput, setEndSnInput] = useState('');
@@ -252,9 +252,9 @@ export default function DeviceList() {
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.aoa_to_sheet([
       DEVICE_IMPORT_HEADERS,
-      ['碰支付音箱', '云码碰一下音箱', 'SN-YM-0001', '89860401202600001', '新增云码碰一下音箱示例'],
-      ['碰支付码牌', '碰一下', 'SN-PY-0002', '89860401202600002', ''],
-      ['纯码牌', '18码牌', 'SN-CM-0003', '', '流量卡非必填'],
+      ['碰一下云音箱', '新增碰一下云音箱', 'SN-YM-0001', '89860401202600001', '新增碰一下云音箱示例'],
+      ['哆鑫宝碰码牌', '哆鑫宝碰码牌', 'SN-PY-0002', '89860401202600002', ''],
+      ['纯码牌', '纯码牌MP001', 'SN-CM-0003', '', '流量卡非必填'],
     ]);
     ws['!cols'] = [{ wch: 14 }, { wch: 22 }, { wch: 22 }, { wch: 22 }, { wch: 26 }];
     XLSX.utils.book_append_sheet(wb, ws, '设备入库模板');
@@ -262,7 +262,7 @@ export default function DeviceList() {
     const guide = XLSX.utils.aoa_to_sheet([
       ['字段', '是否必填', '填写说明'],
       ['设备分类', '必填', DEVICE_CATEGORIES.join('、')],
-      ['设备类型', '必填', '须与设备分类匹配，如「云码碰一下音箱」对应「碰支付音箱」'],
+      ['设备类型', '必填', '须与设备分类匹配，如「新增碰一下云音箱New」对应「碰一下云音箱」'],
       ['设备SN', '必填', '唯一，不可与已有设备重复'],
       ['流量卡', '非必填', '流量卡卡号'],
       ['备注', '非必填', '补充说明'],
@@ -301,7 +301,7 @@ export default function DeviceList() {
         simCardNo: '', // missing mandatory
         remark: '数据列缺失',
         deviceType: '碰一下云音箱',
-        deviceCategory: '碰支付音箱',
+        deviceCategory: '碰一下云音箱',
         deviceStatus: '未使用',
         activationStatus: '未激活',
         merchantName: '—',
@@ -343,7 +343,7 @@ export default function DeviceList() {
         simCardNo: '89860401202699998',
         remark: '分类与类型不匹配',
         deviceType: '扫码王',
-        deviceCategory: '碰支付音箱',
+        deviceCategory: '碰一下云音箱',
         deviceStatus: '未使用',
         activationStatus: '未激活',
         merchantName: '—',

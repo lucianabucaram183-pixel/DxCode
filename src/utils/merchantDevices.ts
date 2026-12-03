@@ -1,4 +1,5 @@
 import type { BindRecordItem } from '../store/useInventoryStore';
+import { getDeviceCategory } from '../constants/deviceCategories';
 
 /**
  * 商户绑定的单台设备
@@ -10,8 +11,12 @@ export interface MerchantDevice {
   qrCodeId: string;
   /** 设备 SN */
   sn: string;
-  /** 设备类型 */
+  /** 设备类型（取商户表设备产品目录的「产品名称」） */
   type: string;
+  /** 设备分类（取商户表设备产品目录的分类列） */
+  category?: string;
+  /** 目录中的设备类型名称，用于匹配设备操作项 */
+  deviceTypeName?: string;
 }
 
 /** 兼容读取所需的最小商户形状（避免与页面类型产生运行时依赖） */
@@ -35,11 +40,14 @@ export function getMerchantDevices(m: MerchantLike | null | undefined): Merchant
     !!m.qrCodeId || !!m.deviceInfo || !!(m.deviceTypes && m.deviceTypes.length > 0);
   if (!hasLegacy) return [];
 
+  const legacyType = (m.deviceTypes && m.deviceTypes[0]) || '碰一下';
   return [
     {
       qrCodeId: m.qrCodeId || '—',
       sn: m.deviceInfo || '—',
-      type: (m.deviceTypes && m.deviceTypes[0]) || '碰一下',
+      type: legacyType,
+      category: getDeviceCategory(legacyType) || undefined,
+      deviceTypeName: legacyType,
     },
   ];
 }

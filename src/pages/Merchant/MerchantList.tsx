@@ -23,6 +23,7 @@ import { useBatchAuditStore, nextBatchAuditId, type BatchAuditApplication, type 
 import BatchActivityChangeModal from '../../components/merchant/BatchActivityChangeModal';
 import { routeChannelSwitchSubmit, routeReOnboardSubmit, routeDirectSwitchSubmit, switchReOnboardAudit } from '../../utils/channelSwitchSubmit';
 import { SWITCH_LIMIT_TIP, isChannelSwitchLimitReached } from '../../utils/channelSwitchLimit';
+import { DEVICE_PRODUCT_NAMES, getCatalogByProductName } from '../../constants/deviceCatalog';
 import { hasReOnboardChannel } from '../../utils/reonboardChannels';
 import { usePermission } from '../../hooks/usePermission';
 import { useOrgStore } from '../../store/useOrgStore';
@@ -784,10 +785,41 @@ function defaultSettlementType(_channel: string | undefined, index: number): Set
   return pool[index % pool.length];
 }
 
-const DEVICE_TYPE_VALUES = ['哆鑫宝碰码牌', '华智融云打印机', '哆鑫宝-大趋打印机', '18码牌', '碰一下云音箱', '鑫如意', '插件', '碰一下', '扫码王', '纯码牌', '华智融云音箱', '无设备'];
+/** 商户表设备类型模拟值：取商户表设备产品目录的「产品名称」 */
+const DEVICE_TYPE_VALUES = DEVICE_PRODUCT_NAMES;
+
+/** 历史设备类型（旧模拟值）→ 目录产品名称，保证旧数据也能落到目录口径 */
+const LEGACY_DEVICE_TYPE_TO_PRODUCT: Record<string, string> = {
+  碰一下云音箱: '碰一下云音箱Alihzrpyx',
+  碰一下音箱: '碰一下云音箱Alihzrpyx',
+  鑫如意: '碰一下云音箱Alihzrpyx',
+  华智融云音箱: '华智融云音响MDP810',
+  云音箱: '华智融云音响MDP810',
+  纯码牌: '纯码牌MP001',
+  扫码王: '扫码王MP0003',
+  碰一下: '碰一下pyp',
+  插件: '插件chajian',
+  '18码牌': '18码牌18MP',
+  碰码牌: '哆鑫宝碰码牌pmp',
+  哆鑫宝碰码牌: '哆鑫宝碰码牌pmp',
+  华智融云打印机: '华智融云打印机NOP701',
+  '哆鑫宝-大趋打印机': '华智融云打印机NOP701',
+  云打印机: '华智融云打印机NOP701',
+  D2单屏收银机: 'D2单屏收银机SM-D2',
+  抖音点餐桌码: '抖音点餐桌码DY-DC',
+  支付宝点餐桌码: '支付宝点餐码ZFB-DC',
+};
+
+/** 把任意历史设备类型名称归一为目录产品名称 */
+function toCatalogProductName(name: string): string {
+  const key = String(name || '').trim();
+  if (!key) return key;
+  if (getCatalogByProductName(key)) return key;
+  return LEGACY_DEVICE_TYPE_TO_PRODUCT[key] || key;
+}
 
 /** 商户详情设备信息中带操作按钮的设备类型（每个商户至少绑定其中一种，便于演示操作列） */
-const ACTIONABLE_DEVICE_TYPES = ['碰一下云音箱', '鑫如意', '扫码王'];
+const ACTIONABLE_DEVICE_TYPES = ['碰一下云音箱Alihzrpyx', '扫码王MP0003'];
 
 export function ModifyPhoneModal({ merchant, onClose }: { merchant: Merchant, onClose: () => void }) {
   const [newPhone, setNewPhone] = useState('');
@@ -4510,7 +4542,7 @@ export function getMerchantsForVerify(): Merchant[] {
 export function buildAllMerchants(): Merchant[] {
   return applyMerchantOverrides(
     MOCK_MERCHANTS.map((m, i) => {
-      const baseDeviceTypes = m.deviceTypes || (() => {
+      const baseDeviceTypes = (m.deviceTypes || (() => {
         // 约每 11 个商户有 1 个无设备；其余随机绑定 1~3 种设备，用于演示"包含"筛选
         if (i % 11 === 10) return [];
         const count = (i % 3) + 1;
@@ -4519,17 +4551,22 @@ export function buildAllMerchants(): Merchant[] {
           picked.add(DEVICE_TYPE_VALUES[(i * 3 + k) % DEVICE_TYPE_VALUES.length]);
         }
         return Array.from(picked);
-      })();
-      /** 保证每个商户至少绑定一种「可操作设备」（碰一下云音箱 / 鑫如意 / 扫码王），已有则不重复添加 */
+      })()).map(toCatalogProductName);
+      /** 保证每个商户至少绑定一种「可操作设备」（碰一下云音箱 / 扫码王），已有则不重复添加 */
       const deviceTypes = baseDeviceTypes.some((t) => ACTIONABLE_DEVICE_TYPES.includes(t))
         ? baseDeviceTypes
         : [...baseDeviceTypes, ACTIONABLE_DEVICE_TYPES[i % ACTIONABLE_DEVICE_TYPES.length]];
       /** 设备台数：与 deviceTypes 保持一致（每种设备类型对应一台设备），用于演示一台商户多台设备 */
-      const devices: MerchantDevice[] = deviceTypes.map((type, k) => ({
-        qrCodeId: `${100000 + ((i * 7919 + k * 104729) % 900000)}`,
-        sn: m.deviceInfo ? (k === 0 ? m.deviceInfo : `${m.deviceInfo}-${k + 1}`) : `SN${m.id.padStart(6, '0')}${k > 0 ? `-${k + 1}` : ''}`,
-        type,
-      }));
+      const devices: MerchantDevice[] = deviceTypes.map((type, k) => {
+        const catalog = getCatalogByProductName(type);
+        return {
+          qrCodeId: `${100000 + ((i * 7919 + k * 104729) % 900000)}`,
+          sn: m.deviceInfo ? (k === 0 ? m.deviceInfo : `${m.deviceInfo}-${k + 1}`) : `SN${m.id.padStart(6, '0')}${k > 0 ? `-${k + 1}` : ''}`,
+          type,
+          category: catalog?.category,
+          deviceTypeName: catalog?.deviceType,
+        };
+      });
       // 支付通道切换演示字段：通道变更状态统一为「无」（不再模拟「切换中」数据）
       // 重新入网演示商户展示已入网 2 个通道
       const isReOnboardDemo = REONBOARD_DEMO_MERCHANT_IDS.has(m.id);

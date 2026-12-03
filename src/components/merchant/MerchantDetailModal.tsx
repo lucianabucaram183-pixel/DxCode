@@ -5,6 +5,7 @@ import { getChannelFieldList, getChangeInitValues, IMAGE_MATERIALS, CHANNEL_ATTA
 import { GENERIC_ATTACHMENTS } from './ChannelSwitchModal';
 import { readStatusUpdateRecords } from '../../utils/merchantStorage';
 import { getDeviceCategory } from '../../constants/deviceCategories';
+import { getCatalogByProductName } from '../../constants/deviceCatalog';
 
 /** 设备类型 → 操作项（首个操作直接展示为按钮，其余收进「更多」） */
 const DEVICE_TYPE_ACTIONS: Record<string, string[]> = {
@@ -456,6 +457,8 @@ export default function MerchantDetailModal({ merchant, onClose, fromPrecheck = 
   // 设备信息（以参考图为准）
   const devices = (merchant.deviceTypes && merchant.deviceTypes.length ? merchant.deviceTypes : [merchant.deviceInfo || '纯码牌']).map((t, i) => ({
     type: t,
+    category: getCatalogByProductName(t)?.category,
+    deviceTypeName: getCatalogByProductName(t)?.deviceType,
     sn: `DX33PT2026${String((hashStr(merchant.id || '0') % 900000) + 100000 + i).slice(0, 6)}`,
     qrCodeId:
       merchant.devices?.[i]?.qrCodeId ||
@@ -625,11 +628,13 @@ export default function MerchantDetailModal({ merchant, onClose, fromPrecheck = 
               </thead>
               <tbody>
                 {devices.map((d, i) => {
-                  const actions = getDeviceTypeActions(d.type);
+                  const actions =
+                    getDeviceTypeActions(d.deviceTypeName || d.type) ||
+                    (d.category ? getDeviceTypeActions(d.category) : []);
                   const [primaryAction, ...moreActions] = actions;
                   return (
                     <tr key={i} className="border-t border-gray-50">
-                      <td className="px-5 py-3.5 text-gray-900">{getDeviceCategory(d.type) || '—'}</td>
+                      <td className="px-5 py-3.5 text-gray-900">{d.category || getDeviceCategory(d.type) || '—'}</td>
                       <td className="px-5 py-3.5 text-gray-900">{d.type}</td>
                       <td className="px-5 py-3.5 text-gray-900 font-mono text-xs">{d.sn}</td>
                       <td className="px-5 py-3.5 text-gray-900 font-mono text-xs">{d.qrCodeId || '-'}</td>

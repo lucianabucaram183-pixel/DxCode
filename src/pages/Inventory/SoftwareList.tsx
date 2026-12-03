@@ -224,8 +224,8 @@ export default function SoftwareList() {
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.aoa_to_sheet([
       ['设备分类', '软件类型（软件名称）', '产品编号', '入库数量'],
-      ['智慧经营', '云进销存SaaS系统', 'SW-SAAS-001', 10],
-      ['智慧经营', '慧掌柜', 'SW-HZG-002', 5],
+      ['慧徕店收银（餐饮）', '云进销存SaaS系统', 'SW-SAAS-001', 10],
+      ['慧徕店收银（餐饮）', '慧掌柜', 'SW-HZG-002', 5],
     ]);
     ws['!cols'] = [{ wch: 14 }, { wch: 26 }, { wch: 20 }, { wch: 12 }];
     XLSX.utils.book_append_sheet(wb, ws, '软件库存导入模板');
@@ -259,7 +259,7 @@ export default function SoftwareList() {
       {
         softwareCode: 'SW-ERR-001',
         softwareName: '',
-        deviceCategory: '智慧经营',
+        deviceCategory: '慧徕店收银（餐饮）',
         count: 0,
         instMchNo: 'MCH-88001',
         failReason: '软件名称与入库数量为空缺无效值',
@@ -267,7 +267,7 @@ export default function SoftwareList() {
       {
         softwareCode: 'SW-ERR-002',
         softwareName: '慧徕店智能餐饮SaaS系统',
-        deviceCategory: '打印机',
+        deviceCategory: '华智融云打印机',
         count: 5,
         instMchNo: 'MCH-88002',
         failReason: DEVICE_CATEGORY_MISMATCH_TIP,

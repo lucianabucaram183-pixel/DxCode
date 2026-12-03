@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { DeviceCategory } from '../constants/deviceCategories';
 
 export type ProductMode = 'service_fee' | 'sales'; // 押金模式 | 售卖模式
 export type ProductType = 'software' | 'hardware' | 'payment_device'; // 软件 | 硬件 | 收款设备
@@ -7,21 +8,12 @@ export type AuditStatus = 'pending' | 'approved' | 'rejected'; // 待审核 | �
 export type AuditOperationType = 'add' | 'edit' | 'delete' | 'online' | 'offline'; // 新增 | 编辑 | 删除 | 上架 | 下架
 export type DockingPlatform = 'huilaidian' | 'duoxin' | 'xiangguohe'; // 慧徕店 | 多鑫创联 | 象过河
 // 设备分类（口径与 src/constants/deviceCategories.ts 保持一致）
-export type ProductCategory =
-  | '碰支付音箱'
-  | '碰支付码牌'
-  | '纯码牌'
-  | '扫码王'
-  | '打印机'
-  | '点餐桌码'
-  | '提款机'
-  | '智慧经营'
-  | '待确认';
+export type ProductCategory = DeviceCategory;
 
 export interface ProductArchive {
   id: string;
   mode: ProductMode;
-  category?: ProductCategory; // 设备分类 (碰支付音箱 | 碰支付码牌 ...)
+  category?: ProductCategory; // 设备分类（与 deviceCategories 字典一致）
   name: string;
   model: string;
   code: string;
@@ -65,7 +57,7 @@ const initialProducts: ProductArchive[] = [
     code: 'PROD-882190',
     brand: '多鑫创联',
     type: 'payment_device',
-    category: '碰支付码牌',
+    category: '哆鑫宝碰码牌',
     mainImage: 'https://images.unsplash.com/photo-1556742049-0a670f4a458d?w=500&auto=format&fit=crop&q=80',
     imageList: [
       'https://images.unsplash.com/photo-1556742049-0a670f4a458d?w=500&auto=format&fit=crop&q=80',
@@ -85,7 +77,7 @@ const initialProducts: ProductArchive[] = [
     code: 'PROD-773412',
     brand: '芯烨',
     type: 'hardware',
-    category: '打印机',
+    category: '华智融云打印机',
     mainImage: 'https://images.unsplash.com/photo-1616469829581-73993eb86b02?w=500&auto=format&fit=crop&q=80',
     imageList: [],
     description: '58mm高速热敏打印，全网通WiFi+蓝牙双模连接。',
@@ -102,7 +94,7 @@ const initialProducts: ProductArchive[] = [
     code: 'PROD-339011',
     brand: '慧徕店',
     type: 'software',
-    category: '智慧经营',
+    category: '慧徕店收银（餐饮）',
     softwareProductId: 'SW-HLD-8801',
     dockingPlatform: 'huilaidian',
     mainImage: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=500&auto=format&fit=crop&q=80',

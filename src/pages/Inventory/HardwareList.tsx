@@ -361,7 +361,7 @@ export default function HardwareList() {
   const [transferHardwareType, setTransferHardwareType] = useState(hardwareTypeOptions[0]);
   // 划拨：先选设备分类，硬件产品型号仅可选择该分类下映射的类型
   const [transferHardwareCategory, setTransferHardwareCategory] = useState<string>(
-    getDeviceCategory(hardwareTypeOptions[0]) || '打印机'
+    getDeviceCategory(hardwareTypeOptions[0]) || '华智融云打印机'
   );
   const [transferStartSn, setTransferStartSn] = useState('SN-HW-77001');
   const [transferEndSn, setTransferEndSn] = useState('SN-HW-77010');
@@ -534,9 +534,9 @@ export default function HardwareList() {
     const accB = TEAM_LEADER_ACCOUNTS['华东雷霆团队'];
     // 模拟数据：下拨号段、回拨号段、单台划拨（起始SN = 结束SN）
     const sampleRows = [
-      ['01', '打印机', '01', accA, 'SN-HW-77001', 'SN-HW-77010'],
-      ['02', '点餐桌码', '02', accB, 'SN-HW-99001', 'SN-HW-99005'],
-      ['01', '打印机', '01', accA, 'SN-HW-77101', 'SN-HW-77101'],
+      ['01', '华智融云打印机', '01', accA, 'SN-HW-77001', 'SN-HW-77010'],
+      ['02', '抖音点餐桌码', '02', accB, 'SN-HW-99001', 'SN-HW-99005'],
+      ['01', '华智融云打印机', '01', accA, 'SN-HW-77101', 'SN-HW-77101'],
     ];
 
     // ── Sheet1：划拨数据（仅表头 + 模拟数据，系统仅解析此 Sheet）──
