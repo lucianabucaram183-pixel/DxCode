@@ -205,37 +205,15 @@ export default function AggregateRewardPage() {
     };
   }, []);
 
-  const activationAmountStats = [
-    { label: '激活奖励总金额', value: `¥${rewardStats.activationTotal.toLocaleString()}`, color: 'text-blue-600' },
-    // 统计口径：按设备分类统计激活奖励金额
-    ...PAYMENT_DEVICE_CATEGORIES.map((category) => ({
-      label: `${category}激活金额`,
-      value: `¥${(rewardStats.categoryAmounts[category] || 0).toLocaleString()}`,
-      color: 'text-purple-600',
-    })),
-  ];
-
-  const activationQuantityStats = [
-    { label: '激活奖励总数量', value: `${rewardStats.activationCount}笔`, color: 'text-green-600' },
-    ...PAYMENT_DEVICE_CATEGORIES.map((category) => ({
-      label: `${category}激活数量`,
-      value: `${rewardStats.categoryCounts[category] || 0}台`,
-      color: 'text-teal-600',
-    })),
-  ];
-
-  const achievementStats = [
-    { label: '一阶段达标数量', value: `${rewardStats.stage1Count}笔`, color: 'text-green-600' },
-    { label: '一阶段达标金额', value: `¥${rewardStats.stage1Amount.toLocaleString()}`, color: 'text-green-600' },
-    { label: '二阶段达标数量', value: `${rewardStats.stage2Count}笔`, color: 'text-blue-600' },
-    { label: '二阶段达标金额', value: `¥${rewardStats.stage2Amount.toLocaleString()}`, color: 'text-blue-600' },
-    { label: '三阶段达标数量', value: `${rewardStats.stage3Count}笔`, color: 'text-yellow-600' },
-    { label: '三阶段达标金额', value: `¥${rewardStats.stage3Amount.toLocaleString()}`, color: 'text-yellow-600' },
-  ];
-
-  const profitStats = [
-    { label: '团队分润总金额', value: `¥${rewardStats.teamProfitTotal.toLocaleString()}`, color: 'text-rose-600' },
-  ];
+  /** 支付类设备的分类统计：按金额倒序，隐藏无数据分类 */
+  const paymentCategoryStats = PAYMENT_DEVICE_CATEGORIES
+    .map((category) => ({
+      label: category,
+      amount: rewardStats.categoryAmounts[category] || 0,
+      count: rewardStats.categoryCounts[category] || 0,
+    }))
+    .filter((item) => item.amount > 0 || item.count > 0)
+    .sort((a, b) => b.amount - a.amount);
 
   const paginatedData = filteredData.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const totalPages = Math.ceil(filteredData.length / pageSize);
@@ -395,38 +373,71 @@ export default function AggregateRewardPage() {
       </div>
 
       {/* 汇总统计 */}
-      <div className="bg-gray-50 border-y border-gray-200 px-4 py-2 text-sm space-y-1">
-        <div className="flex flex-wrap gap-x-6 gap-y-1">
-          {activationAmountStats.map((stat, idx) => (
-            <span key={`amt-${idx}`} className="whitespace-nowrap">
-              <span className="text-gray-500 mr-1">{stat.label}:</span>
-              <span className={`font-semibold ${stat.color}`}>{stat.value}</span>
+      <div className="rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-xs">
+        {/* 激活奖励金额 */}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-1 pb-2 border-b border-dashed border-gray-200">
+          <span className="flex items-center gap-1.5 whitespace-nowrap">
+            <span className="font-semibold text-blue-600">激活奖励金额</span>
+            <span className="font-bold text-blue-600">¥{rewardStats.activationTotal.toLocaleString()}</span>
+          </span>
+          {paymentCategoryStats.map((item) => (
+            <span key={`amt-${item.label}`} className="flex items-center gap-1.5 whitespace-nowrap">
+              <span className="text-teal-600">{item.label}</span>
+              <span className="font-semibold text-blue-600">¥{item.amount.toLocaleString()}</span>
             </span>
           ))}
         </div>
-        <div className="flex flex-wrap gap-x-6 gap-y-1">
-          {activationQuantityStats.map((stat, idx) => (
-            <span key={`qty-${idx}`} className="whitespace-nowrap">
-              <span className="text-gray-500 mr-1">{stat.label}:</span>
-              <span className={`font-semibold ${stat.color}`}>{stat.value}</span>
+
+        {/* 激活奖励数量 */}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-1 py-2 border-b border-gray-300">
+          <span className="flex items-center gap-1.5 whitespace-nowrap">
+            <span className="font-semibold text-green-600">激活奖励数量</span>
+            <span className="font-bold text-green-600">{rewardStats.activationCount} 台</span>
+          </span>
+          {paymentCategoryStats.map((item) => (
+            <span key={`qty-${item.label}`} className="flex items-center gap-1.5 whitespace-nowrap">
+              <span className="text-teal-600">{item.label}</span>
+              <span className="font-semibold text-green-600">{item.count} 台</span>
             </span>
           ))}
         </div>
-        <div className="flex flex-wrap gap-x-6 gap-y-1">
-          {achievementStats.map((stat, idx) => (
-            <span key={`ach-${idx}`} className="whitespace-nowrap">
-              <span className="text-gray-500 mr-1">{stat.label}:</span>
-              <span className={`font-semibold ${stat.color}`}>{stat.value}</span>
+
+        {/* 阶段达标 + 团队分润 */}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 pt-2">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 pr-5 border-r border-gray-200">
+            <span className="font-semibold text-purple-600">阶段达标金额</span>
+            <span className="text-purple-600">
+              一阶 <span className="font-semibold">¥{rewardStats.stage1Amount.toLocaleString()}</span>
             </span>
-          ))}
-        </div>
-        <div className="flex flex-wrap gap-x-6 gap-y-1">
-          {profitStats.map((stat, idx) => (
-            <span key={`pro-${idx}`} className="whitespace-nowrap">
-              <span className="text-gray-500 mr-1">{stat.label}:</span>
-              <span className={`font-semibold ${stat.color}`}>{stat.value}</span>
+            <span className="text-gray-300">·</span>
+            <span className="text-purple-600">
+              二阶 <span className="font-semibold">¥{rewardStats.stage2Amount.toLocaleString()}</span>
             </span>
-          ))}
+            <span className="text-gray-300">·</span>
+            <span className="text-purple-600">
+              三阶 <span className="font-semibold">¥{rewardStats.stage3Amount.toLocaleString()}</span>
+            </span>
+          </span>
+
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 pr-5 border-r border-gray-200">
+            <span className="font-semibold text-teal-600">阶段达标数量</span>
+            <span className="text-blue-600">
+              一阶 <span className="font-semibold">{rewardStats.stage1Count} 笔</span>
+            </span>
+            <span className="text-gray-300">·</span>
+            <span className="text-blue-600">
+              二阶 <span className="font-semibold">{rewardStats.stage2Count} 笔</span>
+            </span>
+            <span className="text-gray-300">·</span>
+            <span className="text-blue-600">
+              三阶 <span className="font-semibold">{rewardStats.stage3Count} 笔</span>
+            </span>
+          </span>
+
+          <span className="flex items-center gap-1.5 whitespace-nowrap">
+            <span className="font-semibold text-orange-500">团队分润总额</span>
+            <span className="font-bold text-orange-500">¥{rewardStats.teamProfitTotal.toLocaleString()}</span>
+          </span>
         </div>
       </div>
 
