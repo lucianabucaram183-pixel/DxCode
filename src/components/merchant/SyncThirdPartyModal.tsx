@@ -221,7 +221,7 @@ export default function SyncThirdPartyModal({ open, onClose, selectedMerchants }
         // ③ 设备类型为「碰一下云音箱」时，自动向支付宝发起终端绑定
         if (needAlipay) {
           patchResult(i, { alipay: { state: 'running' } });
-          addLog('info', `商户 ${merchantNo} 设备类型为碰一下云音箱，正在向支付宝发起终端绑定...`);
+          addLog('info', `商户 ${merchantNo} 产品名称为碰一下云音箱，正在向支付宝发起终端绑定...`);
           const ali = await runAlipayBind();
           patchResult(i, { alipay: ali });
           if (ali.state === 'success') {
@@ -231,7 +231,7 @@ export default function SyncThirdPartyModal({ open, onClose, selectedMerchants }
           }
         } else {
           patchResult(i, { alipay: { state: 'pending' }, needAlipay: false });
-          addLog('info', `商户 ${merchantNo} 设备类型${merchant.deviceInfo || '无'}不需要终端绑定`);
+          addLog('info', `商户 ${merchantNo} 产品名称${merchant.deviceInfo || '无'}不需要终端绑定`);
         }
       }
 
@@ -283,7 +283,7 @@ export default function SyncThirdPartyModal({ open, onClose, selectedMerchants }
     const toExport = results.filter((r) => r.selected && isResultFailed(r));
     if (toExport.length === 0) return;
     const header = [
-      '商户ID', '商户名称', '设备类型', '覆盖结果',
+      '商户ID', '商户名称', '产品名称', '覆盖结果',
       '微信AppID配置', '微信失败原因',
       '兴业报备', '兴业失败原因',
       '支付宝终端绑定', '支付宝失败原因',
@@ -447,7 +447,7 @@ export default function SyncThirdPartyModal({ open, onClose, selectedMerchants }
                           {!r.coverOk ? (
                             <span className="text-xs text-gray-400">—</span>
                           ) : !r.needAlipay ? (
-                            <span className="text-xs text-gray-400">该设备类型不需要终端绑定</span>
+                            <span className="text-xs text-gray-400">该产品名称不需要终端绑定</span>
                           ) : (
                             <TaskBadge task={r.alipay} label="绑定" />
                           )}

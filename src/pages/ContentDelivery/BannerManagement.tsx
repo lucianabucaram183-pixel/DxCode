@@ -322,7 +322,7 @@ export default function BannerManagement() {
       return;
     }
     if (selectedDevices.length === 0) {
-      alert('请选择至少一个设备类型');
+      alert('请选择至少一个产品名称');
       return;
     }
 

@@ -1502,7 +1502,7 @@ export default function DeviceList() {
               </div>
 
               <div className="text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed">
-                批量划拨模板字段：划拨类型、设备分类、产品名称、设备 SN、接收团队；导入时校验产品名称与设备分类的映射关系，不匹配将提示“设备类型”与“设备分类”不匹配，请确认后重新导入。
+                批量划拨模板字段：划拨类型、设备分类、产品名称、设备 SN、接收团队；导入时校验产品名称与设备分类的映射关系，不匹配将提示“产品名称”与“设备分类”不匹配，请确认后重新导入。
               </div>
             </div>
 
