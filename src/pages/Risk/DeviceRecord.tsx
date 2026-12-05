@@ -52,7 +52,7 @@ const mockData: DeviceRecord[] = Array.from({ length: 25 }, (_, i) => ({
   latLonAddress: `39.90, 116.40`,
   region: '北京市朝阳区',
   actualAddress: `实际地址_${i}`,
-  deviceType: ['华智融音响', '碰一下云音箱', '扫码王'][i % 3],
+  deviceType: ['华智融云音响MDP810', '碰一下云音箱Alihzrpyx', '扫码王MP0003'][i % 3],
   deviceSn: `SN${50000 + i}`,
   latLong: `39.90, 116.40`,
   deviceAddress: `设备地址_${i}`,
@@ -97,7 +97,7 @@ export default function DeviceRecordPage() {
   };
 
   const exportToExcel = () => {
-    const headers = ["序号", "聚合商户号", "商户名称", "经纬度地址", "所属区域", "实际地址", "设备分类", "设备类型", "设备SN", "设备经纬度", "设备地址", "拦截类型", "拦截原因", "拦截时间"];
+    const headers = ["序号", "聚合商户号", "商户名称", "经纬度地址", "所属区域", "实际地址", "设备分类", "产品名称", "设备SN", "设备经纬度", "设备地址", "拦截类型", "拦截原因", "拦截时间"];
     const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + 
       [headers.join(",")].concat(
         filteredData.map(item => `${item.id},${item.merchantId},${item.merchantName},${item.latLonAddress},${item.region},${item.actualAddress},${getDeviceCategory(item.deviceType)},${item.deviceType},${item.deviceSn},${item.latLong},${item.deviceAddress},${item.interceptType},${item.interceptReason},${item.interceptTime}`)
@@ -142,16 +142,16 @@ export default function DeviceRecordPage() {
             <MultiSelect 
               options={DEVICE_CATEGORY_MULTI_OPTIONS} 
               value={filters.deviceCategory} 
-              onChange={(val) => setFilters({...filters, deviceCategory: val})} 
+              onChange={(val) => setFilters({...filters, deviceCategory: val, deviceType: []})} 
               placeholder="全部"
             />
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-gray-600">设备类型:</span>
+          <span className="text-gray-600">产品名称:</span>
           <div className="w-32">
             <MultiSelect 
-              options={[{value: '华智融音响', label: '华智融音响'}, {value: '碰一下云音箱', label: '碰一下云音箱'}, {value: '扫码王', label: '扫码王'}]} 
+              options={[{value: '华智融云音响MDP810', label: '华智融云音响MDP810'}, {value: '碰一下云音箱Alihzrpyx', label: '碰一下云音箱Alihzrpyx'}, {value: '扫码王MP0003', label: '扫码王MP0003'}, {value: '纯码牌MP001', label: '纯码牌MP001'}].filter(o => filters.deviceCategory.length === 0 || filters.deviceCategory.includes(getDeviceCategory(o.value)))} 
               value={filters.deviceType} 
               onChange={(val) => setFilters({...filters, deviceType: val})} 
             />
@@ -187,7 +187,7 @@ export default function DeviceRecordPage() {
                     <th className="p-4">所属区域</th>
                     <th className="p-4">实际地址</th>
                     <th className="p-4">设备分类</th>
-                    <th className="p-4">设备类型</th>
+                    <th className="p-4">产品名称</th>
                     <th className="p-4">设备SN</th>
                     <th className="p-4">设备经纬度</th>
                     <th className="p-4">设备地址</th>

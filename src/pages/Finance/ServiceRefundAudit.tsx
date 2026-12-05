@@ -575,7 +575,7 @@ export default function ServiceRefundAudit() {
         '商户法人/结算人': r.legalPersonName || '—',
         设备SN: r.deviceSn,
         设备分类: getDeviceCategory(r.deviceType) || '—',
-        设备类型: r.deviceType,
+        产品名称: r.deviceType,
         支付通道: r.payChannel,
         原支付金额: r.payAmount.toFixed(2),
         退款类型: displayType,
@@ -1068,7 +1068,7 @@ export default function ServiceRefundAudit() {
                 <th className="p-3 w-32 font-semibold text-blue-600 dark:text-blue-400">商户法人/结算人</th>
                 <th className="p-3 w-32 font-mono">设备SN</th>
                 <th className="p-3 w-28">设备分类</th>
-                <th className="p-3 w-28">设备类型</th>
+                <th className="p-3 w-28">产品名称</th>
                 <th className="p-3 w-28">支付通道</th>
                 <th className="p-3 text-right w-28 font-mono">原支付金额</th>
                 <th className="p-3 text-right w-28 font-mono">申请退款额</th>
@@ -1408,7 +1408,7 @@ export default function ServiceRefundAudit() {
                     <span className="font-semibold text-teal-600 dark:text-teal-400">{getDeviceCategory(detailItem.deviceType) || '—'}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-zinc-400">设备类型</span>
+                    <span className="text-slate-500 dark:text-zinc-400">产品名称</span>
                     <span className="font-semibold text-indigo-600 dark:text-indigo-400">{detailItem.deviceType}</span>
                   </div>
                   <div className="flex items-center justify-between">
@@ -1645,7 +1645,7 @@ export default function ServiceRefundAudit() {
                       ['所属团队', it.teamName || '—'],
                       ['所属业务员', `${it.salesmanName || '—'}${it.salesmanAccount ? `(${it.salesmanAccount})` : ''}`],
                       ['设备分类', <span className="font-semibold text-teal-600 dark:text-teal-400">{getDeviceCategory(it.deviceType) || '—'}</span>],
-                      ['设备类型', <span className="font-semibold text-purple-600 dark:text-purple-400">{it.deviceType || '—'}</span>],
+                      ['产品名称', <span className="font-semibold text-purple-600 dark:text-purple-400">{it.deviceType || '—'}</span>],
                       ['设备SN', <span className="font-mono">{it.deviceSn || '—'}</span>],
                       ['设备解绑状态', (
                         <span className={`font-semibold ${it.isDeviceUnbound ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>

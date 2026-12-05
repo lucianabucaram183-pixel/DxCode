@@ -184,7 +184,7 @@ export function isDeviceTypeCategoryMatched(deviceType: string, category: string
 }
 
 /** 导入模板列名（设备分类 → 设备类型 → SN → 流量卡 → 备注） */
-export const DEVICE_IMPORT_HEADERS = ['设备分类', '设备类型', '设备SN', '流量卡', '备注'];
+export const DEVICE_IMPORT_HEADERS = ['产品编码', '设备类型', '设备SN', '流量卡', '备注'];
 
 /** 导入映射不匹配提示文案 */
-export const DEVICE_CATEGORY_MISMATCH_TIP = '“硬件类型”与“设备分类”不匹配，请确认后重新导入';
+export const DEVICE_CATEGORY_MISMATCH_TIP = '“设备类型”与“设备分类”不匹配，请确认后重新导入';

@@ -51,7 +51,7 @@ const MOCK_DATA: MonthlyActivationRecord[] = Array.from({ length: 42 }, (_, i) =
     merchantName: `达标统计商户${i + 1}`,
     operatingName: `门店${i + 1}`,
     merchantStatus: ['正常', '已清除'][i % 7 === 6 ? 1 : 0],
-    deviceType: ['碰一碰云音箱', '碰一下云音箱', '云音箱', '码牌'][i % 4],
+    deviceType: ['华智融云音响MDP810', '碰一下云音箱Alihzrpyx', '扫码王MP0003', '纯码牌MP001'][i % 4],
     deviceSn: `SN-ACT-${String(70000 + i)}`,
     salesAccount: `sales_${i + 1}`,
     salesPerson: `业务员${i + 1}`,
@@ -209,16 +209,16 @@ export default function MonthlyActivationTarget() {
             <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备分类:</label>
             <div className="flex-1">
               <M3Select value={filters.deviceCategory}
-                onChange={(val) => handleFilterChange('deviceCategory', val as string)}
+                onChange={(val) => { handleFilterChange('deviceCategory', val as string); handleFilterChange('deviceType', '全部'); }}
                 options={DEVICE_CATEGORY_OPTIONS} placeholder="全部" />
             </div>
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备类型:</label>
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">产品名称:</label>
             <select value={filters.deviceType}
               onChange={(e) => handleFilterChange('deviceType', e.target.value)}
               className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500 bg-white">
-              {DEVICE_TYPE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+              {DEVICE_TYPE_OPTIONS.filter(o => o.value === '全部' || filters.deviceCategory === '全部' || getDeviceCategory(o.value) === filters.deviceCategory).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           </div>
           <div className="flex items-center space-x-2">
@@ -311,7 +311,7 @@ export default function MonthlyActivationTarget() {
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">经营名称</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">商户状态</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备分类</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备类型</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">产品名称</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备SN</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属业务员账号</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属业务员姓名</th>

@@ -52,5 +52,12 @@ export function getCatalogByProductName(productName?: string | null): DeviceCata
   return DEVICE_PRODUCT_CATALOG.find((item) => item.productName === key);
 }
 
+/** 按产品编码取目录项 */
+export function getCatalogByCode(code?: string | null): DeviceCatalogItem | undefined {
+  const key = String(code ?? '').trim();
+  if (!key) return undefined;
+  return DEVICE_PRODUCT_CATALOG.find((item) => item.code === key);
+}
+
 /** 目录中的全部产品名称（商户表设备类型模拟值取值池） */
 export const DEVICE_PRODUCT_NAMES: string[] = DEVICE_PRODUCT_CATALOG.map((item) => item.productName);

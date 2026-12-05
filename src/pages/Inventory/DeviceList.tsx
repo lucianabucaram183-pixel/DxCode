@@ -20,7 +20,7 @@ import {
   getDeviceCategory,
   getDeviceTypesByCategory,
 } from '../../constants/deviceCategories';
-import { DEVICE_PRODUCT_CATALOG } from '../../constants/deviceCatalog';
+import { DEVICE_PRODUCT_CATALOG, getCatalogByCode } from '../../constants/deviceCatalog';
 import {
   Search,
   RotateCcw,
@@ -247,17 +247,17 @@ export default function DeviceList() {
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.aoa_to_sheet([
       DEVICE_IMPORT_HEADERS,
-      ['碰一下云音箱', '新增碰一下云音箱New', 'SN-YM-0001', '89860401202600001', '新增碰一下云音箱示例'],
-      ['哆鑫宝碰码牌', '哆鑫宝碰码牌pmp', 'SN-PY-0002', '89860401202600002', ''],
-      ['纯码牌', '纯码牌MP001', 'SN-CM-0003', '', '流量卡非必填'],
+      ['37', '碰一下云音箱Alihzrpyx', 'SN-YM-0001', '89860401202600001', '产品编码：37'],
+      ['40', '哆鑫宝碰码牌pmp', 'SN-PY-0002', '89860401202600002', ''],
+      ['33', '纯码牌MP001', 'SN-CM-0003', '', '流量卡非必填'],
     ]);
     ws['!cols'] = [{ wch: 14 }, { wch: 22 }, { wch: 22 }, { wch: 22 }, { wch: 26 }];
     XLSX.utils.book_append_sheet(wb, ws, '设备入库模板');
 
     const guide = XLSX.utils.aoa_to_sheet([
       ['字段', '是否必填', '填写说明'],
-      ['设备分类', '必填', DEVICE_CATEGORIES.join('、')],
-      ['设备类型', '必填', '须与设备分类匹配，如「新增碰一下云音箱New」对应「碰一下云音箱」'],
+      ['产品编码', '必填', '填写商户表设备产品目录中的产品编码，如 37 / 40 / 33'],
+      ['设备类型', '必填', '填写产品名称，须与产品编码对应分类匹配，如 37 对应「碰一下云音箱」'],
       ['设备SN', '必填', '唯一，不可与已有设备重复'],
       ['流量卡', '非必填', '流量卡卡号'],
       ['备注', '非必填', '补充说明'],
@@ -295,6 +295,7 @@ export default function DeviceList() {
         salesmanPhone: '13800138000',
         simCardNo: '', // missing mandatory
         remark: '数据列缺失',
+        productCode: '37',
         deviceType: '碰一下云音箱Alihzrpyx',
         deviceCategory: '碰一下云音箱',
         deviceStatus: '未使用',
@@ -316,6 +317,7 @@ export default function DeviceList() {
         salesmanPhone: '13800138000',
         simCardNo: '89860401202699999',
         remark: '类型异常',
+        productCode: '34',
         deviceType: '', // missing mandatory
         deviceCategory: '',
         deviceStatus: '未使用',
@@ -337,6 +339,7 @@ export default function DeviceList() {
         salesmanPhone: '13800138000',
         simCardNo: '89860401202699998',
         remark: '分类与类型不匹配',
+        productCode: '34',
         deviceType: '扫码王MP0003',
         deviceCategory: '碰一下云音箱',
         deviceStatus: '未使用',
@@ -642,16 +645,16 @@ export default function DeviceList() {
             />
           </div>
 
-          {/* 设备类型 (多选) */}
+          {/* 产品名称 (多选) */}
           <div className="relative">
-            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">设备类型 (多选)</label>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">产品名称 (多选)</label>
             <button
               type="button"
               onClick={() => setTypeDropdownOpen(!typeDropdownOpen)}
               className="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-800/50 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 flex items-center justify-between text-left"
             >
               <span className="truncate">
-                {filterDeviceTypes.length === 0 ? '全部设备类型' : `已选 (${filterDeviceTypes.length}) 项`}
+                {filterDeviceTypes.length === 0 ? '全部产品名称' : `已选 (${filterDeviceTypes.length}) 项`}
               </span>
               <ChevronDown size={14} className="text-slate-400" />
             </button>
@@ -946,7 +949,7 @@ export default function DeviceList() {
                 <th className="px-4 py-3.5 font-mono whitespace-nowrap">业务员账号</th>
                 <th className="px-4 py-3.5 font-mono whitespace-nowrap">流量卡卡号</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">设备分类</th>
-                <th className="px-4 py-3.5 whitespace-nowrap">设备类型</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">产品名称</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">设备状态</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">激活状态</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">设备标记</th>
@@ -1178,8 +1181,8 @@ export default function DeviceList() {
                     <li>日期字段需包含年月日 (如 2026-12-12)，或年月日时分秒 (如 2026-12-12 00:00:00)</li>
                     <li>不能存在合并的单元格</li>
                     <li>文件中数据不能超过 50,000 行，200 列</li>
-                    <li>模板字段顺序：{DEVICE_IMPORT_HEADERS.join('、')}（设备分类、设备类型为必填，流量卡、备注非必填）</li>
-                    <li>设备类型需与设备分类匹配，不匹配时提示{DEVICE_CATEGORY_MISMATCH_TIP}，无法导入</li>
+                    <li>模板字段顺序：{DEVICE_IMPORT_HEADERS.join('、')}（产品编码、设备类型为必填，流量卡、备注非必填）</li>
+                    <li>设备类型需与产品编码对应的设备分类匹配，不匹配时提示{DEVICE_CATEGORY_MISMATCH_TIP}，无法导入</li>
                   </ol>
                 </div>
 
@@ -1240,7 +1243,7 @@ export default function DeviceList() {
                         <tr>
                           <th className="p-2 whitespace-nowrap">设备SN (必填)</th>
                           <th className="p-2 whitespace-nowrap">流量卡卡号 (非必填)</th>
-                          <th className="p-2 whitespace-nowrap">设备分类 (必填)</th>
+                          <th className="p-2 whitespace-nowrap">产品编码 (必填)</th>
                           <th className="p-2 whitespace-nowrap">设备类型 (必填)</th>
                           <th className="p-2 whitespace-nowrap text-rose-600">失败原因</th>
                           <th className="p-2 whitespace-nowrap text-right">操作</th>
@@ -1251,7 +1254,7 @@ export default function DeviceList() {
                           <tr key={idx} className="hover:bg-rose-50/40">
                             <td className="p-2 font-mono font-bold">{row.deviceSn || <span className="text-rose-500 font-normal">缺失</span>}</td>
                             <td className="p-2 font-mono">{row.simCardNo || <span className="text-rose-500 font-normal">缺失</span>}</td>
-                            <td className="p-2 font-medium">{row.deviceCategory || <span className="text-rose-500 font-normal">未选</span>}</td>
+                            <td className="p-2 font-mono">{row.productCode || <span className="text-rose-500 font-normal">未填</span>}</td>
                             <td className="p-2 font-medium">{row.deviceType || <span className="text-rose-500 font-normal">未选</span>}</td>
                             <td className="p-2 text-rose-600 font-semibold max-w-xs truncate">{row.failReason}</td>
                             <td className="p-2 text-right">
@@ -1320,22 +1323,25 @@ export default function DeviceList() {
                 />
               </div>
               <div>
-                <label className="block font-semibold mb-1">设备分类 (必填)</label>
-                <M3Select
-                  value={editFailRowData.deviceCategory || ''}
-                  onChange={(val) => {
-                    const category = val as string;
+                <label className="block font-semibold mb-1">产品编码 (必填)</label>
+                <input
+                  type="text"
+                  value={editFailRowData.productCode || ''}
+                  onChange={(e) => {
+                    const code = e.target.value;
+                    const category = getCatalogByCode(code)?.category || '';
                     setEditFailRowData((prev: any) => {
                       const types = getDeviceTypesByCategory(DEVICE_TYPES, category);
                       return {
                         ...prev,
+                        productCode: code,
                         deviceCategory: category,
                         deviceType: types.includes(prev.deviceType) ? prev.deviceType : types[0] || '',
                       };
                     });
                   }}
-                  options={DEVICE_CATEGORIES.map((c) => ({ value: c, label: c }))}
-                  placeholder="请选择设备分类"
+                  placeholder="请输入产品编码，如 37"
+                  className="w-full p-2 bg-slate-50 border rounded-lg font-mono"
                 />
               </div>
               <div>
@@ -1437,7 +1443,7 @@ export default function DeviceList() {
               {/* 设备类型与设备 SN 区间：同一行展示 */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">设备类型</label>
+                  <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">产品名称</label>
                   <M3Select
                     value={transferDeviceType}
                     onChange={(val) => setTransferDeviceType(val as any)}
@@ -1496,7 +1502,7 @@ export default function DeviceList() {
               </div>
 
               <div className="text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed">
-                批量划拨模板字段：划拨类型、设备分类、设备类型、设备 SN、接收团队；导入时校验设备类型与设备分类的映射关系，不匹配将提示“硬件类型”与“设备分类”不匹配，请确认后重新导入。
+                批量划拨模板字段：划拨类型、设备分类、产品名称、设备 SN、接收团队；导入时校验产品名称与设备分类的映射关系，不匹配将提示“设备类型”与“设备分类”不匹配，请确认后重新导入。
               </div>
             </div>
 
@@ -1511,7 +1517,7 @@ export default function DeviceList() {
                     <tr>
                       <th className="p-3 whitespace-nowrap">序号</th>
                       <th className="p-3 whitespace-nowrap">设备分类</th>
-                      <th className="p-3 whitespace-nowrap">设备类型</th>
+                      <th className="p-3 whitespace-nowrap">产品名称</th>
                       <th className="p-3 whitespace-nowrap font-mono">起始SN</th>
                       <th className="p-3 whitespace-nowrap font-mono">终止SN</th>
                       <th className="p-3 whitespace-nowrap">划拨数量</th>

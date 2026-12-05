@@ -359,7 +359,7 @@ export default function DeviceDepositRecordsPage() {
         哆鑫宝昵称: r.duoxinbaoNickname,
         设备SN: r.deviceSn,
         设备分类: getDeviceCategory(r.deviceType) || '—',
-        设备类型: r.deviceType,
+        产品名称: r.deviceType,
         支付通道: r.payChannel,
         三方订单号: r.thirdPartyOrderNo,
         商户订单号: r.merchantOrderNo,
@@ -827,12 +827,12 @@ export default function DeviceDepositRecordsPage() {
 
           {/* 4. 设备类型 */}
           <div>
-            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">设备类型</label>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">产品名称</label>
             <MultiSelect
-              options={DEVICE_TYPE_OPTIONS}
+              options={DEVICE_TYPE_OPTIONS.filter((o) => selectedDeviceCategories.length === 0 || selectedDeviceCategories.includes(getDeviceCategory(o.value)))}
               value={selectedDeviceTypes}
               onChange={setSelectedDeviceTypes}
-              placeholder="全部设备类型"
+              placeholder="全部产品名称"
               searchable={false}
             />
           </div>
@@ -1114,7 +1114,7 @@ export default function DeviceDepositRecordsPage() {
                 <th className="p-3 w-32">哆鑫宝昵称</th>
                 <th className="p-3 w-32 font-mono">设备SN</th>
                 <th className="p-3 w-28">设备分类</th>
-                <th className="p-3 w-28">设备类型</th>
+                <th className="p-3 w-28">产品名称</th>
                 <th className="p-3 w-28">支付通道</th>
                 <th className="p-3 w-36 font-mono">三方订单号</th>
                 <th className="p-3 w-36 font-mono">商户订单号</th>
@@ -1598,7 +1598,7 @@ export default function DeviceDepositRecordsPage() {
                     <span className="font-semibold text-teal-600 dark:text-teal-400">{getDeviceCategory(detailItem.deviceType) || '—'}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-zinc-400">设备类型</span>
+                    <span className="text-slate-500 dark:text-zinc-400">产品名称</span>
                     <span className="font-semibold text-indigo-600 dark:text-indigo-400">{detailItem.deviceType}</span>
                   </div>
                   <div className="flex items-center justify-between">

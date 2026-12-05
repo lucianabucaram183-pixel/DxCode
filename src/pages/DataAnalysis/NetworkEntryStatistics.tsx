@@ -54,7 +54,7 @@ const MOCK_DATA: NetworkEntry[] = Array.from({ length: 45 }, (_, i) => ({
   aggregatedMerchantId: `AGG${String(1000 + i)}`,
   mcc: ['5812', '5411', '5732', '5999'][i % 4],
   mccName: ['餐饮服务', '食品杂货', '电子产品', '其他零售'][i % 4],
-  deviceType: ['智能POS', '传统POS', '码牌', '云音箱'][i % 4],
+  deviceType: ['华智融云音响MDP810', '碰一下云音箱Alihzrpyx', '扫码王MP0003', '纯码牌MP001'][i % 4],
   deviceSn: `SN-${String(880000 + i)}`,
   qrCardId: `QR-${String(9000 + i)}`,
   deviceOpenTime: `2026-0${(i % 6) + 1}-${String((i % 28) + 3).padStart(2, '0')} 11:00:00`,
@@ -277,13 +277,13 @@ export default function NetworkEntryStatistics() {
             <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备分类:</label>
             <div className="flex-1">
               <MultiSelect options={DEVICE_CATEGORY_MULTI_OPTIONS} value={filters.deviceCategory}
-                onChange={(values) => handleMultiFilterChange('deviceCategory', values)} placeholder="全部" />
+                onChange={(values) => { handleMultiFilterChange('deviceCategory', values); handleMultiFilterChange('deviceType', ['全部']); }} placeholder="全部" />
             </div>
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备类型:</label>
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">产品名称:</label>
             <div className="flex-1">
-              <MultiSelect options={DEVICE_TYPE_OPTIONS} value={filters.deviceType}
+              <MultiSelect options={DEVICE_TYPE_OPTIONS.filter((o) => o.value === '全部' || filters.deviceCategory.length === 0 || filters.deviceCategory.includes('全部') || filters.deviceCategory.includes(getDeviceCategory(o.value)))} value={filters.deviceType}
                 onChange={(values) => handleMultiFilterChange('deviceType', values)} />
             </div>
           </div>
@@ -447,7 +447,7 @@ export default function NetworkEntryStatistics() {
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">MCC编码</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">MCC名称</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备分类</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备类型</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">产品名称</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备SN</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">码牌ID</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备开通时间</th>

@@ -20,7 +20,7 @@ interface DeviceAchievement {
 
 const MOCK_DATA: DeviceAchievement[] = Array.from({ length: 50 }, (_, i) => {
   const s1 = i % 4 !== 3; const s2 = s1 && i % 5 !== 0; const s3 = s2 && i % 6 !== 0;
-  const deviceTypes = ['华智融云音响', '碰一下云音箱', '扫码王', '码牌'];
+  const deviceTypes = ['华智融云音响MDP810', '碰一下云音箱Alihzrpyx', '扫码王MP0003', '纯码牌MP001'];
   const getStatus = (): string => { if (i % 5 === 4) return '未开始'; if (s3) return '已完成'; if (s2 && !s3) return '已终止'; return '进行中'; };
   return {
     id: String(i + 1), openTime: `2026-0${(i % 6) + 1}-${String((i % 28) + 1).padStart(2, '0')} 10:00:00`,
@@ -168,7 +168,7 @@ export default function DeviceAchievementData() {
   };
 
   const handleExport = useCallback(() => {
-    const headers = ['序号', '设备开通时间', '设备分类', '设备类型', '码牌ID', '设备SN', '所属通道',
+    const headers = ['序号', '设备开通时间', '设备分类', '产品名称', '码牌ID', '设备SN', '所属通道',
       '聚合商户号', '商户名称', '经营名称', '商户状态', '所属业务员账号', '所属业务员姓名',
       '所属分公司', '所属运营中心', '所属团长姓名', '所属团队名称',
       '第一阶段有效笔数', '第一阶段交易量', '第一阶段是否达标', '第一阶段达标时间',
@@ -218,13 +218,13 @@ export default function DeviceAchievementData() {
             <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备分类:</label>
             <div className="flex-1">
               <MultiSelect options={DEVICE_CATEGORY_MULTI_OPTIONS} value={filters.deviceCategory}
-                onChange={(values) => handleMultiFilterChange('deviceCategory', values)} placeholder="全部" />
+                onChange={(values) => { handleMultiFilterChange('deviceCategory', values); handleMultiFilterChange('deviceType', ['全部']); }} placeholder="全部" />
             </div>
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备类型:</label>
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">产品名称:</label>
             <div className="flex-1">
-              <MultiSelect options={DEVICE_TYPE_OPTIONS} value={filters.deviceType}
+              <MultiSelect options={DEVICE_TYPE_OPTIONS.filter((o) => o.value === '全部' || filters.deviceCategory.length === 0 || filters.deviceCategory.includes('全部') || filters.deviceCategory.includes(getDeviceCategory(o.value)))} value={filters.deviceType}
                 onChange={(values) => handleMultiFilterChange('deviceType', values)} />
             </div>
           </div>
@@ -359,7 +359,7 @@ export default function DeviceAchievementData() {
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">序号</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备开通时间</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备分类</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备类型</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">产品名称</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">码牌ID</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备SN</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属通道</th>

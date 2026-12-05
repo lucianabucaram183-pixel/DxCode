@@ -220,7 +220,7 @@ export default function AggregateRewardPage() {
 
   const exportToExcel = () => {
     const headers = [
-      '序号', '商户名称', '聚合商户号', '入网时间', '设备开通时间', '设备分类', '设备类型', '设备SN',
+      '序号', '商户名称', '聚合商户号', '入网时间', '设备开通时间', '设备分类', '产品名称', '设备SN',
       '所属业务员账号', '所属业务员姓名', '业务员级别', '所属分公司', '所属运营中心',
       '所属团长姓名', '所属团队名称', '所属政策', '最新奖励日期', '最新奖励时间',
       '业务类型', '是否碰激活', '碰激活时间', '总奖励金额',
@@ -270,16 +270,16 @@ export default function AggregateRewardPage() {
             <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备分类:</label>
             <div className="flex-1">
               <M3Select value={filters.deviceCategory}
-                onChange={(val) => handleFilterChange('deviceCategory', val as string)}
+                onChange={(val) => { handleFilterChange('deviceCategory', val as string); handleFilterChange('deviceType', '全部'); }}
                 options={PAYMENT_CATEGORY_OPTIONS} placeholder="全部" />
             </div>
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备类型:</label>
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">产品名称:</label>
             <select value={filters.deviceType}
               onChange={(e) => handleFilterChange('deviceType', e.target.value)}
               className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500 bg-white">
-              {DEVICE_TYPE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+              {DEVICE_TYPE_OPTIONS.filter(o => o.value === '全部' || filters.deviceCategory === '全部' || getDeviceCategory(o.value) === filters.deviceCategory).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           </div>
           <div className="flex items-center space-x-2">
@@ -452,7 +452,7 @@ export default function AggregateRewardPage() {
               <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">入网时间</th>
               <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">设备开通时间</th>
               <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">设备分类</th>
-              <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">设备类型</th>
+              <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">产品名称</th>
               <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">设备SN</th>
               <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">所属业务员账号</th>
               <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">所属业务员姓名</th>
@@ -546,7 +546,7 @@ export default function AggregateRewardPage() {
                 { label: '入网时间', value: detailItem.onboardingTime },
                 { label: '设备开通时间', value: detailItem.openTime },
                 { label: '设备分类', value: getDeviceCategory(detailItem.deviceType) || '—' },
-                { label: '设备类型', value: detailItem.deviceType },
+                { label: '产品名称', value: detailItem.deviceType },
                 { label: '设备SN', value: detailItem.deviceSn },
                 { label: '所属业务员账号', value: detailItem.salesAccount },
                 { label: '所属业务员姓名', value: detailItem.salesPerson },

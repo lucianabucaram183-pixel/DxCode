@@ -95,7 +95,18 @@ export default function BannerManagement() {
 
   const provinceOptions = ['全部省和直辖市', '北京市', '上海市', '广东省', '浙江省', '江苏省', '河南省', '四川省'];
   const cityOptions = ['全部市', '郑州市', '洛阳市', '广州市', '深圳市', '成都市', '杭州市', '南京市'];
-  const deviceOptions = ['全部', '碰一下云音箱', '华智融音响', '扫码王', '纯码牌', '18码牌'];
+  const deviceOptions = [
+    '全部',
+    '华智融云音响MDP810',
+    '扫码王MP0003',
+    '碰一下N7',
+    '碰一下云音箱',
+    '华智融碰一下云音箱',
+    '碰一下云音箱Alihzrpyx',
+    '18码牌18MP',
+    '纯码牌MP001',
+    '哆鑫宝碰码牌pmp',
+  ];
 
   // 设备分类筛选：选中分类后，设备类型仅展示该分类下的设备（可选“全部”）
   const [deviceCategoryFilters, setDeviceCategoryFilters] = useState<string[]>(['全部']);
@@ -863,7 +874,7 @@ export default function BannerManagement() {
               {/* Supported Devices (Required Multi-select input) */}
               <div className="relative bg-slate-50 p-5 rounded-[24px]">
                 <label className="block text-sm font-bold text-gray-800 mb-1.5">
-                  <span className="text-red-500 mr-1">*</span>设备类型：
+                  <span className="text-red-500 mr-1">*</span>产品名称：
                 </label>
                 <div 
                   onClick={() => {

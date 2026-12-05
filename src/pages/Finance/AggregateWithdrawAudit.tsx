@@ -252,7 +252,7 @@ export default function AggregateWithdrawAudit() {
       '商户名称',
       '聚合商户号',
       '设备分类',
-      '设备类型',
+      '产品名称',
       '设备SN',
       '设备开通时间',
       '提现金额(元)',
@@ -482,12 +482,12 @@ export default function AggregateWithdrawAudit() {
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">设备类型</label>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">产品名称</label>
             <MultiSelect
               options={availableDeviceTypes.map((d) => ({ value: d, label: d }))}
               value={tempSelectedDeviceTypes}
               onChange={setTempSelectedDeviceTypes}
-              placeholder="选择设备类型"
+              placeholder="选择产品名称"
               searchable={true}
             />
           </div>
@@ -686,7 +686,7 @@ export default function AggregateWithdrawAudit() {
                 <th className="px-3 py-3.5">商户名称</th>
                 <th className="px-3 py-3.5">聚合商户号</th>
                 <th className="px-3 py-3.5">设备分类</th>
-                <th className="px-3 py-3.5">设备类型</th>
+                <th className="px-3 py-3.5">产品名称</th>
                 <th className="px-3 py-3.5">设备SN</th>
                 <th className="px-3 py-3.5">设备开通时间</th>
                 <th className="px-3 py-3.5">提现金额</th>
@@ -885,7 +885,7 @@ export default function AggregateWithdrawAudit() {
               <div><span className="text-slate-500">商户名称：</span>{detailModalItem.merchantName}</div>
               <div><span className="text-slate-500">聚合商户号：</span>{detailModalItem.merchantNo}</div>
               <div><span className="text-slate-500">设备分类：</span>{getDeviceCategory(detailModalItem.deviceType) || '—'}</div>
-              <div><span className="text-slate-500">设备类型：</span>{detailModalItem.deviceType}</div>
+              <div><span className="text-slate-500">产品名称：</span>{detailModalItem.deviceType}</div>
               <div><span className="text-slate-500">设备SN：</span>{detailModalItem.deviceSn}</div>
               <div><span className="text-slate-500">设备开通时间：</span>{detailModalItem.deviceActivationTime}</div>
               <div><span className="text-slate-500">提现金额：</span><span className="text-rose-600 font-bold">¥{detailModalItem.withdrawAmount.toFixed(2)}</span></div>

@@ -618,7 +618,7 @@ export default function MerchantDetailModal({ merchant, onClose, fromPrecheck = 
               <thead>
                 <tr className="bg-gray-50/60 text-left text-xs text-gray-400">
                   <th className="px-5 py-3 font-normal">设备分类</th>
-                  <th className="px-5 py-3 font-normal">设备类型</th>
+                  <th className="px-5 py-3 font-normal">产品名称</th>
                   <th className="px-5 py-3 font-normal">设备SN</th>
                   <th className="px-5 py-3 font-normal">码牌ID</th>
                   <th className="px-5 py-3 font-normal">是否缴纳押金</th>

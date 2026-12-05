@@ -57,7 +57,7 @@ export default function BindRecords({ category = '设备' }: BindRecordsProps) {
           .filter((t) => t && (deviceCategoryFilter2 === 'all' || getDeviceCategory(t) === deviceCategoryFilter2))
       )
     ) as string[];
-    return [{ value: 'all', label: '全部设备类型' }, ...types.map((t) => ({ value: t, label: t }))];
+    return [{ value: 'all', label: '全部产品名称' }, ...types.map((t) => ({ value: t, label: t }))];
   }, [categoryRecords, deviceCategoryFilter2]);
 
   const filtered = useMemo(() => {
@@ -215,7 +215,7 @@ export default function BindRecords({ category = '设备' }: BindRecordsProps) {
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-500 dark:text-zinc-400 mb-1">设备类型</label>
+                <label className="block font-semibold text-slate-500 dark:text-zinc-400 mb-1">产品名称</label>
                 <M3Select
                   value={deviceTypeFilter}
                   onChange={(val) => {
@@ -223,7 +223,7 @@ export default function BindRecords({ category = '设备' }: BindRecordsProps) {
                     setCurrentPage(1);
                   }}
                   options={deviceTypeOptions}
-                  placeholder="设备类型"
+                  placeholder="产品名称"
                 />
               </div>
               <div>
@@ -360,7 +360,7 @@ export default function BindRecords({ category = '设备' }: BindRecordsProps) {
                   <th className="p-3.5 whitespace-nowrap font-mono">设备SN</th>
                   <th className="p-3.5 whitespace-nowrap font-mono">码牌ID</th>
                   <th className="p-3.5 whitespace-nowrap">设备分类</th>
-                  <th className="p-3.5 whitespace-nowrap">设备类型</th>
+                  <th className="p-3.5 whitespace-nowrap">产品名称</th>
                   <th className="p-3.5 whitespace-nowrap">操作类型</th>
                   <th className="p-3.5 whitespace-nowrap">关联业务员</th>
                   <th className="p-3.5 whitespace-nowrap">所属团长</th>
@@ -374,7 +374,7 @@ export default function BindRecords({ category = '设备' }: BindRecordsProps) {
                   <th className="p-3.5 font-mono whitespace-nowrap">记录流水号</th>
                   <th className="p-3.5 whitespace-nowrap font-mono">{category}SN</th>
                   <th className="p-3.5 whitespace-nowrap">设备分类</th>
-                  <th className="p-3.5 whitespace-nowrap">{category}名称</th>
+                  <th className="p-3.5 whitespace-nowrap">产品名称</th>
                   <th className="p-3.5 whitespace-nowrap">商户名称</th>
                   <th className="p-3.5 whitespace-nowrap font-mono">聚合商户号</th>
                   <th className="p-3.5 whitespace-nowrap">动作类型</th>
