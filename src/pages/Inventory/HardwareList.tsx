@@ -535,7 +535,7 @@ export default function HardwareList() {
     // 模拟数据：下拨号段、回拨号段、单台划拨（起始SN = 结束SN）
     const sampleRows = [
       ['01', '华智融云打印机NOP701', '01', accA, 'SN-HW-77001', 'SN-HW-77010'],
-      ['02', '抖音点餐桌码DY-DC', '02', accB, 'SN-HW-99001', 'SN-HW-99005'],
+      ['02', 'D2单屏收银机SM-D2', '02', accB, 'SN-HW-99001', 'SN-HW-99005'],
       ['01', '华智融云打印机NOP701', '01', accA, 'SN-HW-77101', 'SN-HW-77101'],
     ];
 
@@ -559,8 +559,10 @@ export default function HardwareList() {
       ['回拨时填写：（编号由技术人员制定）'],
       [''],
       ['二、设备分类'],
-      ['填写设备分类名称，需与所选产品名称匹配；不匹配时提示“硬件类型”与“设备分类”不匹配，请确认后重新导入。'],
-      ...DEVICE_CATEGORIES.map((c) => [`${c}：${HARDWARE_TYPE_CATALOG.filter((n) => getDeviceCategory(n) === c).join('、') || '—'}`]),
+      ['填写设备分类名称，需与所选产品名称匹配；不匹配时提示“产品名称”与“设备分类”不匹配，请确认后重新导入。'],
+      ...Array.from(new Set(hardwareCatalogNames.map((n) => getDeviceCategory(n))))
+        .filter(Boolean)
+        .map((c) => [`${c}：${HARDWARE_TYPE_CATALOG.filter((n) => getDeviceCategory(n) === c).join('、') || '—'}`]),
       [''],
       ['三、产品名称'],
       ...hardwareCatalogNames.map((n) => [`${n}：（编号由技术人员制定）`]),
@@ -952,7 +954,7 @@ export default function HardwareList() {
       {
         id: `HW-IMP-DEMO-2`,
         transferType: '回拨',
-        hardwareType: '抖音点餐桌码DY-DC',
+        hardwareType: 'D2单屏收银机SM-D2',
         hardwareCode: '02',
         receiver: '华东雷霆团队',
         startSn: 'SN-HW-88001',
@@ -1778,7 +1780,9 @@ export default function HardwareList() {
                           setTransferHardwareType(options[0] || hardwareTypeOptions[0]);
                         }
                       }}
-                      options={DEVICE_CATEGORIES.map((c) => ({ value: c, label: c }))}
+                      options={(Array.from(new Set(hardwareTypeOptions.map((n) => getDeviceCategory(n)))) as string[])
+                        .filter(Boolean)
+                        .map((c) => ({ value: c, label: c }))}
                     />
                   </div>
 
