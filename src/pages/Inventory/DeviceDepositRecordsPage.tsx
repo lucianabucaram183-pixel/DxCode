@@ -44,9 +44,9 @@ import {
 const DEVICE_TYPE_OPTIONS: { value: DeviceTypeOption; label: DeviceTypeOption }[] = [
   { value: '碰一下云音箱Alihzrpyx', label: '碰一下云音箱Alihzrpyx' },
   { value: '哆鑫宝碰码牌pmp', label: '哆鑫宝碰码牌pmp' },
-  { value: '华智融云音响MDP810', label: '华智融云音响MDP810' },
+  { value: '华智融云音箱MDP810', label: '华智融云音箱MDP810' },
   { value: '扫码王MP0003', label: '扫码王MP0003' },
-  { value: '碰一下pyp', label: '碰一下pyp' },
+  { value: '碰一下N7', label: '碰一下N7' },
 ];
 
 const PAY_CHANNEL_OPTIONS: { value: PayChannelOption; label: PayChannelOption }[] = [

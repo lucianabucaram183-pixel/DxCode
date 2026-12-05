@@ -20,7 +20,7 @@ interface DeviceAchievement {
 
 const MOCK_DATA: DeviceAchievement[] = Array.from({ length: 50 }, (_, i) => {
   const s1 = i % 4 !== 3; const s2 = s1 && i % 5 !== 0; const s3 = s2 && i % 6 !== 0;
-  const deviceTypes = ['华智融云音响MDP810', '碰一下云音箱Alihzrpyx', '扫码王MP0003', '纯码牌MP001'];
+  const deviceTypes = ['华智融云音箱MDP810', '碰一下云音箱Alihzrpyx', '扫码王MP0003', '纯码牌MP001'];
   const getStatus = (): string => { if (i % 5 === 4) return '未开始'; if (s3) return '已完成'; if (s2 && !s3) return '已终止'; return '进行中'; };
   return {
     id: String(i + 1), openTime: `2026-0${(i % 6) + 1}-${String((i % 28) + 1).padStart(2, '0')} 10:00:00`,
@@ -49,7 +49,7 @@ const CHANNEL_OPTIONS = [
 ];
 
 const DEVICE_TYPE_OPTIONS = [
-  { value: '全部', label: '全部' }, { value: '华智融云音响', label: '华智融云音响' },
+  { value: '全部', label: '全部' }, { value: '华智融云音箱MDP810', label: '华智融云音箱MDP810' },
   { value: '碰一下云音箱', label: '碰一下云音箱' }, { value: '扫码王', label: '扫码王' }, { value: '码牌', label: '码牌' },
 ];
 

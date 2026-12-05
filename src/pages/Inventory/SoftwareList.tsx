@@ -268,7 +268,7 @@ export default function SoftwareList() {
       {
         softwareCode: 'SW-ERR-002',
         softwareName: '慧徕店智能餐饮SaaS系统',
-        deviceCategory: '华智融云打印机',
+        deviceCategory: '云打印机',
         count: 5,
         instMchNo: 'MCH-88002',
         failReason: DEVICE_CATEGORY_MISMATCH_TIP,

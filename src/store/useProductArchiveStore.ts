@@ -57,7 +57,7 @@ const initialProducts: ProductArchive[] = [
     code: 'PROD-882190',
     brand: '多鑫创联',
     type: 'payment_device',
-    category: '哆鑫宝碰码牌',
+    category: '纯码牌',
     mainImage: 'https://images.unsplash.com/photo-1556742049-0a670f4a458d?w=500&auto=format&fit=crop&q=80',
     imageList: [
       'https://images.unsplash.com/photo-1556742049-0a670f4a458d?w=500&auto=format&fit=crop&q=80',
@@ -77,7 +77,7 @@ const initialProducts: ProductArchive[] = [
     code: 'PROD-773412',
     brand: '芯烨',
     type: 'hardware',
-    category: '华智融云打印机',
+    category: '云打印机',
     mainImage: 'https://images.unsplash.com/photo-1616469829581-73993eb86b02?w=500&auto=format&fit=crop&q=80',
     imageList: [],
     description: '58mm高速热敏打印，全网通WiFi+蓝牙双模连接。',

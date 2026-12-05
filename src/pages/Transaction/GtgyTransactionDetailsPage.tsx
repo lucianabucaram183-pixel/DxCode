@@ -28,10 +28,10 @@ const MERCHANT_NATURE_OPTIONS = [
 ];
 
 const DEVICE_TYPE_OPTIONS = [
-  { value: '纯码牌', label: '纯码牌' },
-  { value: '碰一下云音箱', label: '碰一下云音箱' },
-  { value: '碰码牌', label: '碰码牌' },
-  { value: '华智融云音响', label: '华智融云音响' },
+  { value: '纯码牌MP001', label: '纯码牌MP001' },
+  { value: '碰一下云音箱Alihzrpyx', label: '碰一下云音箱Alihzrpyx' },
+  { value: '哆鑫宝碰码牌pmp', label: '哆鑫宝碰码牌pmp' },
+  { value: '华智融云音箱MDP810', label: '华智融云音箱MDP810' },
 ];
 
 const TXN_STATUS_OPTIONS = [

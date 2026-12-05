@@ -6,7 +6,7 @@
 export type GtgyTxnSource = '哆鑫宝聚合' | '慧徕店';
 
 /** 设备类型 */
-export type GtgyDeviceType = '纯码牌' | '碰一下云音箱' | '碰码牌' | '华智融云音响';
+export type GtgyDeviceType = '纯码牌MP001' | '碰一下云音箱Alihzrpyx' | '哆鑫宝碰码牌pmp' | '华智融云音箱MDP810';
 
 /** 交易状态 */
 export type GtgyTxnStatus = '支付成功' | '支付失败' | '支付超时' | '支付中';
@@ -43,7 +43,7 @@ export interface GtgyTransactionItem {
   thirdPartyMerchantNo: string;
   /** 6. 交易来源（哆鑫宝聚合、慧徕店） */
   txnSource: GtgyTxnSource;
-  /** 7. 设备类型（纯码牌、碰一下云音箱、碰码牌、华智融云音响） */
+  /** 7. 设备类型（产品名称） */
   deviceType: GtgyDeviceType;
   /** 8. 设备SN */
   deviceSn: string;
@@ -87,7 +87,7 @@ export interface GtgyFilterParams {
   merchantNatures: string[];
   /** 三方商户号 */
   thirdPartyMerchantNo: string;
-  /** 设备类型（多选：纯码牌/碰一下云音箱/碰码牌/华智融云音响） */
+  /** 设备类型（多选：产品名称） */
   deviceTypes: string[];
   /** 设备SN */
   deviceSn: string;

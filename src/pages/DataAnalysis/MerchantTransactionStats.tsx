@@ -70,7 +70,7 @@ const MOCK_DATA: MerchantTransactionStat[] = Array.from({ length: 48 }, (_, i) =
     industryCategory: ['餐饮', '零售', '服装饰品', '数码家电', '生活服务'][i % 5],
     mcc: ['5812', '5411', '5732', '5999', '4722'][i % 5],
     merchantId: `MID${String(660000 + i)}`,
-    deviceType: ['华智融云音响MDP810', '碰一下云音箱Alihzrpyx', '扫码王MP0003', '纯码牌MP001'][i % 4],
+    deviceType: ['华智融云音箱MDP810', '碰一下云音箱Alihzrpyx', '扫码王MP0003', '纯码牌MP001'][i % 4],
     deviceSn: `SN-TX-${String(81000 + i)}`,
     entryPerson: `录入人${(i % 6) + 1}`,
     legalPhone: `139${String(20000000 + i).padStart(8, '0')}`,

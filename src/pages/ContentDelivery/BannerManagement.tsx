@@ -97,11 +97,11 @@ export default function BannerManagement() {
   const cityOptions = ['全部市', '郑州市', '洛阳市', '广州市', '深圳市', '成都市', '杭州市', '南京市'];
   const deviceOptions = [
     '全部',
-    '华智融云音响MDP810',
+    '华智融云音箱MDP810',
     '扫码王MP0003',
     '碰一下N7',
-    '碰一下云音箱',
-    '华智融碰一下云音箱',
+    '碰一下云音箱CS66',
+    '华智融碰一下云音箱760',
     '碰一下云音箱Alihzrpyx',
     '18码牌18MP',
     '纯码牌MP001',

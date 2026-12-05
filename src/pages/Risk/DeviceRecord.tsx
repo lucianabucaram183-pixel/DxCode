@@ -52,7 +52,7 @@ const mockData: DeviceRecord[] = Array.from({ length: 25 }, (_, i) => ({
   latLonAddress: `39.90, 116.40`,
   region: '北京市朝阳区',
   actualAddress: `实际地址_${i}`,
-  deviceType: ['华智融云音响MDP810', '碰一下云音箱Alihzrpyx', '扫码王MP0003'][i % 3],
+  deviceType: ['华智融云音箱MDP810', '碰一下云音箱Alihzrpyx', '扫码王MP0003'][i % 3],
   deviceSn: `SN${50000 + i}`,
   latLong: `39.90, 116.40`,
   deviceAddress: `设备地址_${i}`,
@@ -151,7 +151,7 @@ export default function DeviceRecordPage() {
           <span className="text-gray-600">产品名称:</span>
           <div className="w-32">
             <MultiSelect 
-              options={[{value: '华智融云音响MDP810', label: '华智融云音响MDP810'}, {value: '碰一下云音箱Alihzrpyx', label: '碰一下云音箱Alihzrpyx'}, {value: '扫码王MP0003', label: '扫码王MP0003'}, {value: '纯码牌MP001', label: '纯码牌MP001'}].filter(o => filters.deviceCategory.length === 0 || filters.deviceCategory.includes(getDeviceCategory(o.value)))} 
+              options={[{value: '华智融云音箱MDP810', label: '华智融云音箱MDP810'}, {value: '碰一下云音箱Alihzrpyx', label: '碰一下云音箱Alihzrpyx'}, {value: '扫码王MP0003', label: '扫码王MP0003'}, {value: '纯码牌MP001', label: '纯码牌MP001'}].filter(o => filters.deviceCategory.length === 0 || filters.deviceCategory.includes(getDeviceCategory(o.value)))} 
               value={filters.deviceType} 
               onChange={(val) => setFilters({...filters, deviceType: val})} 
             />

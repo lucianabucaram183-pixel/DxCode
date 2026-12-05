@@ -361,7 +361,7 @@ export default function HardwareList() {
   const [transferHardwareType, setTransferHardwareType] = useState(hardwareTypeOptions[0]);
   // 划拨：先选设备分类，产品名称仅可选择该分类下映射的类型
   const [transferHardwareCategory, setTransferHardwareCategory] = useState<string>(
-    getDeviceCategory(hardwareTypeOptions[0]) || '华智融云打印机'
+    getDeviceCategory(hardwareTypeOptions[0]) || '云打印机'
   );
   const [transferStartSn, setTransferStartSn] = useState('SN-HW-77001');
   const [transferEndSn, setTransferEndSn] = useState('SN-HW-77010');

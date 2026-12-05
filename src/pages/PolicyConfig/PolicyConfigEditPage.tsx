@@ -7,7 +7,7 @@ import { buildRows, type PolicyRow, type PolicyVariant } from './PolicyConfigLis
 type Mode = 'create' | 'view' | 'audit';
 type Variant = 'fixed' | 'promotion';
 
-const PRODUCTS = ['华智融云音响', '纯码牌', '扫码王', '碰一下云音箱', '18码牌', '哆鑫宝碰码牌', '鑫如意'];
+const PRODUCTS = ['华智融云音箱MDP810', '纯码牌MP001', '扫码王MP0003', '碰一下云音箱Alihzrpyx', '18码牌18MP', '哆鑫宝碰码牌pmp'];
 const CHANNELS = ['易生通道', '乐刷通道', '富友通道', '银盛通道', '国通通道', '易生-YCB', '中投通道', '拉卡拉通道', '兴业自收单通道', '平安银行自收单', '华夏自收单-GT'];
 const TEAMS = ['测试机构司一', '郑州运营中心', '洛阳分公司', '南阳分公司', '集团总部'];
 const CHANNEL_SCOPE = CHANNELS;

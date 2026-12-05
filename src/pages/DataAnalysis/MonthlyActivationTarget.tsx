@@ -51,7 +51,7 @@ const MOCK_DATA: MonthlyActivationRecord[] = Array.from({ length: 42 }, (_, i) =
     merchantName: `达标统计商户${i + 1}`,
     operatingName: `门店${i + 1}`,
     merchantStatus: ['正常', '已清除'][i % 7 === 6 ? 1 : 0],
-    deviceType: ['华智融云音响MDP810', '碰一下云音箱Alihzrpyx', '扫码王MP0003', '纯码牌MP001'][i % 4],
+    deviceType: ['华智融云音箱MDP810', '碰一下云音箱Alihzrpyx', '扫码王MP0003', '纯码牌MP001'][i % 4],
     deviceSn: `SN-ACT-${String(70000 + i)}`,
     salesAccount: `sales_${i + 1}`,
     salesPerson: `业务员${i + 1}`,

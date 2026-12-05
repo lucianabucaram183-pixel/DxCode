@@ -8,12 +8,9 @@ export const HARDWARE_TYPE_CATALOG = [
   'D2单屏收银机SM-D2',
   '前厅打印机XY-QT',
   '后厨打印机XY-HC',
-  '抖音买单立牌DYMD-LP',
   '双屏收银机HLD-SYJ-SP',
   '前厅打印机JB-QT',
   '后厨打印机JB-HC',
-  '抖音点餐桌码DY-DC',
-  '支付宝点餐码ZFB-DC',
 ] as const;
 
 /** 需要生成绑定码的硬件类型（云打印机具备蓝牙/WiFi 绑定能力） */

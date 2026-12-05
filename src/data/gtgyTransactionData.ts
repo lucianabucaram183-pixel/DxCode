@@ -118,7 +118,7 @@ const MERCHANTS_POOL: Array<{
 ];
 
 const SOURCES: GtgyTxnSource[] = ['哆鑫宝聚合', '慧徕店'];
-const DEVICES: GtgyDeviceType[] = ['纯码牌', '碰一下云音箱', '碰码牌', '华智融云音响'];
+const DEVICES: GtgyDeviceType[] = ['纯码牌MP001', '碰一下云音箱Alihzrpyx', '哆鑫宝碰码牌pmp', '华智融云音箱MDP810'];
 const METHODS: GtgyPayMethod[] = ['支付宝', '微信', '云闪付', '抖音'];
 const ROUTES: GtgyPayRoute[] = ['主扫', '被扫'];
 const FUND_SOURCES: GtgyFundSource[] = [
@@ -151,7 +151,7 @@ function generateMockTransactions(): GtgyTransactionItem[] {
     const txnSource = SOURCES[i % SOURCES.length];
     const deviceType = DEVICES[i % DEVICES.length];
     const deviceSn =
-      deviceType === '纯码牌'
+      deviceType === '纯码牌MP001'
         ? `QR-${merchant.aggregateMerchantNo.slice(-6)}-${String(100 + (i % 20))}`
         : `SN8890-${String(20000 + i).padStart(6, '0')}`;
 

@@ -41,7 +41,7 @@ export interface PolicyRow {
   canAddChild?: boolean;
 }
 
-const PRODUCT_POOL = ['华智融云音响', '纯码牌', '扫码王', '碰一下云音箱', '18码牌', '哆鑫宝碰码牌', '鑫如意'];
+const PRODUCT_POOL = ['华智融云音箱MDP810', '纯码牌MP001', '扫码王MP0003', '碰一下云音箱Alihzrpyx', '18码牌18MP', '哆鑫宝碰码牌pmp'];
 const TEAM_POOL = ['测试机构司一', '郑州运营中心', '洛阳分公司', '南阳分公司'];
 const CHANNEL_POOL = ['拉卡拉通道', '国通通道', '银盛通道', '易生通道', '华夏自收单-GT'];
 const BANK_POOL = ['兴业银行股份有限公司', '华夏银行股份有限公司', '中原银行股份有限公司', '招商银行股份有限公司'];
