@@ -247,7 +247,7 @@ export default function DeviceList() {
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.aoa_to_sheet([
       DEVICE_IMPORT_HEADERS,
-      ['37', '碰一下云音箱Alihzrpyx', 'SN-YM-0001', '89860401202600001', '产品编码：37'],
+      ['37', '碰一下云音箱Alihzrpyx', 'SN-YM-0001', '89860401202600001', '产品编号：37'],
       ['40', '哆鑫宝碰码牌pmp', 'SN-PY-0002', '89860401202600002', ''],
       ['33', '纯码牌MP001', 'SN-CM-0003', '', '流量卡非必填'],
     ]);
@@ -256,8 +256,8 @@ export default function DeviceList() {
 
     const guide = XLSX.utils.aoa_to_sheet([
       ['字段', '是否必填', '填写说明'],
-      ['产品编码', '必填', '填写商户表设备产品目录中的产品编码，如 37 / 40 / 33'],
-      ['设备类型', '必填', '填写产品名称，须与产品编码对应分类匹配，如 37 对应「碰一下云音箱」'],
+      ['产品编号', '必填', '填写商户表设备产品目录中的产品编号，如 37 / 40 / 33'],
+      ['产品名称', '必填', '须与产品编号对应分类匹配，如 37 对应「碰一下云音箱」'],
       ['设备SN', '必填', '唯一，不可与已有设备重复'],
       ['流量卡', '非必填', '流量卡卡号'],
       ['备注', '非必填', '补充说明'],
@@ -324,7 +324,7 @@ export default function DeviceList() {
         activationStatus: '未激活',
         merchantName: '—',
         merchantNo: '—',
-        failReason: '设备类型为必选项，格式不匹配',
+        failReason: '产品名称为必选项，格式不匹配',
       },
       {
         inboundDate: '2026-08-06',
@@ -1181,8 +1181,8 @@ export default function DeviceList() {
                     <li>日期字段需包含年月日 (如 2026-12-12)，或年月日时分秒 (如 2026-12-12 00:00:00)</li>
                     <li>不能存在合并的单元格</li>
                     <li>文件中数据不能超过 50,000 行，200 列</li>
-                    <li>模板字段顺序：{DEVICE_IMPORT_HEADERS.join('、')}（产品编码、设备类型为必填，流量卡、备注非必填）</li>
-                    <li>设备类型需与产品编码对应的设备分类匹配，不匹配时提示{DEVICE_CATEGORY_MISMATCH_TIP}，无法导入</li>
+                    <li>模板字段顺序：{DEVICE_IMPORT_HEADERS.join('、')}（产品编号、产品名称为必填，流量卡、备注非必填）</li>
+                    <li>产品名称需与产品编号对应的设备分类匹配，不匹配时提示{DEVICE_CATEGORY_MISMATCH_TIP}，无法导入</li>
                   </ol>
                 </div>
 
@@ -1243,8 +1243,8 @@ export default function DeviceList() {
                         <tr>
                           <th className="p-2 whitespace-nowrap">设备SN (必填)</th>
                           <th className="p-2 whitespace-nowrap">流量卡卡号 (非必填)</th>
-                          <th className="p-2 whitespace-nowrap">产品编码 (必填)</th>
-                          <th className="p-2 whitespace-nowrap">设备类型 (必填)</th>
+                          <th className="p-2 whitespace-nowrap">产品编号 (必填)</th>
+                          <th className="p-2 whitespace-nowrap">产品名称 (必填)</th>
                           <th className="p-2 whitespace-nowrap text-rose-600">失败原因</th>
                           <th className="p-2 whitespace-nowrap text-right">操作</th>
                         </tr>
@@ -1323,7 +1323,7 @@ export default function DeviceList() {
                 />
               </div>
               <div>
-                <label className="block font-semibold mb-1">产品编码 (必填)</label>
+                <label className="block font-semibold mb-1">产品编号 (必填)</label>
                 <input
                   type="text"
                   value={editFailRowData.productCode || ''}
@@ -1340,17 +1340,17 @@ export default function DeviceList() {
                       };
                     });
                   }}
-                  placeholder="请输入产品编码，如 37"
+                  placeholder="请输入产品编号，如 37"
                   className="w-full p-2 bg-slate-50 border rounded-lg font-mono"
                 />
               </div>
               <div>
-                <label className="block font-semibold mb-1">设备类型 (必填)</label>
+                <label className="block font-semibold mb-1">产品名称 (必填)</label>
                 <M3Select
                   value={editFailRowData.deviceType || ''}
                   onChange={(val) => setEditFailRowData({ ...editFailRowData, deviceType: val as string })}
                   options={getDeviceTypesByCategory(DEVICE_TYPES, editFailRowData.deviceCategory).map((t) => ({ value: t, label: t }))}
-                  placeholder="请选择设备类型"
+                  placeholder="请选择产品名称"
                 />
               </div>
             </div>
