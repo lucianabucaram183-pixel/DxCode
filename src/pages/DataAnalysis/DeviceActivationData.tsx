@@ -292,10 +292,10 @@ export default function DeviceActivationData() {
           <div className="lg:col-span-4 flex items-center justify-end">
             <div className="flex items-center gap-2">
               <RuleInfoModal title="团队设备激活数据规则说明" rules={[
-                '团队设备激活数据展示团队下所有设备的激活情况，包括设备开通时间、设备类型、激活状态等。',
+                '团队设备激活数据展示团队下所有设备的激活情况，包括设备开通时间、产品名称、激活状态等。',
                 '设备开通时间指设备首次开通使用的时间。',
                 '扫激活/碰激活表示设备通过扫码或触碰方式完成激活。',
-                '可筛选所属通道、设备类型、开通时间范围、是否激活等条件。',
+                '可筛选所属通道、产品名称、开通时间范围、是否激活等条件。',
                 '数据支持按团队和业务员维度进行筛选查看。',
               ]} />
               <button className="flex items-center gap-1 px-3 py-1.5 text-sm text-white bg-primary-500 rounded-lg hover:bg-primary-600">

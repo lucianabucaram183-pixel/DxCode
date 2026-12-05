@@ -275,7 +275,7 @@ export default function MonthlyActivationTarget() {
                 '服务费金额 = 当月因激活达标产生的服务费合计。',
                 '已达标 = 当月激活数量达到方案要求的激活标准。',
                 '未达标 = 当月激活数量未达到激活标准。',
-                '支持按达标月份、入网时间范围、所属通道、设备类型、所属团队等条件筛选。',
+                '支持按达标月份、入网时间范围、所属通道、产品名称、所属团队等条件筛选。',
                 '支持导出 Excel 用于线下核对。',
               ]} />
               <button className="flex items-center gap-1 px-3 py-1.5 text-sm text-white bg-primary-500 rounded-lg hover:bg-primary-600">

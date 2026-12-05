@@ -608,7 +608,7 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">设备类型</label>
+                <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">产品名称</label>
                 <M3Select
                   value={filterDeviceType}
                   onChange={(val) => {
@@ -616,7 +616,7 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
                     setCurrentPage(1);
                   }}
                   options={[
-                    { value: 'all', label: '全部设备类型' },
+                    { value: 'all', label: '全部产品名称' },
                     ...(filterDeviceCategory === 'all'
                       ? DEVICE_TYPES
                       : getDeviceTypesByCategory(DEVICE_TYPES, filterDeviceCategory)
@@ -1029,7 +1029,7 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
 
               <div className="p-3.5 bg-slate-50 dark:bg-zinc-800/40 rounded-2xl border border-slate-200/70 dark:border-zinc-700/60 space-y-1">
                 <span className="text-slate-400 text-[11px]">
-                  {category === '软件' ? '软件产品信息' : category === '硬件' ? '硬件产品信息' : '设备类型信息'}
+                  {category === '软件' ? '软件产品信息' : category === '硬件' ? '硬件产品信息' : '产品名称信息'}
                 </span>
                 <div className="font-bold text-slate-900 dark:text-white truncate">
                   {category === '软件'

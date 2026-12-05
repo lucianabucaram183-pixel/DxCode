@@ -338,7 +338,7 @@ export function useGtgyTransactionViewModel() {
       '聚合商户号',
       '三方商户号',
       '交易来源',
-      '设备类型',
+      '产品名称',
       '设备SN',
       '交易状态',
       '交易创建时间',

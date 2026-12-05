@@ -193,7 +193,7 @@ export default function GtgyTransactionDetailsPage() {
           {/* 4. 设备类型（多选） */}
           <div>
             <label className="block text-slate-600 dark:text-zinc-400 font-medium mb-1">
-              设备类型
+              产品名称
             </label>
             <MultiSelect
               options={DEVICE_TYPE_OPTIONS}
@@ -560,7 +560,7 @@ export default function GtgyTransactionDetailsPage() {
                 {/* 5. 交易来源 */}
                 <th className="px-3.5 py-3.5 whitespace-nowrap text-center">交易来源</th>
                 {/* 6. 设备类型 */}
-                <th className="px-3.5 py-3.5 whitespace-nowrap text-center">设备类型</th>
+                <th className="px-3.5 py-3.5 whitespace-nowrap text-center">产品名称</th>
                 {/* 7. 设备SN */}
                 <th className="px-4 py-3.5 whitespace-nowrap font-mono">设备SN</th>
                 {/* 8. 交易状态 */}
@@ -905,7 +905,7 @@ export default function GtgyTransactionDetailsPage() {
                   <div>聚合商户号：<span className="font-mono">{detailItem.aggregateMerchantNo}</span></div>
                   <div>三方商户号：<span className="font-mono">{detailItem.thirdPartyMerchantNo}</span></div>
                   <div>交易来源：<span>{detailItem.txnSource}</span></div>
-                  <div>设备类型：<span>{detailItem.deviceType}</span></div>
+                  <div>产品名称：<span>{detailItem.deviceType}</span></div>
                   <div>设备SN：<span className="font-mono">{detailItem.deviceSn}</span></div>
                   <div>支付通道：<span className="font-semibold text-blue-600">{detailItem.channel}</span></div>
                 </div>

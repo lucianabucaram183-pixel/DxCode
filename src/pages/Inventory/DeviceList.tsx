@@ -396,7 +396,7 @@ export default function DeviceList() {
   const handleImportTransferDetails = () => {
     const typeOptions = getDeviceTypesByCategory(DEVICE_TYPES, transferDeviceCategory);
     if (typeOptions.length === 0) {
-      showToast('当前设备分类下暂无可划拨的设备类型！', 'error');
+      showToast('当前设备分类下暂无可划拨的产品名称！', 'error');
       return;
     }
 

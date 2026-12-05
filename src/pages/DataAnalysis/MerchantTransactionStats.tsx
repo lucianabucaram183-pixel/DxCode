@@ -346,7 +346,7 @@ export default function MerchantTransactionStats() {
                 '交易总笔数 = 该商户当月成功交易的总笔数。',
                 '交易总金额 = 该商户当月成功交易的总金额。',
                 '点击「交易为0的商户」可快速筛选统计周期内无交易的商户。',
-                '支持按交易月份、所属通道、行业大类、MCC、设备类型、所属团队等条件筛选。',
+                '支持按交易月份、所属通道、行业大类、MCC、产品名称、所属团队等条件筛选。',
                 '支持导出 Excel 用于线下分析。',
               ]} />
               <button className="flex items-center gap-1 px-3 py-1.5 text-sm text-white bg-primary-500 rounded-lg hover:bg-primary-600">
