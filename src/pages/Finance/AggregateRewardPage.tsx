@@ -6,7 +6,7 @@ import MultiSelect from '../../components/ui/MultiSelect';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import RuleInfoModal from '../../components/ui/RuleInfoModal';
 import M3Select from '../../components/ui/M3Select';
-import { DEVICE_CATEGORY_OPTIONS, DEVICE_CATEGORIES, getDeviceCategory } from '../../constants/deviceCategories';
+import { DEVICE_CATEGORY_GROUPS, getDeviceCategory } from '../../constants/deviceCategories';
 
 interface AggregateReward {
   id: string;
@@ -32,13 +32,30 @@ interface AggregateReward {
   totalRewardAmount: number;
 }
 
-const DEVICE_TYPES = ['华智融云音响', '碰一下云音箱', '扫码王', '纯码牌'];
+/** 聚合业务奖励统计只统计支付类设备（按商户表支付设备产品名称口径） */
+const PAYMENT_DEVICE_TYPES = [
+  '华智融云音响MDP810',
+  '扫码王MP0003',
+  '碰一下N7',
+  '碰一下云音箱',
+  '华智融碰一下云音箱',
+  '碰一下云音箱Alihzrpyx',
+  '18码牌18MP',
+  '纯码牌MP001',
+  '哆鑫宝碰码牌pmp',
+];
+
+/** 支付类设备分类（用于金额 / 数量统计卡片，只展示支付类设备） */
+const PAYMENT_DEVICE_CATEGORIES =
+  DEVICE_CATEGORY_GROUPS.find((g) => g.productType === '支付设备')?.categories ?? [];
+
+const DEVICE_TYPES = PAYMENT_DEVICE_TYPES;
 const BIZ_TYPES = ['聚合激活', '聚合达标', '聚合分润'];
 const POLICIES = ['标准政策A', '标准政策B', '特批政策C', '激励政策D'];
 const SALES_LEVELS = ['鑫战友', '分公司', '运营中心', '集团'];
 
 const MOCK_DATA: AggregateReward[] = Array.from({ length: 50 }, (_, i) => {
-  const deviceType = DEVICE_TYPES[i % 4];
+  const deviceType = DEVICE_TYPES[Math.floor(i / 3) % DEVICE_TYPES.length];
   const bizType = BIZ_TYPES[i % 3];
   const touchAct = i % 3 === 0;
   const baseAmount = bizType === '聚合激活' ? 500 + Math.floor(Math.random() * 1500) :
@@ -68,6 +85,11 @@ const MOCK_DATA: AggregateReward[] = Array.from({ length: 50 }, (_, i) => {
     totalRewardAmount: baseAmount,
   };
 });
+
+const PAYMENT_CATEGORY_OPTIONS = [
+  { value: '全部', label: '全部' },
+  ...PAYMENT_DEVICE_CATEGORIES.map((c) => ({ value: c, label: c })),
+];
 
 const DEVICE_TYPE_OPTIONS = [
   { value: '全部', label: '全部' }, ...DEVICE_TYPES.map(d => ({ value: d, label: d })),
@@ -149,20 +171,22 @@ export default function AggregateRewardPage() {
 
   // Summary data
   const rewardStats = useMemo(() => {
-    const activationData = MOCK_DATA.filter(d => d.bizType === '聚合激活');
-    const achievementData = MOCK_DATA.filter(d => d.bizType === '聚合达标');
-    const profitData = MOCK_DATA.filter(d => d.bizType === '聚合分润');
+    // 统计口径：仅支付类设备
+    const paymentData = MOCK_DATA.filter((d) => PAYMENT_DEVICE_TYPES.includes(d.deviceType));
+    const activationData = paymentData.filter(d => d.bizType === '聚合激活');
+    const achievementData = paymentData.filter(d => d.bizType === '聚合达标');
+    const profitData = paymentData.filter(d => d.bizType === '聚合分润');
 
     const byCategory = (category: string) => activationData.filter(d => getDeviceCategory(d.deviceType) === category);
 
     const categoryAmounts: Record<string, number> = {};
     const categoryCounts: Record<string, number> = {};
-    DEVICE_CATEGORIES.forEach((category) => {
+    PAYMENT_DEVICE_CATEGORIES.forEach((category) => {
       categoryAmounts[category] = byCategory(category).reduce((s, d) => s + d.totalRewardAmount, 0);
       categoryCounts[category] = byCategory(category).length;
     });
 
-    const touchActivationTotal = MOCK_DATA.filter(d => d.touchActivated === '是')
+    const touchActivationTotal = paymentData.filter(d => d.touchActivated === '是')
       .reduce((sum, d) => sum + d.totalRewardAmount, 0);
 
     return {
@@ -184,7 +208,7 @@ export default function AggregateRewardPage() {
   const activationAmountStats = [
     { label: '激活奖励总金额', value: `¥${rewardStats.activationTotal.toLocaleString()}`, color: 'text-blue-600' },
     // 统计口径：按设备分类统计激活奖励金额
-    ...DEVICE_CATEGORIES.map((category) => ({
+    ...PAYMENT_DEVICE_CATEGORIES.map((category) => ({
       label: `${category}激活金额`,
       value: `¥${(rewardStats.categoryAmounts[category] || 0).toLocaleString()}`,
       color: 'text-purple-600',
@@ -193,7 +217,7 @@ export default function AggregateRewardPage() {
 
   const activationQuantityStats = [
     { label: '激活奖励总数量', value: `${rewardStats.activationCount}笔`, color: 'text-green-600' },
-    ...DEVICE_CATEGORIES.map((category) => ({
+    ...PAYMENT_DEVICE_CATEGORIES.map((category) => ({
       label: `${category}激活数量`,
       value: `${rewardStats.categoryCounts[category] || 0}台`,
       color: 'text-teal-600',
@@ -269,7 +293,7 @@ export default function AggregateRewardPage() {
             <div className="flex-1">
               <M3Select value={filters.deviceCategory}
                 onChange={(val) => handleFilterChange('deviceCategory', val as string)}
-                options={DEVICE_CATEGORY_OPTIONS} placeholder="全部" />
+                options={PAYMENT_CATEGORY_OPTIONS} placeholder="全部" />
             </div>
           </div>
           <div className="flex items-center space-x-2">

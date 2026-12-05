@@ -289,7 +289,7 @@ export default function DeviceActivationData() {
               重置
             </button>
           </div>
-          <div className="lg:col-span-2 flex items-center justify-end pr-6">
+          <div className="lg:col-span-4 flex items-center justify-end">
             <div className="flex items-center gap-2">
               <RuleInfoModal title="团队设备激活数据规则说明" rules={[
                 '团队设备激活数据展示团队下所有设备的激活情况，包括设备开通时间、设备类型、激活状态等。',

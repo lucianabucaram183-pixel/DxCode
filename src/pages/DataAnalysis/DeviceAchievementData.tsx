@@ -333,7 +333,7 @@ export default function DeviceAchievementData() {
               重置
             </button>
           </div>
-          <div className="lg:col-span-2 flex items-center justify-end pr-6">
+          <div className="lg:col-span-4 flex items-center justify-end">
             <div className="flex items-center gap-2">
               <RuleInfoModal title="团队设备达标数据规则说明" rules={[
                 '团队设备达标数据展示设备在三个阶段中的达标情况。',

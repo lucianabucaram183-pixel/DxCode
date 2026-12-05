@@ -317,7 +317,7 @@ export default function DepositCashbackRecord() {
               重置
             </button>
           </div>
-          <div className="lg:col-span-2 flex items-center justify-end pr-6">
+          <div className="lg:col-span-4 flex items-center justify-end">
             <div className="flex items-center gap-2">
               <RuleInfoModal title="商户达标返现统计规则说明" rules={[
                 '商户达标返现统计展示商户缴纳押金后，设备在8个月内的交易达标情况。',

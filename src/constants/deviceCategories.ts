@@ -78,6 +78,7 @@ export const DEVICE_TYPE_CATEGORY_MAP: Record<string, DeviceCategory> = {
   '新增碰一下云音箱New': '碰一下云音箱',
   '碰一下云音箱': '碰一下云音箱',
   '碰一下云音箱Alihzrpyx': '碰一下云音箱',
+  '华智融碰一下云音箱': '碰一下云音箱',
   '碰一下音箱': '碰一下云音箱',
   '云码碰一下音箱': '碰一下云音箱',
   // ── 云音箱 ──
@@ -94,6 +95,7 @@ export const DEVICE_TYPE_CATEGORY_MAP: Record<string, DeviceCategory> = {
   // ── 碰一下 ──
   '碰一下': '碰一下',
   '碰一下pyp': '碰一下',
+  '碰一下N7': '碰一下',
   // ── 插件 ──
   '插件': '插件',
   '插件chajian': '插件',
