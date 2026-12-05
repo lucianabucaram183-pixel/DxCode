@@ -20,7 +20,10 @@ import { buildSignUrl } from '../../data/d0SettlementRules';
 import SignLinkModal from '../../components/merchant/SignLinkModal';
 import { usePermission } from '../../hooks/usePermission';
 import { useTagsStore } from '../../store/useTagsStore';
+import { useInventoryStore } from '../../store/useInventoryStore';
 import { useClearRecordsStore } from '../../utils/clearRecords';
+import { getMerchantDevices, buildUnbindRecords } from '../../utils/merchantDevices';
+import { MOCK_MERCHANTS } from './MerchantList';
 
 /** 变更前后单项明细 */
 export interface ChangeItem {
@@ -358,15 +361,184 @@ const MOCK_RECORDS: InfoChangeReviewRecord[] = [
     activityBefore: '—',
     activityAfter: '—',
     source: '管理后台',
-    auditStatus: '待审核',
-    auditTime: '—',
-    finalStatus: '—',
-    thirdPartyUpdateTime: '—',
+    auditStatus: '审核通过',
+    auditTime: '2026-09-21 17:05:00',
+    auditor: '系统自动审核',
+    finalStatus: '终审通过',
+    thirdPartyUpdateTime: '2026-09-21 17:12:00',
     changes: [
       { field: '结算卡号', before: '6222 **** **** 1234', after: '6222 **** **** 5678' },
       { field: '开户行', before: '中国工商银行北京分行', after: '中国建设银行上海分行' },
     ],
     applyKind: 'force',
+  },
+];
+
+/** 按变更类型构造的演示数据：报名活动 / 变更交易状态 / 清除商户 */
+const MOCK_DEMO_RECORDS: InfoChangeReviewRecord[] = [
+  // 变更报名活动：同一商户连续变更两次，均已审核通过
+  {
+    id: 'activity-01',
+    merchantId: '931',
+    merchantName: '杭州余杭区鲜果优选便利店',
+    operatingName: '鲜果优选',
+    aggregatedMerchantId: '8392017564839931',
+    merchantNature: '个人',
+    channel: '易生',
+    thirdPartyMerchantId: '800000931',
+    submitTime: '2026-11-18 09:35:12',
+    submitter: '商户',
+    changeType: '变更报名活动',
+    activityBefore: '—',
+    activityAfter: '兴业银行北京分行',
+    source: '哆鑫宝App',
+    auditStatus: '审核通过',
+    auditTime: '2026-11-18 10:12:30',
+    auditor: '李审核',
+    finalStatus: '终审通过',
+    thirdPartyUpdateTime: '2026-11-18 10:15:00',
+    changes: [{ field: '报名活动', before: '—', after: '兴业银行北京分行' }],
+  },
+  {
+    id: 'activity-02',
+    merchantId: '931',
+    merchantName: '杭州余杭区鲜果优选便利店',
+    operatingName: '鲜果优选',
+    aggregatedMerchantId: '8392017564839931',
+    merchantNature: '个人',
+    channel: '易生',
+    thirdPartyMerchantId: '800000931',
+    submitTime: '2026-12-02 15:20:41',
+    submitter: '商户',
+    changeType: '变更报名活动',
+    activityBefore: '兴业银行北京分行',
+    activityAfter: '工商银行上海分行',
+    source: '哆鑫宝App',
+    auditStatus: '审核通过',
+    auditTime: '2026-12-02 16:05:18',
+    auditor: '王主管',
+    finalStatus: '终审通过',
+    thirdPartyUpdateTime: '2026-12-02 16:08:00',
+    changes: [{ field: '报名活动', before: '兴业银行北京分行', after: '工商银行上海分行' }],
+  },
+  // 变更交易状态：开启→关停 两条（一条审核通过、一条待审核）
+  {
+    id: 'trade-01',
+    merchantId: '932',
+    merchantName: '成都市武侯区老地方串串香',
+    operatingName: '老地方串串香',
+    aggregatedMerchantId: '8392017564839932',
+    merchantNature: '企业',
+    channel: '拉卡拉',
+    thirdPartyMerchantId: '800000932',
+    submitTime: '2026-11-25 11:20:00',
+    submitter: '商户',
+    changeType: '关停交易',
+    activityBefore: '—',
+    activityAfter: '—',
+    source: '管理后台',
+    auditStatus: '审核通过',
+    auditTime: '2026-11-25 14:30:00',
+    auditor: '李审核',
+    finalStatus: '终审通过',
+    thirdPartyUpdateTime: '—',
+    applyReason: '门店装修暂停营业，申请关停交易。',
+    changes: [{ field: '交易状态', before: '开启', after: '关停' }],
+  },
+  {
+    id: 'trade-02',
+    merchantId: '933',
+    merchantName: '武汉市江汉区实惠家超市',
+    operatingName: '江汉实惠家',
+    aggregatedMerchantId: '8392017564839933',
+    merchantNature: '企业',
+    channel: '国通',
+    thirdPartyMerchantId: '800000933',
+    submitTime: '2026-12-03 09:15:00',
+    submitter: '商户',
+    changeType: '关停交易',
+    activityBefore: '—',
+    activityAfter: '—',
+    source: '管理后台',
+    auditStatus: '待审核',
+    auditTime: '—',
+    finalStatus: '—',
+    thirdPartyUpdateTime: '—',
+    applyReason: '配合监管部门检查，申请暂停交易。',
+    changes: [{ field: '交易状态', before: '开启', after: '关停' }],
+  },
+  // 变更交易状态：关停→开启 两条（一条审核通过、一条待审核）
+  {
+    id: 'trade-03',
+    merchantId: '934',
+    merchantName: '广州市天河区酷爽茶饮店',
+    operatingName: '酷爽茶饮',
+    aggregatedMerchantId: '8392017564839934',
+    merchantNature: '个人',
+    channel: '银盛',
+    thirdPartyMerchantId: '800000934',
+    submitTime: '2026-11-28 16:40:00',
+    submitter: '商户',
+    changeType: '关停交易',
+    activityBefore: '—',
+    activityAfter: '—',
+    source: '管理后台',
+    auditStatus: '审核通过',
+    auditTime: '2026-11-28 17:10:00',
+    auditor: '王主管',
+    finalStatus: '终审通过',
+    thirdPartyUpdateTime: '—',
+    applyReason: '商户已完成整改，申请恢复交易。',
+    changes: [{ field: '交易状态', before: '关停', after: '开启' }],
+  },
+  {
+    id: 'trade-04',
+    merchantId: '935',
+    merchantName: '上海市静安区魔都精酿啤酒行',
+    operatingName: '魔都精酿',
+    aggregatedMerchantId: '8392017564839935',
+    merchantNature: '个人',
+    channel: '18费率通道',
+    thirdPartyMerchantId: '800000935',
+    submitTime: '2026-12-04 10:25:00',
+    submitter: '商户',
+    changeType: '关停交易',
+    activityBefore: '—',
+    activityAfter: '—',
+    source: '管理后台',
+    auditStatus: '待审核',
+    auditTime: '—',
+    finalStatus: '—',
+    thirdPartyUpdateTime: '—',
+    applyReason: '资料补充完成，申请恢复交易。',
+    changes: [{ field: '交易状态', before: '关停', after: '开启' }],
+  },
+  // 清除商户：审核驳回
+  {
+    id: 'clear-01',
+    merchantId: '936',
+    merchantName: '深圳市南山区多鑫便民服务站',
+    operatingName: '多鑫便民服务',
+    aggregatedMerchantId: '8392017564839936',
+    merchantNature: '企业',
+    channel: '拉卡拉',
+    thirdPartyMerchantId: '800000936',
+    submitTime: '2026-12-01 13:45:00',
+    submitter: '系统管理员',
+    changeType: '清除商户',
+    activityBefore: '—',
+    activityAfter: '—',
+    source: '管理后台',
+    auditStatus: '审核驳回',
+    auditTime: '2026-12-01 15:20:00',
+    auditor: '王主管',
+    auditOpinion: '该商户尚有未结清交易款项，暂驳回清除申请，请结清后重新提交。',
+    finalStatus: '—',
+    thirdPartyUpdateTime: '—',
+    clearType: '商户主动申请',
+    clearReason: '商户停止经营，申请清除商户资料。',
+    deviceBinding: '已绑定（2 台，审核通过后自动解绑）',
+    changes: [],
   },
 ];
 
@@ -515,7 +687,7 @@ const changeTypeOptions = [
   { value: '变更报名活动', label: '变更报名活动' },
   { value: '变更结算卡', label: '变更结算卡' },
   { value: '变更基础信息', label: '变更基础信息' },
-  { value: '关停交易', label: '关停交易' },
+  { value: '关停交易', label: '变更交易状态' },
   { value: '清除商户', label: '清除商户' },
 ];
 
@@ -534,6 +706,9 @@ const changeTypeColorMap: Record<string, { bg: string; text: string; border: str
   清除商户: { bg: 'bg-fuchsia-50', text: 'text-fuchsia-700', border: 'border-fuchsia-200' },
 };
 
+/** 变更类型展示文案：与筛选选项保持一致 */
+const changeTypeLabel = (type: string) => (type === '关停交易' ? '变更交易状态' : type);
+
 /** MD3 风格输入框 */
 const inputCls =
   'w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-800 outline-none shadow-2xs transition-all placeholder:text-slate-400 hover:border-primary-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20';
@@ -544,6 +719,51 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
     <div className="flex items-center gap-1.5 min-w-0">
       <label className="text-xs font-semibold text-slate-700 w-20 shrink-0 text-right">{label}：</label>
       <div className="flex-1 min-w-0">{children}</div>
+    </div>
+  );
+}
+
+/** 变更明细表格：变更详情弹窗与变更审核弹窗共用 */
+function ChangeDetailTable({ record }: { record: InfoChangeReviewRecord }) {
+  const changes = record.changes || [];
+  if (changes.length === 0) {
+    return <div className="text-slate-400 text-xs">暂无变更明细</div>;
+  }
+  const statusLabel =
+    record.auditStatus === '审核通过'
+      ? '已变更'
+      : record.auditStatus === '审核驳回'
+        ? '已驳回'
+        : '申请中';
+  const statusCls =
+    record.auditStatus === '审核通过'
+      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+      : record.auditStatus === '审核驳回'
+        ? 'bg-rose-50 text-rose-700 border-rose-200'
+        : 'bg-blue-50 text-blue-700 border-blue-200';
+  return (
+    <div className="rounded-xl border border-slate-200 overflow-hidden">
+      <div className="grid grid-cols-[140px_1fr_1fr_88px] bg-slate-50 text-xs font-semibold text-slate-500">
+        <div className="px-3 py-2.5">字段</div>
+        <div className="px-3 py-2.5">变更前</div>
+        <div className="px-3 py-2.5">变更后</div>
+        <div className="px-3 py-2.5 text-center">状态</div>
+      </div>
+      {changes.map((c, i) => (
+        <div
+          key={i}
+          className={`grid grid-cols-[140px_1fr_1fr_88px] text-xs border-t border-slate-100 ${i % 2 === 1 ? 'bg-slate-50/60' : 'bg-white'}`}
+        >
+          <div className="px-3 py-2.5 font-semibold text-slate-800">{c.field}</div>
+          <div className="px-3 py-2.5 text-slate-500 break-words">{c.before || '空'}</div>
+          <div className="px-3 py-2.5 text-slate-800 break-words">{c.after || '空'}</div>
+          <div className="px-3 py-2.5 flex justify-center">
+            <span className={`inline-flex px-2 py-0.5 rounded-md border text-xs font-semibold ${statusCls}`}>
+              {statusLabel}
+            </span>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -650,6 +870,7 @@ export default function MerchantInfoChangeReview() {
       ...MOCK_BASIC_INFO_CHANGE_RECORDS,
       ...readForceApplicationRecords(),
       ...MOCK_RECORDS.filter((r) => r.applyKind === 'force').map(normalizeAutoAuditRecord),
+      ...MOCK_DEMO_RECORDS,
     ]),
   );
 
@@ -1071,6 +1292,17 @@ export default function MerchantInfoChangeReview() {
         finalStatus: pass ? '终审通过' : '—',
       });
       if (pass) {
+        // 审核通过后自动解绑设备：每台设备逐台写一条解绑记录
+        const merchant = MOCK_MERCHANTS.find((m) => m.id === record.merchantId) || null;
+        const devices = getMerchantDevices(merchant);
+        const unbindRecords = buildUnbindRecords({
+          merchantName: record.merchantName || merchant?.merchantName || '—',
+          merchantNo: record.aggregatedMerchantId || merchant?.aggregatedMerchantId || '—',
+          devices,
+          operator: '当前审核人',
+          remark: '商户清除审核通过，设备解绑',
+        });
+        if (unbindRecords.length) useInventoryStore.getState().addBindRecords(unbindRecords);
         // 实际完成清除：商户状态置为已清除（仅商户状态，不动交易状态与微信推送）+ 通知商户列表即时更新
         saveMerchantOverride({ id: record.merchantId, merchantStatus: '已清除' });
         window.dispatchEvent(new CustomEvent('clear-merchant-approved', { detail: [record.merchantId] }));
@@ -1396,6 +1628,32 @@ export default function MerchantInfoChangeReview() {
     updateSettlementApplicationStatus(toAppId(record.id), { finalStatus: '审核中' });
   };
 
+  /** 根据变更类型取「变更前 / 变更后」两列的展示值 */
+  const getBeforeAfter = (r: InfoChangeReviewRecord): [string, string] => {
+    const dash: [string, string] = ['—', '—'];
+    const findChange = (field: string) => r.changes?.find((c) => c.field === field);
+    if (r.changeType === '变更结算周期') {
+      const c = findChange('结算周期');
+      return c ? [c.before, c.after] : dash;
+    }
+    if (r.changeType === '变更结算卡') {
+      const c = findChange('开户行');
+      return c ? [c.before, c.after] : dash;
+    }
+    if (r.changeType === '清除商户') {
+      return ['正常', '已清除'];
+    }
+    if (r.changeType === '关停交易') {
+      const c = findChange('交易状态');
+      return c ? [c.before, c.after] : ['开启', '关停'];
+    }
+    if (r.changeType === '变更报名活动') {
+      const c = findChange('报名活动');
+      return c ? [c.before, c.after] : [r.activityBefore || '—', r.activityAfter || '—'];
+    }
+    return dash;
+  };
+
   const columns: { key: string; title: string; width?: number; align?: string }[] = [
     { key: 'merchantId', title: '商户ID', width: 80 },
     { key: 'merchantName', title: '商户名称', width: 200 },
@@ -1406,9 +1664,9 @@ export default function MerchantInfoChangeReview() {
     { key: 'thirdPartyMerchantId', title: '三方商户号', width: 130 },
     { key: 'submitTime', title: '提交时间', width: 160 },
     { key: 'changeType', title: '变更类型', width: 150 },
-    { key: 'activityBefore', title: '变更前报名活动', width: 160 },
-    { key: 'activityAfter', title: '变更后报名活动', width: 160 },
-    { key: 'source', title: '录入源', width: 100 },
+    { key: 'activityBefore', title: '变更前', width: 160 },
+    { key: 'activityAfter', title: '变更后', width: 160 },
+    { key: 'source', title: '操作源', width: 100 },
     { key: 'submitter', title: '提交人', width: 110 },
     { key: 'auditStatus', title: '审核状态', width: 110 },
     { key: 'auditTime', title: '审核时间', width: 160 },
@@ -1441,7 +1699,7 @@ export default function MerchantInfoChangeReview() {
           <Field label="终审状态">
             <M3Select value={finalStatus} onChange={(v) => setFinalStatus(v as string)} options={finalStatusOptions} searchable={false} />
           </Field>
-          <Field label="录入源">
+          <Field label="操作源">
             <M3Select value={source} onChange={(v) => setSource(v as string)} options={sourceOptions} searchable={false} />
           </Field>
           <Field label="当前使用通道">
@@ -1587,13 +1845,13 @@ export default function MerchantInfoChangeReview() {
                         };
                         return (
                           <span className={`inline-flex items-center px-2 py-0.5 rounded-md ${style.bg} ${style.text} border ${style.border} text-xs font-semibold`}>
-                            {r.changeType}
+                            {changeTypeLabel(r.changeType)}
                           </span>
                         );
                       })()}
                     </td>
-                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.activityBefore}</td>
-                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.activityAfter}</td>
+                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{getBeforeAfter(r)[0]}</td>
+                    <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{getBeforeAfter(r)[1]}</td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.source}</td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.submitter}</td>
                     <td className="px-3 py-3 whitespace-nowrap">
@@ -1734,22 +1992,8 @@ export default function MerchantInfoChangeReview() {
                 <div><span className="text-slate-400">变更类型：</span><span className="text-slate-800 font-semibold">{detailRecord.changeType}</span></div>
               </div>
 
-              <div className="text-sm font-bold text-slate-800">
-                {detailRecord.changes.length === 0 ? (
-                  <span className="text-slate-400 font-normal text-xs">暂无变更明细</span>
-                ) : (
-                  detailRecord.changes.map((c, i) => (
-                    <div key={i} className="flex items-center gap-2">
-                      <span className="shrink-0">{c.field}</span>
-                      <span className="flex items-center gap-2 shrink-0">
-                        <span className="text-slate-500 font-semibold">{c.before || '空'}</span>
-                        <span className="text-slate-300 font-normal">→</span>
-                        <span className="text-emerald-600">{c.after || '空'}</span>
-                      </span>
-                    </div>
-                  ))
-                )}
-              </div>
+              {/* 变更明细：表格形式，与商户资料变更记录页一致 */}
+              <ChangeDetailTable record={detailRecord} />
 
               {/* 强制申请：展示不满足的平台条件与申请原因 */}
               {detailRecord.applyKind === 'force' && (
@@ -1928,25 +2172,14 @@ export default function MerchantInfoChangeReview() {
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <div><span className="text-slate-400">商户名称：</span><span className="text-slate-800 font-semibold">{auditRecord.merchantName}</span></div>
                 <div><span className="text-slate-400">当前使用通道：</span><span className="text-slate-800 font-semibold">{auditRecord.channel}</span></div>
-                <div><span className="text-slate-400">变更类型：</span><span className="text-slate-800 font-semibold">{auditRecord.changeType}</span></div>
+                <div><span className="text-slate-400">变更类型：</span><span className="text-slate-800 font-semibold">{changeTypeLabel(auditRecord.changeType)}</span></div>
                 <div><span className="text-slate-400">提交人：</span><span className="text-slate-800 font-semibold">{auditRecord.submitter}</span></div>
                 <div><span className="text-slate-400">提交时间：</span><span className="text-slate-800 font-semibold tabular-nums">{auditRecord.submitTime}</span></div>
-                <div><span className="text-slate-400">录入源：</span><span className="text-slate-800 font-semibold">{auditRecord.source}</span></div>
+                <div><span className="text-slate-400">操作源：</span><span className="text-slate-800 font-semibold">{auditRecord.source}</span></div>
               </div>
 
-              {/* 变更前后对照 */}
-              <div className="text-sm font-bold text-slate-800">
-                {auditRecord.changes.map((c, i) => (
-                  <div key={i} className="flex items-center gap-2">
-                    <span className="shrink-0">{c.field}</span>
-                    <span className="flex items-center gap-2 shrink-0">
-                      <span className="text-slate-500 font-semibold">{c.before || '空'}</span>
-                      <span className="text-slate-300 font-normal">→</span>
-                      <span className="text-emerald-600">{c.after || '空'}</span>
-                    </span>
-                  </div>
-                ))}
-              </div>
+              {/* 变更前后对照：表格形式，与变更详情弹窗一致 */}
+              <ChangeDetailTable record={auditRecord} />
 
               {/* 强制申请信息 */}
               {auditRecord.applyKind === 'force' && (

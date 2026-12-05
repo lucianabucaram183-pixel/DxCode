@@ -3,13 +3,7 @@ import { Drawer } from 'antd';
 import { X, FileDown, UploadCloud, CheckCircle2, Check, Loader2, XCircle, Download } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import type { Merchant } from '../../pages/Merchant/MerchantList';
-import { useInventoryStore } from '../../store/useInventoryStore';
-import type { BindRecordItem } from '../../store/useInventoryStore';
-import {
-  getMerchantDevices,
-  buildUnbindRecords,
-  type MerchantDevice,
-} from '../../utils/merchantDevices';
+import { getMerchantDevices } from '../../utils/merchantDevices';
 import { nowText } from '../../utils/clearRecords';
 import { useBatchAuditStore, nextBatchAuditId, type BatchAuditDetailRow } from '../../utils/batchAudit';
 import { readInfoChangeReviewRecords, INFO_CHANGE_REVIEW_EVENT } from '../../utils/merchantStorage';
@@ -236,7 +230,6 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants,
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const { addBindRecords } = useInventoryStore();
   /** 批量审核表中待审核的「批量清除商户」申请：提交后再次导入需识别为异常 */
   const addedApps = useBatchAuditStore((s) => s.addedApplications);
   /** 演示数据：强制视为「已申请清除、等待审核中」的商户 id */
@@ -319,13 +312,13 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants,
 
     // === 匹配成功区（3 条，与当前使用通道完全一致）===
     push('三亚亚热旅游开发公司', '900000071', '9918273645000071', reason, '演示法人', '演示业务员');
-    push('佛山顺德家电贸易公司', '900000029', '', reason);
+    push('佛山顺德家电贸易公司', '900000029', '', reason, '陈志强', '王小明');
     push('厦门鹭岛海产公司', '900000041', '9966442288550041', reason, '张三', '李四');
 
     // === 手动操作区（3 条，与历史入网通道完全一致；聚合商户号为商户级，所有通道相同）===
-    push('三亚亚热旅游开发公司', '900000001', '9918273645000071', reason);
-    push('三亚亚热旅游开发公司', '900000027', '9918273645000071', reason);
-    push('敦煌丝路文旅公司', '900000002', '9926355774000032', reason);
+    push('三亚亚热旅游开发公司', '900000001', '9918273645000071', reason, '演示法人', '演示业务员');
+    push('三亚亚热旅游开发公司', '900000027', '9918273645000071', reason, '演示法人', '演示业务员');
+    push('敦煌丝路文旅公司', '900000002', '9926355774000032', reason, '刘志强', '李静');
 
     // === 异常区：必填缺失（7 类组合）===
     push('', '900000071', '9918273645000071', reason);
@@ -527,47 +520,26 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants,
     setRowStates((prev) => ({ ...prev, [idx]: { ...(prev[idx] || EMPTY_ROW_STATE), checked } }));
   }
 
-  /** 提交时为每个商户的每台设备生成一条解绑记录 */
-  function buildAutoUnbindRecords(items: MatchItem[]) {
-    const records: Omit<BindRecordItem, 'id' | 'actionTime'>[] = [];
-    items.forEach((item) => {
-      const merchant = item.matchedMerchant;
-      const devices: MerchantDevice[] = merchant ? getMerchantDevices(merchant) : [];
-      records.push(
-        ...buildUnbindRecords({
-          merchantName: item.row.商户名称 || '—',
-          merchantNo: item.row.聚合商户号 || merchant?.aggregatedMerchantId || '—',
-          devices,
-          operator: OPERATOR,
-          remark: '商户清除申请，设备解绑',
-        }),
-      );
-    });
-    return records;
-  }
-
-  /** 第三步入口：点击「确认申请清除」弹出二次确认弹窗（对应步骤条的第三步） */
+/** 第三步入口：点击「确认申请清除」弹出二次确认弹窗（对应步骤条的第三步） */
   function openSubmitConfirm() {
     if (submitting || clearReadyCount === 0) return;
     setCurrentStep(2);
     setConfirmOpen(true);
   }
 
-  /** 确认提交：生成解绑记录 + 批量审核申请（提交至「批量审核表」），随后关闭弹窗 */
+  /** 确认提交：生成批量审核申请（提交至「批量审核表」），审核通过后再解绑设备，随后关闭弹窗 */
   function handleConfirmSubmit() {
     if (submitting || clearReadyCount === 0) return;
     setSubmitting(true);
     window.setTimeout(() => {
       const items = readyClearItems;
-      const unbindRecords = buildAutoUnbindRecords(items);
-      if (unbindRecords.length) addBindRecords(unbindRecords);
       // 构建批量审核申请明细，提交至「批量审核表」
       const details: BatchAuditDetailRow[] = items.map((item) => ({
         merchantName: item.row.商户名称 || item.matchedMerchant?.merchantName || '—',
         thirdPartyMerchantId: item.row.三方商户号 || item.matchedMerchant?.thirdPartyMerchantId || '',
         aggregatedMerchantId: item.row.聚合商户号 || item.matchedMerchant?.aggregatedMerchantId || '',
-        legalPerson: item.row.法人姓名 || '',
-        salesPerson: item.row.所属业务员姓名 || '',
+        legalPerson: item.row.法人姓名 || item.matchedMerchant?.legalPerson || '',
+        salesPerson: item.row.所属业务员姓名 || item.matchedMerchant?.salesPerson || '',
         teamName: item.teamName,
         matchedImportChannel: item.matchedImportChannels.join('、') || item.currentChannel,
         currentChannel: item.currentChannel,
@@ -604,7 +576,7 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants,
       法人姓名: m.row.法人姓名 || '',
       所属业务员姓名: m.row.所属业务员姓名 || '',
       清除原因: getRowState(m.idx).reasonText || '',
-      系统匹配商户: m.matchedMerchant ? `${m.matchedMerchant.merchantName}（${m.matchedMerchant.aggregatedMerchantId || '—'}）` : '无',
+      系统匹配商户名称: m.matchedMerchant?.merchantName || '无',
       系统匹配三方商户号: m.matchedMerchant?.thirdPartyMerchantId || '无',
       系统匹配聚合商户号: m.matchedMerchant?.aggregatedMerchantId || '无',
       导入信息通道: m.matchedImportChannels.join('、') || '—',
@@ -618,6 +590,30 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants,
     XLSX.utils.book_append_sheet(wb, ws, '异常商户数据');
     XLSX.writeFile(wb, '异常清除商户数据.xlsx');
     showToast('异常数据导出成功', 'success');
+  }
+
+  /** 导出手动操作区数据（需人工确认是否清除） */
+  function handleExportManual() {
+    const rows = grouped.manual.map((m) => ({
+      商户名称: m.row.商户名称 || '',
+      三方商户号: m.row.三方商户号 || '',
+      聚合商户号: m.row.聚合商户号 || '',
+      法人姓名: m.row.法人姓名 || '',
+      所属业务员姓名: m.row.所属业务员姓名 || '',
+      清除原因: getRowState(m.idx).reasonText || '',
+      系统匹配商户名称: m.matchedMerchant?.merchantName || '无',
+      系统匹配三方商户号: m.matchedMerchant?.thirdPartyMerchantId || '无',
+      系统匹配聚合商户号: m.matchedMerchant?.aggregatedMerchantId || '无',
+      导入信息通道: m.matchedImportChannels.join('、') || '—',
+      当前使用通道: m.currentChannel,
+      所属团队: m.teamName,
+      备注: m.duplicateCount > 1 ? `导入表格中有 ${m.duplicateCount} 条相同数据` : '',
+    }));
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{ 提示: '暂无可导出的手动操作数据' }]);
+    XLSX.utils.book_append_sheet(wb, ws, '手动操作商户数据');
+    XLSX.writeFile(wb, '手动操作清除商户数据.xlsx');
+    showToast('手动操作数据导出成功', 'success');
   }
 
   if (!open) return null;
@@ -706,7 +702,7 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants,
                 <p>
                   <span className="font-semibold text-slate-800 dark:text-zinc-200">清除说明：</span>
                   匹配成功区全部默认勾选，手动操作区默认不勾选。
-                  提交后在<span className="font-semibold">「批量审核表」</span>生成申请，等待审核；申请清除将自动解绑设备，清除原因不少于 5 个字。
+                  提交后在<span className="font-semibold">「批量审核表」</span>生成申请，等待审核；审核通过后自动解绑设备，清除原因不少于 5 个字。
                 </p>
               </div>
             )}
@@ -786,7 +782,18 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants,
             </section>
             {/* 手动操作区：与历史入网通道完全一致，默认不勾选 */}
             <section>
-              <h4 className="mb-2 text-sm font-bold text-blue-700 dark:text-blue-300">手动操作区（{grouped.manual.length}）· 与历史入网通道完全一致，需人工确认是否清除</h4>
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <h4 className="text-sm font-bold text-blue-700 dark:text-blue-300">手动操作区（{grouped.manual.length}）· 与历史入网通道完全一致，需人工确认是否清除</h4>
+                {grouped.manual.length > 0 && (
+                  <button
+                    onClick={handleExportManual}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700 cursor-pointer"
+                  >
+                    <FileDown size={13} />
+                    导出手动操作数据
+                  </button>
+                )}
+              </div>
               <MatchedTable
                 items={grouped.manual}
                 rowStates={rowStates}
@@ -876,7 +883,7 @@ export default function ImportClearMerchantDataModal({ open, onClose, merchants,
               </p>
               <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-relaxed text-rose-500 dark:text-rose-300/80">
                 <li>将在「批量审核表」生成「批量清除商户」申请，等待审核</li>
-                <li>名下已绑定的收款设备、硬件、软件将自动解绑，该商户无法交易</li>
+                <li>审核通过后，名下已绑定的收款设备、硬件、软件将自动解绑，该商户无法交易</li>
                 <li>申请提交后不可撤回</li>
               </ul>
               {manualUncheckedCount > 0 && (

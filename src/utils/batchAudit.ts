@@ -15,6 +15,12 @@ export interface BatchAuditDetailRow {
   matchedImportChannel?: string;
   /** 商户当前使用通道 */
   currentChannel?: string;
+  /** 7天内交易笔数（不含已退款笔数） */
+  txnCount7d?: string;
+  /** 正在变更的信息，如「正在变更结算卡」 */
+  changingInfo?: string;
+  /** 绑定设备/硬件/软件数量 */
+  deviceCount?: string;
   reason: string;
 }
 
