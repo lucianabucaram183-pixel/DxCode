@@ -172,7 +172,7 @@ export default function DeviceActivationData() {
             </select>
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备分类:</label>
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">产品子类:</label>
             <div className="flex-1">
               <MultiSelect options={DEVICE_CATEGORY_MULTI_OPTIONS} value={filters.deviceCategory}
                 onChange={(values) => { handleMultiFilterChange('deviceCategory', values); handleMultiFilterChange('deviceType', ['全部']); }} placeholder="全部" />
@@ -314,7 +314,7 @@ export default function DeviceActivationData() {
             <tr className="bg-gray-50 border-b border-gray-100">
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">序号</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备开通时间</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备分类</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">产品子类</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">产品名称</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">码牌ID</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备SN</th>

@@ -206,7 +206,7 @@ export default function MonthlyActivationTarget() {
             </select>
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备分类:</label>
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">产品子类:</label>
             <div className="flex-1">
               <M3Select value={filters.deviceCategory}
                 onChange={(val) => { handleFilterChange('deviceCategory', val as string); handleFilterChange('deviceType', '全部'); }}
@@ -310,7 +310,7 @@ export default function MonthlyActivationTarget() {
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">商户名称</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">经营名称</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">商户状态</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备分类</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">产品子类</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">产品名称</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备SN</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属业务员账号</th>

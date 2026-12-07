@@ -251,7 +251,7 @@ export default function AggregateWithdrawAudit() {
       '业务员账号',
       '商户名称',
       '聚合商户号',
-      '设备分类',
+      '产品子类',
       '产品名称',
       '设备SN',
       '设备开通时间',
@@ -469,7 +469,7 @@ export default function AggregateWithdrawAudit() {
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">设备分类</label>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">产品子类</label>
             <MultiSelect
               options={DEVICE_CATEGORY_MULTI_OPTIONS}
               value={tempSelectedDeviceCategories}
@@ -477,7 +477,7 @@ export default function AggregateWithdrawAudit() {
                 setTempSelectedDeviceCategories(vals);
                 setTempSelectedDeviceTypes((prev) => prev.filter((t) => vals.length === 0 || vals.includes(getDeviceCategory(t))));
               }}
-              placeholder="选择设备分类"
+              placeholder="选择产品子类"
             />
           </div>
 
@@ -685,7 +685,7 @@ export default function AggregateWithdrawAudit() {
                 <th className="px-3 py-3.5">所属业务员</th>
                 <th className="px-3 py-3.5">商户名称</th>
                 <th className="px-3 py-3.5">聚合商户号</th>
-                <th className="px-3 py-3.5">设备分类</th>
+                <th className="px-3 py-3.5">产品子类</th>
                 <th className="px-3 py-3.5">产品名称</th>
                 <th className="px-3 py-3.5">设备SN</th>
                 <th className="px-3 py-3.5">设备开通时间</th>
@@ -884,7 +884,7 @@ export default function AggregateWithdrawAudit() {
               <div><span className="text-slate-500">业务员账号：</span>{detailModalItem.salesmanPhone}</div>
               <div><span className="text-slate-500">商户名称：</span>{detailModalItem.merchantName}</div>
               <div><span className="text-slate-500">聚合商户号：</span>{detailModalItem.merchantNo}</div>
-              <div><span className="text-slate-500">设备分类：</span>{getDeviceCategory(detailModalItem.deviceType) || '—'}</div>
+              <div><span className="text-slate-500">产品子类：</span>{getDeviceCategory(detailModalItem.deviceType) || '—'}</div>
               <div><span className="text-slate-500">产品名称：</span>{detailModalItem.deviceType}</div>
               <div><span className="text-slate-500">设备SN：</span>{detailModalItem.deviceSn}</div>
               <div><span className="text-slate-500">设备开通时间：</span>{detailModalItem.deviceActivationTime}</div>

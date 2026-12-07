@@ -193,7 +193,7 @@ export default function ProductAudit() {
       '申请时间',
       '产品名称',
       '产品类型',
-      '设备分类',
+      '产品子类',
       '产品模式',
       '厂家',
       '审核状态',
@@ -414,7 +414,7 @@ export default function ProductAudit() {
                 <th className="px-4 py-3.5 whitespace-nowrap">申请时间</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">产品名称</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">产品类型</th>
-                <th className="px-4 py-3.5 whitespace-nowrap">设备分类</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">产品子类</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">产品模式</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">厂家</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">审核状态</th>

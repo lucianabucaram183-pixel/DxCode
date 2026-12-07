@@ -574,7 +574,7 @@ export default function ServiceRefundAudit() {
         聚合商户号: r.merchantNo,
         '商户法人/结算人': r.legalPersonName || '—',
         设备SN: r.deviceSn,
-        设备分类: getDeviceCategory(r.deviceType) || '—',
+        产品子类: getDeviceCategory(r.deviceType) || '—',
         产品名称: r.deviceType,
         支付通道: r.payChannel,
         原支付金额: r.payAmount.toFixed(2),
@@ -1067,7 +1067,7 @@ export default function ServiceRefundAudit() {
                 <th className="p-3 w-36 font-mono">聚合商户号</th>
                 <th className="p-3 w-32 font-semibold text-blue-600 dark:text-blue-400">商户法人/结算人</th>
                 <th className="p-3 w-32 font-mono">设备SN</th>
-                <th className="p-3 w-28">设备分类</th>
+                <th className="p-3 w-28">产品子类</th>
                 <th className="p-3 w-28">产品名称</th>
                 <th className="p-3 w-28">支付通道</th>
                 <th className="p-3 text-right w-28 font-mono">原支付金额</th>
@@ -1209,7 +1209,7 @@ export default function ServiceRefundAudit() {
                         {r.deviceSn}
                       </td>
 
-                      {/* 14. 设备分类 */}
+                      {/* 14. 产品子类 */}
                       <td className="p-3">
                         <span className="px-2 py-0.5 rounded-lg bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300 font-semibold text-[11px] border border-teal-200/60 dark:border-teal-800/60">
                           {getDeviceCategory(r.deviceType) || '—'}
@@ -1404,7 +1404,7 @@ export default function ServiceRefundAudit() {
                     <span className="text-slate-800 dark:text-zinc-200">{detailItem.salesmanName} ({detailItem.salesmanAccount})</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-zinc-400">设备分类</span>
+                    <span className="text-slate-500 dark:text-zinc-400">产品子类</span>
                     <span className="font-semibold text-teal-600 dark:text-teal-400">{getDeviceCategory(detailItem.deviceType) || '—'}</span>
                   </div>
                   <div className="flex items-center justify-between">
@@ -1644,7 +1644,7 @@ export default function ServiceRefundAudit() {
                       ['所属运营中心', it.opsCenter || '—'],
                       ['所属团队', it.teamName || '—'],
                       ['所属业务员', `${it.salesmanName || '—'}${it.salesmanAccount ? `(${it.salesmanAccount})` : ''}`],
-                      ['设备分类', <span className="font-semibold text-teal-600 dark:text-teal-400">{getDeviceCategory(it.deviceType) || '—'}</span>],
+                      ['产品子类', <span className="font-semibold text-teal-600 dark:text-teal-400">{getDeviceCategory(it.deviceType) || '—'}</span>],
                       ['产品名称', <span className="font-semibold text-purple-600 dark:text-purple-400">{it.deviceType || '—'}</span>],
                       ['设备SN', <span className="font-mono">{it.deviceSn || '—'}</span>],
                       ['设备解绑状态', (

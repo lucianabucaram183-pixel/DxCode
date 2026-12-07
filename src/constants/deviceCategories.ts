@@ -1,15 +1,15 @@
 /**
- * 设备分类字典与设备类型映射（唯一口径）
+ * 产品子类字典与设备类型映射（唯一口径）
  *
- * 层级关系：产品类型（支付设备 / 硬件 / 物料 / 软件）→ 设备分类 → 设备类型（具体厂家与型号）。
+ * 层级关系：产品类型（支付设备 / 硬件 / 物料 / 软件）→ 产品子类 → 设备类型（具体厂家与型号）。
  * 分类与映射以业务提供的「商户表设备产品目录」为准（见 deviceCatalog.ts），
- * 商户绑定校验、各业务页面筛选 / 列表 / 详情 / 导入模板 / 导出表头均按「设备分类」口径。
+ * 商户绑定校验、各业务页面筛选 / 列表 / 详情 / 导入模板 / 导出表头均按「产品子类」口径。
  */
 
 /** 产品类型 */
 export type ProductType = '支付设备' | '硬件' | '物料' | '软件';
 
-/** 设备分类 */
+/** 产品子类 */
 export type DeviceCategory =
   | '普通云音箱'
   | '扫码王'
@@ -24,7 +24,7 @@ export type DeviceCategory =
   | '插件'
   | '待确认';
 
-/** 产品类型 → 设备分类 */
+/** 产品类型 → 产品子类 */
 export const DEVICE_CATEGORY_GROUPS: { productType: ProductType; categories: DeviceCategory[] }[] = [
   {
     productType: '支付设备',
@@ -44,23 +44,23 @@ export const DEVICE_CATEGORY_GROUPS: { productType: ProductType; categories: Dev
   },
 ];
 
-/** 全部设备分类（扁平，用于下拉筛选） */
+/** 全部产品子类（扁平，用于下拉筛选） */
 export const DEVICE_CATEGORIES: DeviceCategory[] = DEVICE_CATEGORY_GROUPS.flatMap((g) => g.categories);
 
-/** 设备分类下拉选项 */
+/** 产品子类下拉选项 */
 export const DEVICE_CATEGORY_OPTIONS: { value: string; label: string }[] = [
   { value: '全部', label: '全部' },
   ...DEVICE_CATEGORIES.map((c) => ({ value: c, label: c })),
 ];
 
-/** 设备分类多选选项（不含“全部”，与 MultiSelect 配合使用） */
+/** 产品子类多选选项（不含“全部”，与 MultiSelect 配合使用） */
 export const DEVICE_CATEGORY_MULTI_OPTIONS: { value: string; label: string }[] = DEVICE_CATEGORIES.map((c) => ({
   value: c,
   label: c,
 }));
 
 /**
- * 设备类型 / 产品名称 → 设备分类
+ * 设备类型 / 产品名称 → 产品子类
  * 依据商户表设备产品目录：既收录「设备类型」名称，也收录「产品名称」型号，
  * 并保留历史数据中的旧型号写法，确保历史记录仍能落到正确分类。
  */
@@ -143,7 +143,7 @@ const DEVICE_TYPE_CATEGORY_FUZZY_KEYS = Object.keys(DEVICE_TYPE_CATEGORY_MAP)
   .filter((k) => k.length >= 2)
   .sort((a, b) => b.length - a.length);
 
-/** 按设备类型取设备分类（先精确匹配，再按名称包含的关键字匹配，兼容型号后缀/版本号） */
+/** 按设备类型取产品子类（先精确匹配，再按名称包含的关键字匹配，兼容型号后缀/版本号） */
 export function getDeviceCategory(deviceType?: string | null): DeviceCategory | '' {
   if (!deviceType) return '';
   const key = String(deviceType).trim();
@@ -160,13 +160,13 @@ export function getDeviceCategory(deviceType?: string | null): DeviceCategory | 
   return DEFAULT_DEVICE_CATEGORY;
 }
 
-/** 设备分类 → 该分类下的设备类型（用于「先选分类，再限选类型」的级联场景） */
+/** 产品子类 → 该分类下的设备类型（用于「先选分类，再限选类型」的级联场景） */
 export function getDeviceTypesByCategory<T extends string>(deviceTypes: readonly T[], category?: string): T[] {
   if (!category || category === '全部') return [...deviceTypes];
   return deviceTypes.filter((t) => getDeviceCategory(t) === category);
 }
 
-/** 校验设备类型与设备分类是否匹配 */
+/** 校验设备类型与产品子类是否匹配 */
 export function isDeviceTypeCategoryMatched(deviceType: string, category: string): boolean {
   if (!deviceType || !category) return true;
   return getDeviceCategory(deviceType) === category;
@@ -176,4 +176,4 @@ export function isDeviceTypeCategoryMatched(deviceType: string, category: string
 export const DEVICE_IMPORT_HEADERS = ['产品编号', '产品名称', '设备SN', '流量卡', '备注'];
 
 /** 导入映射不匹配提示文案 */
-export const DEVICE_CATEGORY_MISMATCH_TIP = '“产品名称”与“设备分类”不匹配，请确认后重新导入';
+export const DEVICE_CATEGORY_MISMATCH_TIP = '“产品名称”与“产品子类”不匹配，请确认后重新导入';

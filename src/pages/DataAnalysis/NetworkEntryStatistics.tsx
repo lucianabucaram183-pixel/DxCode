@@ -230,7 +230,7 @@ export default function NetworkEntryStatistics() {
     { label: '个人类商户数', value: MOCK_DATA.filter(m => m.merchantType === '个人').length, color: 'text-teal-600' },
     { label: '已绑定设备商户数', value: Math.floor(MOCK_DATA.length * 0.85), color: 'text-indigo-600' },
     { label: '未绑定设备商户数', value: MOCK_DATA.length - Math.floor(MOCK_DATA.length * 0.85), color: 'text-gray-600' },
-    // 按设备分类统计商户数（统计口径由设备类型调整为设备分类）
+    // 按产品子类统计商户数（统计口径由设备类型调整为产品子类）
     ...DEVICE_CATEGORIES.map((category) => ({
       label: `${category}商户数`,
       value: MOCK_DATA.filter(m => getDeviceCategory(m.deviceType) === category).length,
@@ -274,7 +274,7 @@ export default function NetworkEntryStatistics() {
               className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500" />
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备分类:</label>
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">产品子类:</label>
             <div className="flex-1">
               <MultiSelect options={DEVICE_CATEGORY_MULTI_OPTIONS} value={filters.deviceCategory}
                 onChange={(values) => { handleMultiFilterChange('deviceCategory', values); handleMultiFilterChange('deviceType', ['全部']); }} placeholder="全部" />
@@ -446,7 +446,7 @@ export default function NetworkEntryStatistics() {
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">聚合商户号</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">MCC编码</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">MCC名称</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备分类</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">产品子类</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">产品名称</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备SN</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">码牌ID</th>

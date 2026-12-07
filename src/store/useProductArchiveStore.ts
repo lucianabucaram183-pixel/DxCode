@@ -7,13 +7,13 @@ export type ProductStatus = 'published' | 'offline'; // 上架 | 下架
 export type AuditStatus = 'pending' | 'approved' | 'rejected'; // 待审核 | 审核通过 | 审核驳回
 export type AuditOperationType = 'add' | 'edit' | 'delete' | 'online' | 'offline'; // 新增 | 编辑 | 删除 | 上架 | 下架
 export type DockingPlatform = 'huilaidian' | 'duoxin' | 'xiangguohe'; // 慧徕店 | 多鑫创联 | 象过河
-// 设备分类（口径与 src/constants/deviceCategories.ts 保持一致）
+// 产品子类（口径与 src/constants/deviceCategories.ts 保持一致）
 export type ProductCategory = DeviceCategory;
 
 export interface ProductArchive {
   id: string;
   mode: ProductMode;
-  category?: ProductCategory; // 设备分类（与 deviceCategories 字典一致）
+  category?: ProductCategory; // 产品子类（与 deviceCategories 字典一致）
   name: string;
   model: string;
   code: string;

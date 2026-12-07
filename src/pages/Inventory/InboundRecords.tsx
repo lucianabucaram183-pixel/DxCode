@@ -121,7 +121,7 @@ export default function InboundRecords() {
       '序号',
       '入库单号',
       '产品类型',
-      '设备分类',
+      '产品子类',
       '入库日期',
       '入库数量',
       '产品名称',
@@ -337,7 +337,7 @@ export default function InboundRecords() {
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">设备分类</label>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">产品子类</label>
             <M3Select
               value={filterCategory}
               onChange={setFilterCategory}
@@ -466,7 +466,7 @@ export default function InboundRecords() {
                 <th className="p-3.5 whitespace-nowrap text-center">序号</th>
                 <th className="p-3.5 font-mono whitespace-nowrap">入库单号</th>
                 <th className="p-3.5 whitespace-nowrap">产品类型</th>
-                <th className="p-3.5 whitespace-nowrap">设备分类</th>
+                <th className="p-3.5 whitespace-nowrap">产品子类</th>
                 <th className="p-3.5 whitespace-nowrap">入库日期</th>
                 <th className="p-3.5 whitespace-nowrap">入库数量</th>
                 <th className="p-3.5 whitespace-nowrap">产品名称</th>
@@ -649,7 +649,7 @@ export default function InboundRecords() {
                       <thead className="bg-slate-100 dark:bg-zinc-800/80 text-slate-600 dark:text-zinc-300 font-semibold border-b">
                         <tr>
                           <th className="p-2.5">标识 / 编号</th>
-                          <th className="p-2.5">设备分类</th>
+                          <th className="p-2.5">产品子类</th>
                           <th className="p-2.5">名称 / 规格</th>
                           <th className="p-2.5 text-rose-600">失败原因</th>
                           <th className="p-2.5 text-right">操作</th>

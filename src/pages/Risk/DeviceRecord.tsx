@@ -97,7 +97,7 @@ export default function DeviceRecordPage() {
   };
 
   const exportToExcel = () => {
-    const headers = ["序号", "聚合商户号", "商户名称", "经纬度地址", "所属区域", "实际地址", "设备分类", "产品名称", "设备SN", "设备经纬度", "设备地址", "拦截类型", "拦截原因", "拦截时间"];
+    const headers = ["序号", "聚合商户号", "商户名称", "经纬度地址", "所属区域", "实际地址", "产品子类", "产品名称", "设备SN", "设备经纬度", "设备地址", "拦截类型", "拦截原因", "拦截时间"];
     const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + 
       [headers.join(",")].concat(
         filteredData.map(item => `${item.id},${item.merchantId},${item.merchantName},${item.latLonAddress},${item.region},${item.actualAddress},${getDeviceCategory(item.deviceType)},${item.deviceType},${item.deviceSn},${item.latLong},${item.deviceAddress},${item.interceptType},${item.interceptReason},${item.interceptTime}`)
@@ -137,7 +137,7 @@ export default function DeviceRecordPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-gray-600">设备分类:</span>
+          <span className="text-gray-600">产品子类:</span>
           <div className="w-32">
             <MultiSelect 
               options={DEVICE_CATEGORY_MULTI_OPTIONS} 
@@ -186,7 +186,7 @@ export default function DeviceRecordPage() {
                     <th className="p-4">经纬度地址</th>
                     <th className="p-4">所属区域</th>
                     <th className="p-4">实际地址</th>
-                    <th className="p-4">设备分类</th>
+                    <th className="p-4">产品子类</th>
                     <th className="p-4">产品名称</th>
                     <th className="p-4">设备SN</th>
                     <th className="p-4">设备经纬度</th>

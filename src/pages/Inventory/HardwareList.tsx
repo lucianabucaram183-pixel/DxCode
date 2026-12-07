@@ -327,7 +327,7 @@ export default function HardwareList() {
   // 使用状态 (单选，全部、已使用、未使用)
   const [filterUsageStatus, setFilterUsageStatus] = useState<string>('all');
 
-  // 设备分类 (单选，先选分类再限选硬件名称)
+  // 产品子类 (单选，先选分类再限选硬件名称)
   const [filterCategory, setFilterCategory] = useState<string>('全部');
 
   // 顺序: 1. 归属团队 -> 2. 归属运营中心 -> 3. 归属分公司 (全支持多选)
@@ -359,7 +359,7 @@ export default function HardwareList() {
   const [transferRulesExpanded, setTransferRulesExpanded] = useState(false);
   const [transferType, setTransferType] = useState<'下拨' | '回拨'>('下拨');
   const [transferHardwareType, setTransferHardwareType] = useState(hardwareTypeOptions[0]);
-  // 划拨：先选设备分类，产品名称仅可选择该分类下映射的类型
+  // 划拨：先选产品子类，产品名称仅可选择该分类下映射的类型
   const [transferHardwareCategory, setTransferHardwareCategory] = useState<string>(
     getDeviceCategory(hardwareTypeOptions[0]) || '云打印机'
   );
@@ -487,7 +487,7 @@ export default function HardwareList() {
     const headers = [
       '硬件SN',
       '绑定码',
-      '设备分类',
+      '产品子类',
       '产品名称',
       '使用状态',
       '商户名称',
@@ -528,7 +528,7 @@ export default function HardwareList() {
 
   // ──── 划拨模板下载与表格解析导入 ────
   const handleDownloadTransferTemplate = async () => {
-    const headers = ['划拨类型', '设备分类', '产品名称', '接收团队账号', '起始SN', '结束SN'];
+    const headers = ['划拨类型', '产品子类', '产品名称', '接收团队账号', '起始SN', '结束SN'];
     // 硬件类型编号（技术制定，演示中以 01/02… 代替，括号注明由技术部门制定）
     const accA = TEAM_LEADER_ACCOUNTS['华南先锋团队'];
     const accB = TEAM_LEADER_ACCOUNTS['华东雷霆团队'];
@@ -543,7 +543,7 @@ export default function HardwareList() {
     const wsData = XLSX.utils.aoa_to_sheet([headers, ...sampleRows]);
     wsData['!cols'] = [
       { wch: 12 }, // 划拨类型
-      { wch: 14 }, // 设备分类
+      { wch: 14 }, // 产品子类
       { wch: 24 }, // 产品名称
       { wch: 22 }, // 接收团队账号
       { wch: 18 }, // 起始SN
@@ -558,8 +558,8 @@ export default function HardwareList() {
       ['下拨时填写：（编号由技术人员制定）'],
       ['回拨时填写：（编号由技术人员制定）'],
       [''],
-      ['二、设备分类'],
-      ['填写设备分类名称，需与所选产品名称匹配；不匹配时提示“产品名称”与“设备分类”不匹配，请确认后重新导入。'],
+      ['二、产品子类'],
+      ['填写产品子类名称，需与所选产品名称匹配；不匹配时提示“产品名称”与“产品子类”不匹配，请确认后重新导入。'],
       ...Array.from(new Set(hardwareCatalogNames.map((n) => getDeviceCategory(n))))
         .filter(Boolean)
         .map((c) => [`${c}：${HARDWARE_TYPE_CATALOG.filter((n) => getDeviceCategory(n) === c).join('、') || '—'}`]),
@@ -650,7 +650,7 @@ export default function HardwareList() {
         const headerMap: Record<string, number> = {};
         headers.forEach((h, idx) => {
           if (h.includes('划拨类型')) headerMap['transferType'] = idx;
-          if (h.includes('设备分类')) headerMap['deviceCategory'] = idx;
+          if (h.includes('产品子类')) headerMap['deviceCategory'] = idx;
           if (h.includes('产品型号') || h.includes('型号') || h.includes('硬件类型') || h.includes('编号') || h.includes('名称')) headerMap['hardwareType'] = idx;
           if (h.includes('接收团队') || h.includes('团队') || h.includes('账号')) headerMap['receiver'] = idx;
           if (h.includes('起始') || h.includes('开始')) headerMap['startSn'] = idx;
@@ -800,7 +800,7 @@ export default function HardwareList() {
             return;
           }
 
-          // 校验 0.6：设备类型（硬件类型）与设备分类映射关系
+          // 校验 0.6：设备类型（硬件类型）与产品子类映射关系
           const hwName = modelCodeToName.get(rawModel) || rawModel;
           if (rawCategory && getDeviceCategory(hwName) !== rawCategory) {
             errorRows.push({
@@ -1265,9 +1265,9 @@ export default function HardwareList() {
             />
           </div>
 
-          {/* 设备分类 (单选，决定硬件名称可选范围) */}
+          {/* 产品子类 (单选，决定硬件名称可选范围) */}
           <div>
-            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">设备分类</label>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">产品子类</label>
             <M3Select
               value={filterCategory}
               onChange={(val) => {
@@ -1508,7 +1508,7 @@ export default function HardwareList() {
               <tr>
                 <th className="px-4 py-3.5 whitespace-nowrap font-mono">硬件SN</th>
                 <th className="px-4 py-3.5 whitespace-nowrap font-mono">绑定码</th>
-                <th className="px-4 py-3.5 whitespace-nowrap">设备分类</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">产品子类</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">产品名称</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">使用状态</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">商户名称</th>
@@ -1729,7 +1729,7 @@ export default function HardwareList() {
                   <div className="space-y-1 px-4 pb-3 pt-1.5 text-xs leading-relaxed text-slate-700 dark:text-zinc-300 border-t border-emerald-100/60 dark:border-emerald-900/20">
                     <p>
                       <span className="font-semibold text-slate-800 dark:text-zinc-200">填写：</span>
-                      导入表格需要按照要求填写划拨类型、设备分类、产品名称、接收团队账号、起始SN和结束SN，具体填写规则见下载模版中第二个sheet「划拨说明」。
+                      导入表格需要按照要求填写划拨类型、产品子类、产品名称、接收团队账号、起始SN和结束SN，具体填写规则见下载模版中第二个sheet「划拨说明」。
                     </p>
                     <p>
                       <span className="font-semibold text-slate-800 dark:text-zinc-200">模板结构：</span>
@@ -1768,7 +1768,7 @@ export default function HardwareList() {
 
                   <div>
                     <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">
-                      <span className="text-rose-500 mr-0.5">*</span>设备分类
+                      <span className="text-rose-500 mr-0.5">*</span>产品子类
                     </label>
                     <M3Select
                       value={transferHardwareCategory}
@@ -2071,7 +2071,7 @@ export default function HardwareList() {
                     <thead className="bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 font-semibold sticky top-0 z-10">
                       <tr>
                         <th className="px-3 py-2.5">划拨类型</th>
-                        <th className="px-3 py-2.5">设备分类</th>
+                        <th className="px-3 py-2.5">产品子类</th>
                         <th className="px-3 py-2.5">产品编码</th>
                         <th className="px-3 py-2.5">产品名称</th>
                         <th className="px-3 py-2.5">接收团队账号</th>

@@ -48,7 +48,7 @@ const TYPE_LABELS: Record<ProductType, string> = {
   payment_device: '收款设备',
 };
 
-// 设备分类选项：按产品类型联动（口径统一走 deviceCategories 字典）
+// 产品子类选项：按产品类型联动（口径统一走 deviceCategories 字典）
 const TYPE_TO_DEVICE_GROUP: Record<ProductType, '支付设备' | '硬件' | '软件'> = {
   payment_device: '支付设备',
   hardware: '硬件',
@@ -59,7 +59,7 @@ function deviceCategoriesByType(type: ProductType): DeviceCategory[] {
   return DEVICE_CATEGORY_GROUPS.find((g) => g.productType === TYPE_TO_DEVICE_GROUP[type])?.categories ?? [];
 }
 
-/** 设备分类展示值：优先取档案字段，缺失时按产品名称推导 */
+/** 产品子类展示值：优先取档案字段，缺失时按产品名称推导 */
 function deviceCategoryOf(product: { category?: ProductCategory; name: string }): string {
   return product.category || getDeviceCategory(product.name) || '—';
 }
@@ -309,7 +309,7 @@ export default function ProductArchive() {
   // Form Fields
   const [formType, setFormType] = useState<ProductType>('payment_device'); // 1. 先选择产品类型
   const [formMode, setFormMode] = useState<ProductMode>('service_fee');
-  const [formCategory, setFormCategory] = useState<ProductCategory | ''>(''); // 设备分类
+  const [formCategory, setFormCategory] = useState<ProductCategory | ''>(''); // 产品子类
   const [formName, setFormName] = useState('');
   const [formModel, setFormModel] = useState('');
   const [formCode, setFormCode] = useState('');
@@ -396,7 +396,7 @@ export default function ProductArchive() {
   const handleSaveForm = (e: React.FormEvent) => {
     e.preventDefault();
     if (!formCategory) {
-      setFormError('请选择设备分类！');
+      setFormError('请选择产品子类！');
       return;
     }
     if (!formName.trim()) {
@@ -582,13 +582,13 @@ export default function ProductArchive() {
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">设备分类</label>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">产品子类</label>
             <M3Select
               value={filterCategory}
               onChange={setFilterCategory}
-              placeholder="全部设备分类"
+              placeholder="全部产品子类"
               options={[
-                { value: '', label: '全部设备分类' },
+                { value: '', label: '全部产品子类' },
                 ...DEVICE_CATEGORIES.map((c) => ({ value: c, label: c })),
               ]}
             />
@@ -692,7 +692,7 @@ export default function ProductArchive() {
                 <th className="px-4 py-3.5 whitespace-nowrap">厂家</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">产品模式</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">产品类型</th>
-                <th className="px-4 py-3.5 whitespace-nowrap">设备分类</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">产品子类</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">产品状态</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">审核状态</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">操作人</th>
@@ -940,7 +940,7 @@ export default function ProductArchive() {
                           const newT = val as ProductType;
                           setFormType(newT);
                           setFormName('');
-                          setFormCategory(''); // 设备分类随产品类型联动，切换类型后需重新选择
+                          setFormCategory(''); // 产品子类随产品类型联动，切换类型后需重新选择
                           if (formError) setFormError('');
                         }}
                         options={[
@@ -968,10 +968,10 @@ export default function ProductArchive() {
                     </div>
                   </div>
 
-                  {/* 设备分类（位于产品名称上方） */}
+                  {/* 产品子类（位于产品名称上方） */}
                   <div>
                     <label className="block font-bold text-slate-700 dark:text-zinc-300 mb-1">
-                      <span className="text-rose-500 mr-1">*</span>设备分类
+                      <span className="text-rose-500 mr-1">*</span>产品子类
                     </label>
                     <M3Select
                       value={formCategory}
@@ -980,7 +980,7 @@ export default function ProductArchive() {
                         if (formError) setFormError('');
                       }}
                       options={deviceCategoriesByType(formType).map((c) => ({ value: c, label: c }))}
-                      placeholder="请选择设备分类"
+                      placeholder="请选择产品子类"
                     />
                   </div>
 

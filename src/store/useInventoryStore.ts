@@ -136,7 +136,7 @@ export interface BindRecordItem {
   deviceSn: string;
   /** 产品名称（设备记录=设备名称，硬件记录=硬件名称） */
   hardwareName?: string;
-  /** 设备类型（设备记录专用，与设备分类联动） */
+  /** 设备类型（设备记录专用，与产品子类联动） */
   deviceType?: string;
   /** 码牌ID */
   codeId?: string;

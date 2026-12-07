@@ -108,7 +108,7 @@ export default function BannerManagement() {
     '哆鑫宝碰码牌pmp',
   ];
 
-  // 设备分类筛选：选中分类后，设备类型仅展示该分类下的设备（可选“全部”）
+  // 产品子类筛选：选中分类后，设备类型仅展示该分类下的设备（可选“全部”）
   const [deviceCategoryFilters, setDeviceCategoryFilters] = useState<string[]>(['全部']);
   const visibleDeviceOptions =
     deviceCategoryFilters.length === 0 || deviceCategoryFilters.includes('全部')
@@ -856,9 +856,9 @@ export default function BannerManagement() {
                 </div>
               </div>
 
-              {/* 设备分类（可选“全部”，选定后设备类型仅展示该分类下的设备） */}
+              {/* 产品子类（可选“全部”，选定后设备类型仅展示该分类下的设备） */}
               <div className="relative bg-slate-50 p-5 rounded-[24px]">
-                <label className="block text-sm font-bold text-gray-800 mb-1.5">设备分类：</label>
+                <label className="block text-sm font-bold text-gray-800 mb-1.5">产品子类：</label>
                 <MultiSelect
                   options={DEVICE_CATEGORY_MULTI_OPTIONS}
                   value={deviceCategoryFilters}

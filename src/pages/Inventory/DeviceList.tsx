@@ -119,7 +119,7 @@ export default function DeviceList() {
   const [transferType, setTransferType] = useState<'下拨' | '回拨'>('下拨');
   const [receiverInput, setReceiverInput] = useState('华南先锋团队');
   const [transferDeviceType, setTransferDeviceType] = useState<DeviceType>(DEVICE_TYPES[0]);
-  // 划拨：先选设备分类，设备类型仅可选择该分类下映射的类型
+  // 划拨：先选产品子类，设备类型仅可选择该分类下映射的类型
   const [transferDeviceCategory, setTransferDeviceCategory] = useState<string>(
     getDeviceCategory(DEVICE_TYPES[0]) || '碰一下云音箱'
   );
@@ -392,11 +392,11 @@ export default function DeviceList() {
     showToast('划拨区间已添加到待划拨清单！', 'success');
   };
 
-  // 模拟导入划拨明细：按当前设备分类生成多条号段明细，直接落入待划拨清单
+  // 模拟导入划拨明细：按当前产品子类生成多条号段明细，直接落入待划拨清单
   const handleImportTransferDetails = () => {
     const typeOptions = getDeviceTypesByCategory(DEVICE_TYPES, transferDeviceCategory);
     if (typeOptions.length === 0) {
-      showToast('当前设备分类下暂无可划拨的产品名称！', 'error');
+      showToast('当前产品子类下暂无可划拨的产品名称！', 'error');
       return;
     }
 
@@ -631,9 +631,9 @@ export default function DeviceList() {
             </select>
           </div>
 
-          {/* 设备分类 (多选) */}
+          {/* 产品子类 (多选) */}
           <div>
-            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">设备分类 (多选)</label>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">产品子类 (多选)</label>
             <MultiSelect
               options={DEVICE_CATEGORY_MULTI_OPTIONS}
               value={filterDeviceCategories}
@@ -641,7 +641,7 @@ export default function DeviceList() {
                 setFilterDeviceCategories(vals);
                 setCurrentPage(1);
               }}
-              placeholder="全部设备分类"
+              placeholder="全部产品子类"
             />
           </div>
 
@@ -948,7 +948,7 @@ export default function DeviceList() {
                 <th className="px-4 py-3.5 whitespace-nowrap">归属业务员</th>
                 <th className="px-4 py-3.5 font-mono whitespace-nowrap">业务员账号</th>
                 <th className="px-4 py-3.5 font-mono whitespace-nowrap">流量卡卡号</th>
-                <th className="px-4 py-3.5 whitespace-nowrap">设备分类</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">产品子类</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">产品名称</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">设备状态</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">激活状态</th>
@@ -1182,7 +1182,7 @@ export default function DeviceList() {
                     <li>不能存在合并的单元格</li>
                     <li>文件中数据不能超过 50,000 行，200 列</li>
                     <li>模板字段顺序：{DEVICE_IMPORT_HEADERS.join('、')}（产品编号、产品名称为必填，流量卡、备注非必填）</li>
-                    <li>产品名称需与产品编号对应的设备分类匹配，不匹配时提示{DEVICE_CATEGORY_MISMATCH_TIP}，无法导入</li>
+                    <li>产品名称需与产品编号对应的产品子类匹配，不匹配时提示{DEVICE_CATEGORY_MISMATCH_TIP}，无法导入</li>
                   </ol>
                 </div>
 
@@ -1424,7 +1424,7 @@ export default function DeviceList() {
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">设备分类</label>
+                  <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">产品子类</label>
                   <M3Select
                     value={transferDeviceCategory}
                     onChange={(val) => {
@@ -1502,7 +1502,7 @@ export default function DeviceList() {
               </div>
 
               <div className="text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed">
-                批量划拨模板字段：划拨类型、设备分类、产品名称、设备 SN、接收团队；导入时校验产品名称与设备分类的映射关系，不匹配将提示“产品名称”与“设备分类”不匹配，请确认后重新导入。
+                批量划拨模板字段：划拨类型、产品子类、产品名称、设备 SN、接收团队；导入时校验产品名称与产品子类的映射关系，不匹配将提示“产品名称”与“产品子类”不匹配，请确认后重新导入。
               </div>
             </div>
 
@@ -1516,7 +1516,7 @@ export default function DeviceList() {
                   <thead className="bg-slate-100/80 dark:bg-zinc-800/80 text-slate-600 dark:text-zinc-300 font-semibold border-b border-slate-200 dark:border-zinc-800">
                     <tr>
                       <th className="p-3 whitespace-nowrap">序号</th>
-                      <th className="p-3 whitespace-nowrap">设备分类</th>
+                      <th className="p-3 whitespace-nowrap">产品子类</th>
                       <th className="p-3 whitespace-nowrap">产品名称</th>
                       <th className="p-3 whitespace-nowrap font-mono">起始SN</th>
                       <th className="p-3 whitespace-nowrap font-mono">终止SN</th>

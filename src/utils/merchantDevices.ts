@@ -13,7 +13,7 @@ export interface MerchantDevice {
   sn: string;
   /** 设备类型（取商户表设备产品目录的「产品名称」） */
   type: string;
-  /** 设备分类（取商户表设备产品目录的分类列） */
+  /** 产品子类（取商户表设备产品目录的分类列） */
   category?: string;
   /** 目录中的设备类型名称，用于匹配设备操作项 */
   deviceTypeName?: string;

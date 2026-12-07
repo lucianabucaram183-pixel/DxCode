@@ -166,7 +166,7 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
     return transferRecords.filter((r) => r.category === category);
   }, [transferRecords, category]);
 
-  // 软件页「设备分类」按映射表取：软件类产品统一归属「慧徕店收银（餐饮）」
+  // 软件页「产品子类」按映射表取：软件类产品统一归属「慧徕店收银（餐饮）」
   const softwareCategoryOptions = useMemo(
     () => Array.from(new Set(categoryRecords.map((r) => getDeviceCategory(r.productName) || '慧徕店收银（餐饮）'))) as string[],
     [categoryRecords]
@@ -195,7 +195,7 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
         return false;
       }
 
-      // 5. 设备分类（设备按设备类型映射、硬件按产品名称映射、软件直接取产品名称）
+      // 5. 产品子类（设备按设备类型映射、硬件按产品名称映射、软件直接取产品名称）
       if (filterDeviceCategory !== 'all') {
         const itemCategory =
           category === '设备'
@@ -420,7 +420,7 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
     let rows: any[][] = [];
 
     if (detailModalItem.category === '软件') {
-      headers = ['序号', '设备分类', '产品名称', '产品编号', '划拨方向', '接收团队账号', '经办人', '划拨生效时间', '流转状态'];
+      headers = ['序号', '产品子类', '产品名称', '产品编号', '划拨方向', '接收团队账号', '经办人', '划拨生效时间', '流转状态'];
       rows = generatedDetailItems.map((item) => [
         item.index,
         getDeviceCategory(item.name) || '慧徕店收银（餐饮）',
@@ -433,10 +433,10 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
         item.status,
       ]);
     } else if (detailModalItem.category === '设备') {
-      // 设备明细：设备分类排在设备类型名称之前
+      // 设备明细：产品子类排在设备类型名称之前
       headers = [
         '序号',
-        '设备分类',
+        '产品子类',
         '产品名称',
         '产品编号',
         '设备唯一SN序列号',
@@ -461,7 +461,7 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
     } else {
       headers = [
         '序号',
-        '设备分类',
+        '产品子类',
         '产品名称',
         '产品编号',
         '设备唯一SN序列号',
@@ -531,7 +531,7 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
           {category === '软件' && (
             <>
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">设备分类</label>
+                <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">产品子类</label>
                 <M3Select
                   value={filterDeviceCategory}
                   onChange={(val) => {
@@ -539,7 +539,7 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
                     setCurrentPage(1);
                   }}
                   options={[
-                    { value: 'all', label: '全部设备分类' },
+                    { value: 'all', label: '全部产品子类' },
                     ...softwareCategoryOptions.map((n) => ({ value: n, label: n })),
                   ]}
                 />
@@ -593,7 +593,7 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
           {category === '设备' && (
             <>
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">设备分类</label>
+                <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">产品子类</label>
                 <M3Select
                   value={filterDeviceCategory}
                   onChange={(val) => {
@@ -602,7 +602,7 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
                     setCurrentPage(1);
                   }}
                   options={[
-                    { value: 'all', label: '全部设备分类' },
+                    { value: 'all', label: '全部产品子类' },
                     ...DEVICE_CATEGORIES.map((c) => ({ value: c, label: c })),
                   ]}
                 />
@@ -658,7 +658,7 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
           {category === '硬件' && (
             <>
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">设备分类</label>
+                <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">产品子类</label>
                 <M3Select
                   value={filterDeviceCategory}
                   onChange={(val) => {
@@ -667,7 +667,7 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
                     setCurrentPage(1);
                   }}
                   options={[
-                    { value: 'all', label: '全部设备分类' },
+                    { value: 'all', label: '全部产品子类' },
                     ...DEVICE_CATEGORIES.map((c) => ({ value: c, label: c })),
                   ]}
                 />
@@ -846,7 +846,7 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
                   <th className="p-3.5 whitespace-nowrap text-center">序号</th>
                   <th className="p-3.5 font-mono whitespace-nowrap">划拨单号</th>
                   <th className="p-3.5 whitespace-nowrap">划拨类型</th>
-                  <th className="p-3.5 whitespace-nowrap">设备分类</th>
+                  <th className="p-3.5 whitespace-nowrap">产品子类</th>
                   <th className="p-3.5 whitespace-nowrap">产品名称</th>
                   <th className="p-3.5 font-mono whitespace-nowrap">产品编号</th>
                   <th className="p-3.5 whitespace-nowrap font-mono">划拨数量</th>
@@ -861,7 +861,7 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
                   <th className="p-3.5 whitespace-nowrap text-center">序号</th>
                   <th className="p-3.5 font-mono whitespace-nowrap">划拨单号</th>
                   <th className="p-3.5 whitespace-nowrap">划拨类型</th>
-                  <th className="p-3.5 whitespace-nowrap">设备分类</th>
+                  <th className="p-3.5 whitespace-nowrap">产品子类</th>
                   <th className="p-3.5 whitespace-nowrap">产品名称</th>
                   <th className="p-3.5 font-mono whitespace-nowrap">划拨 SN 号段范围</th>
                   <th className="p-3.5 whitespace-nowrap font-mono">划拨数量</th>
@@ -1115,7 +1115,7 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
                       <th className="p-2.5">产品名称</th>
                       <th className="p-2.5 font-mono">软件产品编号</th>
                       <th className="p-2.5 text-center">划拨方向</th>
-                      <th className="p-2.5">设备分类</th>
+                      <th className="p-2.5">产品子类</th>
                       <th className="p-2.5">接收团队账号</th>
                       <th className="p-2.5">经办人</th>
                       <th className="p-2.5 font-mono">划拨生效时间</th>
@@ -1124,12 +1124,12 @@ export default function TransferRecords({ category = '设备' }: TransferRecords
                   ) : (
                     <tr>
                       <th className="p-2.5 text-center w-12 font-mono">序号</th>
-                      {category === '设备' && <th className="p-2.5">设备分类</th>}
+                      {category === '设备' && <th className="p-2.5">产品子类</th>}
                       <th className="p-2.5">产品名称</th>
                       <th className="p-2.5 font-mono">产品编号</th>
                       <th className="p-2.5 font-mono">设备唯一SN序列号</th>
                       <th className="p-2.5 text-center">划拨方向</th>
-                      {category === '硬件' && <th className="p-2.5">设备分类</th>}
+                      {category === '硬件' && <th className="p-2.5">产品子类</th>}
                       <th className="p-2.5">接收团队账号</th>
                       <th className="p-2.5">经办人</th>
                       <th className="p-2.5 font-mono">划拨生效时间</th>

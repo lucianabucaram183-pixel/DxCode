@@ -445,7 +445,7 @@ export default function RefundAuditView({ type, title }: RefundAuditViewProps) {
       '聚合商户号',
       '机具/订单号',
       '退款商品/设备',
-      '设备分类',
+      '产品子类',
       '申请退款金额',
       '退款类型',
       '退款方式',
@@ -754,7 +754,7 @@ export default function RefundAuditView({ type, title }: RefundAuditViewProps) {
                 <th className="px-4 py-3.5">退款流水编号</th>
                 <th className="px-4 py-3.5">商户信息</th>
                 <th className="px-4 py-3.5">{type === 'app' ? '商品名称' : '退款设备名称'}</th>
-                <th className="px-4 py-3.5">设备分类</th>
+                <th className="px-4 py-3.5">产品子类</th>
                 <th className="px-4 py-3.5">申请退款金额</th>
                 <th className="px-4 py-3.5">退款方式</th>
                 <th className="px-4 py-3.5">申请人/时间</th>
