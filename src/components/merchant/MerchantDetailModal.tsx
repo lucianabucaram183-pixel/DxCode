@@ -56,6 +56,12 @@ export interface Merchant {
   merchantRegion?: string;
   registeredAddress?: string;
   actualAddress?: string;
+  /** 经度 */
+  longitude?: string;
+  /** 纬度 */
+  latitude?: string;
+  /** 经纬度地址 */
+  geoAddress?: string;
   branchName?: string;
   bankManagerName?: string;
   bankManagerPhone?: string;
@@ -478,6 +484,12 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
     unionpay: merchant.unionpayMerchantId || `62${String(1000000 + (chHash % 8000000))}`,
     douyin: merchant.douyinMerchantId || `71${String(1000000 + (chHash % 8000000))}`,
   };
+  // 经纬度信息（各通道详情基础信息区展示；缺省时按商户ID生成稳定演示值）
+  const geoInfo = {
+    longitude: merchant.longitude || `116.${String(400000 + (chHash % 100000)).padStart(6, '0')}`,
+    latitude: merchant.latitude || `39.${String(900000 + (chHash % 90000)).padStart(6, '0')}`,
+    geoAddress: merchant.geoAddress || `${merchant.actualAddress || merchant.merchantRegion || '北京市朝阳区望京街道'}附近`,
+  };
 
   const renderTab = (channel: string, tab: string) => {
     // 详情弹窗的商户对象与入网资料模块的商户类型字段口径一致，此处仅做类型对齐
@@ -511,6 +523,13 @@ export default function MerchantDetailModal({ merchant, onClose }: { merchant: M
             <div className="mb-3"><SectionTitle title="商户基础信息" /></div>
             <Card>
               <EnrollModuleView moduleKey="basic" channel={channel} nature={nature} values={values} onPreview={setPreviewSrc} />
+              <div className="grid grid-cols-4 gap-x-8 gap-y-4 mt-4 pt-4 border-t border-gray-100">
+                <Field label="经度" value={geoInfo.longitude} />
+                <Field label="纬度" value={geoInfo.latitude} />
+                <div className="col-span-2">
+                  <Field label="经纬度地址" value={geoInfo.geoAddress} />
+                </div>
+              </div>
             </Card>
           </div>
           <div>
