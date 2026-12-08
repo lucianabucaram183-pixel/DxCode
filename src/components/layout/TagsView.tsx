@@ -62,7 +62,7 @@ const routeNames: Record<string, string> = {
   '/data-analysis/locked-customer': '锁客数据统计表',
   '/data-analysis/device-activation': '团队设备激活数据',
   '/data-analysis/device-achievement': '团队设备达标数据',
-  '/data-analysis/deposit-cashback': '商户达标返现统计',
+  '/data-analysis/deposit-cashback': '商户设备押金达标返现数据',
   '/data-analysis/monthly-activation': '每月商户激活达标信息表',
   '/data-analysis/merchant-transaction-stats': '商户交易统计表',
   '/app-device/list': '商品列表',

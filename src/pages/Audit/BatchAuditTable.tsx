@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { Search, RotateCcw, X, Download, AlertTriangle } from 'lucide-react';
+import { Search, RotateCcw, X, Download, AlertTriangle, Info } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import M3Select from '../../components/ui/M3Select';
@@ -8,7 +8,8 @@ import { useBatchAuditStore, type BatchAuditApplication, type BatchActivityChang
 import { useBankActivityStore } from '../../store/useBankActivityStore';
 import { useClearRecordsStore, nextClearRecordId, type ClearRecord } from '../../utils/clearRecords';
 import { appendStatusUpdateRecord, applyMerchantOverrides, completeChannelSwitch, saveMerchantOverride } from '../../utils/merchantStorage';
-import { getMerchantDevices } from '../../utils/merchantDevices';
+import { getMerchantDevices, buildUnbindRecords } from '../../utils/merchantDevices';
+import { useInventoryStore } from '../../store/useInventoryStore';
 import { MOCK_MERCHANTS, type Merchant } from '../Merchant/MerchantList';
 
 /** 明细表每页条数 */
@@ -45,6 +46,12 @@ interface MerchantDetailRow {
   currentChannel?: string;
   /** 所属团队（明细表展示列，与 teamName 同源） */
   detailTeamName?: string;
+  /** 7天内交易笔数（不含已退款笔数） */
+  txnCount7d?: string;
+  /** 正在变更的信息，如「正在变更结算卡」 */
+  changingInfo?: string;
+  /** 绑定设备/硬件/软件数量 */
+  deviceCount?: string;
   reason: string;
 }
 
@@ -173,90 +180,98 @@ function appRow(app: BatchAuditApplication): BatchAuditRow {
 /** 各申请单的商户明细（示例数据，字段与对应批量导入模板一致） */
 const DETAIL_MAP: Record<string, MerchantDetailRow[]> = {
   '000001': [
-    { merchantName: '北京恒通商贸有限公司', thirdPartyMerchantId: '800000001', aggregatedMerchantId: '8392017564830001', legalPerson: '张建国', salesPerson: '王小明', teamName: '华北先锋团队', opsCenter: '华北运营中心', branchOffice: '北京分公司', reason: '商户觉得费率过高，主动要求退出' },
-    { merchantName: '上海晨光餐饮有限公司', thirdPartyMerchantId: '800000002', aggregatedMerchantId: '8392017564830002', legalPerson: '李国强', salesPerson: '赵敏', teamName: '华东雷霆团队', opsCenter: '华东运营中心', branchOffice: '上海分公司', reason: '长期无交易，自动清退' },
-    { merchantName: '广州华丰贸易有限公司', thirdPartyMerchantId: '800000003', aggregatedMerchantId: '8392017564830003', legalPerson: '陈志明', salesPerson: '王小明', teamName: '华南精英团队', opsCenter: '华南运营中心', branchOffice: '广州分公司', reason: '商户资料过期，无法完成年审' },
-    { merchantName: '深圳市蓝天电子商行', thirdPartyMerchantId: '800000004', aggregatedMerchantId: '8392017564830004', legalPerson: '刘志强', salesPerson: '李静', teamName: '华南先锋团队', opsCenter: '华南运营中心', branchOffice: '深圳分公司', reason: '涉及码牌外放违规，风控要求清除' },
-    { merchantName: '杭州锦程服装厂', thirdPartyMerchantId: '800000005', aggregatedMerchantId: '8392017564830005', legalPerson: '周伟东', salesPerson: '张涛', teamName: '华东战狼团队', opsCenter: '华东运营中心', branchOffice: '杭州分公司', reason: '商户已注销营业执照' },
+    { merchantName: '北京恒通商贸有限公司', thirdPartyMerchantId: '800000001', aggregatedMerchantId: '8392017564830001', legalPerson: '张建国', salesPerson: '王小明', teamName: '华北先锋团队', opsCenter: '华北运营中心', branchOffice: '北京分公司', matchedImportChannel: '易生', currentChannel: '易生', txnCount7d: '128', changingInfo: '正在变更结算卡', deviceCount: '3', reason: '商户觉得费率过高，主动要求退出' },
+    { merchantName: '上海晨光餐饮有限公司', thirdPartyMerchantId: '800000002', aggregatedMerchantId: '8392017564830002', legalPerson: '李国强', salesPerson: '赵敏', teamName: '华东雷霆团队', opsCenter: '华东运营中心', branchOffice: '上海分公司', matchedImportChannel: '易生', currentChannel: '拉卡拉', txnCount7d: '0', changingInfo: '无', deviceCount: '0', reason: '长期无交易，自动清退' },
+    { merchantName: '广州华丰贸易有限公司', thirdPartyMerchantId: '800000003', aggregatedMerchantId: '8392017564830003', legalPerson: '陈志明', salesPerson: '王小明', teamName: '华南精英团队', opsCenter: '华南运营中心', branchOffice: '广州分公司', matchedImportChannel: '易生', currentChannel: '易生', txnCount7d: '45', changingInfo: '正在变更结算周期', deviceCount: '2', reason: '商户资料过期，无法完成年审' },
+    { merchantName: '深圳市蓝天电子商行', thirdPartyMerchantId: '800000004', aggregatedMerchantId: '8392017564830004', legalPerson: '刘志强', salesPerson: '李静', teamName: '华南先锋团队', opsCenter: '华南运营中心', branchOffice: '深圳分公司', matchedImportChannel: '易生', currentChannel: '国通', txnCount7d: '0', changingInfo: '正在变更基础信息', deviceCount: '1', reason: '涉及码牌外放违规，风控要求清除' },
+    { merchantName: '杭州锦程服装厂', thirdPartyMerchantId: '800000005', aggregatedMerchantId: '8392017564830005', legalPerson: '周伟东', salesPerson: '张涛', teamName: '华东战狼团队', opsCenter: '华东运营中心', branchOffice: '杭州分公司', matchedImportChannel: '易生', currentChannel: '易生', txnCount7d: '0', changingInfo: '无', deviceCount: '0', reason: '商户已注销营业执照' },
   ],
   '000002': [
-    { merchantName: '成都市锦香火锅店', thirdPartyMerchantId: '810000021', aggregatedMerchantId: '8392017564830021', reason: '存在异常交易行为，三方要求整改关停' },
-    { merchantName: '武汉市江城超市', thirdPartyMerchantId: '', aggregatedMerchantId: '8392017564830022', reason: '商户涉嫌违规套现，三方要求关停' },
-    { merchantName: '西安市秦风面馆', thirdPartyMerchantId: '810000023', aggregatedMerchantId: '', reason: '长期未交易且存在风险，三方要求关停' },
+    { merchantName: '成都市锦香火锅店', thirdPartyMerchantId: '810000021', aggregatedMerchantId: '8392017564830021', teamName: '华南精英团队', matchedImportChannel: '拉卡拉', currentChannel: '拉卡拉', txnCount7d: '312', changingInfo: '无', deviceCount: '5', reason: '存在异常交易行为，三方要求整改关停' },
+    { merchantName: '武汉市江城超市', thirdPartyMerchantId: '', aggregatedMerchantId: '8392017564830022', teamName: '华中飞跃团队', matchedImportChannel: '拉卡拉', currentChannel: '拉卡拉', txnCount7d: '0', changingInfo: '无', deviceCount: '0', reason: '商户涉嫌违规套现，三方要求关停' },
+    { merchantName: '西安市秦风面馆', thirdPartyMerchantId: '810000023', aggregatedMerchantId: '', teamName: '西北劲旅团队', matchedImportChannel: '拉卡拉', currentChannel: '国通', txnCount7d: '18', changingInfo: '正在变更报名活动', deviceCount: '2', reason: '长期未交易且存在风险，三方要求关停' },
   ],
   '000003': [
-    { merchantName: '南京市金陵茶楼', thirdPartyMerchantId: '820000031', aggregatedMerchantId: '8392017564830031', legalPerson: '孙建国', salesPerson: '吴婷', teamName: '华东战狼团队', opsCenter: '华东运营中心', branchOffice: '南京分公司', reason: '商户主动申请退出' },
-    { merchantName: '苏州市园林工艺品店', thirdPartyMerchantId: '820000032', aggregatedMerchantId: '8392017564830032', legalPerson: '钱丽华', salesPerson: '吴婷', teamName: '华东战狼团队', opsCenter: '华东运营中心', branchOffice: '苏州分公司', reason: '商户转行，不再经营' },
-    { merchantName: '厦门市海风景区民宿', thirdPartyMerchantId: '820000033', aggregatedMerchantId: '8392017564830033', legalPerson: '郑海涛', salesPerson: '冯杰', teamName: '华南精英团队', opsCenter: '华南运营中心', branchOffice: '厦门分公司', reason: '商户停业整顿，申请清除' },
-    { merchantName: '长沙市湘味土菜馆', thirdPartyMerchantId: '820000034', aggregatedMerchantId: '8392017564830034', legalPerson: '何建国', salesPerson: '冯杰', teamName: '华中飞跃团队', opsCenter: '华中运营中心', branchOffice: '长沙分公司', reason: '商户资料造假，审核不通过清除' },
+    { merchantName: '南京市金陵茶楼', thirdPartyMerchantId: '820000031', aggregatedMerchantId: '8392017564830031', legalPerson: '孙建国', salesPerson: '吴婷', teamName: '华东战狼团队', opsCenter: '华东运营中心', branchOffice: '南京分公司', matchedImportChannel: '随行付', currentChannel: '随行付', reason: '商户主动申请退出' },
+    { merchantName: '苏州市园林工艺品店', thirdPartyMerchantId: '820000032', aggregatedMerchantId: '8392017564830032', legalPerson: '钱丽华', salesPerson: '吴婷', teamName: '华东战狼团队', opsCenter: '华东运营中心', branchOffice: '苏州分公司', matchedImportChannel: '随行付', currentChannel: '随行付', reason: '商户转行，不再经营' },
+    { merchantName: '厦门市海风景区民宿', thirdPartyMerchantId: '820000033', aggregatedMerchantId: '8392017564830033', legalPerson: '郑海涛', salesPerson: '冯杰', teamName: '华南精英团队', opsCenter: '华南运营中心', branchOffice: '厦门分公司', matchedImportChannel: '随行付', currentChannel: '银盛', reason: '商户停业整顿，申请清除' },
+    { merchantName: '长沙市湘味土菜馆', thirdPartyMerchantId: '820000034', aggregatedMerchantId: '8392017564830034', legalPerson: '何建国', salesPerson: '冯杰', teamName: '华中飞跃团队', opsCenter: '华中运营中心', branchOffice: '长沙分公司', matchedImportChannel: '随行付', currentChannel: '随行付', reason: '商户资料造假，审核不通过清除' },
   ],
   '000005': [
-    { merchantName: '济南市泉城书店', thirdPartyMerchantId: '830000051', aggregatedMerchantId: '8392017564830051', legalPerson: '杨文静', salesPerson: '马超', teamName: '团队1', opsCenter: '华东运营中心', branchOffice: '济南分公司', reason: '商户升级为连锁品牌，重新进件' },
-    { merchantName: '洛阳市牡丹花坊', thirdPartyMerchantId: '830000052', aggregatedMerchantId: '8392017564830052', legalPerson: '高秀兰', salesPerson: '马超', teamName: '团队1', opsCenter: '华中运营中心', branchOffice: '洛阳分公司', reason: '商户不再使用收款服务' },
+    { merchantName: '济南市泉城书店', thirdPartyMerchantId: '830000051', aggregatedMerchantId: '8392017564830051', legalPerson: '杨文静', salesPerson: '马超', teamName: '团队1', opsCenter: '华东运营中心', branchOffice: '济南分公司', matchedImportChannel: '易生', currentChannel: '易生', reason: '商户升级为连锁品牌，重新进件' },
+    { merchantName: '洛阳市牡丹花坊', thirdPartyMerchantId: '830000052', aggregatedMerchantId: '8392017564830052', legalPerson: '高秀兰', salesPerson: '马超', teamName: '团队1', opsCenter: '华中运营中心', branchOffice: '洛阳分公司', matchedImportChannel: '拉卡拉', currentChannel: '拉卡拉', reason: '商户不再使用收款服务' },
   ],
   '000006': [
-    { merchantName: '哈尔滨市北国冷饮店', thirdPartyMerchantId: '', aggregatedMerchantId: '8392017564830061', reason: '交易异常，三方要求关停整改' },
-    { merchantName: '大连市滨海渔家菜馆', thirdPartyMerchantId: '840000062', aggregatedMerchantId: '', reason: '涉嫌违规经营，三方要求关停' },
+    { merchantName: '哈尔滨市北国冷饮店', thirdPartyMerchantId: '', aggregatedMerchantId: '8392017564830061', teamName: '东北先锋团队', matchedImportChannel: '拉卡拉', currentChannel: '拉卡拉', reason: '交易异常，三方要求关停整改' },
+    { merchantName: '大连市滨海渔家菜馆', thirdPartyMerchantId: '840000062', aggregatedMerchantId: '', teamName: '东北先锋团队', matchedImportChannel: '国通', currentChannel: '国通', reason: '涉嫌违规经营，三方要求关停' },
   ],
   '000007': [
-    { merchantName: '易生D1测试商户A', thirdPartyMerchantId: '800000308', aggregatedMerchantId: '8392017564839308', reason: '商户连续 90 日无交易，风险关停' },
-    { merchantName: '易生D1测试商户B', thirdPartyMerchantId: '800000309', aggregatedMerchantId: '8392017564839309', reason: '商户涉嫌违规交易，三方要求关停' },
+    { merchantName: '易生D1测试商户A', thirdPartyMerchantId: '800000308', aggregatedMerchantId: '8392017564839308', teamName: '华东战狼团队', matchedImportChannel: '易生', currentChannel: '易生', reason: '商户连续 90 日无交易，风险关停' },
+    { merchantName: '易生D1测试商户B', thirdPartyMerchantId: '—', aggregatedMerchantId: '8392017564839309', teamName: '华东战狼团队', matchedImportChannel: '—', currentChannel: '易生', reason: '团队要求关停' },
   ],
 };
 
-/** 通用明细列定义（key 为明细对象字段名） */
-interface ColumnDef { key: string; title: string; mono?: boolean; }
+/** 通用明细列定义（key 为明细对象字段名，width 为固定列宽，配合 table-fixed 使全部列在一屏内显示） */
+interface ColumnDef { key: string; title: string; mono?: boolean; highlight?: boolean; width?: string; }
+
+/** 批量清除商户 / 批量关停交易 重点关注列：有数据时高亮，无数据展示 0 / 无 */
+const RISK_DETAIL_COLUMNS: ColumnDef[] = [
+  { key: 'txnCount7d', title: '7天内的交易笔数', highlight: true, width: '7%' },
+  { key: 'changingInfo', title: '正在变更的信息', highlight: true, width: '9%' },
+  { key: 'deviceCount', title: '绑定设备/硬件/软件', highlight: true, width: '8%' },
+];
 
 /** 导入类申请明细的三项附加展示列 */
 const CHANNEL_IMPORT_DETAIL_COLUMNS: ColumnDef[] = [
-  { key: 'matchedImportChannel', title: '匹配导入信息的通道' },
-  { key: 'currentChannel', title: '商户当前使用通道' },
-  { key: 'detailTeamName', title: '所属团队' },
+  { key: 'matchedImportChannel', title: '导入信息通道', width: '7%' },
+  { key: 'currentChannel', title: '当前使用通道', width: '7%' },
+  { key: 'detailTeamName', title: '所属团队', width: '8%' },
 ];
+
+/** 通用基础列（商户名称 / 三方商户号 / 聚合商户号 / 申请原因） */
+const BASE_DETAIL_COLUMNS: ColumnDef[] = [
+  { key: 'merchantName', title: '商户名称', width: '11%' },
+  { key: 'thirdPartyMerchantId', title: '三方商户号', mono: true, width: '9%' },
+  { key: 'aggregatedMerchantId', title: '聚合商户号', mono: true, width: '11%' },
+];
+const REASON_COLUMN: ColumnDef = { key: 'reason', title: '申请原因', width: '10%' };
 
 /** 按申请类型返回明细表列定义 */
 function getDetailColumns(type: string): ColumnDef[] {
   if (type === '批量清除商户') {
     return [
-      { key: 'merchantName', title: '商户名称' },
-      { key: 'thirdPartyMerchantId', title: '三方商户号', mono: true },
-      { key: 'aggregatedMerchantId', title: '聚合商户号', mono: true },
-      { key: 'legalPerson', title: '法人姓名' },
-      { key: 'salesPerson', title: '所属业务员姓名' },
+      ...BASE_DETAIL_COLUMNS,
+      { key: 'legalPerson', title: '法人姓名', width: '7%' },
+      { key: 'salesPerson', title: '所属业务员', width: '6%' },
       ...CHANNEL_IMPORT_DETAIL_COLUMNS,
-      { key: 'reason', title: '申请原因' },
+      ...RISK_DETAIL_COLUMNS,
+      REASON_COLUMN,
     ];
   }
   if (type === '批量关停') {
     return [
-      { key: 'merchantName', title: '商户名称' },
-      { key: 'thirdPartyMerchantId', title: '三方商户号', mono: true },
-      { key: 'aggregatedMerchantId', title: '聚合商户号', mono: true },
+      ...BASE_DETAIL_COLUMNS,
       ...CHANNEL_IMPORT_DETAIL_COLUMNS,
-      { key: 'reason', title: '申请原因' },
+      ...RISK_DETAIL_COLUMNS,
+      REASON_COLUMN,
     ];
   }
-  return [
-    { key: 'merchantName', title: '商户名称' },
-    { key: 'thirdPartyMerchantId', title: '三方商户号', mono: true },
-    { key: 'aggregatedMerchantId', title: '聚合商户号', mono: true },
-    { key: 'reason', title: '申请原因' },
-  ];
+  return [...BASE_DETAIL_COLUMNS, REASON_COLUMN];
 }
 
 /** 批量变更活动明细列定义（商户名称 / 三方商户号 / 所属区域 / 原活动 / 新活动） */
 const ACTIVITY_DETAIL_COLUMNS: ColumnDef[] = [
-  { key: 'merchantName', title: '商户名称' },
-  { key: 'thirdPartyMerchantNo', title: '三方商户号', mono: true },
-  { key: 'region', title: '所属区域' },
-  { key: 'oldActivity', title: '原活动' },
-  { key: 'newActivity', title: '新活动' },
+  { key: 'merchantName', title: '商户名称', width: '20%' },
+  { key: 'thirdPartyMerchantNo', title: '三方商户号', mono: true, width: '14%' },
+  { key: 'region', title: '所属区域', width: '16%' },
+  { key: 'oldActivity', title: '原活动', width: '16%' },
+  { key: 'newActivity', title: '新活动', width: '16%' },
 ];
 
 /** 审核通过后在「新活动」后追加的流转状态列 */
 const ACTIVITY_APPROVED_COLUMNS: ColumnDef[] = [
-  { key: 'merchantConfirm', title: '商户确认' },
-  { key: 'thirdAudit', title: '三方审核' },
+  { key: 'merchantConfirm', title: '商户确认', width: '9%' },
+  { key: 'thirdAudit', title: '三方审核', width: '9%' },
 ];
 
 const STATUS_STYLES: Record<string, string> = {
@@ -278,7 +293,6 @@ const TYPE_STYLES: Record<string, string> = {
   批量清除商户: 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300',
   批量关停: 'bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300',
   批量变更活动: 'bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300',
-  批量切换通道: 'bg-cyan-50 text-cyan-700 dark:bg-cyan-950/40 dark:text-cyan-300',
 };
 
 const TYPE_OPTIONS = [
@@ -286,7 +300,6 @@ const TYPE_OPTIONS = [
   { value: '批量清除商户', label: '批量清除商户' },
   { value: '批量关停', label: '批量关停' },
   { value: '批量变更活动', label: '批量变更活动' },
-  { value: '批量切换通道', label: '批量切换通道' },
 ];
 
 const AUDIT_STATUS_OPTIONS = [
@@ -317,6 +330,19 @@ const Th: React.FC<{ children: React.ReactNode; className?: string }> = ({ child
 
 const Td: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className }) => (
   <td className={`px-4 py-3 text-slate-700 dark:text-zinc-300 whitespace-nowrap ${className || ''}`}>{children}</td>
+);
+
+/** 弹窗明细表专用单元格：紧凑间距、允许换行，配合 table-fixed 在一屏内显示全部列 */
+const DetailTh: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className }) => (
+  <th className={`px-2 py-2.5 text-left font-semibold text-slate-500 dark:text-zinc-400 whitespace-normal break-words align-top leading-tight ${className || ''}`}>
+    {children}
+  </th>
+);
+
+const DetailTd: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className }) => (
+  <td className={`px-2 py-2 text-slate-700 dark:text-zinc-300 whitespace-normal break-words align-top leading-relaxed ${className || ''}`}>
+    {children}
+  </td>
 );
 
 /** 时间（YYYY-MM-DD HH:mm:ss）是否在日期区间内；无时间返回 false（仅待/通过/驳回可匹配） */
@@ -386,6 +412,18 @@ function applyApprovedApplication(app: BatchAuditApplication) {
       };
     });
     useClearRecordsStore.getState().appendClearRecords(records);
+    // 审核通过后自动解绑设备：每个商户的每台设备各写一条解绑记录
+    const unbindRecords = app.details.flatMap((d) => {
+      const merchant = matchSystemMerchant(d.aggregatedMerchantId, d.thirdPartyMerchantId, d.merchantName);
+      return buildUnbindRecords({
+        merchantName: merchant?.merchantName || d.merchantName || '—',
+        merchantNo: d.aggregatedMerchantId || merchant?.aggregatedMerchantId || '—',
+        devices: getMerchantDevices(merchant),
+        operator: app.auditor && app.auditor !== '—' ? app.auditor : 'admin',
+        remark: '批量清除审核通过，设备解绑',
+      });
+    });
+    if (unbindRecords.length) useInventoryStore.getState().addBindRecords(unbindRecords);
   } else if (app.type === '批量关停') {
     app.details.forEach((d, idx) => {
       const merchant = matchSystemMerchant(d.aggregatedMerchantId, d.thirdPartyMerchantId, d.merchantName);
@@ -499,6 +537,8 @@ export default function BatchAuditTable() {
   /** 各申请单的整单驳回原因（审核驳回时记录，详情页展示） */
   const [rejectReasonMap, setRejectReasonMap] = useState<Record<string, string>>({});
   const [detailPage, setDetailPage] = useState(1);
+  /** 「7天内的交易笔数」计算标准说明浮层 */
+  const [txnHelpOpen, setTxnHelpOpen] = useState(false);
 
   const rejectValid = rejectReason.replace(/\s/g, '').length >= 5;
 
@@ -675,7 +715,15 @@ export default function BatchAuditTable() {
     (isActivity ? activityRows : detailRows) as Array<Record<string, string>>
   ).map((r) => {
     if (!isActivity) {
-      return { detailTeamName: r.teamName || '—', matchedImportChannel: r.matchedImportChannel || '—', currentChannel: r.currentChannel || '—', ...r };
+      return {
+        detailTeamName: r.teamName || '—',
+        matchedImportChannel: r.matchedImportChannel || '—',
+        currentChannel: r.currentChannel || '—',
+        ...r,
+        txnCount7d: r.txnCount7d || '0',
+        changingInfo: r.changingInfo || '无',
+        deviceCount: r.deviceCount || '0',
+      };
     }
     const row = { ...r };
     if (isApproved) {
@@ -868,12 +916,19 @@ export default function BatchAuditTable() {
           >
             {/* 头部 */}
             <div className="flex items-center justify-between px-7 py-5 border-b border-slate-100 dark:border-zinc-800">
-              <h3 className="text-base font-bold text-slate-800 dark:text-zinc-100">
-                {modalMode === 'audit' ? '批量审核' : '申请详情'}
-                <span className="ml-3 text-xs font-normal text-slate-400">
-                  类型：{modalRow.type}　申请人：{modalRow.applicant}　申请时间：{modalRow.applyTime}
-                </span>
-              </h3>
+              <div>
+                <h3 className="text-base font-bold text-slate-800 dark:text-zinc-100">
+                  {modalMode === 'audit' ? '批量审核' : '申请详情'}
+                  <span className="ml-3 text-xs font-normal text-slate-400">
+                    申请人：{modalRow.applicant}　申请时间：{modalRow.applyTime}
+                  </span>
+                </h3>
+                <div className="mt-1.5">
+                  <span className="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-sm font-bold text-blue-600 dark:bg-blue-950/40 dark:text-blue-300">
+                    类型：{modalRow.type}
+                  </span>
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={closeModal}
@@ -883,13 +938,39 @@ export default function BatchAuditTable() {
               </button>
             </div>
 
-            {/* 商户明细表 */}
+            {/* 商户明细表：表格区域纵向滚动，分页固定显示在下方 */}
+            <div className="flex min-h-0 flex-1 flex-col">
             <div className="flex-1 overflow-y-auto px-7 py-4 custom-scrollbar">
-              <table className="w-full text-xs">
+              <table className="w-full table-fixed text-xs">
+                <colgroup>
+                  {detailColumns.map((c) => (
+                    <col key={c.key} style={c.width ? { width: c.width } : undefined} />
+                  ))}
+                </colgroup>
                 <thead className="bg-[#f8faff] dark:bg-zinc-800/50 text-slate-500 dark:text-zinc-400">
                   <tr>
                     {detailColumns.map((c) => (
-                      <Th key={c.key}>{c.title}</Th>
+                      <DetailTh key={c.key}>
+                        {c.title}
+                        {c.key === 'txnCount7d' && (
+                          <span className="relative ml-0.5 inline-flex align-middle">
+                            <button
+                              type="button"
+                              onClick={() => setTxnHelpOpen((v) => !v)}
+                              className="p-0.5 rounded-full text-slate-400 hover:text-blue-600 hover:bg-blue-50 cursor-pointer transition-colors"
+                              aria-label="查看计算标准"
+                              title="查看计算标准"
+                            >
+                              <Info size={12} />
+                            </button>
+                            {txnHelpOpen && (
+                              <span className="absolute left-0 top-full z-20 mt-1 block w-56 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-normal leading-relaxed text-slate-600 shadow-lg">
+                                统计该商户近 7 天内的成功交易笔数，不包含已退款的交易笔数；无交易数据显示 0。
+                              </span>
+                            )}
+                          </span>
+                        )}
+                      </DetailTh>
                     ))}
                   </tr>
                 </thead>
@@ -897,28 +978,43 @@ export default function BatchAuditTable() {
                   {pagedDetailRows.map((m, i) => (
                     <tr key={i} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40 transition-colors">
                       {detailColumns.map((c) => (
-                        <Td key={c.key} className={c.mono ? 'font-mono' : ''}>
+                        <DetailTd key={c.key} className={c.mono ? 'font-mono break-all' : ''}>
                           {c.key === 'merchantConfirm' || c.key === 'thirdAudit' ? (
                             <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${FLOW_STATUS_STYLES[m[c.key] as string] || 'bg-slate-100 text-slate-500'}`}>
                               {(m[c.key] as string) || '—'}
                             </span>
+                          ) : c.highlight ? (
+                            (() => {
+                              const raw = (m[c.key] as string) || '';
+                              const empty = !raw || raw === '0' || raw === '无' || raw === '—';
+                              const unit = c.key === 'txnCount7d' ? '笔' : c.key === 'deviceCount' ? '台' : '';
+                              const text = (empty ? (c.key === 'changingInfo' ? '无' : '0') : raw) + unit;
+                              return empty ? (
+                                <span className="text-slate-400">{text}</span>
+                              ) : (
+                                <span className="font-bold text-rose-600 dark:text-rose-400">{text}</span>
+                              );
+                            })()
                           ) : (
                             (m[c.key] as string) || '—'
                           )}
-                        </Td>
+                        </DetailTd>
                       ))}
                     </tr>
                   ))}
                 </tbody>
               </table>
-              <Pagination
-                totalItems={allDetailRows.length}
-                pageSize={DETAIL_PAGE_SIZE}
-                currentPage={detailPage}
-                onPageChange={setDetailPage}
-                onPageSizeChange={() => undefined}
-                compact
-              />
+              </div>
+              <div className="shrink-0 px-7 pb-1">
+                <Pagination
+                  totalItems={allDetailRows.length}
+                  pageSize={DETAIL_PAGE_SIZE}
+                  currentPage={detailPage}
+                  onPageChange={setDetailPage}
+                  onPageSizeChange={() => undefined}
+                  compact
+                />
+              </div>
             </div>
 
             {/* 整单驳回原因（批量变更活动详情 + 审核驳回时展示） */}

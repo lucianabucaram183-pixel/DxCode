@@ -255,7 +255,7 @@ function AuditModal({
               <span className="text-slate-300">|</span>
               <span>申请时间：{record.createTime}</span>
               <span className="text-slate-300">|</span>
-              <span>录入源：{record.source}</span>
+              <span>操作源：{record.source}</span>
             </div>
           </div>
           <button
@@ -279,7 +279,7 @@ function AuditModal({
               value={record.thirdPartyMerchantId}
               mono
             />
-            <ReadOnlyField label="所属通道" value={record.channel} />
+            <ReadOnlyField label="当前使用通道" value={record.channel} />
             <ReadOnlyField label="所属业务员" value={record.salesmanName} />
             <ReadOnlyField label="组织架构信息" value={record.orgStructure} />
             <ReadOnlyField label="审核人" value={record.auditPerson} />
@@ -393,7 +393,7 @@ function BatchAuditModal({
               <span className="text-slate-300">|</span>
               <span>申请时间：{activeItem.createTime}</span>
               <span className="text-slate-300">|</span>
-              <span>录入源：{activeItem.source}</span>
+              <span>操作源：{activeItem.source}</span>
             </div>
           </div>
           <button
@@ -439,7 +439,7 @@ function BatchAuditModal({
                       <div className="grid grid-cols-2 gap-x-8 gap-y-3 p-4">
                         <ReadOnlyField label="商户名称" value={sub.merchantName} />
                         <ReadOnlyField label="聚合商户号" value={sub.aggregatedMerchantId} mono />
-                        <ReadOnlyField label="所属通道" value={<span className="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">{sub.channel}</span>} />
+                        <ReadOnlyField label="当前使用通道" value={<span className="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">{sub.channel}</span>} />
                         <ReadOnlyField label="入网审核状态" value={sub.merchantAuditStatus} />
                         <ReadOnlyField label="法人姓名" value={sub.legalPersonName} />
                         <ReadOnlyField label="所属业务员" value={sub.salesmanName} />
@@ -471,7 +471,7 @@ function BatchAuditModal({
                     <ReadOnlyField label="商户名称" value={activeItem.merchantName} />
                     <ReadOnlyField label="聚合商户号" value={activeItem.aggregatedMerchantId} mono />
                     <ReadOnlyField label="商户入网审核状态" value={<StatusTag value={activeItem.merchantAuditStatus} />} />
-                    <ReadOnlyField label="所属通道" value={<span className="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">{activeItem.channel}</span>} />
+                    <ReadOnlyField label="当前使用通道" value={<span className="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">{activeItem.channel}</span>} />
                     <ReadOnlyField label="三方商户号" value={activeItem.thirdPartyMerchantId} mono />
                   </div>
                 </section>
@@ -489,7 +489,7 @@ function BatchAuditModal({
                     <ReadOnlyField label="申请人" value={activeItem.operator} />
                     <ReadOnlyField label="申请人账号" value={activeItem.operatorAccount} />
                     <ReadOnlyField label="组织架构信息" value={activeItem.orgStructure} />
-                    <ReadOnlyField label="录入源" value={activeItem.source} />
+                    <ReadOnlyField label="操作源" value={activeItem.source} />
                     <div className="col-span-2">
                       <ReadOnlyField label="申请清除原因" value={activeItem.clearReason} />
                     </div>
@@ -600,8 +600,8 @@ export default function MerchantClearRecords() {
   const handleExport = () => {
     const headers = [
       '商户ID', '商户名称', '经营名称', '聚合商户号', '入网审核状态',
-      '所属通道', '三方商户号', '申请人', '申请人账号',
-      '申请时间', '录入源', '申请清除原因', '审核人', '审核时间',
+      '当前使用通道', '三方商户号', '申请人', '申请人账号',
+      '申请时间', '操作源', '申请清除原因', '审核人', '审核时间',
     ];
     const rows = filteredData.map((r) => [
       r.merchantId, r.merchantName, r.operatingName, r.aggregatedMerchantId,
@@ -630,12 +630,12 @@ export default function MerchantClearRecords() {
     { key: 'operatingName', title: '经营名称', width: 150 },
     { key: 'aggregatedMerchantId', title: '聚合商户号', width: 170 },
     { key: 'auditStatus', title: '入网审核状态', width: 110 },
-    { key: 'channel', title: '所属通道', width: 100 },
+    { key: 'channel', title: '当前使用通道', width: 100 },
     { key: 'thirdPartyMerchantId', title: '三方商户号', width: 130 },
     { key: 'operator', title: '申请人', width: 110 },
     { key: 'operatorAccount', title: '申请人账号', width: 120 },
     { key: 'createTime', title: '申请时间', width: 160 },
-    { key: 'source', title: '录入源', width: 110 },
+    { key: 'source', title: '操作源', width: 110 },
     { key: 'clearReason', title: '申请清除原因', width: 200 },
     { key: 'auditPerson', title: '审核人', width: 110 },
     { key: 'auditTime', title: '审核时间', width: 160 },
@@ -662,8 +662,8 @@ export default function MerchantClearRecords() {
           <Field label="入网审核状态">
             <M3Select value={auditStatus} onChange={(v) => setAuditStatus(v as string)} options={auditStatusOptions} searchable={false} />
           </Field>
-          <Field label="所属通道">
-            <MultiSelect options={channelOptions} value={channels} onChange={handleMultiFilterChange(channels, setChannels)} placeholder="选择所属通道（可多选）" />
+          <Field label="当前使用通道">
+            <MultiSelect options={channelOptions} value={channels} onChange={handleMultiFilterChange(channels, setChannels)} placeholder="选择当前使用通道（可多选）" />
           </Field>
           <Field label="申请人">
             <input className={inputCls} placeholder="请输入" value={operator} onChange={(e) => setOperator(e.target.value)} />
@@ -672,7 +672,7 @@ export default function MerchantClearRecords() {
             <input className={inputCls} placeholder="请输入" value={operatorAccount} onChange={(e) => setOperatorAccount(e.target.value)} />
           </Field>
 
-          <Field label="录入源">
+          <Field label="操作源">
             <M3Select value={source} onChange={(v) => setSource(v as string)} options={sourceOptions} searchable={false} />
           </Field>
 

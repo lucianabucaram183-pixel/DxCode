@@ -177,8 +177,8 @@ export default function DepositCashbackRecord() {
     });
     const ws = XLSX.utils.aoa_to_sheet(wsData);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, '商户达标返现统计');
-    XLSX.writeFile(wb, '商户达标返现统计.xlsx');
+    XLSX.utils.book_append_sheet(wb, ws, '商户设备押金达标返现数据');
+    XLSX.writeFile(wb, '商户设备押金达标返现数据.xlsx');
   }, [filteredData]);
 
   return (
@@ -307,8 +307,8 @@ export default function DepositCashbackRecord() {
           </div>
           <div className="lg:col-span-2 flex items-center justify-end pr-6">
             <div className="flex items-center gap-2">
-              <RuleInfoModal title="商户达标返现统计规则说明" rules={[
-                '商户达标返现统计展示商户缴纳押金后，设备在8个月内的交易达标情况。',
+              <RuleInfoModal title="商户设备押金达标返现数据规则说明" rules={[
+                '商户设备押金达标返现数据展示商户缴纳押金后，设备在8个月内的交易达标情况。',
                 '任务状态分为：未开始、进行中、已完成、已终止。',
                 '每月交易金额需达到1万元才算当月达标，连续达标8个月可获得押金返现。',
                 '设备开通时间指设备首次开通使用的时间，用于确定考核起始月。',

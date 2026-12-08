@@ -115,7 +115,7 @@ export const menuItems: MenuItem[] = [
       { path: '/data-analysis/locked-customer', name: '锁客数据统计表', icon: UserCheck },
       { path: '/data-analysis/device-activation', name: '团队设备激活数据', icon: Smartphone },
       { path: '/data-analysis/device-achievement', name: '团队设备达标数据', icon: ClipboardCheck },
-      { path: '/data-analysis/deposit-cashback', name: '商户达标返现统计', icon: CircleDollarSign },
+      { path: '/data-analysis/deposit-cashback', name: '商户设备押金达标返现数据', icon: CircleDollarSign },
       { path: '/data-analysis/monthly-activation', name: '每月商户激活达标信息表', icon: CalendarCheck2 },
       { path: '/data-analysis/merchant-transaction-stats', name: '商户交易统计表', icon: TrendingUp },
       { path: '/data-analysis/aggregate-reward', name: '聚合业务奖励统计', icon: CircleDollarSign },

@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Loader2, X } from 'lucide-react';
 import type { Merchant } from '../../pages/Merchant/MerchantList';
-import { useInventoryStore } from '../../store/useInventoryStore';
 import { nextClearRecordId, nowText } from '../../utils/clearRecords';
-import { getMerchantDevices, buildUnbindRecords } from '../../utils/merchantDevices';
+import { getMerchantDevices } from '../../utils/merchantDevices';
 import { appendInfoChangeReviewRecord, type InfoChangeReviewRecordItem } from '../../utils/merchantStorage';
 
 /** 补充说明最少字数 */
@@ -18,14 +17,12 @@ interface Props {
   onSubmit?: (payload: {
     merchant: Merchant;
     reasonText: string;
-    /** 本次自动解绑的设备台数 */
-    unboundCount: number;
   }) => void;
 }
 
 /** 清除商户弹窗：展示商户在绑设备 + 申请清除原因
- *  交互与「导入清除商户数据」一致：设备在提交时自动解绑；
- *  申请提交后写入「商户资料变更审核表」（待审核），审核通过后才同步进「清除商户表」 */
+ *  交互与「导入清除商户数据」一致：提交申请仅写入「商户资料变更审核表」（待审核）；
+ *  审核通过后才自动解绑设备并同步进「清除商户表」 */
 export default function ClearMerchantModal({ open, merchant, onClose, onSubmit }: Props) {
   const [reasonText, setReasonText] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -33,8 +30,6 @@ export default function ClearMerchantModal({ open, merchant, onClose, onSubmit }
   const [confirmOpen, setConfirmOpen] = useState(false);
   /** 二次确认弹窗 10 秒倒计时：倒计时结束前禁止提交 */
   const [countdown, setCountdown] = useState(0);
-
-  const { addBindRecords } = useInventoryStore();
 
   // 每次打开时重置表单
   useEffect(() => {
@@ -68,22 +63,12 @@ export default function ClearMerchantModal({ open, merchant, onClose, onSubmit }
     setConfirmOpen(true);
   };
 
-  /** 确认提交：自动解绑设备（提交即解绑，与批量一致） + 写入「商户资料变更审核表」 */
+  /** 确认提交：写入「商户资料变更审核表」，审核通过后再自动解绑设备 */
   const handleConfirmSubmit = () => {
     if (!canSubmit || submitting) return;
     setSubmitting(true);
     // 演示：模拟提交耗时
     window.setTimeout(() => {
-      // 自动解绑：一个商户有多台设备就逐台解绑，每台写一条解绑记录（纯内存，刷新回归初始）
-      const unbindRecords = buildUnbindRecords({
-        merchantName: merchant.merchantName || '—',
-        merchantNo: merchant.aggregatedMerchantId || merchant.id || '—',
-        devices,
-        operator: '康蕊怡',
-        remark: '商户清除申请，设备解绑',
-      });
-      if (unbindRecords.length) addBindRecords(unbindRecords);
-
       // 清除申请写入「商户资料变更审核表」页（localStorage，刷新随演示复位清空）
       const now = nowText();
       const record: InfoChangeReviewRecordItem = {
@@ -109,7 +94,7 @@ export default function ClearMerchantModal({ open, merchant, onClose, onSubmit }
         applyReason: reasonText.trim(),
         clearType: '其他',
         clearReason: reasonText.trim(),
-        deviceBinding: bound ? `已绑定（${devices.length} 台，申请清除时自动解绑）` : '未绑定',
+        deviceBinding: bound ? `已绑定（${devices.length} 台，审核通过后自动解绑）` : '未绑定',
         serviceFeeRefund: '已退还',
         serviceFeeRefundTime: '—',
         orgStructure: merchant.teamName || '—',
@@ -123,11 +108,7 @@ export default function ClearMerchantModal({ open, merchant, onClose, onSubmit }
 
       setSubmitting(false);
       setConfirmOpen(false);
-      onSubmit?.({
-        merchant,
-        reasonText: reasonText.trim(),
-        unboundCount: unbindRecords.length,
-      });
+      onSubmit?.({ merchant, reasonText: reasonText.trim() });
       onClose();
     }, 800);
   };
@@ -227,7 +208,7 @@ export default function ClearMerchantModal({ open, merchant, onClose, onSubmit }
               </p>
               <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-relaxed text-rose-500">
                 <li>将在「商户资料变更审核表」生成「清除商户」申请，等待审核</li>
-                <li>名下已绑定的收款设备、硬件、软件将自动解绑，该商户无法交易</li>
+                <li>审核通过后，名下已绑定的收款设备、硬件、软件将自动解绑，该商户无法交易</li>
                 <li>申请提交后不可撤回</li>
               </ul>
             </div>

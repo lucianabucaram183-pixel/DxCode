@@ -3808,11 +3808,10 @@ export default function MerchantList() {
           open={!!clearTarget}
           merchant={clearTarget}
           onClose={() => setClearTarget(null)}
-          onSubmit={({ merchant, reasonText, unboundCount }) => {
+          onSubmit={({ merchant, reasonText }) => {
             alert(
               `已提交「${merchant.merchantName}」清除申请：${reasonText}` +
-                (unboundCount > 0 ? `\n已自动解绑 ${unboundCount} 台设备` : '') +
-                '\n请前往「商户资料变更审核表」进行审核',
+                '\n请前往「商户资料变更审核表」进行审核，审核通过后将自动解绑设备',
             );
           }}
         />

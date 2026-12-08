@@ -487,7 +487,7 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
       三方商户号: m.row.三方商户号 || '',
       聚合商户号: m.row.聚合商户号 || '',
       申请关停原因: m.row.申请关停原因 || '',
-      系统匹配商户: m.matchedMerchant ? `${m.matchedMerchant.merchantName}（${m.matchedMerchant.aggregatedMerchantId || '—'}）` : '无',
+      系统匹配商户名称: m.matchedMerchant?.merchantName || '无',
       系统匹配三方商户号: m.matchedMerchant?.thirdPartyMerchantId || '无',
       系统匹配聚合商户号: m.matchedMerchant?.aggregatedMerchantId || '无',
       导入信息通道: m.matchedImportChannels.join('、') || '—',
@@ -501,6 +501,28 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
     XLSX.utils.book_append_sheet(wb, ws, '批量关停交易异常数据');
     XLSX.writeFile(wb, '批量关停交易异常数据.xlsx');
     showToast('异常数据导出成功', 'success');
+  }
+
+  /** 导出手动操作区数据（需人工确认是否关停） */
+  function handleExportManual() {
+    const rows = grouped.manual.map((m) => ({
+      商户名称: m.row.商户名称 || '',
+      三方商户号: m.row.三方商户号 || '',
+      聚合商户号: m.row.聚合商户号 || '',
+      申请关停原因: m.row.申请关停原因 || '',
+      系统匹配商户名称: m.matchedMerchant?.merchantName || '无',
+      系统匹配三方商户号: m.matchedMerchant?.thirdPartyMerchantId || '无',
+      系统匹配聚合商户号: m.matchedMerchant?.aggregatedMerchantId || '无',
+      导入信息通道: m.matchedImportChannels.join('、') || '—',
+      当前使用通道: m.currentChannel,
+      所属团队: m.teamName,
+      备注: m.duplicateCount > 1 ? `导入表格中有 ${m.duplicateCount} 条相同数据` : '',
+    }));
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{ 提示: '暂无可导出的手动操作数据' }]);
+    XLSX.utils.book_append_sheet(wb, ws, '手动操作商户数据');
+    XLSX.writeFile(wb, '手动操作批量关停交易数据.xlsx');
+    showToast('手动操作数据导出成功', 'success');
   }
 
   /** 第三步入口：点击「确认提交申请」弹出二次确认弹窗（对应步骤条的第三步） */
@@ -709,7 +731,18 @@ export default function BatchCloseTransactionImportModal({ open, onClose, mercha
             </section>
             {/* 手动操作区：与历史入网通道完全一致，默认不勾选 */}
             <section>
-              <h4 className="mb-2 text-sm font-bold text-blue-700 dark:text-blue-300">手动操作区（{grouped.manual.length}）· 与历史入网通道完全一致，需人工确认是否关停</h4>
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <h4 className="text-sm font-bold text-blue-700 dark:text-blue-300">手动操作区（{grouped.manual.length}）· 与历史入网通道完全一致，需人工确认是否关停</h4>
+                {grouped.manual.length > 0 && (
+                  <button
+                    onClick={handleExportManual}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700 cursor-pointer"
+                  >
+                    <FileDown size={13} />
+                    导出手动操作数据
+                  </button>
+                )}
+              </div>
               <MatchedTable items={grouped.manual} checkedMap={checkedMap} onChecked={setChecked} manual />
             </section>
             <section>

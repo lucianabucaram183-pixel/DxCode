@@ -597,7 +597,7 @@ export const PAGE_PERMISSION_CONFIGS: PagePermissionConfig[] = [
   },
   {
     path: '/data-analysis/deposit-cashback',
-    name: '商户达标返现统计',
+    name: '商户设备押金达标返现数据',
     module: '数据分析',
     buttons: [
       { key: 'btn:analysis:cashback:export', name: '导出返现报表' },
