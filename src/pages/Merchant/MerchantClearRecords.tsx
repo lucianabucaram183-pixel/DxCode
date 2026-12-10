@@ -550,6 +550,7 @@ export default function MerchantClearRecords() {
   const [operatorAccount, setOperatorAccount] = useState('');
   const [source, setSource] = useState('全部');
   const [auditPersonFilter, setAuditPersonFilter] = useState('');
+  const [createTimeRange, setCreateTimeRange] = useState<[string, string]>(['', '']);
   const [auditTimeRange, setAuditTimeRange] = useState<[string, string]>(['', '']);
   const [batchAuditItems, setBatchAuditItems] = useState<ClearRecord[] | null>(null);
 
@@ -566,6 +567,13 @@ export default function MerchantClearRecords() {
     if (operatorAccount.trim()) result = result.filter((r) => r.operatorAccount.includes(operatorAccount.trim()));
     if (source !== '全部') result = result.filter((r) => r.source === source);
     if (auditPersonFilter.trim()) result = result.filter((r) => (r.auditPerson || '').includes(auditPersonFilter.trim()));
+    if (createTimeRange[0] && createTimeRange[1]) {
+      result = result.filter((r) => {
+        if (!r.createTime || r.createTime === '—') return false;
+        const d = r.createTime.slice(0, 10);
+        return d >= createTimeRange[0] && d <= createTimeRange[1];
+      });
+    }
     if (auditTimeRange[0] && auditTimeRange[1]) {
       result = result.filter((r) => {
         if (!r.auditTime || r.auditTime === '—') return false;
@@ -574,7 +582,7 @@ export default function MerchantClearRecords() {
       });
     }
     return result;
-  }, [records, merchantName, operatingName, merchantId, aggregatedMerchantId, auditStatus, channels, operator, operatorAccount, source, auditPersonFilter, auditTimeRange]);
+  }, [records, merchantName, operatingName, merchantId, aggregatedMerchantId, auditStatus, channels, operator, operatorAccount, source, auditPersonFilter, createTimeRange, auditTimeRange]);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
@@ -593,6 +601,7 @@ export default function MerchantClearRecords() {
     setOperatorAccount('');
     setSource('全部');
     setAuditPersonFilter('');
+    setCreateTimeRange(['', '']);
     setAuditTimeRange(['', '']);
     setCurrentPage(1);
   };
@@ -678,6 +687,14 @@ export default function MerchantClearRecords() {
 
           <Field label="审核人">
             <input className={inputCls} placeholder="请输入" value={auditPersonFilter} onChange={(e) => setAuditPersonFilter(e.target.value)} />
+          </Field>
+          <Field label="申请时间">
+            <DateRangePicker
+              startDate={createTimeRange[0]}
+              endDate={createTimeRange[1]}
+              onChange={(s, e) => setCreateTimeRange([s, e])}
+              placeholder="选择申请时间"
+            />
           </Field>
           <Field label="审核时间">
             <DateRangePicker
