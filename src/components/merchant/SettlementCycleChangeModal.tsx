@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { X, Info, CheckCircle2, XCircle, ScanFace, Link2, Copy, Check, Loader2, RefreshCw } from 'lucide-react';
+import { X, Info, CheckCircle2, XCircle, ScanFace, Link2, Copy, Check, Loader2, RefreshCw, FileText, UploadCloud, AlertCircle } from 'lucide-react';
 import type { Merchant } from '../../pages/Merchant/MerchantList';
+import { useDxbAgreementStore } from '../../store/useDxbAgreementStore';
+import { useAuthStore } from '../../store/useAuthStore';
 import {
   hasInProgressChange,
   hasPendingSettlementApplication,
@@ -237,6 +239,56 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
 
   /** 目标结算周期是否为 D0（仅 D0 需逐条规则校验） */
   const isTargetD0 = target === 'D0';
+
+  /** 开通D0协议：复用系统管理 dxb协议管理中的协议附件 */
+  const d0Agreement = useDxbAgreementStore((state) =>
+    state.agreements.find((item) => item.agreementType === '开通D0协议')
+  );
+  const uploadAgreement = useDxbAgreementStore((state) => state.uploadAgreement);
+  const operator = useAuthStore((state) => state.user?.username || '当前操作人');
+  const d0AgreementInputRef = useRef<HTMLInputElement | null>(null);
+  const [d0AgreementError, setD0AgreementError] = useState('');
+
+  const handleD0AgreementUpload = (file?: File) => {
+    if (!file) return;
+
+    const isPdfName = /\.pdf$/i.test(file.name);
+    const isPdfType = !file.type || file.type === 'application/pdf' || file.type === 'application/x-pdf';
+    if (!isPdfName || !isPdfType) {
+      setD0AgreementError('仅支持上传 PDF 格式的协议文件！');
+      onNotify?.('仅支持上传 PDF 格式的协议文件！', 'error');
+      return;
+    }
+    if (!d0Agreement) {
+      setD0AgreementError('未找到开通D0协议记录，请刷新页面后重试！');
+      onNotify?.('未找到开通D0协议记录，请刷新页面后重试！', 'error');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const fileUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!fileUrl) {
+        setD0AgreementError('读取协议文件失败，请重新上传！');
+        onNotify?.('读取协议文件失败，请重新上传！', 'error');
+        return;
+      }
+      try {
+        const res = uploadAgreement(d0Agreement.id, { fileName: file.name, fileUrl, operator });
+        setD0AgreementError('');
+        onNotify?.(res.message, res.success ? 'success' : 'error');
+      } catch {
+        const message = '协议附件保存失败，请尝试上传体积更小的 PDF 文件！';
+        setD0AgreementError(message);
+        onNotify?.(message, 'error');
+      }
+    };
+    reader.onerror = () => {
+      setD0AgreementError('读取协议文件失败，请重新上传！');
+      onNotify?.('读取协议文件失败，请重新上传！', 'error');
+    };
+    reader.readAsDataURL(file);
+  };
 
   /**
    * 暂不支持结算周期变更的通道（选择非 D0 周期时）：
@@ -792,6 +844,44 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
                       未达到 90/30 条件时不能直接开通，需要在平台内申请并通过审核，待审核通过后再获取人脸识别链接。
                     </div>
                   )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 上传开通D0协议（目标结算周期为 D0 时展示） */}
+          {isTargetD0 && (
+            <div className="rounded-xl border border-gray-200 p-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-700">
+                  <FileText size={14} className="text-primary-500" />
+                  上传开通D0协议
+                </label>
+                <span className="rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-600">PDF</span>
+              </div>
+              <input
+                ref={d0AgreementInputRef}
+                type="file"
+                accept="application/pdf,.pdf"
+                className="hidden"
+                onChange={(e) => {
+                  handleD0AgreementUpload(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => d0AgreementInputRef.current?.click()}
+                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-gray-300 bg-gray-50 px-3 py-2 text-xs font-semibold text-gray-600 transition-colors hover:border-primary-400 hover:bg-primary-50 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+              >
+                <UploadCloud size={14} />
+                {d0Agreement?.fileName ? `已上传：${d0Agreement.fileName}（点击覆盖）` : '点击上传 PDF 文件'}
+              </button>
+              <p className="text-[11px] text-gray-400">上传后可直接继续后续变更流程；重复上传会覆盖原附件。</p>
+              {d0AgreementError && (
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-rose-500">
+                  <AlertCircle size={13} />
+                  {d0AgreementError}
                 </div>
               )}
             </div>

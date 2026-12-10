@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useInventoryStore, SoftwareListItem, SoftwareUsageStatus } from '../../store/useInventoryStore';
 import Pagination from '../../components/ui/Pagination';
 import M3Select from '../../components/ui/M3Select';
-import { DEVICE_CATEGORIES, DEVICE_CATEGORY_MISMATCH_TIP, getDeviceCategory } from '../../constants/deviceCategories';
+import { DEVICE_CATEGORIES, SOFTWARE_CATEGORY_MISMATCH_TIP, getDeviceCategory } from '../../constants/deviceCategories';
 import { getCatalogByCode } from '../../constants/deviceCatalog';
 import {
   Search,
@@ -224,7 +224,7 @@ export default function SoftwareList() {
   const handleDownloadImportTemplate = () => {
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.aoa_to_sheet([
-      ['产品子类', '软件类型（软件名称）', '产品编号', '入库数量'],
+      ['产品大类', '软件类型（软件名称）', '产品编号', '入库数量'],
       ['慧徕店收银（餐饮）', '云进销存SaaS系统', 'SW-SAAS-001', 10],
       ['慧徕店收银（餐饮）', '慧掌柜', 'SW-HZG-002', 5],
     ]);
@@ -233,12 +233,12 @@ export default function SoftwareList() {
 
     const guide = XLSX.utils.aoa_to_sheet([
       ['字段', '是否必填', '填写说明'],
-      ['产品子类', '必填', DEVICE_CATEGORIES.join('、')],
-      ['软件类型（软件名称）', '必填', '须与产品子类匹配，软件类产品统一归属「智慧经营」'],
+      ['产品大类', '必填', DEVICE_CATEGORIES.join('、')],
+      ['软件类型（软件名称）', '必填', '须与产品大类匹配，软件类产品统一归属「智慧经营」'],
       ['产品编号', '必填', '唯一，不可重复'],
       ['入库数量', '必填', '正整数'],
       [],
-      ['校验规则', '', DEVICE_CATEGORY_MISMATCH_TIP],
+      ['校验规则', '', SOFTWARE_CATEGORY_MISMATCH_TIP],
     ]);
     guide['!cols'] = [{ wch: 20 }, { wch: 12 }, { wch: 60 }];
     XLSX.utils.book_append_sheet(wb, guide, '导入说明');
@@ -271,7 +271,7 @@ export default function SoftwareList() {
         deviceCategory: '云打印机',
         count: 5,
         instMchNo: 'MCH-88002',
-        failReason: DEVICE_CATEGORY_MISMATCH_TIP,
+        failReason: SOFTWARE_CATEGORY_MISMATCH_TIP,
       },
     ]);
     setImportStep(2);
@@ -321,7 +321,7 @@ export default function SoftwareList() {
     setCurrentPage(1);
   };
 
-  // 产品子类按映射表取值：软件类产品统一归属「慧徕店收银（餐饮）」
+  // 产品大类按映射表取值：软件类产品统一归属「慧徕店收银（餐饮）」
   const softwareCategoryOptions = useMemo(
     () => Array.from(new Set(softwareInventoryList.map((item) => getCatalogByCode(item.productCode)?.category || getDeviceCategory(item.softwareName) || '慧徕店收银（餐饮）'))) as string[],
     [softwareInventoryList]
@@ -394,7 +394,7 @@ export default function SoftwareList() {
     }
     const headers = [
       '产品编号',
-      '产品子类',
+      '产品大类',
       '产品名称',
       '使用状态',
       '商户名称',
@@ -624,11 +624,11 @@ export default function SoftwareList() {
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">产品子类</label>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">产品大类</label>
             <M3Select
               value={filterCategory}
               onChange={(val) => setFilterCategory(String(val))}
-              options={[{ value: '全部', label: '全部产品子类' }, ...softwareCategoryOptions.map((n) => ({ value: n, label: n }))]}
+              options={[{ value: '全部', label: '全部产品大类' }, ...softwareCategoryOptions.map((n) => ({ value: n, label: n }))]}
             />
           </div>
 
@@ -822,7 +822,7 @@ export default function SoftwareList() {
             <thead className="bg-slate-50 dark:bg-zinc-800/50 text-slate-500 dark:text-zinc-400 font-semibold border-b border-slate-200/80 dark:border-zinc-800">
               <tr>
                 <th className="px-4 py-3.5 whitespace-nowrap font-mono">产品编号</th>
-                <th className="px-4 py-3.5 whitespace-nowrap">产品子类</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">产品大类</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">产品名称</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">使用状态</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">商户名称</th>
@@ -1074,7 +1074,7 @@ export default function SoftwareList() {
                   <thead className="bg-slate-50 dark:bg-zinc-800 text-slate-500 font-semibold border-b border-slate-200">
                     <tr>
                       <th className="p-2.5">类型</th>
-                      <th className="p-2.5">产品子类</th>
+                      <th className="p-2.5">产品大类</th>
                       <th className="p-2.5">软件产品</th>
                       <th className="p-2.5 font-mono text-center">数量</th>
                       <th className="p-2.5">接收团队</th>
@@ -1155,7 +1155,7 @@ export default function SoftwareList() {
                     <FileDown size={15} /> 下载《软件库存导入模板.xlsx》
                   </button>
                   <div className="text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed">
-                    模板字段顺序：产品子类、软件类型（软件名称）、产品编号、入库数量；产品子类需与软件类型匹配，不匹配时提示{DEVICE_CATEGORY_MISMATCH_TIP}，无法导入。
+                    模板字段顺序：产品大类、软件类型（软件名称）、产品编号、入库数量；产品大类需与软件类型匹配，不匹配时提示{SOFTWARE_CATEGORY_MISMATCH_TIP}，无法导入。
                   </div>
                 </div>
 
@@ -1183,7 +1183,7 @@ export default function SoftwareList() {
                     <thead className="bg-slate-50 dark:bg-zinc-800 text-slate-500">
                       <tr>
                         <th className="p-2.5">产品编号</th>
-                        <th className="p-2.5">产品子类</th>
+                        <th className="p-2.5">产品大类</th>
                         <th className="p-2.5">软件名称</th>
                         <th className="p-2.5 text-rose-600">错误原因</th>
                       </tr>

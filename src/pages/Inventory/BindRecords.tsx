@@ -22,7 +22,7 @@ export default function BindRecords({ category = '设备' }: BindRecordsProps) {
   const [hardwareNameFilter, setHardwareNameFilter] = useState('');
   const [deviceCategoryFilter, setDeviceCategoryFilter] = useState('');
 
-  // ── 设备页筛选：商户名称 / 聚合商户号 / 三方商户号 / 操作类型 / 产品子类 / 设备类型 / 设备SN / 码牌ID / 操作时间 ──
+  // ── 设备页筛选：商户名称 / 聚合商户号 / 三方商户号 / 操作类型 / 产品大类 / 设备类型 / 设备SN / 码牌ID / 操作时间 ──
   const [merchantNameFilter, setMerchantNameFilter] = useState('');
   const [merchantNoFilter, setMerchantNoFilter] = useState('');
   const [thirdPartyNoFilter, setThirdPartyNoFilter] = useState('');
@@ -48,7 +48,7 @@ export default function BindRecords({ category = '设备' }: BindRecordsProps) {
     return [{ value: '', label: '全部' }, ...names.map((n) => ({ value: n, label: n }))];
   }, [categoryRecords]);
 
-  // 设备类型唯一选项（仅设备页使用），按所选产品子类联动
+  // 设备类型唯一选项（仅设备页使用），按所选产品大类联动
   const deviceTypeOptions = useMemo(() => {
     const types = Array.from(
       new Set(
@@ -57,7 +57,7 @@ export default function BindRecords({ category = '设备' }: BindRecordsProps) {
           .filter((t) => t && (deviceCategoryFilter2 === 'all' || getDeviceCategory(t) === deviceCategoryFilter2))
       )
     ) as string[];
-    return [{ value: 'all', label: '全部产品名称' }, ...types.map((t) => ({ value: t, label: t }))];
+    return [{ value: 'all', label: '全部设备类型' }, ...types.map((t) => ({ value: t, label: t }))];
   }, [categoryRecords, deviceCategoryFilter2]);
 
   const filtered = useMemo(() => {
@@ -199,7 +199,7 @@ export default function BindRecords({ category = '设备' }: BindRecordsProps) {
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-500 dark:text-zinc-400 mb-1">产品子类</label>
+                <label className="block font-semibold text-slate-500 dark:text-zinc-400 mb-1">产品大类</label>
                 <M3Select
                   value={deviceCategoryFilter2}
                   onChange={(val) => {
@@ -208,14 +208,14 @@ export default function BindRecords({ category = '设备' }: BindRecordsProps) {
                     setCurrentPage(1);
                   }}
                   options={[
-                    { value: 'all', label: '全部产品子类' },
+                    { value: 'all', label: '全部产品大类' },
                     ...DEVICE_CATEGORIES.map((c) => ({ value: c, label: c })),
                   ]}
-                  placeholder="产品子类"
+                  placeholder="产品大类"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-500 dark:text-zinc-400 mb-1">产品名称</label>
+                <label className="block font-semibold text-slate-500 dark:text-zinc-400 mb-1">设备类型</label>
                 <M3Select
                   value={deviceTypeFilter}
                   onChange={(val) => {
@@ -223,7 +223,7 @@ export default function BindRecords({ category = '设备' }: BindRecordsProps) {
                     setCurrentPage(1);
                   }}
                   options={deviceTypeOptions}
-                  placeholder="产品名称"
+                  placeholder="设备类型"
                 />
               </div>
               <div>
@@ -291,7 +291,7 @@ export default function BindRecords({ category = '设备' }: BindRecordsProps) {
                   className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-zinc-800/50 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 font-mono"
                 />
               </div>
-              <span className="text-slate-500 dark:text-zinc-400 font-medium whitespace-nowrap shrink-0 sm:pt-0 pt-1">产品子类</span>
+              <span className="text-slate-500 dark:text-zinc-400 font-medium whitespace-nowrap shrink-0 sm:pt-0 pt-1">产品大类</span>
               <div className="w-full sm:w-44">
                 <M3Select
                   value={deviceCategoryFilter}
@@ -301,10 +301,10 @@ export default function BindRecords({ category = '设备' }: BindRecordsProps) {
                     setCurrentPage(1);
                   }}
                   options={[
-                    { value: '', label: '全部产品子类' },
+                    { value: '', label: '全部产品大类' },
                     ...DEVICE_CATEGORIES.map((c) => ({ value: c, label: c })),
                   ]}
-                  placeholder="产品子类"
+                  placeholder="产品大类"
                 />
               </div>
               <span className="text-slate-500 dark:text-zinc-400 font-medium whitespace-nowrap shrink-0 sm:pt-0 pt-1">硬件设备</span>
@@ -359,8 +359,8 @@ export default function BindRecords({ category = '设备' }: BindRecordsProps) {
                   <th className="p-3.5 whitespace-nowrap font-mono">入网日期</th>
                   <th className="p-3.5 whitespace-nowrap font-mono">设备SN</th>
                   <th className="p-3.5 whitespace-nowrap font-mono">码牌ID</th>
-                  <th className="p-3.5 whitespace-nowrap">产品子类</th>
-                  <th className="p-3.5 whitespace-nowrap">产品名称</th>
+                  <th className="p-3.5 whitespace-nowrap">产品大类</th>
+                  <th className="p-3.5 whitespace-nowrap">设备类型</th>
                   <th className="p-3.5 whitespace-nowrap">操作类型</th>
                   <th className="p-3.5 whitespace-nowrap">关联业务员</th>
                   <th className="p-3.5 whitespace-nowrap">所属团长</th>
@@ -373,8 +373,8 @@ export default function BindRecords({ category = '设备' }: BindRecordsProps) {
                   <th className="p-3.5 whitespace-nowrap text-center">序号</th>
                   <th className="p-3.5 font-mono whitespace-nowrap">记录流水号</th>
                   <th className="p-3.5 whitespace-nowrap font-mono">{category}SN</th>
-                  <th className="p-3.5 whitespace-nowrap">产品子类</th>
-                  <th className="p-3.5 whitespace-nowrap">产品名称</th>
+                  <th className="p-3.5 whitespace-nowrap">产品大类</th>
+                  <th className="p-3.5 whitespace-nowrap">设备类型</th>
                   <th className="p-3.5 whitespace-nowrap">商户名称</th>
                   <th className="p-3.5 whitespace-nowrap font-mono">聚合商户号</th>
                   <th className="p-3.5 whitespace-nowrap">动作类型</th>

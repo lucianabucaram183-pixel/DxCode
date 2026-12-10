@@ -358,8 +358,8 @@ export default function DeviceDepositRecordsPage() {
         哆鑫宝账号: r.duoxinbaoAccount,
         哆鑫宝昵称: r.duoxinbaoNickname,
         设备SN: r.deviceSn,
-        产品子类: getDeviceCategory(r.deviceType) || '—',
-        产品名称: r.deviceType,
+        产品大类: getDeviceCategory(r.deviceType) || '—',
+        设备类型: r.deviceType,
         支付通道: r.payChannel,
         三方订单号: r.thirdPartyOrderNo,
         商户订单号: r.merchantOrderNo,
@@ -810,9 +810,9 @@ export default function DeviceDepositRecordsPage() {
             </div>
           </div>
 
-          {/* 4. 产品子类 */}
+          {/* 4. 产品大类 */}
           <div>
-            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">产品子类</label>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">产品大类</label>
             <MultiSelect
               options={DEVICE_CATEGORY_MULTI_OPTIONS}
               value={selectedDeviceCategories}
@@ -820,19 +820,19 @@ export default function DeviceDepositRecordsPage() {
                 setSelectedDeviceCategories(vals);
                 setSelectedDeviceTypes((prev) => prev.filter((t) => vals.length === 0 || vals.includes(getDeviceCategory(t))));
               }}
-              placeholder="全部产品子类"
+              placeholder="全部产品大类"
               searchable={false}
             />
           </div>
 
           {/* 4. 设备类型 */}
           <div>
-            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">产品名称</label>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">设备类型</label>
             <MultiSelect
               options={DEVICE_TYPE_OPTIONS.filter((o) => selectedDeviceCategories.length === 0 || selectedDeviceCategories.includes(getDeviceCategory(o.value)))}
               value={selectedDeviceTypes}
               onChange={setSelectedDeviceTypes}
-              placeholder="全部产品名称"
+              placeholder="全部设备类型"
               searchable={false}
             />
           </div>
@@ -1113,8 +1113,8 @@ export default function DeviceDepositRecordsPage() {
                 <th className="p-3 w-32 font-mono">哆鑫宝账号</th>
                 <th className="p-3 w-32">哆鑫宝昵称</th>
                 <th className="p-3 w-32 font-mono">设备SN</th>
-                <th className="p-3 w-28">产品子类</th>
-                <th className="p-3 w-28">产品名称</th>
+                <th className="p-3 w-28">产品大类</th>
+                <th className="p-3 w-28">设备类型</th>
                 <th className="p-3 w-28">支付通道</th>
                 <th className="p-3 w-36 font-mono">三方订单号</th>
                 <th className="p-3 w-36 font-mono">商户订单号</th>
@@ -1170,7 +1170,7 @@ export default function DeviceDepositRecordsPage() {
                         {r.deviceSn}
                       </td>
 
-                      {/* 4. 产品子类 */}
+                      {/* 4. 产品大类 */}
                       <td className="p-3">
                         <span className="px-2 py-0.5 rounded-lg bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300 font-semibold text-[11px] border border-teal-200/60 dark:border-teal-800/60">
                           {getDeviceCategory(r.deviceType) || '—'}
@@ -1594,11 +1594,11 @@ export default function DeviceDepositRecordsPage() {
                     <span className="text-slate-800 dark:text-zinc-200">{detailItem.teamName}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-zinc-400">产品子类</span>
+                    <span className="text-slate-500 dark:text-zinc-400">产品大类</span>
                     <span className="font-semibold text-teal-600 dark:text-teal-400">{getDeviceCategory(detailItem.deviceType) || '—'}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-zinc-400">产品名称</span>
+                    <span className="text-slate-500 dark:text-zinc-400">设备类型</span>
                     <span className="font-semibold text-indigo-600 dark:text-indigo-400">{detailItem.deviceType}</span>
                   </div>
                   <div className="flex items-center justify-between">

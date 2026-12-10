@@ -6,6 +6,7 @@ import DateRangePicker from '../../components/ui/DateRangePicker';
 import RuleInfoModal from '../../components/ui/RuleInfoModal';
 import M3Select from '../../components/ui/M3Select';
 import { DEVICE_CATEGORY_OPTIONS, getDeviceCategory } from '../../constants/deviceCategories';
+import { DEVICE_PRODUCT_NAMES } from '../../constants/deviceCatalog';
 
 interface MonthlyActivationRecord {
   id: string;
@@ -51,7 +52,7 @@ const MOCK_DATA: MonthlyActivationRecord[] = Array.from({ length: 42 }, (_, i) =
     merchantName: `达标统计商户${i + 1}`,
     operatingName: `门店${i + 1}`,
     merchantStatus: ['正常', '已清除'][i % 7 === 6 ? 1 : 0],
-    deviceType: ['华智融云音箱MDP810', '碰一下云音箱Alihzrpyx', '扫码王MP0003', '纯码牌MP001'][i % 4],
+    deviceType: DEVICE_PRODUCT_NAMES[i % DEVICE_PRODUCT_NAMES.length],
     deviceSn: `SN-ACT-${String(70000 + i)}`,
     salesAccount: `sales_${i + 1}`,
     salesPerson: `业务员${i + 1}`,
@@ -206,7 +207,7 @@ export default function MonthlyActivationTarget() {
             </select>
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">产品子类:</label>
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">产品大类:</label>
             <div className="flex-1">
               <M3Select value={filters.deviceCategory}
                 onChange={(val) => { handleFilterChange('deviceCategory', val as string); handleFilterChange('deviceType', '全部'); }}
@@ -214,7 +215,7 @@ export default function MonthlyActivationTarget() {
             </div>
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">产品名称:</label>
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备类型:</label>
             <select value={filters.deviceType}
               onChange={(e) => handleFilterChange('deviceType', e.target.value)}
               className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500 bg-white">
@@ -275,7 +276,7 @@ export default function MonthlyActivationTarget() {
                 '服务费金额 = 当月因激活达标产生的服务费合计。',
                 '已达标 = 当月激活数量达到方案要求的激活标准。',
                 '未达标 = 当月激活数量未达到激活标准。',
-                '支持按达标月份、入网时间范围、所属通道、产品名称、所属团队等条件筛选。',
+                '支持按达标月份、入网时间范围、所属通道、设备类型、所属团队等条件筛选。',
                 '支持导出 Excel 用于线下核对。',
               ]} />
               <button className="flex items-center gap-1 px-3 py-1.5 text-sm text-white bg-primary-500 rounded-lg hover:bg-primary-600">
@@ -310,8 +311,8 @@ export default function MonthlyActivationTarget() {
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">商户名称</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">经营名称</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">商户状态</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">产品子类</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">产品名称</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">产品大类</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备类型</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备SN</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属业务员账号</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属业务员姓名</th>

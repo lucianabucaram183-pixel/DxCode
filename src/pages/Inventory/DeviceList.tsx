@@ -45,7 +45,7 @@ import {
   Boxes
 } from 'lucide-react';
 
-/** 设备类型：取商户表设备产品目录中「支付设备」的产品名称 */
+/** 设备类型：取商户表设备产品目录中「支付设备」的设备类型 */
 const DEVICE_TYPES: DeviceType[] = DEVICE_PRODUCT_CATALOG
   .filter((item) => item.productType === '支付设备')
   .map((item) => item.productName);
@@ -119,7 +119,7 @@ export default function DeviceList() {
   const [transferType, setTransferType] = useState<'下拨' | '回拨'>('下拨');
   const [receiverInput, setReceiverInput] = useState('华南先锋团队');
   const [transferDeviceType, setTransferDeviceType] = useState<DeviceType>(DEVICE_TYPES[0]);
-  // 划拨：先选产品子类，设备类型仅可选择该分类下映射的类型
+  // 划拨：先选产品大类，设备类型仅可选择该分类下映射的类型
   const [transferDeviceCategory, setTransferDeviceCategory] = useState<string>(
     getDeviceCategory(DEVICE_TYPES[0]) || '碰一下云音箱'
   );
@@ -257,7 +257,7 @@ export default function DeviceList() {
     const guide = XLSX.utils.aoa_to_sheet([
       ['字段', '是否必填', '填写说明'],
       ['产品编号', '必填', '填写商户表设备产品目录中的产品编号，如 37 / 40 / 33'],
-      ['产品名称', '必填', '须与产品编号对应分类匹配，如 37 对应「碰一下云音箱」'],
+      ['设备类型', '必填', '须与产品编号对应分类匹配，如 37 对应「碰一下云音箱」'],
       ['设备SN', '必填', '唯一，不可与已有设备重复'],
       ['流量卡', '非必填', '流量卡卡号'],
       ['备注', '非必填', '补充说明'],
@@ -324,7 +324,7 @@ export default function DeviceList() {
         activationStatus: '未激活',
         merchantName: '—',
         merchantNo: '—',
-        failReason: '产品名称为必选项，格式不匹配',
+        failReason: '设备类型为必选项，格式不匹配',
       },
       {
         inboundDate: '2026-08-06',
@@ -392,11 +392,11 @@ export default function DeviceList() {
     showToast('划拨区间已添加到待划拨清单！', 'success');
   };
 
-  // 模拟导入划拨明细：按当前产品子类生成多条号段明细，直接落入待划拨清单
+  // 模拟导入划拨明细：按当前产品大类生成多条号段明细，直接落入待划拨清单
   const handleImportTransferDetails = () => {
     const typeOptions = getDeviceTypesByCategory(DEVICE_TYPES, transferDeviceCategory);
     if (typeOptions.length === 0) {
-      showToast('当前产品子类下暂无可划拨的产品名称！', 'error');
+      showToast('当前产品大类下暂无可划拨的设备类型！', 'error');
       return;
     }
 
@@ -631,9 +631,9 @@ export default function DeviceList() {
             </select>
           </div>
 
-          {/* 产品子类 (多选) */}
+          {/* 产品大类 (多选) */}
           <div>
-            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">产品子类 (多选)</label>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">产品大类 (多选)</label>
             <MultiSelect
               options={DEVICE_CATEGORY_MULTI_OPTIONS}
               value={filterDeviceCategories}
@@ -641,20 +641,20 @@ export default function DeviceList() {
                 setFilterDeviceCategories(vals);
                 setCurrentPage(1);
               }}
-              placeholder="全部产品子类"
+              placeholder="全部产品大类"
             />
           </div>
 
-          {/* 产品名称 (多选) */}
+          {/* 设备类型 (多选) */}
           <div className="relative">
-            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">产品名称 (多选)</label>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">设备类型 (多选)</label>
             <button
               type="button"
               onClick={() => setTypeDropdownOpen(!typeDropdownOpen)}
               className="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-800/50 border border-slate-200 dark:border-zinc-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 flex items-center justify-between text-left"
             >
               <span className="truncate">
-                {filterDeviceTypes.length === 0 ? '全部产品名称' : `已选 (${filterDeviceTypes.length}) 项`}
+                {filterDeviceTypes.length === 0 ? '全部设备类型' : `已选 (${filterDeviceTypes.length}) 项`}
               </span>
               <ChevronDown size={14} className="text-slate-400" />
             </button>
@@ -948,8 +948,8 @@ export default function DeviceList() {
                 <th className="px-4 py-3.5 whitespace-nowrap">归属业务员</th>
                 <th className="px-4 py-3.5 font-mono whitespace-nowrap">业务员账号</th>
                 <th className="px-4 py-3.5 font-mono whitespace-nowrap">流量卡卡号</th>
-                <th className="px-4 py-3.5 whitespace-nowrap">产品子类</th>
-                <th className="px-4 py-3.5 whitespace-nowrap">产品名称</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">产品大类</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">设备类型</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">设备状态</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">激活状态</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">设备标记</th>
@@ -1181,8 +1181,8 @@ export default function DeviceList() {
                     <li>日期字段需包含年月日 (如 2026-12-12)，或年月日时分秒 (如 2026-12-12 00:00:00)</li>
                     <li>不能存在合并的单元格</li>
                     <li>文件中数据不能超过 50,000 行，200 列</li>
-                    <li>模板字段顺序：{DEVICE_IMPORT_HEADERS.join('、')}（产品编号、产品名称为必填，流量卡、备注非必填）</li>
-                    <li>产品名称需与产品编号对应的产品子类匹配，不匹配时提示{DEVICE_CATEGORY_MISMATCH_TIP}，无法导入</li>
+                    <li>模板字段顺序：{DEVICE_IMPORT_HEADERS.join('、')}（产品编号、设备类型为必填，流量卡、备注非必填）</li>
+                    <li>设备类型需与产品编号对应的产品大类匹配，不匹配时提示{DEVICE_CATEGORY_MISMATCH_TIP}，无法导入</li>
                   </ol>
                 </div>
 
@@ -1244,7 +1244,7 @@ export default function DeviceList() {
                           <th className="p-2 whitespace-nowrap">设备SN (必填)</th>
                           <th className="p-2 whitespace-nowrap">流量卡卡号 (非必填)</th>
                           <th className="p-2 whitespace-nowrap">产品编号 (必填)</th>
-                          <th className="p-2 whitespace-nowrap">产品名称 (必填)</th>
+                          <th className="p-2 whitespace-nowrap">设备类型 (必填)</th>
                           <th className="p-2 whitespace-nowrap text-rose-600">失败原因</th>
                           <th className="p-2 whitespace-nowrap text-right">操作</th>
                         </tr>
@@ -1345,12 +1345,12 @@ export default function DeviceList() {
                 />
               </div>
               <div>
-                <label className="block font-semibold mb-1">产品名称 (必填)</label>
+                <label className="block font-semibold mb-1">设备类型 (必填)</label>
                 <M3Select
                   value={editFailRowData.deviceType || ''}
                   onChange={(val) => setEditFailRowData({ ...editFailRowData, deviceType: val as string })}
                   options={getDeviceTypesByCategory(DEVICE_TYPES, editFailRowData.deviceCategory).map((t) => ({ value: t, label: t }))}
-                  placeholder="请选择产品名称"
+                  placeholder="请选择设备类型"
                 />
               </div>
             </div>
@@ -1424,7 +1424,7 @@ export default function DeviceList() {
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">产品子类</label>
+                  <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">产品大类</label>
                   <M3Select
                     value={transferDeviceCategory}
                     onChange={(val) => {
@@ -1443,7 +1443,7 @@ export default function DeviceList() {
               {/* 设备类型与设备 SN 区间：同一行展示 */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">产品名称</label>
+                  <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">设备类型</label>
                   <M3Select
                     value={transferDeviceType}
                     onChange={(val) => setTransferDeviceType(val as any)}
@@ -1502,7 +1502,7 @@ export default function DeviceList() {
               </div>
 
               <div className="text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed">
-                批量划拨模板字段：划拨类型、产品子类、产品名称、设备 SN、接收团队；导入时校验产品名称与产品子类的映射关系，不匹配将提示“产品名称”与“产品子类”不匹配，请确认后重新导入。
+                批量划拨模板字段：划拨类型、产品大类、设备类型、设备 SN、接收团队；导入时校验设备类型与产品大类的映射关系，不匹配将提示“设备类型”与“产品大类”不匹配，请确认后重新导入。
               </div>
             </div>
 
@@ -1516,8 +1516,8 @@ export default function DeviceList() {
                   <thead className="bg-slate-100/80 dark:bg-zinc-800/80 text-slate-600 dark:text-zinc-300 font-semibold border-b border-slate-200 dark:border-zinc-800">
                     <tr>
                       <th className="p-3 whitespace-nowrap">序号</th>
-                      <th className="p-3 whitespace-nowrap">产品子类</th>
-                      <th className="p-3 whitespace-nowrap">产品名称</th>
+                      <th className="p-3 whitespace-nowrap">产品大类</th>
+                      <th className="p-3 whitespace-nowrap">设备类型</th>
                       <th className="p-3 whitespace-nowrap font-mono">起始SN</th>
                       <th className="p-3 whitespace-nowrap font-mono">终止SN</th>
                       <th className="p-3 whitespace-nowrap">划拨数量</th>

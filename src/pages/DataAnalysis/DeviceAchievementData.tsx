@@ -6,6 +6,7 @@ import MultiSelect from '../../components/ui/MultiSelect';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import RuleInfoModal from '../../components/ui/RuleInfoModal';
 import { DEVICE_CATEGORY_MULTI_OPTIONS, getDeviceCategory } from '../../constants/deviceCategories';
+import { DEVICE_PRODUCT_NAMES } from '../../constants/deviceCatalog';
 
 interface DeviceAchievement {
   id: string; openTime: string; deviceType: string; codeId: string; deviceSn: string;
@@ -20,11 +21,11 @@ interface DeviceAchievement {
 
 const MOCK_DATA: DeviceAchievement[] = Array.from({ length: 50 }, (_, i) => {
   const s1 = i % 4 !== 3; const s2 = s1 && i % 5 !== 0; const s3 = s2 && i % 6 !== 0;
-  const deviceTypes = ['华智融云音箱MDP810', '碰一下云音箱Alihzrpyx', '扫码王MP0003', '纯码牌MP001'];
+  const deviceTypes = DEVICE_PRODUCT_NAMES;
   const getStatus = (): string => { if (i % 5 === 4) return '未开始'; if (s3) return '已完成'; if (s2 && !s3) return '已终止'; return '进行中'; };
   return {
     id: String(i + 1), openTime: `2026-0${(i % 6) + 1}-${String((i % 28) + 1).padStart(2, '0')} 10:00:00`,
-    deviceType: deviceTypes[i % 4], codeId: `CODE${String(4000 + i)}`, deviceSn: `SN${String(200000 + i)}`,
+    deviceType: deviceTypes[i % deviceTypes.length], codeId: `CODE${String(4000 + i)}`, deviceSn: `SN${String(200000 + i)}`,
     channel: ['易生', '乐刷', '富友', '银盛', '国通', '华夏自收单-GT'][i % 6],
     aggregatedMerchantId: `AGG${String(4000 + i)}`, merchantName: `达标商户${i + 1}`,
     operatingName: `经营名称${i + 1}`, merchantStatus: i % 6 === 5 ? '已清除' : '正常',
@@ -49,8 +50,8 @@ const CHANNEL_OPTIONS = [
 ];
 
 const DEVICE_TYPE_OPTIONS = [
-  { value: '全部', label: '全部' }, { value: '华智融云音箱MDP810', label: '华智融云音箱MDP810' },
-  { value: '碰一下云音箱', label: '碰一下云音箱' }, { value: '扫码王', label: '扫码王' }, { value: '码牌', label: '码牌' },
+  { value: '全部', label: '全部' },
+  ...DEVICE_PRODUCT_NAMES.map((d) => ({ value: d, label: d })),
 ];
 
 const STATUS_OPTIONS = [
@@ -168,7 +169,7 @@ export default function DeviceAchievementData() {
   };
 
   const handleExport = useCallback(() => {
-    const headers = ['序号', '设备开通时间', '产品子类', '产品名称', '码牌ID', '设备SN', '所属通道',
+    const headers = ['序号', '设备开通时间', '产品大类', '设备类型', '码牌ID', '设备SN', '所属通道',
       '聚合商户号', '商户名称', '经营名称', '商户状态', '所属业务员账号', '所属业务员姓名',
       '所属分公司', '所属运营中心', '所属团长姓名', '所属团队名称',
       '第一阶段有效笔数', '第一阶段交易量', '第一阶段是否达标', '第一阶段达标时间',
@@ -215,14 +216,14 @@ export default function DeviceAchievementData() {
             </select>
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">产品子类:</label>
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">产品大类:</label>
             <div className="flex-1">
               <MultiSelect options={DEVICE_CATEGORY_MULTI_OPTIONS} value={filters.deviceCategory}
                 onChange={(values) => { handleMultiFilterChange('deviceCategory', values); handleMultiFilterChange('deviceType', ['全部']); }} placeholder="全部" />
             </div>
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">产品名称:</label>
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备类型:</label>
             <div className="flex-1">
               <MultiSelect options={DEVICE_TYPE_OPTIONS.filter((o) => o.value === '全部' || filters.deviceCategory.length === 0 || filters.deviceCategory.includes('全部') || filters.deviceCategory.includes(getDeviceCategory(o.value)))} value={filters.deviceType}
                 onChange={(values) => handleMultiFilterChange('deviceType', values)} />
@@ -358,8 +359,8 @@ export default function DeviceAchievementData() {
             <tr className="bg-gray-50 border-b border-gray-100">
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">序号</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备开通时间</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">产品子类</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">产品名称</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">产品大类</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备类型</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">码牌ID</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备SN</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属通道</th>

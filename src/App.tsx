@@ -13,6 +13,7 @@ import MenuManagement from './pages/System/MenuManagement';
 import RoleManagement from './pages/System/RoleManagement';
 import UserManagement from './pages/System/UserManagement';
 import DepositRefundSettings from './pages/System/DepositRefundSettings';
+import DxbAgreementManagement from './pages/System/DxbAgreementManagement';
 import MerchantList from './pages/Merchant/MerchantList';
 import MerchantOperationLog from './pages/Merchant/MerchantOperationLog';
 import MerchantInfoChangeReview from './pages/Merchant/MerchantInfoChangeReview';
@@ -175,6 +176,7 @@ export default function App() {
             <Route path="role" element={<RoleManagement />} />
             <Route path="user" element={<UserManagement />} />
             <Route path="deposit-refund-setting" element={<DepositRefundSettings />} />
+            <Route path="dxb-agreement" element={<DxbAgreementManagement />} />
           </Route>
 
           <Route path="qr-code">

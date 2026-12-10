@@ -17,6 +17,8 @@ import UpdateThirdPartyMerchantModal from '../../components/merchant/UpdateThird
 import ClearMerchantModal from '../../components/merchant/ClearMerchantModal';
 import MerchantResetPasswordModal from '../../components/merchant/MerchantResetPasswordModal';
 import { useAuthStore } from '../../store/useAuthStore';
+import { useDxbAgreementStore } from '../../store/useDxbAgreementStore';
+import type { DxbAgreement } from '../../types/dxbAgreement';
 import { ChannelSwitchModal, BatchChannelSwitchModal, CsvSelectModal, checkChannelSwitchEligibility, validateChannelSwitchImportRow, CHANNEL_RANGE_TIP, type SwitchEligibilityCtx } from '../../components/merchant/ChannelSwitchModal';
 import ChannelPickModal from '../../components/merchant/ChannelPickModal';
 import { useBatchAuditStore, nextBatchAuditId, type BatchAuditApplication, type BatchActivityChangeDetail } from '../../utils/batchAudit';
@@ -1401,6 +1403,13 @@ export default function MerchantList() {
   const [rowAuditModal, setRowAuditModal] = useState<{ merchant: Merchant; reason: string } | null>(null);
   const [changeModal, setChangeModal] = useState<Merchant | null>(null);
   const [editMerchant, setEditMerchant] = useState<Merchant | null>(null);
+  const d0Agreement = useDxbAgreementStore((state) =>
+    state.agreements.find((item) => item.agreementType === '开通D0协议')
+  );
+  const [d0AgreementPreview, setD0AgreementPreview] = useState<{
+    merchant: Merchant;
+    agreement: DxbAgreement;
+  } | null>(null);
 
   /** 银盛：「查询变更状态」弹窗数据（签约链接 / 未查询到变更记录 / 变更成功） */
   const [signQuery, setSignQuery] = useState<{
@@ -3270,6 +3279,21 @@ export default function MerchantList() {
                                   }
                                   return null;
                                 })()}
+                                {(item.settlementType === 'D0' || item.d0Status === '已开通') && (
+                                  <button
+                                    onClick={() => {
+                                      setOpenMenuId(null);
+                                      if (!d0Agreement?.fileUrl) {
+                                        showToast('开通D0协议暂未上传，请先到「系统管理 → dxb协议管理」上传', 'error');
+                                        return;
+                                      }
+                                      setD0AgreementPreview({ merchant: item, agreement: d0Agreement });
+                                    }}
+                                    className="w-full px-4 py-2 text-sm text-left cursor-pointer hover:bg-gray-50 text-primary-600"
+                                  >
+                                    开通D0协议
+                                  </button>
+                                )}
                                 <button
                                   onClick={() => {
                                     setOpenMenuId(null);
@@ -4402,6 +4426,44 @@ export default function MerchantList() {
             onClose={() => setSettlerChangeModal(null)}
             onNotify={showToast}
           />
+        )}
+
+        {/* 商户更多：开通D0协议 PDF 预览 */}
+        {d0AgreementPreview && (
+          <div className="fixed inset-0 z-[10002] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-200">
+            <div className="flex h-[86vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-2xl animate-in zoom-in-95 duration-200 dark:border-zinc-800 dark:bg-zinc-900">
+              <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-zinc-800">
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">开通D0协议</h3>
+                  <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-zinc-400">
+                    {d0AgreementPreview.merchant.merchantName} · {d0AgreementPreview.agreement.fileName}
+                  </p>
+                </div>
+                <button
+                  onClick={() => setD0AgreementPreview(null)}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 focus:outline-none focus:ring-2 focus:ring-primary-500/20 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                  title="关闭预览"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <div className="flex-1 bg-slate-100 dark:bg-zinc-950">
+                <iframe
+                  src={d0AgreementPreview.agreement.fileUrl}
+                  title={`${d0AgreementPreview.merchant.merchantName} 开通D0协议`}
+                  className="h-full w-full border-0"
+                />
+              </div>
+              <div className="border-t border-slate-100 px-5 py-3 text-right dark:border-zinc-800">
+                <button
+                  onClick={() => setD0AgreementPreview(null)}
+                  className="rounded-xl bg-slate-100 px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500/20 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
+                >
+                  关闭预览
+                </button>
+              </div>
+            </div>
+          </div>
         )}
 
         {/* 单户结算方式变更弹窗 */}

@@ -110,10 +110,10 @@ export default function InboundAudit() {
       '序号',
       '入库单号',
       '产品类型',
-      '产品子类',
+      '产品大类',
       '入库日期',
       '入库数量',
-      '产品名称',
+      '设备类型',
       '产品型号',
       '入库人',
       '审核状态',
@@ -335,7 +335,7 @@ export default function InboundAudit() {
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">产品子类</label>
+            <label className="block font-semibold text-slate-700 dark:text-zinc-300 mb-1">产品大类</label>
             <M3Select
               value={filterCategory}
               onChange={setFilterCategory}
@@ -414,10 +414,10 @@ export default function InboundAudit() {
                 <th className="p-3.5 whitespace-nowrap text-center">序号</th>
                 <th className="p-3.5 font-mono whitespace-nowrap">入库单号</th>
                 <th className="p-3.5 whitespace-nowrap">产品类型</th>
-                <th className="p-3.5 whitespace-nowrap">产品子类</th>
+                <th className="p-3.5 whitespace-nowrap">产品大类</th>
                 <th className="p-3.5 whitespace-nowrap">入库日期</th>
                 <th className="p-3.5 whitespace-nowrap">入库数量</th>
-                <th className="p-3.5 whitespace-nowrap">产品名称</th>
+                <th className="p-3.5 whitespace-nowrap">设备类型</th>
                 <th className="p-3.5 whitespace-nowrap">产品型号</th>
                 <th className="p-3.5 whitespace-nowrap">入库人</th>
                 <th className="p-3.5 whitespace-nowrap">审核状态</th>
@@ -509,8 +509,8 @@ export default function InboundAudit() {
 
             <div className="p-3 bg-slate-50 dark:bg-zinc-800/50 rounded-xl space-y-1.5">
               <div><span className="text-slate-400">产品类型：</span><span className="font-bold">{auditModalItem.productType}</span></div>
-              <div><span className="text-slate-400">产品子类：</span><span className="font-bold text-primary-600">{getDeviceCategory(auditModalItem.productName) || '—'}</span></div>
-              <div><span className="text-slate-400">产品名称：</span><span className="font-bold text-primary-600">{auditModalItem.productName}</span></div>
+              <div><span className="text-slate-400">产品大类：</span><span className="font-bold text-primary-600">{getDeviceCategory(auditModalItem.productName) || '—'}</span></div>
+              <div><span className="text-slate-400">设备类型：</span><span className="font-bold text-primary-600">{auditModalItem.productName}</span></div>
               <div><span className="text-slate-400">入库套/台数：</span><span className="font-mono font-bold text-emerald-600">{auditModalItem.inboundCount}</span></div>
               <div><span className="text-slate-400">入库申请人：</span><span className="font-medium">{auditModalItem.submitter}</span></div>
             </div>
@@ -613,7 +613,7 @@ export default function InboundAudit() {
               </div>
 
               <div className="p-3.5 bg-slate-50 dark:bg-zinc-800/40 rounded-2xl border border-slate-200/70 dark:border-zinc-700/60 space-y-1">
-                <span className="text-slate-400 text-[11px]">产品名称与型号</span>
+                <span className="text-slate-400 text-[11px]">设备类型与型号</span>
                 <div className="font-bold text-slate-900 dark:text-white truncate">{detailModalItem.productName}</div>
                 <div className="font-mono text-[11px] text-slate-500">{detailModalItem.productModel}</div>
               </div>

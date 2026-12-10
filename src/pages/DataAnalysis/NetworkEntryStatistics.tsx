@@ -6,9 +6,9 @@ import DateRangePicker from '../../components/ui/DateRangePicker';
 import RuleInfoModal from '../../components/ui/RuleInfoModal';
 import {
   DEVICE_CATEGORY_MULTI_OPTIONS,
-  DEVICE_CATEGORIES,
   getDeviceCategory,
 } from '../../constants/deviceCategories';
+import { DEVICE_PRODUCT_NAMES } from '../../constants/deviceCatalog';
 
 interface NetworkEntry {
   id: string;
@@ -54,7 +54,7 @@ const MOCK_DATA: NetworkEntry[] = Array.from({ length: 45 }, (_, i) => ({
   aggregatedMerchantId: `AGG${String(1000 + i)}`,
   mcc: ['5812', '5411', '5732', '5999'][i % 4],
   mccName: ['餐饮服务', '食品杂货', '电子产品', '其他零售'][i % 4],
-  deviceType: ['华智融云音箱MDP810', '碰一下云音箱Alihzrpyx', '扫码王MP0003', '纯码牌MP001'][i % 4],
+  deviceType: DEVICE_PRODUCT_NAMES[i % DEVICE_PRODUCT_NAMES.length],
   deviceSn: `SN-${String(880000 + i)}`,
   qrCardId: `QR-${String(9000 + i)}`,
   deviceOpenTime: `2026-0${(i % 6) + 1}-${String((i % 28) + 3).padStart(2, '0')} 11:00:00`,
@@ -221,22 +221,31 @@ export default function NetworkEntryStatistics() {
   const paginatedData = filteredData.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const totalPages = Math.ceil(filteredData.length / pageSize);
 
-  const stats = [
+  const merchantStatusStats = [
     { label: '总商户数', value: MOCK_DATA.length, color: 'text-blue-600' },
     { label: '正常商户数', value: MOCK_DATA.filter(m => m.merchantStatus === '正常').length, color: 'text-green-600' },
     { label: '已清除商户数', value: MOCK_DATA.filter(m => m.merchantStatus === '已清除').length, color: 'text-red-600' },
+  ];
+
+  const merchantTypeStats = [
     { label: '企业类商户数', value: MOCK_DATA.filter(m => m.merchantType === '企业').length, color: 'text-purple-600' },
     { label: '个体类商户数', value: MOCK_DATA.filter(m => m.merchantType === '个体户').length, color: 'text-orange-600' },
     { label: '个人类商户数', value: MOCK_DATA.filter(m => m.merchantType === '个人').length, color: 'text-teal-600' },
+  ];
+
+  const deviceBindingStats = [
     { label: '已绑定设备商户数', value: Math.floor(MOCK_DATA.length * 0.85), color: 'text-indigo-600' },
     { label: '未绑定设备商户数', value: MOCK_DATA.length - Math.floor(MOCK_DATA.length * 0.85), color: 'text-gray-600' },
-    // 按产品子类统计商户数（统计口径由设备类型调整为产品子类）
-    ...DEVICE_CATEGORIES.map((category) => ({
-      label: `${category}商户数`,
-      value: MOCK_DATA.filter(m => getDeviceCategory(m.deviceType) === category).length,
-      color: 'text-slate-600',
-    })),
   ];
+
+  /** 设备类型商户统计数：按数量倒序，隐藏无数据设备类型 */
+  const deviceTypeStats = DEVICE_PRODUCT_NAMES
+    .map((deviceType) => ({
+      label: `${deviceType}商户数`,
+      value: MOCK_DATA.filter(m => m.deviceType === deviceType).length,
+    }))
+    .filter((item) => item.value > 0)
+    .sort((a, b) => b.value - a.value);
 
   return (
     <div className="space-y-4">
@@ -274,14 +283,14 @@ export default function NetworkEntryStatistics() {
               className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500" />
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">产品子类:</label>
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">产品大类:</label>
             <div className="flex-1">
               <MultiSelect options={DEVICE_CATEGORY_MULTI_OPTIONS} value={filters.deviceCategory}
                 onChange={(values) => { handleMultiFilterChange('deviceCategory', values); handleMultiFilterChange('deviceType', ['全部']); }} placeholder="全部" />
             </div>
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">产品名称:</label>
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备类型:</label>
             <div className="flex-1">
               <MultiSelect options={DEVICE_TYPE_OPTIONS.filter((o) => o.value === '全部' || filters.deviceCategory.length === 0 || filters.deviceCategory.includes('全部') || filters.deviceCategory.includes(getDeviceCategory(o.value)))} value={filters.deviceType}
                 onChange={(values) => handleMultiFilterChange('deviceType', values)} />
@@ -421,13 +430,58 @@ export default function NetworkEntryStatistics() {
       </div>
 
       {/* 汇总统计 */}
-      <div className="bg-gray-50 border-y border-gray-200 px-4 py-2 text-sm flex flex-wrap gap-x-6 gap-y-1">
-        {stats.map((stat, idx) => (
-          <span key={idx} className="whitespace-nowrap">
-            <span className="text-gray-500 mr-1">{stat.label}:</span>
-            <span className={`font-semibold ${stat.color}`}>{stat.value}</span>
+      <div className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-xs">
+        {/* 商户状态 */}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-1 pb-2 border-b border-dashed border-gray-200">
+          <span className="flex items-center gap-1.5 whitespace-nowrap">
+            <span className="font-semibold text-blue-600">商户状态</span>
           </span>
-        ))}
+          {merchantStatusStats.map((stat) => (
+            <span key={stat.label} className="flex items-center gap-1.5 whitespace-nowrap">
+              <span className="text-gray-500">{stat.label}</span>
+              <span className={`font-semibold ${stat.color}`}>{stat.value}</span>
+            </span>
+          ))}
+        </div>
+
+        {/* 商户类型 */}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-1 py-2 border-b border-gray-300">
+          <span className="flex items-center gap-1.5 whitespace-nowrap">
+            <span className="font-semibold text-green-600">商户类型</span>
+          </span>
+          {merchantTypeStats.map((stat) => (
+            <span key={stat.label} className="flex items-center gap-1.5 whitespace-nowrap">
+              <span className="text-gray-500">{stat.label}</span>
+              <span className={`font-semibold ${stat.color}`}>{stat.value}</span>
+            </span>
+          ))}
+        </div>
+
+        {/* 设备绑定 */}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-1 py-2 border-b border-dashed border-gray-200">
+          <span className="flex items-center gap-1.5 whitespace-nowrap">
+            <span className="font-semibold text-purple-600">设备绑定</span>
+          </span>
+          {deviceBindingStats.map((stat) => (
+            <span key={stat.label} className="flex items-center gap-1.5 whitespace-nowrap">
+              <span className="text-gray-500">{stat.label}</span>
+              <span className={`font-semibold ${stat.color}`}>{stat.value}</span>
+            </span>
+          ))}
+        </div>
+
+        {/* 设备类型商户统计数 */}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 pt-2">
+          <span className="flex items-center gap-1.5 whitespace-nowrap">
+            <span className="font-semibold text-orange-500">设备类型商户统计数</span>
+          </span>
+          {deviceTypeStats.map((item) => (
+            <span key={item.label} className="flex items-center gap-1.5 whitespace-nowrap">
+              <span className="text-teal-600">{item.label}</span>
+              <span className="font-semibold text-blue-600">{item.value}</span>
+            </span>
+          ))}
+        </div>
       </div>
 
       {/* 表格 */}
@@ -446,8 +500,8 @@ export default function NetworkEntryStatistics() {
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">聚合商户号</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">MCC编码</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">MCC名称</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">产品子类</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">产品名称</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">产品大类</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备类型</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备SN</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">码牌ID</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备开通时间</th>

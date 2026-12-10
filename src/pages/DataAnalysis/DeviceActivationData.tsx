@@ -5,6 +5,7 @@ import MultiSelect from '../../components/ui/MultiSelect';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import RuleInfoModal from '../../components/ui/RuleInfoModal';
 import { DEVICE_CATEGORY_MULTI_OPTIONS, getDeviceCategory } from '../../constants/deviceCategories';
+import { DEVICE_PRODUCT_NAMES } from '../../constants/deviceCatalog';
 
 interface DeviceActivation {
   id: string; openTime: string; deviceType: string; codeId: string; deviceSn: string;
@@ -19,10 +20,10 @@ interface DeviceActivation {
 const MOCK_DATA: DeviceActivation[] = Array.from({ length: 60 }, (_, i) => {
   const scanActivated = i % 3 !== 0;
   const touchActivated = i % 5 === 0;
-  const deviceTypes = ['华智融云音箱MDP810', '碰一下云音箱Alihzrpyx', '扫码王MP0003', '纯码牌MP001'];
+  const deviceTypes = DEVICE_PRODUCT_NAMES;
   return {
     id: String(i + 1), openTime: `2026-0${(i % 6) + 1}-${String((i % 28) + 1).padStart(2, '0')} 10:00:00`,
-    deviceType: deviceTypes[i % 4], codeId: `CODE${String(3000 + i)}`, deviceSn: `SN${String(100000 + i)}`,
+    deviceType: deviceTypes[i % deviceTypes.length], codeId: `CODE${String(3000 + i)}`, deviceSn: `SN${String(100000 + i)}`,
     channel: ['易生', '乐刷', '富友', '银盛', '国通', '中投', '拉卡拉', '华夏自收单-GT'][i % 8],
     aggregatedMerchantId: `AGG${String(3000 + i)}`, thirdPartyMerchantId: `TP${String(800100000 + i)}`,
     merchantName: `激活商户${i + 1}`, operatingName: `经营名称${i + 1}`,
@@ -46,9 +47,8 @@ const CHANNEL_OPTIONS = [
 ];
 
 const DEVICE_TYPE_OPTIONS = [
-  { value: '全部', label: '全部' }, { value: '华智融云音箱MDP810', label: '华智融云音箱MDP810' },
-  { value: '碰一下云音箱', label: '碰一下云音箱' }, { value: '扫码王', label: '扫码王' },
-  { value: '码牌', label: '码牌' },
+  { value: '全部', label: '全部' },
+  ...DEVICE_PRODUCT_NAMES.map((d) => ({ value: d, label: d })),
 ];
 
 const YES_NO_FILTER = [
@@ -172,14 +172,14 @@ export default function DeviceActivationData() {
             </select>
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">产品子类:</label>
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">产品大类:</label>
             <div className="flex-1">
               <MultiSelect options={DEVICE_CATEGORY_MULTI_OPTIONS} value={filters.deviceCategory}
                 onChange={(values) => { handleMultiFilterChange('deviceCategory', values); handleMultiFilterChange('deviceType', ['全部']); }} placeholder="全部" />
             </div>
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">产品名称:</label>
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备类型:</label>
             <div className="flex-1">
               <MultiSelect options={DEVICE_TYPE_OPTIONS.filter((o) => o.value === '全部' || filters.deviceCategory.length === 0 || filters.deviceCategory.includes('全部') || filters.deviceCategory.includes(getDeviceCategory(o.value)))} value={filters.deviceType}
                 onChange={(values) => handleMultiFilterChange('deviceType', values)} />
@@ -292,10 +292,10 @@ export default function DeviceActivationData() {
           <div className="lg:col-span-4 flex items-center justify-end">
             <div className="flex items-center gap-2">
               <RuleInfoModal title="团队设备激活数据规则说明" rules={[
-                '团队设备激活数据展示团队下所有设备的激活情况，包括设备开通时间、产品名称、激活状态等。',
+                '团队设备激活数据展示团队下所有设备的激活情况，包括设备开通时间、设备类型、激活状态等。',
                 '设备开通时间指设备首次开通使用的时间。',
                 '扫激活/碰激活表示设备通过扫码或触碰方式完成激活。',
-                '可筛选所属通道、产品名称、开通时间范围、是否激活等条件。',
+                '可筛选所属通道、设备类型、开通时间范围、是否激活等条件。',
                 '数据支持按团队和业务员维度进行筛选查看。',
               ]} />
               <button className="flex items-center gap-1 px-3 py-1.5 text-sm text-white bg-primary-500 rounded-lg hover:bg-primary-600">
@@ -314,8 +314,8 @@ export default function DeviceActivationData() {
             <tr className="bg-gray-50 border-b border-gray-100">
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">序号</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备开通时间</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">产品子类</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">产品名称</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">产品大类</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备类型</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">码牌ID</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备SN</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">所属通道</th>

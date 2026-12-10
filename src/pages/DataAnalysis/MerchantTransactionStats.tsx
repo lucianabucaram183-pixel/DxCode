@@ -5,6 +5,7 @@ import MultiSelect from '../../components/ui/MultiSelect';
 import M3Select from '../../components/ui/M3Select';
 import RuleInfoModal from '../../components/ui/RuleInfoModal';
 import { DEVICE_CATEGORY_MULTI_OPTIONS, getDeviceCategory } from '../../constants/deviceCategories';
+import { DEVICE_PRODUCT_NAMES } from '../../constants/deviceCatalog';
 
 interface MerchantTransactionStat {
   id: string;
@@ -70,7 +71,7 @@ const MOCK_DATA: MerchantTransactionStat[] = Array.from({ length: 48 }, (_, i) =
     industryCategory: ['餐饮', '零售', '服装饰品', '数码家电', '生活服务'][i % 5],
     mcc: ['5812', '5411', '5732', '5999', '4722'][i % 5],
     merchantId: `MID${String(660000 + i)}`,
-    deviceType: ['华智融云音箱MDP810', '碰一下云音箱Alihzrpyx', '扫码王MP0003', '纯码牌MP001'][i % 4],
+    deviceType: DEVICE_PRODUCT_NAMES[i % DEVICE_PRODUCT_NAMES.length],
     deviceSn: `SN-TX-${String(81000 + i)}`,
     entryPerson: `录入人${(i % 6) + 1}`,
     legalPhone: `139${String(20000000 + i).padStart(8, '0')}`,
@@ -266,14 +267,14 @@ export default function MerchantTransactionStats() {
             </div>
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">产品子类:</label>
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">产品大类:</label>
             <div className="flex-1">
               <MultiSelect options={DEVICE_CATEGORY_MULTI_OPTIONS} value={filters.deviceCategory}
                 onChange={(values) => { handleMultiFilterChange('deviceCategory', values); handleMultiFilterChange('deviceType', ['全部']); }} placeholder="全部" />
             </div>
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">产品名称:</label>
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备类型:</label>
             <div className="flex-1">
               <MultiSelect
                 options={DEVICE_TYPE_OPTIONS.filter((o) => o.value === '全部' || filters.deviceCategory.length === 0 || filters.deviceCategory.includes('全部') || filters.deviceCategory.includes(getDeviceCategory(o.value)))}
@@ -346,7 +347,7 @@ export default function MerchantTransactionStats() {
                 '交易总笔数 = 该商户当月成功交易的总笔数。',
                 '交易总金额 = 该商户当月成功交易的总金额。',
                 '点击「交易为0的商户」可快速筛选统计周期内无交易的商户。',
-                '支持按交易月份、所属通道、行业大类、MCC、产品名称、所属团队等条件筛选。',
+                '支持按交易月份、所属通道、行业大类、MCC、设备类型、所属团队等条件筛选。',
                 '支持导出 Excel 用于线下分析。',
               ]} />
               <button className="flex items-center gap-1 px-3 py-1.5 text-sm text-white bg-primary-500 rounded-lg hover:bg-primary-600">
@@ -387,8 +388,8 @@ export default function MerchantTransactionStats() {
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">行业大类</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">MCC</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">商户ID</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">产品子类</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">产品名称</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">产品大类</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备类型</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备SN</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">录入人姓名</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">法人手机号</th>

@@ -385,21 +385,6 @@ export default function MerchantRejectImportModal({
     }));
   }
 
-  /** 行内修改：先落值，失焦时再复校（改对后自动进入「已匹配」） */
-  function updateRecordValue(id: string, field: 'settleName' | 'mobile', value: string) {
-    setResults((prev) =>
-      prev.map((row) => (row.id === id ? { ...row, record: { ...row.record, [field]: value } } : row))
-    );
-  }
-
-  /** 复校单行：重新计算匹配结果与异常原因 */
-  function revalidateRow(id: string) {
-    const byNo = buildMerchantIndex();
-    setResults((prev) =>
-      prev.map((row) => (row.id === id ? { ...row, ...evaluateRecord(row.record, byNo) } : row))
-    );
-  }
-
   /** 移除单条导入记录 */
   function removeResult(id: string) {
     setResults((prev) => prev.filter((row) => row.id !== id));
@@ -694,7 +679,7 @@ export default function MerchantRejectImportModal({
                         异常数据
                       </h4>
                       <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
-                        结算人姓名 / 商户手机号与系统不一致时可直接修改，失焦后自动复校，改对即转入「已匹配」；也可移除后线下核实。
+                        结算人姓名 / 商户手机号与系统不一致时不可在页面修改，请线下核实后重新导入；也可直接移除该条记录。
                       </p>
                     </div>
                     <button
@@ -736,39 +721,31 @@ export default function MerchantRejectImportModal({
                                 {r.merchant?.merchantName || '—'}
                               </td>
                               <td className="px-2.5 py-3 align-top">
-                                <input
-                                  value={r.record.settleName}
-                                  onChange={(e) => updateRecordValue(r.id, 'settleName', e.target.value)}
-                                  onBlur={() => revalidateRow(r.id)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-                                  }}
-                                  placeholder="请输入结算人姓名"
-                                  className={`w-full min-w-[130px] rounded-lg border px-2 py-1.5 font-medium outline-none transition-colors focus:ring-2 ${
+                                <div
+                                  className={`min-w-[130px] font-medium ${
                                     nameDirty
-                                      ? 'border-amber-300 bg-amber-50/70 text-amber-800 focus:ring-amber-400/30 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200'
-                                      : 'border-emerald-200 bg-white text-slate-700 focus:ring-emerald-400/30 dark:border-emerald-800 dark:bg-zinc-900 dark:text-zinc-200'
+                                      ? 'text-amber-700 dark:text-amber-300'
+                                      : 'text-slate-700 dark:text-zinc-200'
                                   }`}
-                                />
+                                  title={r.record.settleName || '—'}
+                                >
+                                  {r.record.settleName || '—'}
+                                </div>
                                 {nameDirty && (
                                   <div className="mt-0.5 text-[10px] text-amber-600 dark:text-amber-400">系统：{sysSettle || '—'}</div>
                                 )}
                               </td>
                               <td className="px-2.5 py-3 align-top">
-                                <input
-                                  value={r.record.mobile}
-                                  onChange={(e) => updateRecordValue(r.id, 'mobile', e.target.value)}
-                                  onBlur={() => revalidateRow(r.id)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-                                  }}
-                                  placeholder="请输入商户手机号"
-                                  className={`w-full min-w-[130px] rounded-lg border px-2 py-1.5 font-mono font-medium outline-none transition-colors focus:ring-2 ${
+                                <div
+                                  className={`min-w-[130px] font-mono font-medium ${
                                     mobileDirty
-                                      ? 'border-amber-300 bg-amber-50/70 text-amber-800 focus:ring-amber-400/30 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200'
-                                      : 'border-emerald-200 bg-white text-slate-700 focus:ring-emerald-400/30 dark:border-emerald-800 dark:bg-zinc-900 dark:text-zinc-200'
+                                      ? 'text-amber-700 dark:text-amber-300'
+                                      : 'text-slate-700 dark:text-zinc-200'
                                   }`}
-                                />
+                                  title={r.record.mobile || '—'}
+                                >
+                                  {r.record.mobile || '—'}
+                                </div>
                                 {mobileDirty && (
                                   <div className="mt-0.5 font-mono text-[10px] text-amber-600 dark:text-amber-400">系统：{sysMobile || '—'}</div>
                                 )}

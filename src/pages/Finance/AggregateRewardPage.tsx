@@ -7,6 +7,7 @@ import DateRangePicker from '../../components/ui/DateRangePicker';
 import RuleInfoModal from '../../components/ui/RuleInfoModal';
 import M3Select from '../../components/ui/M3Select';
 import { DEVICE_CATEGORY_GROUPS, getDeviceCategory } from '../../constants/deviceCategories';
+import { DEVICE_PRODUCT_CATALOG } from '../../constants/deviceCatalog';
 
 interface AggregateReward {
   id: string;
@@ -32,20 +33,12 @@ interface AggregateReward {
   totalRewardAmount: number;
 }
 
-/** 聚合业务奖励统计只统计支付类设备（按商户表支付设备产品名称口径） */
-const PAYMENT_DEVICE_TYPES = [
-  '华智融云音箱MDP810',
-  '扫码王MP0003',
-  '碰一下N7',
-  '碰一下云音箱CS66',
-  '华智融碰一下云音箱760',
-  '碰一下云音箱Alihzrpyx',
-  '18码牌18MP',
-  '纯码牌MP001',
-  '哆鑫宝碰码牌pmp',
-];
+/** 聚合业务奖励统计只统计支付类设备（按商户表设备产品目录口径） */
+const PAYMENT_DEVICE_TYPES = DEVICE_PRODUCT_CATALOG
+  .filter((item) => item.productType === '支付设备')
+  .map((item) => item.deviceType);
 
-/** 支付类产品子类（用于金额 / 数量统计卡片，只展示支付类设备） */
+/** 支付类产品大类（用于金额 / 数量统计卡片，只展示支付类设备） */
 const PAYMENT_DEVICE_CATEGORIES =
   DEVICE_CATEGORY_GROUPS.find((g) => g.productType === '支付设备')?.categories ?? [];
 
@@ -220,7 +213,7 @@ export default function AggregateRewardPage() {
 
   const exportToExcel = () => {
     const headers = [
-      '序号', '商户名称', '聚合商户号', '入网时间', '设备开通时间', '产品子类', '产品名称', '设备SN',
+      '序号', '商户名称', '聚合商户号', '入网时间', '设备开通时间', '产品大类', '设备类型', '设备SN',
       '所属业务员账号', '所属业务员姓名', '业务员级别', '所属分公司', '所属运营中心',
       '所属团长姓名', '所属团队名称', '所属政策', '最新奖励日期', '最新奖励时间',
       '业务类型', '是否碰激活', '碰激活时间', '总奖励金额',
@@ -267,7 +260,7 @@ export default function AggregateRewardPage() {
             </select>
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">产品子类:</label>
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">产品大类:</label>
             <div className="flex-1">
               <M3Select value={filters.deviceCategory}
                 onChange={(val) => { handleFilterChange('deviceCategory', val as string); handleFilterChange('deviceType', '全部'); }}
@@ -275,7 +268,7 @@ export default function AggregateRewardPage() {
             </div>
           </div>
           <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">产品名称:</label>
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备类型:</label>
             <select value={filters.deviceType}
               onChange={(e) => handleFilterChange('deviceType', e.target.value)}
               className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500 bg-white">
@@ -355,7 +348,7 @@ export default function AggregateRewardPage() {
                 '聚合业务奖励统计模块管理聚合支付业务相关的各类奖励发放记录。',
                 '【统计规则说明】',
                 '激活奖励总金额/总数量 = 所有"聚合激活"类型奖励的合计。',
-                '各产品子类激活金额/数量 = 按产品子类（碰一下云音箱/普通云音箱/纯码牌/扫码王等）分类统计的激活奖励。',
+                '各产品大类激活金额/数量 = 按产品大类（碰一下云音箱/普通云音箱/纯码牌/扫码王等）分类统计的激活奖励。',
                 '一/二/三阶段达标金额/数量 = 聚合达标奖励按阶段分配的统计。',
                 '团队分润总金额 = 所有"聚合分润"类型奖励的合计。',
                 '碰激活奖励 = 通过碰一下方式激活的设备所获奖励合计。',
@@ -451,8 +444,8 @@ export default function AggregateRewardPage() {
               <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">聚合商户号</th>
               <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">入网时间</th>
               <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">设备开通时间</th>
-              <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">产品子类</th>
-              <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">产品名称</th>
+              <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">产品大类</th>
+              <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">设备类型</th>
               <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">设备SN</th>
               <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">所属业务员账号</th>
               <th className="text-left px-3 py-3 font-medium text-gray-600 whitespace-nowrap">所属业务员姓名</th>
@@ -545,8 +538,8 @@ export default function AggregateRewardPage() {
                 { label: '聚合商户号', value: detailItem.aggregatedMerchantId },
                 { label: '入网时间', value: detailItem.onboardingTime },
                 { label: '设备开通时间', value: detailItem.openTime },
-                { label: '产品子类', value: getDeviceCategory(detailItem.deviceType) || '—' },
-                { label: '产品名称', value: detailItem.deviceType },
+                { label: '产品大类', value: getDeviceCategory(detailItem.deviceType) || '—' },
+                { label: '设备类型', value: detailItem.deviceType },
                 { label: '设备SN', value: detailItem.deviceSn },
                 { label: '所属业务员账号', value: detailItem.salesAccount },
                 { label: '所属业务员姓名', value: detailItem.salesPerson },
