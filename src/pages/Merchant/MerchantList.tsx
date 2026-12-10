@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Search, RefreshCw, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, MoreHorizontal, AlertCircle, CheckCircle2, Info, ArrowRight, XCircle, X, Save, PencilLine, UserPlus, Layers, Download } from 'lucide-react';
+import { Search, RefreshCw, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, MoreHorizontal, AlertCircle, CheckCircle2, Info, ArrowRight, XCircle, X, Save, PencilLine, UserPlus, Layers, Download, Sparkles } from 'lucide-react';
 import DateRangePicker from '../../components/ui/DateRangePicker';
 import MultiSelect from '../../components/ui/MultiSelect';
 import M3Select from '../../components/ui/M3Select';
@@ -21,6 +21,7 @@ import { ChannelSwitchModal, BatchChannelSwitchModal, CsvSelectModal, checkChann
 import ChannelPickModal from '../../components/merchant/ChannelPickModal';
 import { useBatchAuditStore, nextBatchAuditId, type BatchAuditApplication, type BatchActivityChangeDetail } from '../../utils/batchAudit';
 import BatchActivityChangeModal from '../../components/merchant/BatchActivityChangeModal';
+import ActivityTagImportModal from '../../components/merchant/ActivityTagImportModal';
 import { routeChannelSwitchSubmit, routeReOnboardSubmit, routeDirectSwitchSubmit, switchReOnboardAudit } from '../../utils/channelSwitchSubmit';
 import { SWITCH_LIMIT_TIP, isChannelSwitchLimitReached } from '../../utils/channelSwitchLimit';
 import { hasReOnboardChannel } from '../../utils/reonboardChannels';
@@ -211,6 +212,8 @@ export interface Merchant {
   channelSwitchResubmitted?: boolean;
   /** 切换通道审核状态（提交切换后写入，专供「切换通道商户」列表展示；不覆盖 auditStatus，以免污染商户列表变更前通道状态） */
   channelSwitchAuditStatus?: string;
+  /** 终审驳回后补充的驳回原因（管理后台「补充驳回原因」写入，优先于默认演示原因展示） */
+  channelSwitchRejectReason?: string;
   deviceInfo?: string; // 设备信息
   qrCodeId?: string; // 二维码ID / 设备SN
   deviceTypes?: string[]; // 设备类型列表（支持多设备，用于商户列表筛选）
@@ -1166,6 +1169,8 @@ export default function MerchantList() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   // 批量变更活动弹窗（新路径：提交后仅生成批量审核表记录，审核通过后落地活动商户列表）
   const [isBatchActivityOpen, setBatchActivityOpen] = useState(false);
+  // 导入变更活动标签（由活动商户列表迁入商户列表，提交后生成批量审核表）
+  const [activityTagImportOpen, setActivityTagImportOpen] = useState(false);
   // 统一活动口径：活动选项与「原活动」均以「活动商户库 activityTag」为准（与活动商户列表展示/导出字段一致）
   const baMerchants = useBankActivityStore((s) => s.merchants);
   const activityOptions = useMemo(() => {
@@ -2850,6 +2855,28 @@ export default function MerchantList() {
                 }}
               />
             )}
+
+            {/* 导入变更活动标签：icon + tooltip（原活动商户列表入口迁入，提交后生成批量审核表） */}
+            <div className="group relative inline-flex">
+              <button
+                onClick={() => setActivityTagImportOpen(true)}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white/0 text-slate-700 transition-all duration-150 hover:bg-slate-500/10 active:bg-slate-500/15 active:scale-[0.96] focus:outline-none focus:ring-2 focus:ring-slate-300 cursor-pointer"
+                aria-label="导入变更活动标签"
+              >
+                <Sparkles size={18} />
+              </button>
+              <span className="absolute top-full left-1/2 mt-2 -translate-x-1/2 px-2 py-1 rounded bg-gray-800 text-white text-xs whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
+                导入变更活动标签
+              </span>
+            </div>
+
+            {/* 导入变更活动标签弹窗 */}
+            <ActivityTagImportModal
+              open={activityTagImportOpen}
+              onClose={() => setActivityTagImportOpen(false)}
+              operator={operator}
+              onToast={(text, type) => showToast(text, type === 'error' ? 'error' : 'success')}
+            />
 
             {/* 批量切换通道：icon + tooltip */}
             <div className="group relative inline-flex">

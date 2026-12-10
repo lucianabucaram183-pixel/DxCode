@@ -4,6 +4,7 @@ import { X, ZoomIn, ChevronDown } from 'lucide-react';
 import { getChannelFieldList, getChangeInitValues, IMAGE_MATERIALS, CHANNEL_ATTACHMENTS, type FieldDef, type AttachmentItem, type EnrollModule } from './MerchantBasicInfoChangeModal';
 import { GENERIC_ATTACHMENTS } from './ChannelSwitchModal';
 import { readStatusUpdateRecords } from '../../utils/merchantStorage';
+import { operationTypeLabel, operationTypeTagCls } from '../../constants/operationType';
 
 /** 设备类型 → 操作项（首个操作直接展示为按钮，其余收进「更多」） */
 const DEVICE_TYPE_ACTIONS: Record<string, string[]> = {
@@ -247,52 +248,61 @@ function EnrollModuleView({ moduleKey, channel, nature, values, onPreview }: {
 
 const TABS = ['主体信息', '结算信息', '费率信息', '附件信息', '附加信息'];
 
-// 商户资料变更记录（依据清单 P35-P38：操作类型/变更前后通道/变更状态6态/发起入口/审核人/失败原因/逐字段diff；P30 审核对象说明）
+// 商户资料变更记录：标签取值与「商户资料变更记录」菜单保持一致（共用 operationType 映射），
+// 记录仅展示变更内容 / 操作人 / 操作时间。
 type ChangeRec = {
-  no: string;
-  type: string; // 通道切换 / 切换失败 / 活动标签变更 / 入网通道(历史) / 业务员分配等
-  from: string;
-  to: string;
-  status: string; // 待补资料/预检中/待商户签约/待认证子商户号/已完成/已失败
-  entry: string; // 单户/批量
+  type: string;
+  status: string;
   operator: string;
   time: string;
-  auditor: string;
-  fail?: string;
-  diff?: { field: string; old: string; now: string }[];
-  /** 非通道类变更的摘要行（如「业务员：张三 → 李四」），存在时替代「变更前/后通道」行展示 */
-  summary?: string;
+  /** 变更内容摘要（多字段用「；」分隔） */
+  content: string;
 };
 
 const ChangeRecordsModal: React.FC<{ merchant: Merchant; onClose: () => void }> = ({ merchant, onClose }) => {
-  const [expanded, setExpanded] = useState<string | null>(null);
-  const ch = merchant.channel || '易生';
-  const idTail = merchant.aggregatedMerchantId?.slice(-6) || '000';
+  // 演示记录覆盖「商户资料变更记录」菜单中的多种操作类型（标签与菜单共用同一份映射）
   const demoRecs: ChangeRec[] = [
     {
-      no: `CHG${idTail}002`, type: '通道切换', from: '随行付', to: ch,
-      status: merchant.channelChangeStatus && merchant.channelChangeStatus !== '无' ? merchant.channelChangeStatus : '已完成',
-      entry: '单户', operator: '张三', time: '2026-11-03 10:24', auditor: '李四',
-      diff: [
-        { field: '主通道', old: '随行付', now: ch },
-        { field: '微信费率', old: '0.38%', now: '0.36%' },
-        { field: '结算周期', old: 'T1', now: 'D1' },
-        { field: '账户类型', old: '对私法人', now: '对公' },
-      ],
+      type: '三方商户信息覆盖',
+      status: '已完成',
+      operator: '张三',
+      time: '2026-11-03 10:24',
+      content: '三方商户号：YS8800002201 → YS8800002202；微信子商户号：1600000001 → 1600000002；支付宝子商户号：2088000001 → 2088000002',
     },
     {
-      no: `CHG${idTail}001`, type: '切换失败', from: '易生', to: '平安自收单',
-      status: '已失败', entry: '单户', operator: '王五', time: '2024-03-12 09:10', auditor: '赵六',
-      fail: '报备失败（微信渠道）',
+      type: '结算周期变更',
+      status: '待三方审核中',
+      operator: '李四',
+      time: '2026-10-18 16:40',
+      content: '结算周期：T1 → D1',
     },
     {
-      no: `CHG${idTail}003`, type: '活动标签变更', from: ch, to: ch,
-      status: '已完成', entry: '单户', operator: '张三', time: '2025-08-20 14:02', auditor: '李四',
-      diff: [{ field: '报名银行活动', old: '无', now: '平安银行郑州分行活动' }],
+      type: '基础信息变更',
+      status: '已完成',
+      operator: '张三',
+      time: '2026-09-20 09:12',
+      content: '结算卡号：6222****1234 → 6222****5678；开户行：中国建设银行北京朝阳支行 → 中国建设银行北京海淀支行',
     },
     {
-      no: `ENROLL${idTail}001`, type: '入网通道(历史)', from: '-', to: '易生',
-      status: '已完成', entry: '单户', operator: '系统', time: '2023-05-01 11:00', auditor: '系统',
+      type: '商户转移',
+      status: '已完成',
+      operator: '系统管理员',
+      time: '2026-08-05 14:02',
+      content: '业务员：张三 → 李四',
+    },
+    {
+      type: '交易状态变更',
+      status: '已完成',
+      operator: '系统管理员',
+      time: '2026-07-22 11:30',
+      content: '交易状态：开启 → 关停',
+    },
+    {
+      type: '登录密码重置',
+      status: '已完成',
+      operator: '系统管理员',
+      time: '2026-06-11 10:05',
+      content: '登录密码：已重置',
     },
   ];
 
@@ -307,82 +317,50 @@ const ChangeRecordsModal: React.FC<{ merchant: Merchant; onClose: () => void }> 
       );
     })
     .map((r) => {
-      const changes = r.changes || [];
-      const first = changes[0];
+      // 与「商户资料变更记录」菜单一致：变更明细不展示「驳回原因」
+      const changes = (r.changes || []).filter((c) => c.field !== '驳回原因');
       return {
-        no: r.id,
-        type: r.operationType || '商户信息变更',
-        from: first ? first.oldValue : '—',
-        to: first ? first.newValue : '—',
+        type: r.operationType || '基础信息变更',
         status: r.auditStatus || '已完成',
-        entry: r.source || '管理后台',
         operator: r.operator || '—',
         time: r.operationTime || '—',
-        // 后台直接变更（业务员分配等）无审核环节，不展示审核人
-        auditor: '',
-        diff: changes.length > 0 ? changes.map((c) => ({ field: c.field, old: c.oldValue, now: c.newValue })) : undefined,
-        summary: first ? `${first.field}：${first.oldValue} → ${first.newValue}` : undefined,
+        content: changes.length > 0
+          ? changes.map((c) => `${c.field}：${c.oldValue} → ${c.newValue}`).join('；')
+          : '—',
       };
     });
   const recs: ChangeRec[] = [...realRecs, ...demoRecs];
 
-  const typeCls = (t: string) => t === '切换失败' ? 'bg-rose-100 text-rose-600'
-    : t === '活动标签变更' ? 'bg-violet-100 text-violet-600'
-    : t === '入网通道(历史)' ? 'bg-gray-100 text-gray-500'
-    : 'bg-blue-100 text-blue-600';
-  const statusCls = (s: string) => s === '已失败' ? 'bg-rose-100 text-rose-600'
-    : s === '已完成' ? 'bg-emerald-100 text-emerald-600'
-    : 'bg-amber-100 text-amber-600';
+  const statusCls = (s: string) => s === '已失败' ? 'bg-rose-100 text-rose-600 dark:bg-rose-950/40 dark:text-rose-300'
+    : s === '已完成' ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-300'
+    : 'bg-amber-100 text-amber-600 dark:bg-amber-950/40 dark:text-amber-300';
 
   return (
     <div className="fixed inset-0 z-[200] bg-black/60 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-hidden flex flex-col" onClick={(e) => e.stopPropagation()}>
-        <div className="px-6 py-4 border-b flex items-center justify-between">
-          <h3 className="font-semibold text-gray-900">商户资料变更记录</h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
+      <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-hidden flex flex-col" onClick={(e) => e.stopPropagation()}>
+        <div className="px-6 py-4 border-b border-gray-100 dark:border-zinc-800 flex items-center justify-between">
+          <h3 className="font-semibold text-gray-900 dark:text-zinc-100">商户资料变更记录</h3>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 text-xl leading-none cursor-pointer">×</button>
         </div>
         <div className="p-4 overflow-auto space-y-3">
-          <div className="text-xs text-gray-500">审核对象说明：以下为「再次进件补充的新通道资料」变更留痕，而非切换申请本身；切换记录不进 biz_operation、不产生业绩/奖励，旧「入网通道」记录保留不删。</div>
-          {recs.map((r) => (
-            <div key={r.no} className="border border-gray-100 rounded-xl p-3 text-sm">
+          {recs.map((r, i) => (
+            <div key={`${r.type}-${r.time}-${i}`} className="border border-gray-100 dark:border-zinc-800 rounded-xl p-3 text-sm">
               <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <span className={`px-2 py-0.5 rounded text-[10px] ${typeCls(r.type)}`}>{r.type}</span>
-                  <span className="font-mono text-xs text-gray-500">{r.no}</span>
-                </div>
+                <span className={`px-2 py-0.5 rounded-md border text-[10px] font-semibold ${operationTypeTagCls(r.type)}`}>
+                  {operationTypeLabel(r.type)}
+                </span>
                 <span className={`px-2 py-0.5 rounded text-[10px] ${statusCls(r.status)}`}>{r.status}</span>
               </div>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-gray-700">
-                {r.summary ? (
-                  <div className="col-span-2">变更内容：<span className="text-gray-900">{r.summary}</span></div>
-                ) : (
-                  <div className="col-span-2">变更前通道：<span className="text-gray-900">{r.from}</span> → 变更后通道：<span className="text-gray-900">{r.to}</span></div>
-                )}
-                <div>发起入口：{r.entry}</div>
-                <div>操作人：{r.operator}</div>
-                <div>操作时间：{r.time}</div>
-                {r.auditor && <div>审核人：{r.auditor}</div>}
-                {r.fail && <div className="col-span-2 text-rose-600">失败原因：{r.fail}</div>}
+              <div className="space-y-1 text-gray-700 dark:text-zinc-300">
+                <div className="break-all">
+                  <span className="text-gray-500 dark:text-zinc-400">变更内容：</span>
+                  <span className="text-gray-900 dark:text-zinc-100">{r.content}</span>
+                </div>
+                <div className="flex flex-wrap gap-x-6 gap-y-1">
+                  <span>操作人：{r.operator}</span>
+                  <span>操作时间：{r.time}</span>
+                </div>
               </div>
-              {r.diff && r.type !== '通道切换' && (
-                <>
-                  <button onClick={() => setExpanded(expanded === r.no ? null : r.no)} className="mt-2 text-xs text-primary-600 hover:underline">
-                    {expanded === r.no ? '收起字段差异' : '展开字段差异'}
-                  </button>
-                  {expanded === r.no && (
-                    <div className="mt-2 border-t border-gray-100 pt-2 space-y-1">
-                      {r.diff.map((d, i) => (
-                        <div key={i} className="flex items-center gap-2 text-xs">
-                          <span className="text-gray-500 w-24 shrink-0">{d.field}</span>
-                          <span className="text-gray-400 line-through">{d.old}</span>
-                          <span className="text-gray-400">→</span>
-                          <span className="text-gray-900">{d.now}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </>
-              )}
             </div>
           ))}
         </div>

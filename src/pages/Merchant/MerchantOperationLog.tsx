@@ -10,6 +10,7 @@ import MultiSelect from '../../components/ui/MultiSelect';
 import Pagination from '../../components/ui/Pagination';
 import { readStatusUpdateRecords, seedStatusUpdateRecords, removeStatusUpdateRecordsByType, StatusUpdateRecord, StatusUpdateChange, SEED_VERSION, SEED_VERSION_KEY, isSeedRecordId, STATUS_RECORDS_KEY } from '../../utils/merchantStorage';
 import { useTagsStore } from '../../store/useTagsStore';
+import { OPERATION_TYPE_MAP } from '../../constants/operationType';
 
 const Card: any = AntdCard;
 const { Text } = Typography;
@@ -28,34 +29,11 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-/** 操作类型 → 标签映射（仅供查阅展示） */
-/** 操作类型 → 标签映射（仅供查阅展示）
- *  注意：旧数据可能存储 operationType 为「更新三方商户号」，需兼容映射到同一展示标签。 */
-const operationTypeMap: Record<string, { label: string; color: string }> = {
-  基础信息变更: { label: '基础信息变更', color: 'blue' },
-  结算周期变更: { label: '结算周期变更', color: 'orange' },
-  三方商户信息覆盖: { label: '三方商户信息覆盖', color: 'purple' },
-  商户号变更: { label: '商户号变更', color: 'cyan' },
-  审核状态变更: { label: '终止入网', color: 'green' },
-  终止入网: { label: '终止入网', color: 'green' },
-  哆鑫宝账号变更: { label: '哆鑫宝账号变更', color: 'magenta' },
-  三方商户资料更新: { label: '三方商户资料更新', color: 'volcano' },
-  登录密码重置: { label: '登录密码重置', color: 'gold' },
-  退款密码重置: { label: '退款密码重置', color: 'lime' },
-  交易状态变更: { label: '交易状态变更', color: 'cyan' },
-  刷新经纬度: { label: '刷新经纬度', color: 'geekblue' },
-  修改签约手机号: { label: '修改签约手机号', color: 'purple' },
-  刷新签约链接: { label: '刷新签约链接', color: 'volcano' },
-  商户转移: { label: '商户转移', color: 'blue' },
-  // —— 兼容旧数据（展示时统一归一到上面的新标签）——
-  业务员分配: { label: '商户转移', color: 'blue' },
-  变更基础信息: { label: '基础信息变更', color: 'blue' },
-  变更结算周期: { label: '结算周期变更', color: 'orange' },
-  审核状态变更记录: { label: '终止入网', color: 'green' },
-  更新商户号: { label: '商户号变更', color: 'cyan' },
-  更新三方商户号: { label: '商户号变更', color: 'cyan' },
-  华夏GT三方信息覆盖与国通报备: { label: '三方商户信息覆盖', color: 'purple' },
-};
+/**
+ * 操作类型 → 标签映射（与商户详情「商户资料变更记录」共用，保证标签取值一致）
+ * 注意：旧数据可能存储 operationType 为「更新三方商户号」，需兼容映射到同一展示标签。
+ */
+const operationTypeMap = OPERATION_TYPE_MAP;
 
 /**
  * 演示种子数据：变更明细与操作类型联动——
