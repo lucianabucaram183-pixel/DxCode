@@ -497,6 +497,10 @@ export default function ChannelSwitchMerchants() {
   }, []);
   const [switchModal, setSwitchModal] = useState<Merchant | null>(null);
   const [rejectModal, setRejectModal] = useState<Merchant | null>(null);
+  // 终审驳回：补充驳回原因弹窗
+  const [supplementTarget, setSupplementTarget] = useState<Merchant | null>(null);
+  const [supplementText, setSupplementText] = useState('');
+  const [supplementError, setSupplementError] = useState('');
   const [detailSwitchMerchant, setDetailSwitchMerchant] = useState<Merchant | null>(null);
   const [modifyPhoneMerchant, setModifyPhoneMerchant] = useState<Merchant | null>(null);
   const [signLinkModal, setSignLinkModal] = useState<Merchant | null>(null);
@@ -521,11 +525,38 @@ export default function ChannelSwitchMerchants() {
         onClick: () => showToast(`已发起审核状态更新【${m.merchantName}】：当前审核状态「${csAuditStatus(m)}」（演示）`, 'success'),
       });
     }
+    // 「终审驳回」可补充驳回原因（补充结果回写至「驳回原因」查看弹窗）
+    if (csAuditStatus(m) === '终审驳回') {
+      items.push({ label: '补充驳回原因', onClick: () => openSupplementReject(m) });
+    }
     // 审核状态非「审核通过」时，可终止切换通道
     if (csAuditStatus(m) !== '审核通过') {
       items.push({ label: '终止切换通道', onClick: () => setTerminateTarget(m) });
     }
     return items;
+  };
+
+  /** 打开「补充驳回原因」弹窗：默认带出当前驳回原因，便于在此基础上补充 */
+  const openSupplementReject = (m: Merchant) => {
+    setSupplementTarget(m);
+    setSupplementText(m.channelSwitchRejectReason || REJECT_REASON_TEXT);
+    setSupplementError('');
+  };
+
+  /** 提交补充的驳回原因：写入商户 override 后刷新列表，供「驳回原因」弹窗读取 */
+  const submitSupplementReject = () => {
+    if (!supplementTarget) return;
+    const text = supplementText.trim();
+    if (!text) {
+      setSupplementError('请填写驳回原因');
+      return;
+    }
+    saveMerchantOverride({ id: supplementTarget.id, channelSwitchRejectReason: text });
+    setMerchants(buildSwitchPageMerchants());
+    setSupplementTarget(null);
+    setSupplementText('');
+    setSupplementError('');
+    showToast(`已补充【${supplementTarget.merchantName}】的驳回原因`);
   };
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [importXingyeOpen, setImportXingyeOpen] = useState(false);
@@ -1157,7 +1188,7 @@ export default function ChannelSwitchMerchants() {
               </div>
               <div className="flex items-start gap-6">
                 <span className="w-16 shrink-0 text-gray-500">驳回原因</span>
-                <span className="text-gray-800 leading-relaxed break-all">{REJECT_REASON_TEXT}</span>
+                <span className="text-gray-800 leading-relaxed break-all">{rejectModal.channelSwitchRejectReason || REJECT_REASON_TEXT}</span>
               </div>
             </div>
             {/* 底部按钮 */}
@@ -1175,6 +1206,60 @@ export default function ChannelSwitchMerchants() {
                 className="px-5 py-1.5 rounded-md bg-primary-600 text-white text-xs font-semibold hover:bg-primary-700 transition-all cursor-pointer"
               >
                 确 定
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 补充驳回原因弹窗（仅「终审驳回」由「更多」进入） */}
+      {supplementTarget && (
+        <div className="fixed inset-0 z-[100] bg-slate-900/45 backdrop-blur-[2px] flex items-center justify-center p-4 animate-in fade-in duration-150" onClick={() => setSupplementTarget(null)}>
+          <div
+            className="w-full max-w-[640px] rounded-2xl bg-white dark:bg-slate-800 shadow-2xl border border-gray-100 dark:border-slate-700 overflow-hidden animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* 头部 */}
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-100 dark:border-slate-700">
+              <span className="text-sm font-bold text-gray-900 dark:text-slate-100">驳回原因</span>
+              <button
+                type="button"
+                aria-label="关闭"
+                onClick={() => setSupplementTarget(null)}
+                className="rounded-full p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700 hover:text-gray-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            {/* 内容：驳回原因文本域 */}
+            <div className="px-5 py-5">
+              <div className="rounded-2xl border border-gray-200 dark:border-slate-600 bg-gray-50/60 dark:bg-slate-900/40 p-3 transition-all focus-within:border-primary-500 focus-within:bg-white dark:focus-within:bg-slate-900 focus-within:ring-2 focus-within:ring-primary-500/15">
+                <textarea
+                  value={supplementText}
+                  onChange={(e) => { setSupplementText(e.target.value.slice(0, 500)); setSupplementError(''); }}
+                  rows={6}
+                  placeholder="请输入驳回原因"
+                  className="w-full resize-none border-0 bg-transparent p-0 text-sm leading-relaxed text-gray-800 dark:text-slate-100 outline-none placeholder:text-gray-400 dark:placeholder:text-slate-500"
+                />
+                <div className="mt-1 text-right text-xs text-gray-400 dark:text-slate-500">{supplementText.length}/500</div>
+              </div>
+              {supplementError && <p className="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{supplementError}</p>}
+            </div>
+            {/* 底部按钮 */}
+            <div className="px-5 py-3.5 border-t border-gray-100 dark:border-slate-700 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setSupplementTarget(null)}
+                className="h-9 px-5 rounded-xl border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 transition-all active:scale-[0.98] cursor-pointer"
+              >
+                取 消
+              </button>
+              <button
+                type="button"
+                onClick={submitSupplementReject}
+                className="h-9 px-5 rounded-xl bg-primary-600 text-white text-xs font-semibold shadow-md shadow-primary-600/25 hover:bg-primary-700 transition-all active:scale-[0.98] cursor-pointer"
+              >
+                提 交
               </button>
             </div>
           </div>
