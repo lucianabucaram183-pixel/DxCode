@@ -53,6 +53,7 @@ import RuleInfoModal from '../../components/ui/RuleInfoModal';
 import SettlementCycleChangeModal from '../../components/merchant/SettlementCycleChangeModal';
 import BatchSettlementCycleModal from '../../components/merchant/BatchSettlementCycleModal';
 import MerchantSettlerChangeModal from '../../components/merchant/MerchantSettlerChangeModal';
+import D0SignedAgreementModal from '../../components/merchant/D0SignedAgreementModal';
 import { buildSignUrl, type SettlementType } from '../../data/d0SettlementRules';
 import SignLinkModal from '../../components/merchant/SignLinkModal';
 import * as XLSX from 'xlsx';
@@ -296,6 +297,9 @@ export interface Merchant {
 }
 
 export const MOCK_MERCHANTS: Merchant[] = [
+  // ===== [TEST-DATA] D0 结算演示：用于验证操作列「更多 → 开通D0协议」入口 =====
+  { id: '3501', createTime: '2026-09-01 09:06:00', merchantName: '易生D0测试商户A', merchantAbbr: 'S3501', merchantType: '企业', operatingName: '易生D0-A', contactPerson: '人3501', contactPhone: '13900003501', aggregatedMerchantId: '8392017564839501', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13900003501', channel: '易生', auditStatus: '审核通过', thirdPartyMerchantId: '800003501', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-01 09:36:00', lastTransactionTime: '2026-09-15 10:26:00', wechatPush: '绑定', legalPerson: '人3501', settlementType: 'D0', d0Status: '已开通', d0EverOpened: true },
+  { id: '3502', createTime: '2026-09-01 09:07:00', merchantName: '易生D0测试商户B', merchantAbbr: 'S3502', merchantType: '个体户', operatingName: '易生D0-B', contactPerson: '人3502', contactPhone: '13900003502', aggregatedMerchantId: '8392017564839502', merchantNature: '个体户', accountType: '对私法人', duoxinbaoAccount: '13900003502', channel: '易生', auditStatus: '审核通过', thirdPartyMerchantId: '800003502', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-01 09:37:00', lastTransactionTime: '2026-09-15 10:27:00', wechatPush: '绑定', legalPerson: '人3502', settlementType: 'D0', d0Status: '已开通', d0EverOpened: true },
   // 易生 — 不需要开卡（结算信息只显示一行）
   { id: '1', createTime: '2026-05-27 10:00:00', merchantName: '北京恒通商贸有限公司', merchantAbbr: 'S1', merchantType: '企业', operatingName: '经营1', contactPerson: '人1', contactPhone: '13900000001', aggregatedMerchantId: '8392017564839201', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13900000001', channel: '易生', auditStatus: '未提交', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人1' },
   { id: '2', createTime: '2026-05-27 10:01:00', merchantName: '上海鑫源科技发展有限公司', merchantAbbr: 'S2', merchantType: '企业', operatingName: '经营2', contactPerson: '人2', contactPhone: '13900000002', aggregatedMerchantId: '5728491036284759', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13900000002', channel: '易生', auditStatus: '待预检', thirdPartyMerchantId: '', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '', wechatPush: '绑定', legalPerson: '人2' },
@@ -1410,6 +1414,8 @@ export default function MerchantList() {
     merchant: Merchant;
     agreement: DxbAgreement;
   } | null>(null);
+  /** 结算周期为 D0 的商户：已签署协议图片预览 */
+  const [signedAgreementMerchant, setSignedAgreementMerchant] = useState<Merchant | null>(null);
 
   /** 银盛：「查询变更状态」弹窗数据（签约链接 / 未查询到变更记录 / 变更成功） */
   const [signQuery, setSignQuery] = useState<{
@@ -3279,7 +3285,20 @@ export default function MerchantList() {
                                   }
                                   return null;
                                 })()}
-                                {(item.settlementType === 'D0' || item.d0Status === '已开通') && (
+                                {/* 结算周期已是 D0：展示该商户已签署的「笔笔提（D+0）业务开通承诺函」图片 */}
+                                {item.settlementType === 'D0' && (
+                                  <button
+                                    onClick={() => {
+                                      setOpenMenuId(null);
+                                      setSignedAgreementMerchant(item);
+                                    }}
+                                    className="w-full px-4 py-2 text-sm text-left cursor-pointer hover:bg-gray-50 text-primary-600"
+                                  >
+                                    查看D0协议
+                                  </button>
+                                )}
+                                {/* 非 D0 但已开通 D0：仍可查看协议模板（dxb协议管理上传） */}
+                                {item.settlementType !== 'D0' && item.d0Status === '已开通' && (
                                   <button
                                     onClick={() => {
                                       setOpenMenuId(null);
@@ -4464,6 +4483,15 @@ export default function MerchantList() {
               </div>
             </div>
           </div>
+        )}
+
+        {/* 结算周期为 D0：已签署协议图片预览 */}
+        {signedAgreementMerchant && (
+          <D0SignedAgreementModal
+            merchant={signedAgreementMerchant}
+            onClose={() => setSignedAgreementMerchant(null)}
+            onToast={showToast}
+          />
         )}
 
         {/* 单户结算方式变更弹窗 */}
