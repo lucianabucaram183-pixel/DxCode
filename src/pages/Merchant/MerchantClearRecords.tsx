@@ -48,7 +48,7 @@ const MOCK_RECORDS: ClearRecord[] = [
     merchantAuditStatus: '审核通过',
     channel: '拉卡拉',
     merchantNature: '企业',
-    settlementType: '对私法人',
+    settlementType: 'D1',
     thirdPartyMerchantId: '800000004',
     operator: '系统管理员',
     operatorAccount: '13800138001',

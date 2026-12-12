@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Search, RotateCcw, X, Inbox, AlertCircle, CheckCircle2, Download, CheckSquare, Link2 } from 'lucide-react';
+import { Search, RotateCcw, X, Inbox, AlertCircle, CheckCircle2, Download, CheckSquare, Link2, AlertTriangle } from 'lucide-react';
 import M3Select from '../../components/ui/M3Select';
 import MultiSelect from '../../components/ui/MultiSelect';
 import DateRangePicker from '../../components/ui/DateRangePicker';
@@ -72,6 +72,17 @@ function sortReviewRecords(list: InfoChangeReviewRecord[]): InfoChangeReviewReco
     }
     return 0;
   });
+}
+
+/**
+ * 拉卡拉通道不支持在系统后台变更为 D0：
+ * 该通道的 D0 需由通道侧开通，系统后台不受理此类申请，审核时不可通过。
+ */
+function isLakalaD0Blocked(record: InfoChangeReviewRecord): boolean {
+  if (record.changeType !== '变更结算周期') return false;
+  if (!(record.channel || '').includes('拉卡拉')) return false;
+  const cycle = (record.changes || []).find((c) => c.field === '结算周期');
+  return !!cycle && cycle.after === 'D0';
 }
 
 /** 演示数据 */
@@ -1465,6 +1476,10 @@ export default function MerchantInfoChangeReview() {
       setOpinionError(true);
       return;
     }
+    // 拉卡拉通道不支持在系统后台变更为 D0：该类申请不可通过审核（按钮已置灰，此处兜底拦截）
+    if (pass && isLakalaD0Blocked(auditRecord)) {
+      return;
+    }
     const now = new Date().toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-');
     applyAuditRecord(auditRecord, pass, auditOpinion.trim(), now);
     setAuditRecord(null);
@@ -1995,6 +2010,14 @@ export default function MerchantInfoChangeReview() {
               {/* 变更明细：表格形式，与商户资料变更记录页一致 */}
               <ChangeDetailTable record={detailRecord} />
 
+              {/* 拉卡拉通道不支持在系统后台变更为 D0：说明该申请的通道限制 */}
+              {isLakalaD0Blocked(detailRecord) && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 leading-relaxed flex items-start gap-2">
+                  <AlertTriangle size={14} className="shrink-0 mt-0.5" />
+                  <span>拉卡拉通道不支持在系统后台变更为 D0 结算，该申请不可审核通过，请引导商户通过通道侧开通 D0。</span>
+                </div>
+              )}
+
               {/* 强制申请：展示不满足的平台条件与申请原因 */}
               {detailRecord.applyKind === 'force' && (
                 <div className="space-y-3">
@@ -2181,6 +2204,14 @@ export default function MerchantInfoChangeReview() {
               {/* 变更前后对照：表格形式，与变更详情弹窗一致 */}
               <ChangeDetailTable record={auditRecord} />
 
+              {/* 拉卡拉通道不支持在系统后台变更为 D0：该类申请不可通过审核 */}
+              {isLakalaD0Blocked(auditRecord) && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 leading-relaxed flex items-start gap-2">
+                  <AlertTriangle size={14} className="shrink-0 mt-0.5" />
+                  <span>拉卡拉通道不支持在系统后台变更为 D0 结算，该申请不可审核通过，请引导商户通过通道侧开通 D0。</span>
+                </div>
+              )}
+
               {/* 强制申请信息 */}
               {auditRecord.applyKind === 'force' && (
                 <div className="space-y-3">
@@ -2257,7 +2288,8 @@ export default function MerchantInfoChangeReview() {
               </button>
               <button
                 onClick={() => handleSubmitAudit(true)}
-                className="px-6 py-2.5 rounded-full bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold shadow-md shadow-primary-500/25 transition-all active:scale-[0.97] cursor-pointer"
+                disabled={isLakalaD0Blocked(auditRecord)}
+                className="px-6 py-2.5 rounded-full bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold shadow-md shadow-primary-500/25 transition-all active:scale-[0.97] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-primary-500"
               >
                 审核通过
               </button>

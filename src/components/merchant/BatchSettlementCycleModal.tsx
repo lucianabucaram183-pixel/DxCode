@@ -140,6 +140,8 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
     () => getBatchTargetOptions(channels, currentTypes.length === 1 ? currentTypes[0] : undefined),
     [channels, currentTypes],
   );
+  /** 无可变更的结算周期（如所选商户全部为拉卡拉通道且当前已是 D1） */
+  const noChangeableTarget = batchTargetOptions.length === 0;
 
   // 国通通道开通 D0 需逐户人脸识别，不支持批量申请
   const isGuotongD0 = channels.includes('国通') && target === 'D0';
@@ -184,7 +186,11 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
   const [blockedPageSize, setBlockedPageSize] = useState(10);
 
   useEffect(() => {
-    if (batchTargetOptions.length > 0 && !batchTargetOptions.includes(target as SettlementType)) {
+    if (batchTargetOptions.length === 0) {
+      setTarget('');
+      return;
+    }
+    if (!batchTargetOptions.includes(target as SettlementType)) {
       setTarget(batchTargetOptions[0]);
     }
   }, [batchTargetOptions, target]);
@@ -212,7 +218,7 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
         });
         continue;
       }
-      const res = diagnoseD0Eligibility({ ...m, hasPendingChange: hasInProgressChange(m.id) });
+      const res = diagnoseD0Eligibility({ ...m, hasPendingChange: hasInProgressChange(m.id), target: isD0 ? 'D0' : undefined });
       if (res.eligible) {
         eligibleList.push(m);
       } else {
@@ -288,6 +294,8 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
   const handleSubmitEligible = () => {
     // 国通开通 D0 需逐户人脸识别，禁止批量提交（银盛「需单户变更」商户已在清单中自动排除）
     if (isGuotongD0) return;
+    // 无可变更的结算周期（如所选商户全部为拉卡拉通道且当前已是 D1）
+    if (noChangeableTarget) return;
     setSubmitting(true);
     const now = formatNow();
     const updated: Merchant[] = [];
@@ -389,9 +397,20 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
                     options={batchTargetOptions.map((t) => ({ value: t, label: t }))}
                     placeholder="请选择"
                     searchable={false}
+                    disabled={noChangeableTarget}
                   />
                 </div>
               </div>
+              {noChangeableTarget && (
+                <div className="flex-1 min-w-[240px] rounded-xl px-4 py-2.5 bg-amber-50/70 border border-amber-200 text-xs text-amber-800 leading-relaxed">
+                  暂无可变更的结算周期
+                </div>
+              )}
+              {channels.some((c) => c.includes('拉卡拉')) && !noChangeableTarget && (
+                <div className="flex-1 min-w-[240px] rounded-xl px-4 py-2.5 bg-amber-50/70 border border-amber-200 text-xs text-amber-800 leading-relaxed">
+                  拉卡拉通道不支持在系统后台变更为 D0 结算，选择 D0 时该通道商户将列入「不满足变更条件的商户」。
+                </div>
+              )}
               {channels.some(c => c.includes('易生')) && (
                 <div className="flex-1 min-w-[240px] rounded-xl px-4 py-2.5 bg-amber-50/70 border border-amber-200 text-xs text-amber-800 leading-relaxed">
                   易生通道不支持直接切换结算周期，系统将自动执行「先关闭当前周期、再开通新周期」。处理周期为 1～3 个工作日，审核通过后新周期于次日 0 点生效，生效前交易按 T1 结算。请确认后提交。
@@ -654,22 +673,28 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
         <div className="px-7 py-4 border-t border-gray-100 flex items-center justify-between gap-6 bg-white">
           {!isGuotongD0 && (
             <p className="flex-1 text-right text-xs text-gray-500 leading-relaxed min-w-0">
-              已选
-              <span className="mx-1 font-semibold text-gray-700">{merchants.length}</span>
-              户，可直接变更
-              <span className="mx-1 font-semibold text-gray-700">{eligible.length}</span>
-              户，需申请
-              <span className="mx-1 font-semibold text-gray-700">{forceApplyTotal}</span>
-              户（已填写申请原因
-              <span className="mx-1 font-semibold text-gray-700">{forceApplyReady.length}</span>
-              户、填够 5 字后一并提交），不可变更
-              <span className="mx-1 font-semibold text-gray-700">{singleOnly.length}</span>
-              户
+              {noChangeableTarget ? (
+                <span className="text-amber-600">暂无可变更的结算周期，无法提交</span>
+              ) : (
+                <>
+                  已选
+                  <span className="mx-1 font-semibold text-gray-700">{merchants.length}</span>
+                  户，可直接变更
+                  <span className="mx-1 font-semibold text-gray-700">{eligible.length}</span>
+                  户，需申请
+                  <span className="mx-1 font-semibold text-gray-700">{forceApplyTotal}</span>
+                  户（已填写申请原因
+                  <span className="mx-1 font-semibold text-gray-700">{forceApplyReady.length}</span>
+                  户、填够 5 字后一并提交），不可变更
+                  <span className="mx-1 font-semibold text-gray-700">{singleOnly.length}</span>
+                  户
+                </>
+              )}
             </p>
           )}
           <button
             onClick={handleSubmitEligible}
-            disabled={submitting || submitCount === 0 || isGuotongD0}
+            disabled={submitting || submitCount === 0 || isGuotongD0 || noChangeableTarget}
             className="px-6 py-2 rounded-full bg-blue-500 hover:bg-blue-600 text-white text-sm font-semibold shadow-md shadow-blue-600/25 transition-all active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
           >
             {submitting ? '发送中…' : isGuotongD0 ? '确定' : `确定 (${submitCount})`}

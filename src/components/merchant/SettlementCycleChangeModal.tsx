@@ -20,6 +20,7 @@ import {
   D0_RULES,
   isSignRequiredChannel,
   isYinShengSignRequiredMerchant,
+  isBackendD0ChangeAllowed,
   type SettlementType,
 } from '../../data/d0SettlementRules';
 
@@ -171,7 +172,9 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
 
   const currentType: SettlementType = (merchant.settlementType as SettlementType) || 'T1';
   const targetOptions = getSingleChangeTargets(merchant.channel, currentType);
-  const [target, setTarget] = useState<string>(targetOptions[0] || 'D0');
+  /** 无可变更的结算周期（如拉卡拉通道当前已是 D1）：仅剩 D1 可选、D0 不可由后台发起 */
+  const noChangeableTarget = targetOptions.length === 0;
+  const [target, setTarget] = useState<string>(targetOptions[0] || '');
   const [faceDone, setFaceDone] = useState(false);
   const [faceSerial, setFaceSerial] = useState<string | null>(null);
   const [faceUrl, setFaceUrl] = useState<string | null>(null);
@@ -357,12 +360,19 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
     : 'confirm';
 
   const canSubmit =
-    isTargetD0
+    noChangeableTarget
+      ? false
+      : isTargetD0
       ? forceableFails.length === 0 && !hasHardFail
       : !cycleChangeBlocked;
 
   const handleSubmit = async () => {
     if (!canSubmit) return;
+    // 通道级限制：拉卡拉不支持在系统后台变更为 D0
+    if (target === 'D0' && !isBackendD0ChangeAllowed(channel)) {
+      onNotify?.(`${channel}通道不支持在系统后台变更为D0结算`, 'error');
+      return;
+    }
     // 其它变更中校验：点击确定时提示，不再前置置灰
     if (!nonFaceAllPass) {
       const pendingItem = checklist.find((it) => !it.pass && it.source === 'pending');
@@ -467,6 +477,11 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
     // 申请原因至少 5 个字
     if (applyReason.trim().length < 5) {
       setReasonError(true);
+      return;
+    }
+    // 通道级限制：拉卡拉不支持在系统后台变更为 D0（含强制申请）
+    if (!isBackendD0ChangeAllowed(channel)) {
+      onNotify?.(`${channel}通道不支持在系统后台变更为D0结算`, 'error');
       return;
     }
     // 银盛通道：重新发起强制申请时，先作废上一条未结束的签约申请
@@ -618,6 +633,7 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
                     options={targetOptions.map((t) => ({ value: t, label: t }))}
                     placeholder="请选择"
                     searchable={false}
+                    disabled={noChangeableTarget}
                   />
                 </div>
               </div>
@@ -630,9 +646,15 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
                 </div>
               </div>
             )}
-            {targetOptions.length === 0 && (
+            {noChangeableTarget && (
               <div className="text-xs text-amber-600 flex items-center gap-1">
-                <Info size={14} /> 除当前结算周期外暂无可选项（默认 D0/D1，已去重）
+                <Info size={14} /> 暂无可变更的结算周期
+              </div>
+            )}
+            {channel.includes('拉卡拉') && (
+              <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2 text-xs text-amber-700 flex items-start gap-1.5">
+                <Info size={14} className="shrink-0 mt-0.5" />
+                <span>拉卡拉通道不支持在系统后台变更为 D0 结算，变更后的结算周期仅可为 D1。</span>
               </div>
             )}
             {/* 需签约商户（银盛首次变更 D0 / 灵活费率）：变更结算周期需商户签约，签约链接在商户列表「查询变更状态」中获取 */}

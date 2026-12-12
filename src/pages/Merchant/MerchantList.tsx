@@ -443,8 +443,8 @@ export const MOCK_MERCHANTS: Merchant[] = [
   { id: '903', createTime: '2026-10-19 11:00:00', merchantName: '小微商户信息变更', merchantAbbr: 'S903', merchantType: '个人', operatingName: '小微商户信息变更经营部', contactPerson: '张小微', contactPhone: '13600000903', aggregatedMerchantId: '9182736452918903', merchantNature: '个人', accountType: '对私法人', duoxinbaoAccount: '13600000903', salesPersonPhone: '13600000903', channel: '银盛', auditStatus: '审核通过', thirdPartyMerchantId: '800000903', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-02 10:30:00', wechatPush: '绑定', legalPerson: '张小微', settlementType: 'T1' },
   { id: '904', createTime: '2026-10-19 11:01:00', merchantName: '普通商户信息变更', merchantAbbr: 'S904', merchantType: '企业', operatingName: '普通商户信息变更经营部', contactPerson: '李银盛', contactPhone: '13600000904', aggregatedMerchantId: '9182736452918904', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13600000904', salesPersonPhone: '13600000904', channel: '银盛', auditStatus: '审核通过', thirdPartyMerchantId: '800000904', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-02 10:35:00', wechatPush: '绑定', legalPerson: '李银盛', settlementType: 'T1' },
   // ===== [TEST-DATA] 拉卡拉渠道「商户基本信息变更」专项数据（个人=小微商户信息变更 / 企业=普通商户信息变更）=====
-  { id: '905', createTime: '2026-10-19 12:00:00', merchantName: '小微商户信息变更', merchantAbbr: 'S905', merchantType: '个人', operatingName: '小微商户信息变更经营部', contactPerson: '张小微', contactPhone: '13700000905', aggregatedMerchantId: '9182736451918905', merchantNature: '个人', accountType: '对私法人', duoxinbaoAccount: '13700000905', salesPersonPhone: '13700000905', channel: '拉卡拉', auditStatus: '审核通过', thirdPartyMerchantId: '800000905', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-03 10:30:00', wechatPush: '绑定', legalPerson: '张小微', settlementType: 'T1' },
-  { id: '906', createTime: '2026-10-19 12:01:00', merchantName: '普通商户信息变更', merchantAbbr: 'S906', merchantType: '企业', operatingName: '普通商户信息变更经营部', contactPerson: '李普通', contactPhone: '13700000906', aggregatedMerchantId: '9182736451918906', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13700000906', salesPersonPhone: '13700000906', channel: '拉卡拉', auditStatus: '审核通过', thirdPartyMerchantId: '800000906', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-03 10:35:00', wechatPush: '绑定', legalPerson: '李普通', settlementType: 'T1' },
+  { id: '905', createTime: '2026-10-19 12:00:00', merchantName: '小微商户信息变更', merchantAbbr: 'S905', merchantType: '个人', operatingName: '小微商户信息变更经营部', contactPerson: '张小微', contactPhone: '13700000905', aggregatedMerchantId: '9182736451918905', merchantNature: '个人', accountType: '对私法人', duoxinbaoAccount: '13700000905', salesPersonPhone: '13700000905', channel: '拉卡拉', auditStatus: '审核通过', thirdPartyMerchantId: '800000905', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-03 10:30:00', wechatPush: '绑定', legalPerson: '张小微', settlementType: 'D1' },
+  { id: '906', createTime: '2026-10-19 12:01:00', merchantName: '普通商户信息变更', merchantAbbr: 'S906', merchantType: '企业', operatingName: '普通商户信息变更经营部', contactPerson: '李普通', contactPhone: '13700000906', aggregatedMerchantId: '9182736451918906', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13700000906', salesPersonPhone: '13700000906', channel: '拉卡拉', auditStatus: '审核通过', thirdPartyMerchantId: '800000906', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-05-03 10:35:00', wechatPush: '绑定', legalPerson: '李普通', settlementType: 'D0' },
   // ===== [TEST-DATA] 结算周期专项：每通道「审核通过」商户，T1 且已满足开通D0条件 各 2 户 + D1 且已满足开通D0条件 各 2 户 =====
   // 易生：D1 且已满足开通D0条件（入网>90天 + 近期有交易） ×2
   { id: '3401', createTime: '2026-05-04 09:00:00', merchantName: '易生D1待开D0商户A', merchantAbbr: 'S3401', merchantType: '企业', operatingName: '易生D1待开D0-A', contactPerson: '人3401', contactPhone: '13900003401', aggregatedMerchantId: '8392017564839401', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13900003401', channel: '易生', auditStatus: '审核通过', thirdPartyMerchantId: '800003401', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-04-01 09:30:00', lastTransactionTime: '2026-10-20 10:00:00', wechatPush: '绑定', legalPerson: '人3401', settlementType: 'D1' },
@@ -458,12 +458,11 @@ export const MOCK_MERCHANTS: Merchant[] = [
   // 银盛：非D0但满足开通D0条件 ×2
   { id: '3407', createTime: '2026-05-04 10:02:00', merchantName: '银盛待开D0商户A', merchantAbbr: 'S3407', merchantType: '企业', operatingName: '银盛待开D0-A', contactPerson: '人3407', contactPhone: '13600003407', aggregatedMerchantId: '9182736452919407', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13600003407', channel: '银盛', auditStatus: '审核通过', thirdPartyMerchantId: '800003407', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-04-01 10:32:00', lastTransactionTime: '2026-10-20 11:02:00', wechatPush: '绑定', legalPerson: '人3407', settlementType: 'T1' },
   { id: '3408', createTime: '2026-05-04 10:03:00', merchantName: '银盛待开D0商户B', merchantAbbr: 'S3408', merchantType: '企业', operatingName: '银盛待开D0-B', contactPerson: '人3408', contactPhone: '13600003408', aggregatedMerchantId: '9182736452919408', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13600003408', channel: '银盛', auditStatus: '审核通过', thirdPartyMerchantId: '800003408', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-04-01 10:33:00', lastTransactionTime: '2026-10-20 11:03:00', wechatPush: '绑定', legalPerson: '人3408', settlementType: 'T1' },
-  // 拉卡拉：D1 且已满足开通D0条件 ×2
-  { id: '3409', createTime: '2026-05-04 11:00:00', merchantName: '拉卡拉D1待开D0商户A', merchantAbbr: 'S3409', merchantType: '企业', operatingName: '拉卡拉D1待开D0-A', contactPerson: '人3409', contactPhone: '13200003409', aggregatedMerchantId: '9182736456919409', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13200003409', channel: '拉卡拉', auditStatus: '审核通过', thirdPartyMerchantId: '800003409', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-04-01 11:30:00', lastTransactionTime: '2026-10-20 12:00:00', wechatPush: '绑定', legalPerson: '人3409', settlementType: 'D1' },
-  { id: '3410', createTime: '2026-05-04 11:01:00', merchantName: '拉卡拉D1待开D0商户B', merchantAbbr: 'S3410', merchantType: '企业', operatingName: '拉卡拉D1待开D0-B', contactPerson: '人3410', contactPhone: '13200003410', aggregatedMerchantId: '9182736456919410', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13200003410', channel: '拉卡拉', auditStatus: '审核通过', thirdPartyMerchantId: '800003410', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-04-01 11:31:00', lastTransactionTime: '2026-10-20 12:01:00', wechatPush: '绑定', legalPerson: '人3410', settlementType: 'D1' },
-  // 拉卡拉：非D0但满足开通D0条件 ×2
-  { id: '3411', createTime: '2026-05-04 11:02:00', merchantName: '拉卡拉待开D0商户A', merchantAbbr: 'S3411', merchantType: '企业', operatingName: '拉卡拉待开D0-A', contactPerson: '人3411', contactPhone: '13200003411', aggregatedMerchantId: '9182736456919411', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13200003411', channel: '拉卡拉', auditStatus: '审核通过', thirdPartyMerchantId: '800003411', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-04-01 11:32:00', lastTransactionTime: '2026-10-20 12:02:00', wechatPush: '绑定', legalPerson: '人3411', settlementType: 'T1' },
-  { id: '3412', createTime: '2026-05-04 11:03:00', merchantName: '拉卡拉待开D0商户B', merchantAbbr: 'S3412', merchantType: '企业', operatingName: '拉卡拉待开D0-B', contactPerson: '人3412', contactPhone: '13200003412', aggregatedMerchantId: '9182736456919412', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13200003412', channel: '拉卡拉', auditStatus: '审核通过', thirdPartyMerchantId: '800003412', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-04-01 11:33:00', lastTransactionTime: '2026-10-20 12:03:00', wechatPush: '绑定', legalPerson: '人3412', settlementType: 'T1' },
+  // 拉卡拉：D0 商户 ×4（该通道结算周期仅 D1 / D0，且系统后台不支持变更为 D0）
+  { id: '3409', createTime: '2026-05-04 11:00:00', merchantName: '拉卡拉D0商户A', merchantAbbr: 'S3409', merchantType: '企业', operatingName: '拉卡拉D0-A', contactPerson: '人3409', contactPhone: '13200003409', aggregatedMerchantId: '9182736456919409', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13200003409', channel: '拉卡拉', auditStatus: '审核通过', thirdPartyMerchantId: '800003409', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-04-01 11:30:00', lastTransactionTime: '2026-10-20 12:00:00', wechatPush: '绑定', legalPerson: '人3409', settlementType: 'D0' },
+  { id: '3410', createTime: '2026-05-04 11:01:00', merchantName: '拉卡拉D0商户B', merchantAbbr: 'S3410', merchantType: '企业', operatingName: '拉卡拉D0-B', contactPerson: '人3410', contactPhone: '13200003410', aggregatedMerchantId: '9182736456919410', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13200003410', channel: '拉卡拉', auditStatus: '审核通过', thirdPartyMerchantId: '800003410', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-04-01 11:31:00', lastTransactionTime: '2026-10-20 12:01:00', wechatPush: '绑定', legalPerson: '人3410', settlementType: 'D0' },
+  { id: '3411', createTime: '2026-05-04 11:02:00', merchantName: '拉卡拉D0商户C', merchantAbbr: 'S3411', merchantType: '企业', operatingName: '拉卡拉D0-C', contactPerson: '人3411', contactPhone: '13200003411', aggregatedMerchantId: '9182736456919411', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13200003411', channel: '拉卡拉', auditStatus: '审核通过', thirdPartyMerchantId: '800003411', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-04-01 11:32:00', lastTransactionTime: '2026-10-20 12:02:00', wechatPush: '绑定', legalPerson: '人3411', settlementType: 'D0' },
+  { id: '3412', createTime: '2026-05-04 11:03:00', merchantName: '拉卡拉D0商户D', merchantAbbr: 'S3412', merchantType: '企业', operatingName: '拉卡拉D0-D', contactPerson: '人3412', contactPhone: '13200003412', aggregatedMerchantId: '9182736456919412', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13200003412', channel: '拉卡拉', auditStatus: '审核通过', thirdPartyMerchantId: '800003412', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-04-01 11:33:00', lastTransactionTime: '2026-10-20 12:03:00', wechatPush: '绑定', legalPerson: '人3412', settlementType: 'D0' },
   // 国通：D1 且已满足开通D0条件 ×2（d0Status 已关闭 + 曾开通 + 结算人未变，免人脸识别）
   { id: '3413', createTime: '2026-05-04 12:00:00', merchantName: '国通D1待开D0商户A', merchantAbbr: 'S3413', merchantType: '企业', operatingName: '国通D1待开D0-A', contactPerson: '人3413', contactPhone: '13500003413', aggregatedMerchantId: '9182736453919413', merchantNature: '企业', accountType: '对公', duoxinbaoAccount: '13500003413', channel: '国通', auditStatus: '审核通过', thirdPartyMerchantId: '800003413', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-04-01 12:30:00', lastTransactionTime: '2026-10-20 13:00:00', wechatPush: '绑定', legalPerson: '人3413', settlementType: 'D1', d0Status: '已关闭', d0EverOpened: true, settlePersonChanged: false },
   { id: '3414', createTime: '2026-05-04 12:01:00', merchantName: '国通D1待开D0商户B', merchantAbbr: 'S3414', merchantType: '企业', operatingName: '国通D1待开D0-B', contactPerson: '人3414', contactPhone: '13500003414', aggregatedMerchantId: '9182736453919414', merchantNature: '企业', accountType: '对私法人', duoxinbaoAccount: '13500003414', channel: '国通', auditStatus: '审核通过', thirdPartyMerchantId: '800003414', merchantStatus: '正常', transactionStatus: '开启', onboardingTime: '2026-04-01 12:31:00', lastTransactionTime: '2026-10-20 13:01:00', wechatPush: '绑定', legalPerson: '人3414', settlementType: 'D1', d0Status: '已关闭', d0EverOpened: true, settlePersonChanged: false },
@@ -770,12 +769,25 @@ const SETTLEMENT_TYPE_OPTIONS = [
 const SETTLEMENT_TYPES = ['T1', 'D1', 'D0'] as const;
 
 /**
- * 为未显式指定结算周期的商户生成默认值（按通道支持的类型，排除 D0）。
- * 保证演示数据中不出现 D0，且 D1/T1 尽量平均。
+ * 为未显式指定结算周期的商户生成默认值（按通道支持的类型）。
+ * - 拉卡拉通道：结算周期只有 D1 / D0，两者交替；
+ * - 其余通道：D1 / T1 交替（保证演示数据中不出现 D0）。
  */
-function defaultSettlementType(_channel: string | undefined, index: number): SettlementType {
-  const pool: SettlementType[] = ['D1', 'T1'];
+function defaultSettlementType(channel: string | undefined, index: number): SettlementType {
+  const pool: SettlementType[] =
+    channel && channel.includes('拉卡拉') ? ['D1', 'D0'] : ['D1', 'T1'];
   return pool[index % pool.length];
+}
+
+/**
+ * 按通道维度取下一个序号：同一通道内均匀分配默认结算周期，
+ * 避免受其它通道商户数量影响而出现分布倾斜。
+ */
+function nextChannelIndex(counters: Map<string, number>, channel?: string): number {
+  const key = channel || '';
+  const n = counters.get(key) ?? 0;
+  counters.set(key, n + 1);
+  return n;
 }
 
 const DEVICE_TYPE_VALUES = ['哆鑫宝碰码牌', '华智融云打印机', '哆鑫宝-大趋打印机', '18码牌', '碰一下云音箱', '鑫如意', '插件', '碰一下', '扫码王', '纯码牌', '华智融云音箱', '无设备'];
@@ -4482,6 +4494,7 @@ function computeVerifyTime(createTime: string): string {
 
 /** 供「兴业异常商户表」等页面复用：返回与列表一致的当前商户数据（含覆盖）。并补齐全量 verifyTime 便于筛选。 */
 export function getMerchantsForVerify(): Merchant[] {
+  const settlementCounters = new Map<string, number>();
   return applyMerchantOverrides(
     MOCK_MERCHANTS.map((m, i) => {
       const base = {
@@ -4490,7 +4503,8 @@ export function getMerchantsForVerify(): Merchant[] {
         salesPerson: m.salesPerson || `业务员${(i % 10) + 1}`,
         salesPersonAccount: m.salesPersonAccount || `13500000${String((i % 10) + 1).padStart(2, '0')}`,
         teamName: m.teamName || `团队${Math.floor(i / 6) + 1}`,
-        settlementType: m.settlementType || defaultSettlementType(m.channel, i),
+        settlementType:
+          m.settlementType || defaultSettlementType(m.channel, nextChannelIndex(settlementCounters, m.channel)),
       } as Merchant;
       // 所有商户均生成校验时间（必须晚于创建时间）
       base.verifyTime = computeVerifyTime(m.createTime);
@@ -4505,6 +4519,7 @@ export function getMerchantsForVerify(): Merchant[] {
 
 /** 供「切换通道商户」等页面复用：返回与商户列表一致的当前商户数据（含覆盖与切换演示字段） */
 export function buildAllMerchants(): Merchant[] {
+  const settlementCounters = new Map<string, number>();
   return applyMerchantOverrides(
     MOCK_MERCHANTS.map((m, i) => {
       const baseDeviceTypes = m.deviceTypes || (() => {
@@ -4537,7 +4552,8 @@ export function buildAllMerchants(): Merchant[] {
         salesPerson: m.salesPerson || `业务员${(i % 10) + 1}`,
         salesPersonAccount: m.salesPersonAccount || `13500000${String((i % 10) + 1).padStart(2, '0')}`,
         teamName: m.teamName || `团队${Math.floor(i / 6) + 1}`,
-        settlementType: m.settlementType || defaultSettlementType(m.channel, i),
+        settlementType:
+          m.settlementType || defaultSettlementType(m.channel, nextChannelIndex(settlementCounters, m.channel)),
         deviceTypes,
         /** 绑定设备的商户生成六位数码牌ID（无设备时为空） */
         qrCodeId: m.qrCodeId || (devices.length ? devices[0].qrCodeId : ''),

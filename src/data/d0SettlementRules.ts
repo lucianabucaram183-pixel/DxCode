@@ -15,6 +15,30 @@ export const ALL_SETTLEMENT_TYPES: SettlementType[] = ['D0', 'D1', 'T1'];
 export const D1_T1_ONLY_CHANNELS = ['平安自收单', '兴业自收单', '华夏自收单-GT'];
 
 /**
+ * 不支持 T1 的通道：拉卡拉通道的商户结算周期只有 D1 / D0 两种。
+ */
+export const NO_T1_CHANNELS = ['拉卡拉'] as const;
+
+/**
+ * 系统后台不允许变更为 D0 的通道。
+ * 拉卡拉通道的 D0 需由通道侧开通，系统后台不提供 D1 → D0 的变更入口；
+ * 该限制仅针对「在系统后台变更为 D0」，不影响商户本身持有 D0 结算周期。
+ */
+export const BACKEND_D0_CHANGE_BLOCKED_CHANNELS = ['拉卡拉'] as const;
+
+/** 该通道在系统后台是否允许变更为 D0 */
+export function isBackendD0ChangeAllowed(channel?: string): boolean {
+  if (!channel) return true;
+  return !(BACKEND_D0_CHANGE_BLOCKED_CHANNELS as readonly string[]).includes(channel);
+}
+
+/** 该通道是否不支持 T1 结算周期 */
+export function isNoT1Channel(channel?: string): boolean {
+  if (!channel) return false;
+  return (NO_T1_CHANNELS as readonly string[]).includes(channel);
+}
+
+/**
  * 需要「商户签约」才能完成结算周期变更的通道。
  * 银盛通道：变更结算周期不再推送三方审核，改为「获取签约链接 → 商户签约成功 → 直接变更生效」。
  */
@@ -78,10 +102,14 @@ export function buildSignUrl(merchantId?: string): { serial: string; url: string
 
 /** 获取某通道支持的全部结算方式；
  * - 自收单类通道（平安自收单 / 兴业自收单 / 华夏自收单-GT）仅支持 D1 / T1；
+ * - 拉卡拉通道仅支持 D1 / D0；
  * - 其余通道统一支持 D0 / D1 / T1。 */
 export function getSupportedSettlementTypes(channel?: string): SettlementType[] {
   if (channel && D1_T1_ONLY_CHANNELS.includes(channel)) {
     return ['D1', 'T1'];
+  }
+  if (isNoT1Channel(channel)) {
+    return ['D0', 'D1'];
   }
   return [...ALL_SETTLEMENT_TYPES];
 }
@@ -288,6 +316,8 @@ export function diagnoseD0Eligibility(
     hasPendingChange?: boolean;
     /** 结算人是否发生变更（变更账户类型 / 营业执照法人变更） */
     settlePersonChanged?: boolean;
+    /** 本次变更的目标结算周期（用于判断通道是否允许后台变更为 D0） */
+    target?: string;
   },
 ): EligibilityResult {
   const blocks: D0Block[] = [];
@@ -301,6 +331,14 @@ export function diagnoseD0Eligibility(
       reason: `${channel || '该通道'} 不支持D0结算`,
     });
     return { eligible: false, blocks, faceVerifyRequired: false, faceAutoPassed: false };
+  }
+
+  // 6) 目标为 D0 时，部分通道不支持在系统后台变更为 D0（拉卡拉：D0 需通道侧开通）
+  if (merchant.target === 'D0' && !isBackendD0ChangeAllowed(channel)) {
+    blocks.push({
+      source: 'channel',
+      reason: `${channel}通道不支持在系统后台变更为D0结算`,
+    });
   }
 
   // 国通人脸识别判定：曾开通 D0 后又关闭且结算人未变更 → 免重新识别
@@ -661,23 +699,54 @@ export function hasChannelRatePolicy(channel?: string): boolean {
 
 /**
  * 计算单户变更时可选的目标结算方式：
- * 先取该通道支持的全部结算方式，再剔除"当前的结算方式"。
+ * 1. 先取该通道支持的全部结算方式（拉卡拉仅 D1 / D0，自收单类仅 D1 / T1）；
+ * 2. 剔除「当前的结算方式」；
+ * 3. 剔除系统后台不允许变更为 D0 的通道上的 D0（拉卡拉：D1 → D0 不可由后台发起）。
  */
 export function getSingleChangeTargets(
   channel?: string,
   current?: string,
 ): SettlementType[] {
   const supported = getSupportedSettlementTypes(channel);
-  return supported.filter((t) => t !== current);
+  return supported.filter(
+    (t) => t !== current && (t !== 'D0' || isBackendD0ChangeAllowed(channel)),
+  );
 }
 
 /**
  * 计算批量变更时可选的目标结算方式：
- * 所有通道统一支持 D0 / D1 / T1，再剔除"当前的统一结算方式"。
+ * - 所选商户全部为同一受限通道时，按该通道收敛：
+ *   拉卡拉去掉 T1（该通道无 T1）且去掉 D0（后台不支持变更为 D0）；
+ * - 混合通道时保留全部可选周期，具体是否可变更由逐户核验判定（不满足的商户进入不满足清单）。
  */
 export function getBatchTargetOptions(
-  _channels: string[],
+  channels: string[],
   current?: string,
 ): SettlementType[] {
-  return current ? ALL_SETTLEMENT_TYPES.filter((t) => t !== current) : [...ALL_SETTLEMENT_TYPES];
+  const base = current ? ALL_SETTLEMENT_TYPES.filter((t) => t !== current) : [...ALL_SETTLEMENT_TYPES];
+  if (channels.length === 0) return base;
+  let options = base;
+  // 全部商户均为「不支持 T1」的通道时，去掉 T1
+  if (channels.every((c) => isNoT1Channel(c))) {
+    options = options.filter((t) => t !== 'T1');
+  }
+  // 全部商户均为「后台不允许变更为 D0」的通道时，去掉 D0
+  if (channels.every((c) => !isBackendD0ChangeAllowed(c))) {
+    options = options.filter((t) => t !== 'D0');
+  }
+  return options;
+}
+
+/**
+ * 批量变更时，目标周期在该商户上是否被系统后台禁止（如拉卡拉变更为 D0）。
+ * 返回禁止原因；未被禁止返回 null。
+ */
+export function getBatchTargetBlockReason(
+  channel: string,
+  target?: string,
+): string | null {
+  if (target === 'D0' && !isBackendD0ChangeAllowed(channel)) {
+    return `${channel}通道不支持在系统后台变更为D0结算`;
+  }
+  return null;
 }
