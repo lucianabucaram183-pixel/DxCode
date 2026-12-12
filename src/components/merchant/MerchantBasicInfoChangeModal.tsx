@@ -270,8 +270,8 @@ export function getChannelFieldList(channel: string, nature: string): FieldDef[]
 
   // 4.6 费率信息（各通道固定值，只读展示）
   const rate: FieldDef[] = [];
-  // 结算周期选项：易生/国通/银盛/拉卡拉 → D0、D1、T1；平安自收单/兴业自收单 → D1、T1
-  const cycleOpts = isYisheng || isGuotong || isYinsheng || isLakala ? ['D0', 'D1', 'T1'] : isPingAn || isXingye ? ['D1', 'T1'] : ['D0', 'D1', 'T1'];
+  // 结算周期选项：拉卡拉 → D0、D1（该通道仅 D1/D0 两种）；易生/国通/银盛 → D0、D1、T1；平安自收单/兴业自收单 → D1、T1
+  const cycleOpts = isLakala ? ['D0', 'D1'] : isYisheng || isGuotong || isYinsheng ? ['D0', 'D1', 'T1'] : isPingAn || isXingye ? ['D1', 'T1'] : ['D0', 'D1', 'T1'];
   rate.push(f('settlementCycle', '结算周期', { type: 'select', options: cycleOpts, required: true }));
   rate.push(f('wechatRate', '微信费率', { disabled: true }));
   rate.push(f('alipayRate', '支付宝费率', { disabled: true }));
