@@ -21,6 +21,8 @@ import {
   isSignRequiredChannel,
   isYinShengSignRequiredMerchant,
   isBackendD0ChangeAllowed,
+  needOfflineCloseD1,
+  getOfflineCloseD1Tip,
   type SettlementType,
 } from '../../data/d0SettlementRules';
 
@@ -171,7 +173,11 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
   const [faceExpired, setFaceExpired] = useState(false);
 
   const currentType: SettlementType = (merchant.settlementType as SettlementType) || 'T1';
-  const targetOptions = getSingleChangeTargets(merchant.channel, currentType);
+  /** 该商户是否已关闭 D1 结算周期（关闭后不可再次开通 D1，D1 选项直接隐藏） */
+  const d1Closed = !!(merchant as Merchant & { d1Closed?: boolean }).d1Closed;
+  const targetOptions = getSingleChangeTargets(merchant.channel, currentType).filter(
+    (t) => !(t === 'D1' && d1Closed),
+  );
   /** 无可变更的结算周期（如拉卡拉通道当前已是 D1）：仅剩 D1 可选、D0 不可由后台发起 */
   const noChangeableTarget = targetOptions.length === 0;
   const [target, setTarget] = useState<string>(targetOptions[0] || '');
@@ -228,6 +234,16 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
   const UNSUPPORTED_CYCLE_CHANGE_CHANNELS = ['乐刷', '富友', '中投', '易生特殊费率'];
   const cycleChangeBlocked =
     !isTargetD0 && UNSUPPORTED_CYCLE_CHANGE_CHANNELS.includes(channel);
+
+  /**
+   * 银盛通道变更为 T1：需线下申请关闭 D1 结算周期后方可办理，
+   * 系统后台不支持直接发起该变更（提示并禁用「确定」）。
+   * 命中情形：当前结算周期为 D1，或该商户已开通过 D1 结算周期。
+   */
+  const d1EverOpened = !!(merchant as Merchant & { d1EverOpened?: boolean }).d1EverOpened;
+  const offlineCloseD1Blocked = needOfflineCloseD1(channel, currentType, target, d1EverOpened);
+  /** 提示文案：当前为 D1 走通道级提示，已开通过 D1 走商户级提示 */
+  const offlineCloseD1Tip = getOfflineCloseD1Tip(currentType);
 
   /** 逐条规则校验清单（仅目标为 D0 时展示） */
   const checklist = useMemo(
@@ -362,6 +378,8 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
   const canSubmit =
     noChangeableTarget
       ? false
+      : offlineCloseD1Blocked
+      ? false
       : isTargetD0
       ? forceableFails.length === 0 && !hasHardFail
       : !cycleChangeBlocked;
@@ -371,6 +389,11 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
     // 通道级限制：拉卡拉不支持在系统后台变更为 D0
     if (target === 'D0' && !isBackendD0ChangeAllowed(channel)) {
       onNotify?.(`${channel}通道不支持在系统后台变更为D0结算`, 'error');
+      return;
+    }
+    // 通道级限制：银盛变更为 T1 需线下申请关闭 D1 结算周期
+    if (offlineCloseD1Blocked) {
+      onNotify?.(offlineCloseD1Tip, 'error');
       return;
     }
     // 其它变更中校验：点击确定时提示，不再前置置灰
@@ -649,6 +672,13 @@ export default function SettlementCycleChangeModal({ merchant, onClose, onSubmit
             {noChangeableTarget && (
               <div className="text-xs text-amber-600 flex items-center gap-1">
                 <Info size={14} /> 暂无可变更的结算周期
+              </div>
+            )}
+            {/* 银盛通道变更为 T1：需线下申请关闭 D1 结算周期后方可办理 */}
+            {offlineCloseD1Blocked && (
+              <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-700 flex items-start gap-1.5 leading-relaxed">
+                <Info size={14} className="shrink-0 mt-0.5" />
+                <span>{offlineCloseD1Tip}</span>
               </div>
             )}
             {channel.includes('拉卡拉') && (

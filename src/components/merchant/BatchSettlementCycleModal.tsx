@@ -4,7 +4,7 @@ import type { Merchant } from '../../pages/Merchant/MerchantList';
 import { hasInProgressChange, hasPendingSettlementApplication, appendSettlementApplication, appendStatusUpdateRecord, formatNow } from '../../utils/merchantStorage';
 import M3Select from '../ui/M3Select';
 import Pagination from '../ui/Pagination';
-import { diagnoseD0Eligibility, getBatchTargetOptions, getYinShengBatchBlockReason, type SettlementType } from '../../data/d0SettlementRules';
+import { diagnoseD0Eligibility, getBatchTargetOptions, getYinShengBatchBlockReason, needOfflineCloseD1, getOfflineCloseD1Tip, isD1ReopenBlocked, D1_CLOSED_TIP, YINSHENG_D1_TO_T1_TIP, type SettlementType } from '../../data/d0SettlementRules';
 import * as XLSX from 'xlsx';
 
 interface Props {
@@ -39,6 +39,16 @@ interface SingleOnlyRow {
   aggregatedMerchantId: string;
   channel: string;
   currentType: string;
+  reason: string;
+}
+
+/** 「不可变更的商户」清单行（通道级硬限制，不可发起申请） */
+interface UnchangeableRow {
+  merchantName: string;
+  aggregatedMerchantId: string;
+  channel: string;
+  currentType: string;
+  /** 不可变更的原因 */
   reason: string;
 }
 
@@ -175,6 +185,54 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
     [merchants, singleOnlyIds],
   );
 
+  /**
+   * 通道级不可变更的商户：
+   * 1. 银盛通道变更为 T1 时，需线下申请关闭 D1 结算周期
+   *    （当前结算周期为 D1，或该商户已开通过 D1 结算周期）；
+   * 2. 商户已关闭 D1 结算周期，不可再次开通 D1。
+   */
+  const unchangeable = useMemo<UnchangeableRow[]>(() => {
+    const rows: UnchangeableRow[] = [];
+    for (const m of batchable) {
+      const currentType = (m.settlementType as string) || 'T1';
+      let reason: string | null = null;
+      if (needOfflineCloseD1(m.channel, currentType, target, m.d1EverOpened)) {
+        reason = getOfflineCloseD1Tip(currentType);
+      } else if (isD1ReopenBlocked(m.channel, target, m.d1Closed)) {
+        reason = D1_CLOSED_TIP;
+      }
+      if (!reason) continue;
+      rows.push({
+        merchantName: m.merchantName,
+        aggregatedMerchantId: m.id,
+        channel: m.channel,
+        currentType,
+        reason: reason.replace(/。$/, ''),
+      });
+    }
+    return rows;
+  }, [batchable, target]);
+  const unchangeableIds = useMemo(() => new Set(unchangeable.map((r) => r.aggregatedMerchantId)), [unchangeable]);
+
+  /**
+   * 整批不可变更（所选商户当前均为 D1 的银盛通道统一限制）：
+   * 不展示明细模块，仅在顶部提示与底部统计中体现。
+   */
+  const allOfflineCloseD1 = useMemo(
+    () =>
+      unchangeable.length > 0 &&
+      unchangeable.length === batchable.length &&
+      unchangeable.every((r) => r.currentType === 'D1'),
+    [unchangeable, batchable],
+  );
+
+  /**
+   * 是否展示「不可变更的商户」明细模块：
+   * 整批命中通道级统一限制（当前均为 D1）时不展示明细，仅在顶部提示与底部统计中体现；
+   * 个别商户命中（如已开通过 D1 的银盛 D0 商户）时展示明细。
+   */
+  const showUnchangeableModule = unchangeable.length > 0 && !allOfflineCloseD1;
+
   /** 「需单户变更」清单展开 / 收起（默认展开） */
   const [singleOnlyOpen, setSingleOnlyOpen] = useState(true);
   // 需单户清单分页
@@ -196,14 +254,18 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
   }, [batchTargetOptions, target]);
 
   // 逐个核验（含「是否存在正在进行的变更项目」与「是否重复申请」）
-  // 非 D0 目标周期不做资格校验，所有商户均可直接变更；「需单户变更」的商户不参与核验
+  // D0 目标需做完整资格核验；非 D0 目标不参与资格核验，所选商户均可直接变更
+  // 「需单户变更」与「通道级不可变更」（银盛变更为 T1 需线下关闭 D1）的商户不参与核验
   const { eligible, blocked } = useMemo(() => {
-    if (!isD0) {
-      return { eligible: batchable, blocked: [] as BlockedRow[] };
-    }
     const eligibleList: Merchant[] = [];
     const blockedList: BlockedRow[] = [];
     for (const m of batchable) {
+      // 通道级不可变更：银盛变更为 T1 需线下申请关闭 D1 结算周期
+      if (unchangeableIds.has(m.id)) continue;
+      if (!isD0) {
+        eligibleList.push(m);
+        continue;
+      }
       // 重复申请校验：已有未处理完成的结算周期变更申请时不可再次申请
       if (hasPendingSettlementApplication(m.id)) {
         blockedList.push({
@@ -237,7 +299,7 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
       }
     }
     return { eligible: eligibleList, blocked: blockedList };
-  }, [batchable, isD0]);
+  }, [batchable, isD0, target, unchangeableIds]);
 
   // blocked 变化（或每页条数变化）时纠正当前页，避免停留在超范围页码
   useEffect(() => {
@@ -279,6 +341,10 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
   /** 底部按钮计数：满足条件的商户 + 已激活且填写理由的强制申请商户 */
   const submitCount = eligible.length + forceApplyReady.length;
 
+  /** 不可变更的商户数：需单户变更 + 通道级不可变更 + 核验不通过且不可发起申请 */
+  const unchangeableCount =
+    singleOnly.length + unchangeable.length + blocked.filter((r) => !r.forceable).length;
+
   /** 全部可申请商户是否均处于「申请中」状态（决定表头按钮显示一键申请还是一键取消） */
   const allForceableActive = useMemo(() => {
     const ids = blocked.filter((r) => r.forceable).map((r) => r.merchant.id);
@@ -294,6 +360,8 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
   const handleSubmitEligible = () => {
     // 国通开通 D0 需逐户人脸识别，禁止批量提交（银盛「需单户变更」商户已在清单中自动排除）
     if (isGuotongD0) return;
+    // 银盛变更为 T1：需线下申请关闭 D1 结算周期，整批命中时无可提交商户
+    if (allOfflineCloseD1) return;
     // 无可变更的结算周期（如所选商户全部为拉卡拉通道且当前已是 D1）
     if (noChangeableTarget) return;
     setSubmitting(true);
@@ -411,6 +479,11 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
                   拉卡拉通道不支持在系统后台变更为 D0 结算，选择 D0 时该通道商户将列入「不满足变更条件的商户」。
                 </div>
               )}
+              {allOfflineCloseD1 && !noChangeableTarget && (
+                <div className="flex-1 min-w-[240px] rounded-xl px-4 py-2.5 bg-amber-50/70 border border-amber-200 text-xs text-amber-800 leading-relaxed">
+                  {YINSHENG_D1_TO_T1_TIP}
+                </div>
+              )}
               {channels.some(c => c.includes('易生')) && (
                 <div className="flex-1 min-w-[240px] rounded-xl px-4 py-2.5 bg-amber-50/70 border border-amber-200 text-xs text-amber-800 leading-relaxed">
                   易生通道不支持直接切换结算周期，系统将自动执行「先关闭当前周期、再开通新周期」。处理周期为 1～3 个工作日，审核通过后新周期于次日 0 点生效，生效前交易按 T1 结算。请确认后提交。
@@ -505,8 +578,56 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
             </div>
           )}
 
-          {/* 下块：不满足清单（仅 D0 变更且存在不满足商户时展示；国通 D0 除外） */}
-          {isD0 && !isGuotongD0 && blocked.length > 0 && (
+          {/* 不可变更的商户（通道级硬限制：银盛变更为 T1 需线下申请关闭 D1 结算周期） */}
+          {showUnchangeableModule && (
+            <div className="rounded-2xl p-5 border border-amber-100 space-y-3">
+              <div className="text-sm font-semibold text-amber-700 flex items-center gap-2">
+                <AlertCircle className="w-5 h-5" /> 不可变更的商户 ({unchangeable.length})
+              </div>
+              <div className="rounded-xl border border-gray-100 overflow-hidden">
+                <div className="overflow-auto max-h-[260px]">
+                  <table className="w-full text-sm table-fixed">
+                    <colgroup>
+                      <col className="w-[180px]" />
+                      <col className="w-[140px]" />
+                      <col className="w-[70px]" />
+                      <col className="w-[90px]" />
+                      <col />
+                    </colgroup>
+                    <thead className="bg-gray-50 text-gray-500 sticky top-0 z-10">
+                      <tr>
+                        <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">商户名称</th>
+                        <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">聚合商户号</th>
+                        <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">所属通道</th>
+                        <th className="text-center px-4 py-2.5 font-medium whitespace-nowrap">当前结算周期</th>
+                        <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">不可变更的原因</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {unchangeable.map((r, i) => (
+                        <tr key={i} className="border-t border-gray-100 align-top">
+                          <td className="px-4 py-3 text-gray-800" title={r.merchantName}>
+                            <div className="line-clamp-1">{r.merchantName}</div>
+                          </td>
+                          <td className="px-4 py-3 text-gray-600 font-mono text-xs whitespace-nowrap tabular-nums" title={r.aggregatedMerchantId}>{r.aggregatedMerchantId}</td>
+                          <td className="px-4 py-3 text-gray-700 whitespace-nowrap">{r.channel}</td>
+                          <td className="px-4 py-3 text-center">
+                            <span className="inline-block px-2.5 py-0.5 rounded-md bg-gray-100 text-gray-700 text-xs font-semibold tabular-nums">{r.currentType}</span>
+                          </td>
+                          <td className="px-4 py-3 text-amber-700 leading-relaxed" title={r.reason}>
+                            <div>{r.reason}</div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 下块：不满足清单（存在不满足商户时展示；国通 D0 除外） */}
+          {!isGuotongD0 && blocked.length > 0 && (
           <div className="rounded-2xl p-5 border border-gray-100 space-y-3">
             <div className="flex items-center justify-between">
               <div className="text-sm font-semibold text-amber-700 flex items-center gap-2">
@@ -686,7 +807,7 @@ export default function BatchSettlementCycleModal({ merchants, onClose, onSubmit
                   户（已填写申请原因
                   <span className="mx-1 font-semibold text-gray-700">{forceApplyReady.length}</span>
                   户、填够 5 字后一并提交），不可变更
-                  <span className="mx-1 font-semibold text-gray-700">{singleOnly.length}</span>
+                  <span className="mx-1 font-semibold text-gray-700">{unchangeableCount}</span>
                   户
                 </>
               )}

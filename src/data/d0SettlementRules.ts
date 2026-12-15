@@ -91,6 +91,70 @@ export function isYinShengSignRequiredMerchant(
   return isFirstD0 || merchant.rateType === 'flexible';
 }
 
+/**
+ * 需线下申请关闭 D1 才能变更为 T1 的通道：银盛通道。
+ * 银盛通道变更为 T1 时，若当前结算周期为 D1，或该商户已开通过 D1 结算周期，
+ * 均需先线下申请关闭 D1，系统后台不支持直接发起该变更（通道级硬限制，不可豁免）。
+ */
+export const OFFLINE_CLOSE_D1_CHANNELS = ['银盛'] as const;
+
+/** 银盛通道「当前 D1 → T1」的提示文案 */
+export const YINSHENG_D1_TO_T1_TIP = '银盛通道需要从D1结算周期变更为T1时，需要线下申请关闭D1结算周期。';
+
+/** 银盛通道「商户已开通过 D1 → 变更为 T1」的提示文案 */
+export const YINSHENG_OPENED_D1_TO_T1_TIP = '商户已开通D1，变更为T1时，需要线下申请关闭D1结算周期。';
+
+/**
+ * 该通道从当前周期变更为目标周期时，是否需线下申请关闭 D1 结算周期。
+ * - 银盛通道且目标为 T1 时命中；
+ * - 命中条件：当前结算周期为 D1，或该商户已开通过 D1 结算周期。
+ */
+export function needOfflineCloseD1(
+  channel?: string,
+  current?: string,
+  target?: string,
+  /** 该商户是否已开通过 D1 结算周期 */
+  d1EverOpened?: boolean,
+): boolean {
+  if (!channel) return false;
+  if (!(OFFLINE_CLOSE_D1_CHANNELS as readonly string[]).includes(channel)) return false;
+  if (target !== 'T1') return false;
+  return current === 'D1' || d1EverOpened === true;
+}
+
+/**
+ * 返回需线下申请关闭 D1 时的提示文案：
+ * - 当前结算周期为 D1 → 通道级提示；
+ * - 商户已开通过 D1（当前非 D1）→ 商户级提示。
+ */
+export function getOfflineCloseD1Tip(current?: string): string {
+  return current === 'D1' ? YINSHENG_D1_TO_T1_TIP : YINSHENG_OPENED_D1_TO_T1_TIP;
+}
+
+/**
+ * 已关闭 D1 结算周期后不可再次开通 D1 的通道：银盛通道。
+ * 该类商户在系统后台不提供 D1 的变更入口（单户隐藏 D1 选项，批量列入不可变更商户）。
+ */
+export const D1_CLOSED_CHANNELS = ['银盛'] as const;
+
+/** 「已关闭 D1，不可再次开通」的提示文案 */
+export const D1_CLOSED_TIP = '商户已关闭D1，不可再次开通。';
+
+/**
+ * 该商户是否不可变更为 D1（已关闭 D1 结算周期，不可再次开通）。
+ */
+export function isD1ReopenBlocked(
+  channel?: string,
+  target?: string,
+  /** 该商户是否已关闭 D1 结算周期 */
+  d1Closed?: boolean,
+): boolean {
+  if (!channel) return false;
+  if (!(D1_CLOSED_CHANNELS as readonly string[]).includes(channel)) return false;
+  if (target !== 'D1') return false;
+  return d1Closed === true;
+}
+
 /** 签约链接前缀（mock，仅用于演示「把链接发给商户签约」） */
 export const SIGN_LINK_BASE = 'https://sign.example.com/yinsheng';
 
