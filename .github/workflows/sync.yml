@@ -1,0 +1,74 @@
+name: Sync GitCode to GitHub
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gitcode-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout this repository
+        uses: actions/checkout@v4
+
+      - name: Clone GitCode repository
+        env:
+          SOURCE_REPO: ${{ secrets.SOURCE_REPO }}
+          GITCODE_USER: ${{ secrets.GITCODE_USER }}
+          GITCODE_TOKEN: ${{ secrets.GITCODE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SOURCE_REPO}" ]; then
+            echo "::error::SOURCE_REPO secret is not set"
+            exit 1
+          fi
+          if [ -z "${GITCODE_TOKEN}" ]; then
+            echo "::error::GITCODE_TOKEN secret is not set"
+            exit 1
+          fi
+          AUTH_URL=$(printf '%s' "${SOURCE_REPO}" | sed -E "s#^https://#https://${GITCODE_USER}:${GITCODE_TOKEN}@#")
+          echo "cloning ${SOURCE_REPO}"
+          git clone --mirror "${AUTH_URL}" repo.git
+          cd repo.git
+          git remote set-url origin "${SOURCE_REPO}"
+          git config --unset remote.origin.mirror || true
+          echo "== refs fetched from GitCode =="
+          git for-each-ref --format='%(refname)' refs/heads refs/tags
+
+      - name: Keep this workflow on main
+        run: |
+          set -euo pipefail
+          cd repo.git
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git rev-parse --verify --quiet main >/dev/null; then
+            git worktree add --detach ../wt main
+            mkdir -p ../wt/.github/workflows
+            cp "${GITHUB_WORKSPACE}/.github/workflows/sync.yml" ../wt/.github/workflows/sync.yml
+            cd ../wt
+            git add .github/workflows/sync.yml
+            if git diff --cached --quiet; then
+              echo "workflow file already identical, skip commit"
+            else
+              git commit -m "chore: keep sync workflow on main"
+            fi
+            cd ../repo.git
+            git branch -f main "$(git -C ../wt rev-parse HEAD)"
+          fi
+
+      - name: Push mirror to GitHub
+        run: |
+          set -euo pipefail
+          cd repo.git
+          git remote set-url --push origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          git push --prune origin "+refs/heads/*:refs/heads/*" "+refs/tags/*:refs/tags/*"
+          echo "== branches pushed to GitHub =="
+          git for-each-ref --format='  %(refname)' refs/heads
