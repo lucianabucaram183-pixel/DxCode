@@ -18,6 +18,7 @@ interface LockedCustomer {
   deviceType: string;
   qrCardId: string;
   deviceSn: string;
+  depositPaid: string;
   bankActivity: string;
   legalPerson: string;
   legalPhone: string;
@@ -44,6 +45,7 @@ const MOCK_DATA: LockedCustomer[] = Array.from({ length: 45 }, (_, i) => ({
   deviceType: ['智能POS', '传统POS', '码牌', '云音箱'][i % 4],
   qrCardId: `QR-${String(9000 + i)}`,
   deviceSn: `SN-${String(880000 + i)}`,
+  depositPaid: ['是', '否'][i % 2],
   bankActivity: ['是', '否'][i % 2],
   legalPerson: `法人${i + 1}`,
   legalPhone: `139${String(20000000 + i).padStart(8, '0')}`,
@@ -70,6 +72,10 @@ const STATUS_OPTIONS = [
   { value: '全部', label: '全部' }, { value: '正常', label: '正常' }, { value: '已清除', label: '已清除' },
 ];
 
+const DEPOSIT_PAID_OPTIONS = [
+  { value: '全部', label: '全部' }, { value: '是', label: '是' }, { value: '否', label: '否' },
+];
+
 const TEAM_OPTIONS = [
   { value: '全部', label: '全部' },
   ...[...new Set(MOCK_DATA.map(d => d.teamName))].map(t => ({ value: t, label: t })),
@@ -88,6 +94,7 @@ export default function LockedCustomerStatistics() {
     deviceType: ['全部'],
     qrCardId: '',
     deviceSn: '',
+    depositPaid: ['全部'],
     salesAccount: '',
     companyCommander: '',
     battalionCommander: '',
@@ -113,7 +120,7 @@ export default function LockedCustomerStatistics() {
     setFilters({
       merchantName: '', aggregatedMerchantId: '', channel: ['全部'],
       merchantStatus: '全部', region: '', teamName: ['全部'],
-      deviceType: ['全部'], qrCardId: '', deviceSn: '', salesAccount: '',
+      deviceType: ['全部'], qrCardId: '', deviceSn: '', depositPaid: ['全部'], salesAccount: '',
       companyCommander: '', battalionCommander: '', createDateStart: '', createDateEnd: '',
     });
     setCurrentPage(1);
@@ -128,6 +135,7 @@ export default function LockedCustomerStatistics() {
       if (filters.deviceType.length > 0 && !filters.deviceType.includes('全部') && !filters.deviceType.includes(item.deviceType)) return false;
       if (filters.qrCardId && !item.qrCardId.includes(filters.qrCardId)) return false;
       if (filters.deviceSn && !item.deviceSn.includes(filters.deviceSn)) return false;
+      if (filters.depositPaid.length > 0 && !filters.depositPaid.includes('全部') && !filters.depositPaid.includes(item.depositPaid)) return false;
       if (filters.salesAccount && !item.salesAccount.includes(filters.salesAccount)) return false;
       if (filters.companyCommander && !item.companyCommander.includes(filters.companyCommander)) return false;
       if (filters.battalionCommander && !item.battalionCommander.includes(filters.battalionCommander)) return false;
@@ -201,6 +209,13 @@ export default function LockedCustomerStatistics() {
             <input type="text" placeholder="请输入" value={filters.deviceSn}
               onChange={(e) => handleFilterChange('deviceSn', e.target.value)}
               className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm outline-none focus:border-primary-500" />
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">押金是否缴纳:</label>
+            <div className="flex-1">
+              <MultiSelect options={DEPOSIT_PAID_OPTIONS} value={filters.depositPaid}
+                onChange={(values) => handleMultiFilterChange('depositPaid', values)} />
+            </div>
           </div>
           <div className="flex items-center space-x-2">
             <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">商户状态:</label>
@@ -316,6 +331,7 @@ export default function LockedCustomerStatistics() {
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备类型</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">码牌ID</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备SN</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">押金是否缴纳</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">报名银行活动名称</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">法人姓名</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">法人手机号</th>
@@ -343,6 +359,11 @@ export default function LockedCustomerStatistics() {
                 <td className="px-4 py-2.5">{item.deviceType}</td>
                 <td className="px-4 py-2.5">{item.qrCardId}</td>
                 <td className="px-4 py-2.5">{item.deviceSn}</td>
+                <td className="px-4 py-2.5">
+                  <span className={`inline-flex px-2 py-0.5 rounded text-xs font-medium ${item.depositPaid === '是' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
+                    {item.depositPaid}
+                  </span>
+                </td>
                 <td className="px-4 py-2.5">{item.bankActivity}</td>
                 <td className="px-4 py-2.5">{item.legalPerson}</td>
                 <td className="px-4 py-2.5">{item.legalPhone}</td>

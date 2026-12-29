@@ -11,7 +11,7 @@ export type DeviceType =
   | '18码牌'
   | '碰码牌';
 
-export type DeviceStatus = '未使用' | '绑定未缴纳服务费' | '绑定已缴纳服务费';
+export type DeviceStatus = '未使用' | '绑定未缴纳服务费' | '绑定已缴纳服务费' | '已返现';
 export type ActivationStatus = '未激活' | '已激活';
 export type DeviceTag = '正常' | '损坏' | '丢失';
 
@@ -200,7 +200,7 @@ const generateMockDevices = (): DeviceItem[] => {
     const isBound = i % 2 === 1;
     const isActivated = i % 3 !== 0;
     const status: DeviceStatus = isBound
-      ? (i % 4 === 1 ? '绑定已缴纳服务费' : '绑定未缴纳服务费')
+      ? (i % 6 === 1 ? '已返现' : i % 4 === 1 ? '绑定已缴纳服务费' : '绑定未缴纳服务费')
       : '未使用';
 
     list.push({

@@ -45,7 +45,7 @@ const DEVICE_TYPES: DeviceType[] = [
   '碰码牌'
 ];
 
-const DEVICE_STATUSES: DeviceStatus[] = ['未使用', '绑定未缴纳服务费', '绑定已缴纳服务费'];
+const DEVICE_STATUSES: DeviceStatus[] = ['未使用', '绑定未缴纳服务费', '绑定已缴纳服务费', '已返现'];
 const DEVICE_TAGS: DeviceTag[] = ['正常', '损坏', '丢失'];
 
 export default function DeviceList() {
@@ -863,6 +863,8 @@ export default function DeviceList() {
                       <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
                         d.deviceStatus === '绑定已缴纳服务费'
                           ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20'
+                          : d.deviceStatus === '已返现'
+                          ? 'bg-sky-500/10 text-sky-600 border-sky-500/20'
                           : d.deviceStatus === '绑定未缴纳服务费'
                           ? 'bg-amber-500/10 text-amber-600 border-amber-500/20'
                           : 'bg-slate-500/10 text-slate-600 border-slate-500/20'

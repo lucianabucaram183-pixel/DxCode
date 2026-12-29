@@ -18,6 +18,7 @@ interface NetworkEntry {
   mcc: string;
   mccName: string;
   deviceType: string;
+  deviceStatus: string;
   deviceSn: string;
   qrCardId: string;
   deviceOpenTime: string;
@@ -50,6 +51,7 @@ const MOCK_DATA: NetworkEntry[] = Array.from({ length: 45 }, (_, i) => ({
   mcc: ['5812', '5411', '5732', '5999'][i % 4],
   mccName: ['餐饮服务', '食品杂货', '电子产品', '其他零售'][i % 4],
   deviceType: ['智能POS', '传统POS', '码牌', '云音箱'][i % 4],
+  deviceStatus: ['绑定已缴纳服务费', '绑定未缴纳服务费', '未使用', '已返现'][i % 4],
   deviceSn: `SN-${String(880000 + i)}`,
   qrCardId: `QR-${String(9000 + i)}`,
   deviceOpenTime: `2026-0${(i % 6) + 1}-${String((i % 28) + 3).padStart(2, '0')} 11:00:00`,
@@ -84,6 +86,11 @@ const CHANNEL_OPTIONS = [
 const DEVICE_TYPE_OPTIONS = [
   { value: '全部', label: '全部' },
   ...[...new Set(MOCK_DATA.map(d => d.deviceType))].map(t => ({ value: t, label: t })),
+];
+
+const DEVICE_STATUS_OPTIONS = [
+  { value: '全部', label: '全部' },
+  ...[...new Set(MOCK_DATA.map(d => d.deviceStatus))].map(t => ({ value: t, label: t })),
 ];
 
 const MERCHANT_TYPE_OPTIONS = [
@@ -122,6 +129,7 @@ export default function NetworkEntryStatistics() {
     mccCode: '',
     mccName: '',
     deviceType: ['全部'],
+    deviceStatus: ['全部'],
     deviceSn: '',
     qrCardId: '',
     deviceOpenTimeStart: '',
@@ -158,6 +166,14 @@ export default function NetworkEntryStatistics() {
       merchantName: '',
       aggregatedMerchantId: '',
       thirdPartyMerchantId: '',
+      mccCode: '',
+      mccName: '',
+      deviceType: ['全部'],
+      deviceStatus: ['全部'],
+      deviceSn: '',
+      qrCardId: '',
+      deviceOpenTimeStart: '',
+      deviceOpenTimeEnd: '',
       channel: ['全部'],
       merchantType: ['全部'],
       merchantStatus: '全部',
@@ -181,6 +197,7 @@ export default function NetworkEntryStatistics() {
       if (filters.mccCode && !item.mcc.includes(filters.mccCode)) return false;
       if (filters.mccName && !item.mccName.includes(filters.mccName)) return false;
       if (filters.deviceType.length > 0 && !filters.deviceType.includes('全部') && !filters.deviceType.includes(item.deviceType)) return false;
+      if (filters.deviceStatus.length > 0 && !filters.deviceStatus.includes('全部') && !filters.deviceStatus.includes(item.deviceStatus)) return false;
       if (filters.deviceSn && !item.deviceSn.includes(filters.deviceSn)) return false;
       if (filters.qrCardId && !item.qrCardId.includes(filters.qrCardId)) return false;
       if (filters.deviceOpenTimeStart && item.deviceOpenTime < filters.deviceOpenTimeStart) return false;
@@ -265,6 +282,13 @@ export default function NetworkEntryStatistics() {
             <div className="flex-1">
               <MultiSelect options={DEVICE_TYPE_OPTIONS} value={filters.deviceType}
                 onChange={(values) => handleMultiFilterChange('deviceType', values)} />
+            </div>
+          </div>
+          <div className="flex items-center space-x-2">
+            <label className="text-sm font-medium text-gray-700 w-24 shrink-0 text-right">设备状态:</label>
+            <div className="flex-1">
+              <MultiSelect options={DEVICE_STATUS_OPTIONS} value={filters.deviceStatus}
+                onChange={(values) => handleMultiFilterChange('deviceStatus', values)} />
             </div>
           </div>
           <div className="flex items-center space-x-2">
@@ -427,6 +451,7 @@ export default function NetworkEntryStatistics() {
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">MCC编码</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">MCC名称</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备类型</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备状态</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备SN</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">码牌ID</th>
               <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">设备开通时间</th>
@@ -460,6 +485,11 @@ export default function NetworkEntryStatistics() {
                 <td className="px-4 py-2.5">{item.mcc}</td>
                 <td className="px-4 py-2.5">{item.mccName}</td>
                 <td className="px-4 py-2.5">{item.deviceType}</td>
+                <td className="px-4 py-2.5">
+                  <span className={`inline-flex px-2 py-0.5 rounded text-xs font-medium whitespace-nowrap ${item.deviceStatus === '绑定已缴纳服务费' ? 'bg-green-50 text-green-700' : item.deviceStatus === '已返现' ? 'bg-sky-50 text-sky-700' : item.deviceStatus === '绑定未缴纳服务费' ? 'bg-orange-50 text-orange-700' : 'bg-gray-100 text-gray-600'}`}>
+                    {item.deviceStatus}
+                  </span>
+                </td>
                 <td className="px-4 py-2.5 font-mono">{item.deviceSn}</td>
                 <td className="px-4 py-2.5 font-mono">{item.qrCardId}</td>
                 <td className="px-4 py-2.5">{item.deviceOpenTime}</td>
