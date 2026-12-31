@@ -99,6 +99,8 @@ export const menuItems: MenuItem[] = [
     icon: Users,
     children: [
       { path: '/merchant/list', name: '商户列表', icon: FileText },
+      { path: '/merchant/risk-list', name: '风控商户列表', icon: ShieldAlert },
+      { path: '/merchant/rectification-list', name: '整改商户列表', icon: ClipboardCheck },
       { path: '/merchant/channel-switch', name: '切换通道商户', icon: ArrowRightLeft },
       { path: '/merchant/xingye-anomaly', name: '兴业异常商户表', icon: ShieldAlert },
       { path: '/merchant/operation-log', name: '商户资料变更记录', icon: ClipboardList },

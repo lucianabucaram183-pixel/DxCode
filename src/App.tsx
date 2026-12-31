@@ -14,6 +14,8 @@ import RoleManagement from './pages/System/RoleManagement';
 import UserManagement from './pages/System/UserManagement';
 import DepositRefundSettings from './pages/System/DepositRefundSettings';
 import MerchantList from './pages/Merchant/MerchantList';
+import RiskMerchantList from './pages/Merchant/RiskMerchantList';
+import RectificationMerchantList from './pages/Merchant/RectificationMerchantList';
 import MerchantOperationLog from './pages/Merchant/MerchantOperationLog';
 import MerchantInfoChangeReview from './pages/Merchant/MerchantInfoChangeReview';
 import MerchantClearRecords from './pages/Merchant/MerchantClearRecords';
@@ -114,6 +116,8 @@ export default function App() {
           <Route path="merchant">
             <Route index element={<Navigate to="list" replace />} />
             <Route path="list" element={<MerchantList />} />
+            <Route path="risk-list" element={<RiskMerchantList />} />
+            <Route path="rectification-list" element={<RectificationMerchantList />} />
             <Route path="channel-switch" element={<ChannelSwitchMerchants />} />
             <Route path="xingye-anomaly" element={<MerchantXingyeAnomalyPage />} />
             <Route path="operation-log" element={<MerchantOperationLog />} />
