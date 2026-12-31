@@ -436,9 +436,11 @@ export default function Home() {
               <Bell size={18} className="mr-2 text-orange-500" />
               业务通知
             </h3>
-            <span className="bg-orange-100 text-orange-600 px-2 py-0.5 rounded text-[10px] font-bold">12条待读</span>
+            <span className="bg-orange-100 text-orange-600 px-2 py-0.5 rounded text-[10px] font-bold">14条待读</span>
           </div>
           <div className="space-y-4">
+            <BusinessNotice user="风险中心" message="您提交的风控材料被驳回，驳回原因交易凭证模糊不清，无法核实交易真实性请沟通服务商重新提交。" time="5分钟前" icon={ShieldAlertIcon} color="bg-red-50 text-red-600" />
+            <BusinessNotice user="风险中心" message="尊敬的商家您好，您的交易触发了风控核查，核查原因：交易金额异常，请尽快联系服务商沟通处理。" time="10分钟前" icon={ShieldAlertIcon} color="bg-orange-50 text-orange-600" />
             <BusinessNotice user="初审管理员" message="您有一个新的商户入网申请待审核" time="15分钟前" icon={UserCheck} />
             <BusinessNotice user="风险中心" message="异常大额交易预警：商户号 8812...012" time="1小时前" icon={ShieldAlertIcon} color="bg-red-50 text-red-600" />
             <BusinessNotice user="业绩中心" message="4月份集团分红业绩报表已生成" time="3小时前" icon={BarChartIcon} />
@@ -518,7 +520,7 @@ const BusinessNotice = ({ user, message, time, icon: Icon, color }: any) => (
         <span className="text-xs font-bold text-gray-900">{user}</span>
         <span className="text-[10px] text-gray-400">{time}</span>
       </div>
-      <p className="text-xs text-gray-600 truncate font-medium">{message}</p>
+      <p className="text-xs text-gray-600 font-medium line-clamp-2 break-all" title={message}>{message}</p>
     </div>
   </div>
 );

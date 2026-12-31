@@ -165,7 +165,7 @@ export default function Header() {
             <Bell size={14} className="text-orange-500" />
             <div className="text-[10px] leading-tight text-left">
               <p className="font-bold text-gray-950 dark:text-orange-200">业务通知</p>
-              <p className="text-orange-600 dark:text-orange-405 font-bold">3 条新通知</p>
+              <p className="text-orange-600 dark:text-orange-405 font-bold">5 条新通知</p>
             </div>
           </div>
         </div>
